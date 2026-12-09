@@ -4,6 +4,7 @@ Branch: `claude/phase0-foundations`. `main` is untouched, so nothing here is mer
 
 ## Done
 - P0-01 scaffold (on main), P0-05 units, P0-06 core types, P0-04 rule-1 guards + CI wiring.
+- P0-15 (first pass): DATA_SOURCES.md, 11 sources checked by web search (primary texts still to read). OSP Suite GPLv2 confirmed → compare-only stands. emc SmPCs not usable for automated reuse.
 - P0-17 (partial): RISK_REGISTER.md draft (14 hazards mapped to controls and tests), MODEL_ASSUMPTIONS.md.
 - P0-13 reproducibility snapshot (canonical JSON + hash, dirty trees refused).
 - P0-11 KB snapshots + evidence resolver (pinned snapshot, provenance capture).
