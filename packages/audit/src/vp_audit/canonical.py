@@ -5,8 +5,8 @@ round-trip form, NaN/Infinity rejected, only JSON types allowed (no silent str()
 """
 
 import hashlib
-import math
 import json
+import math
 from typing import Any
 
 

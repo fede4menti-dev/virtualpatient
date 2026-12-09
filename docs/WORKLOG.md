@@ -37,6 +37,7 @@ Branch: `claude/phase0-foundations`. `main` is untouched, so nothing here is mer
 
 | M-4 | ARCHITECTURE §4.1 and PHASE0_PLAN said dosing-critical needs **2 verifiers besides the extractor**, but I told you in chat it's the extractor + **1** independent verifier | Code and docs now follow what I told you (extractor + 1 independent verifier = SPEC's "two-person"). Flagging it so you can choose the stricter version if you prefer | Re-read earlier docs before implementing a rule |
 | M-5 | Put the test PostgreSQL data dir in the scratchpad; its permissions were reset mid-run and the server crashed | Moved to /var/lib/postgresql/vptest | Keep long-running services out of directories the harness manages |
+| M-6 | Committed c0a98fb while ruff still reported an (auto-fixable) import-order error, so CI fails on that commit | Fixed in the next commit | Gate every commit on the full check script (now `tools/check_all.sh`), not on reading output by eye |
 
 ## Blocked / waiting for you
 - Licence choice (AGPL-3.0 + CLA vs Apache-2.0): no LICENSE file added.
