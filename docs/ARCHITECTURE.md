@@ -152,6 +152,17 @@ On every record write and nightly over the whole KB:
 3. Cross-source agreement: flag records whose value differs from the population-matched consensus by more than **X-fold** (X is not given in SPEC; OPEN_QUESTIONS Q4).
 4. Licence check: source must link to a reviewed licence that allows the use.
 
+### 4.6 Conflict resolution policy, DES-015 (decided by product owner 2026-12-09)
+
+When sources disagree, the winner is chosen on the strength of evidence, not on recency or the majority:
+1. **Is it a real conflict?** First check that the sources describe the same population, assay and conditions. Different populations are separate records, not a conflict.
+2. **Appraise each source** with a recorded rubric: study design, sample size, population match, analytical method (validated assay?), dosing/sampling design, stated and unstated limitations and possible bias, and how precisely the value could be extracted (table vs digitised figure).
+3. **Choose** the source with the strongest methodology and the most support from independent evidence, which is also coherent with the rest of the KB (mechanism, related parameters).
+4. **Record the reasoning**: a written rationale, linked to the conflict record and visible under "Show evidence". Losing records stay in the KB, marked as superseded for that use, never deleted.
+5. **If it is still too close to call** after appraisal, the reviewer either pools the sources (if compatible) or widens the uncertainty distribution to cover both. That decision is recorded too.
+
+The rubric scores feed `quality_grade` (Q7). Automated tools can draft the appraisal; a human makes the choice.
+
 ### 4.5 `UNSOURCED_PLACEHOLDER`, DES-011
 
 A sentinel class. Any code path or KB record containing it: (a) makes `pytest -m kb_integrity` fail, (b) makes the resolver raise at runtime, (c) is listed in a generated `docs/PLACEHOLDERS.md` so you can see every gap. `tools/lint_no_literals.py` flags numeric literals in L2 to L5 packages, with an allowlist limited to structural values (0, 1, array indices, exponent 2 in a squared error) each needing an inline `# literal-ok: <reason>` comment that is reviewed.

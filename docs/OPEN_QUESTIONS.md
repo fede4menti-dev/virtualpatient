@@ -5,9 +5,9 @@ Per SPEC rule 6, these are not filled with defaults. Each lists what it blocks a
 | ID | Question | Blocks | My recommendation |
 |---|---|---|---|
 | Q1 | Where does the code live? This cloud container is ephemeral and no GitHub repo is attached. Which repo should I push to, and is GitHub Actions OK for CI? | P0-01, P0-03, keeping any work | Create a private GitHub repo and attach it to the session |
-| Q2 | Primary jurisdiction for first deployment: UK, EU, US? | Code systems (dm+d vs RxNorm, SNOMED edition), licences, regulator, GDPR vs HIPAA defaults | UK first (spec leans UK: dm+d, MHRA, UK GDPR) |
+| Q2 | ~~Primary jurisdiction~~ **ANSWERED 2026-12-09: UK first.** | | Consequences: dm+d for medicines, SNOMED CT UK edition (via NHS TRUD), MHRA / UK MDR, UK GDPR, NHS clinical safety standards DCB0129/DCB0160 (exact requirements to confirm in P0-17) |
 | Q3 | Who are the curators/verifiers? Two-person verification needs at least two people with pharmacology competence | All KB content from Phase 1 on | Identify them now; until then every record stays `unverified` and outputs grade ≤ C |
-| Q4 | "X-fold from consensus" for conflict flagging (SPEC §6): what is X? Same X for all parameter types? | P0-10 | Per-parameter-type X, set by a clinical pharmacologist, stored as policy |
+| Q4 | Conflict handling. **PARTLY ANSWERED 2026-12-09**: resolve conflicts by weighing methodology and limitations, pick the strongest, best-supported and most coherent source. See ARCHITECTURE §4.6. Still open: what counts as a conflict (trigger) | P0-10 | Trigger = confidence intervals do not overlap, plus a fold threshold only where no CI is reported |
 | Q5 | Severity policy: which domain gaps → "Extrapolated" vs "Blocked"? Is grade D shown behind a warning or blocked (SPEC allows both)? | DES-020, DES-031 | Default BLOCK; allow "show behind warning" only per-model with documented justification |
 | Q6 | "Re-running a snapshot gives identical output": bit-identical everywhere, or bit-identical on same image + CPU arch and within tolerance elsewhere? | DES-041 | The latter; true cross-hardware bit-identity is impractical with BLAS/libm |
 | Q7 | `quality_grade` scale for KB records: GRADE, a custom scale, something else? | P0-08 | Small custom ordinal scale (study design × population match × extraction precision), defined with a pharmacologist |
