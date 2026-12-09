@@ -47,6 +47,23 @@ Branch: `claude/phase0-foundations`. `main` is untouched, so nothing here is mer
 | M-6 | Committed c0a98fb while ruff still reported an (auto-fixable) import-order error, so CI fails on that commit | Fixed in the next commit | Gate every commit on the full check script (now `tools/check_all.sh`), not on reading output by eye |
 | M-7 | The placeholder gate scanned line by line, so a `PendingDecision(` or `UNSOURCED_PLACEHOLDER(` call split over two lines was invisible to CI, which would defeat SPEC rule 1 | Gate now scans whole files; regression test added for multi-line calls | When writing a guard, test it against the formatter's real output, not only one-liners |
 
+## Phase 0 status
+| Task | State |
+|---|---|
+| P0-01 scaffold, P0-03 CI | Done (CI: lint, format, mypy strict, layer contract, 3 rule guards, tests with Postgres 16) |
+| P0-04 rule-1 guards, P0-05 units, P0-06 core types | Done |
+| P0-07 DB, P0-08 evidence schema, P0-09 verification, P0-12 audit | Done (enforced in SQL) |
+| P0-10 KB checks, P0-11 snapshots + resolver, P0-13 sim snapshot | Done |
+| P0-14 auth | Core done (JWT + RBAC); Keycloak container/realm still to do |
+| P0-15 data sources | First pass; primary licence texts and 10 sources still to read |
+| P0-17 process docs | Risk register + assumptions drafted; REGULATORY.md and ADRs still to do |
+| P0-18 API | Skeleton done; evidence CRUD/verification endpoints still to do |
+| P0-02 requirements traceability, P0-16 benchmarks, P0-19 web shell, P0-20 compose, P0-21 report | Not started |
+
+## How to check this work
+- CI: GitHub → Actions, branch `claude/phase0-foundations`.
+- Locally: `tools/check_all.sh` (DB tests need `VP_TEST_ADMIN_URL`, see `conftest.py`).
+
 ## Blocked / waiting for you
 - Licence choice (AGPL-3.0 + CLA vs Apache-2.0): no LICENSE file added.
 - Q5 interpretation confirmation, Q6, Q7, Q8, Q10.
