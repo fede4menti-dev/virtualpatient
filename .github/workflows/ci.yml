@@ -26,5 +26,11 @@ jobs:
         run: uv run mypy
       - name: Architecture layers
         run: uv run lint-imports
+      - name: "Rule 1: no numeric literals in engine code"
+        run: uv run vp-lint-literals
+      - name: "Units boundary: no raw floats in public APIs"
+        run: uv run vp-lint-units
+      - name: "Rule 1: no UNSOURCED_PLACEHOLDER; PLACEHOLDERS.md up to date"
+        run: uv run vp-placeholders --check
       - name: Tests
         run: uv run pytest -q

@@ -1,0 +1,15 @@
+[project]
+name = "vp-tools"
+version = "0.0.0"
+description = "Repository guard tools: no-literals lint, units-boundary lint, placeholder gate, traceability."
+requires-python = ">=3.12,<3.13"
+dependencies = []
+
+[project.scripts]
+vp-lint-literals = "vp_tools.lint_no_literals:main"
+vp-lint-units = "vp_tools.lint_units_boundary:main"
+vp-placeholders = "vp_tools.check_placeholders:main"
+
+[build-system]
+requires = ["uv_build>=0.11,<0.12"]
+build-backend = "uv_build"

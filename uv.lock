@@ -19,6 +19,7 @@ members = [
     "vp-reporting",
     "vp-routes",
     "vp-safety",
+    "vp-tools",
     "vp-uncertainty",
     "vp-units",
     "vp-validation",
@@ -568,6 +569,7 @@ dependencies = [
     { name = "vp-reporting" },
     { name = "vp-routes" },
     { name = "vp-safety" },
+    { name = "vp-tools" },
     { name = "vp-uncertainty" },
     { name = "vp-units" },
     { name = "vp-validation" },
@@ -600,6 +602,7 @@ requires-dist = [
     { name = "vp-reporting", editable = "packages/reporting" },
     { name = "vp-routes", editable = "packages/routes" },
     { name = "vp-safety", editable = "packages/safety" },
+    { name = "vp-tools", editable = "tools" },
     { name = "vp-uncertainty", editable = "packages/uncertainty" },
     { name = "vp-units", editable = "packages/units" },
     { name = "vp-validation", editable = "packages/validation" },
@@ -861,6 +864,11 @@ requires-dist = [
     { name = "vp-pk", editable = "packages/pk" },
     { name = "vp-units", editable = "packages/units" },
 ]
+
+[[package]]
+name = "vp-tools"
+version = "0.0.0"
+source = { editable = "tools" }
 
 [[package]]
 name = "vp-uncertainty"

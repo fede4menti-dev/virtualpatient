@@ -3,15 +3,16 @@ name = "virtualpatient"
 version = "0.0.0"
 description = "Whole-body pharmacology simulator. Research use only."
 requires-python = ">=3.12,<3.13"
-dependencies = ["vp-units", "vp-core", "vp-evidence", "vp-audit", "vp-patient", "vp-drug", "vp-routes", "vp-pk", "vp-pd", "vp-immune", "vp-ddi", "vp-safety", "vp-uncertainty", "vp-validation", "vp-ingest", "vp-reporting", "vp-api", "vp-worker"]
+dependencies = ["vp-tools", "vp-units", "vp-core", "vp-evidence", "vp-audit", "vp-patient", "vp-drug", "vp-routes", "vp-pk", "vp-pd", "vp-immune", "vp-ddi", "vp-safety", "vp-uncertainty", "vp-validation", "vp-ingest", "vp-reporting", "vp-api", "vp-worker"]
 
 [tool.uv]
 package = false
 
 [tool.uv.workspace]
-members = ["packages/units", "packages/core", "packages/evidence", "packages/audit", "packages/patient", "packages/drug", "packages/routes", "packages/pk", "packages/pd", "packages/immune", "packages/ddi", "packages/safety", "packages/uncertainty", "packages/validation", "packages/ingest", "packages/reporting", "apps/api", "apps/worker"]
+members = ["tools", "packages/units", "packages/core", "packages/evidence", "packages/audit", "packages/patient", "packages/drug", "packages/routes", "packages/pk", "packages/pd", "packages/immune", "packages/ddi", "packages/safety", "packages/uncertainty", "packages/validation", "packages/ingest", "packages/reporting", "apps/api", "apps/worker"]
 
 [tool.uv.sources]
+vp-tools = { workspace = true }
 vp-units = { workspace = true }
 vp-core = { workspace = true }
 vp-evidence = { workspace = true }
