@@ -1,0 +1,40 @@
+# VirtualPatient unit definitions (pint format).
+#
+# This file IS the unit system. We do not use pint's bundled default_en.txt, because it
+# can change between pint versions and silently change parsing. Every unit here is either
+# an SI base unit, an SI prefix, or an exact definitional conversion (e.g. 1 h = 60 min).
+# No clinical or physiological value may ever be defined here (SPEC rule 1).
+#
+# Changing this file changes the units-registry hash recorded in every simulation snapshot.
+
+# ---- Base dimensions ----
+meter = [length] = m = metre
+gram = [mass] = g
+second = [time] = s = sec
+mole = [substance] = mol
+# Biological activity (IU) is substance-specific and NOT convertible to mass without a
+# drug-specific, sourced conversion factor. It is its own dimension on purpose.
+international_unit = [biological_activity] = IU
+
+# ---- SI prefixes (only those needed) ----
+pico- = 1e-12 = p-
+nano- = 1e-9 = n-
+micro- = 1e-6 = µ- = u-
+milli- = 1e-3 = m-
+centi- = 1e-2 = c-
+deci- = 1e-1 = d-
+kilo- = 1e3 = k-
+
+# ---- Volume ----
+liter = decimeter ** 3 = L = l = litre
+
+# ---- Time (exact definitional conversions) ----
+minute = 60 * second = min
+hour = 60 * minute = h = hr
+day = 24 * hour = d
+week = 7 * day = wk
+# Julian year: definitional convention used for ages. Logged in docs/MODEL_ASSUMPTIONS.md (A-0001).
+year = 365.25 * day = yr
+
+# ---- Dimensionless ----
+percent = 0.01 = %

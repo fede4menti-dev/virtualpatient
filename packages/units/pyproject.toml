@@ -4,6 +4,9 @@ version = "0.0.0"
 description = "Project pint registry and dimension-typed quantities."
 requires-python = ">=3.12,<3.13"
 dependencies = [
+    "numpy>=2.1",
+    "pint>=0.24",
+    "pydantic>=2.9",
 ]
 
 [build-system]

@@ -4,6 +4,7 @@ version = "0.0.0"
 description = "Shared result types: Estimate, DomainVerdict, Grade, Provenance."
 requires-python = ">=3.12,<3.13"
 dependencies = [
+    "pydantic>=2.9",
     "vp-units",
 ]
 

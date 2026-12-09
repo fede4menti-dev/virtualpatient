@@ -23,7 +23,7 @@ jobs:
       - name: Ruff format
         run: uv run ruff format --check .
       - name: Mypy strict
-        run: uv run mypy packages/*/src apps/*/src
+        run: uv run mypy
       - name: Architecture layers
         run: uv run lint-imports
       - name: Tests
