@@ -3,16 +3,17 @@ name = "virtualpatient"
 version = "0.0.0"
 description = "Whole-body pharmacology simulator. Research use only."
 requires-python = ">=3.12,<3.13"
-dependencies = ["vp-tools", "vp-units", "vp-core", "vp-evidence", "vp-audit", "vp-patient", "vp-drug", "vp-routes", "vp-pk", "vp-pd", "vp-immune", "vp-ddi", "vp-safety", "vp-uncertainty", "vp-validation", "vp-ingest", "vp-reporting", "vp-api", "vp-worker"]
+dependencies = ["vp-tools", "vp-db", "vp-units", "vp-core", "vp-evidence", "vp-audit", "vp-patient", "vp-drug", "vp-routes", "vp-pk", "vp-pd", "vp-immune", "vp-ddi", "vp-safety", "vp-uncertainty", "vp-validation", "vp-ingest", "vp-reporting", "vp-api", "vp-worker"]
 
 [tool.uv]
 package = false
 
 [tool.uv.workspace]
-members = ["tools", "packages/units", "packages/core", "packages/evidence", "packages/audit", "packages/patient", "packages/drug", "packages/routes", "packages/pk", "packages/pd", "packages/immune", "packages/ddi", "packages/safety", "packages/uncertainty", "packages/validation", "packages/ingest", "packages/reporting", "apps/api", "apps/worker"]
+members = ["tools", "packages/db", "packages/units", "packages/core", "packages/evidence", "packages/audit", "packages/patient", "packages/drug", "packages/routes", "packages/pk", "packages/pd", "packages/immune", "packages/ddi", "packages/safety", "packages/uncertainty", "packages/validation", "packages/ingest", "packages/reporting", "apps/api", "apps/worker"]
 
 [tool.uv.sources]
 vp-tools = { workspace = true }
+vp-db = { workspace = true }
 vp-units = { workspace = true }
 vp-core = { workspace = true }
 vp-evidence = { workspace = true }
@@ -44,23 +45,23 @@ select = ["E", "F", "W", "I", "B", "UP", "N", "S", "RUF", "PL", "ANN", "PT", "SI
 ignore = ["S101"]  # assert is how pytest works
 
 [tool.ruff.lint.isort]
-known-first-party = ["vp_units", "vp_core", "vp_evidence", "vp_audit", "vp_patient", "vp_drug", "vp_routes", "vp_pk", "vp_pd", "vp_immune", "vp_ddi", "vp_safety", "vp_uncertainty", "vp_validation", "vp_ingest", "vp_reporting", "vp_api", "vp_worker", "vp_tools"]
+known-first-party = ["vp_db", "vp_units", "vp_core", "vp_evidence", "vp_audit", "vp_patient", "vp_drug", "vp_routes", "vp_pk", "vp_pd", "vp_immune", "vp_ddi", "vp_safety", "vp_uncertainty", "vp_validation", "vp_ingest", "vp_reporting", "vp_api", "vp_worker", "vp_tools"]
 
 [tool.ruff.lint.per-file-ignores]
-"**/tests/**" = ["PLR2004", "ANN"]
+"**/tests/**" = ["PLR2004", "PLR0913", "ANN"]
 
 [tool.mypy]
 strict = true
 python_version = "3.12"
 mypy_path = "$MYPY_CONFIG_FILE_DIR"
-packages = ["vp_units", "vp_core", "vp_evidence", "vp_audit", "vp_patient", "vp_drug", "vp_routes", "vp_pk", "vp_pd", "vp_immune", "vp_ddi", "vp_safety", "vp_uncertainty", "vp_validation", "vp_ingest", "vp_reporting", "vp_api", "vp_worker", "vp_tools"]
+packages = ["vp_db", "vp_units", "vp_core", "vp_evidence", "vp_audit", "vp_patient", "vp_drug", "vp_routes", "vp_pk", "vp_pd", "vp_immune", "vp_ddi", "vp_safety", "vp_uncertainty", "vp_validation", "vp_ingest", "vp_reporting", "vp_api", "vp_worker", "vp_tools"]
 
 [tool.pytest.ini_options]
 addopts = "--strict-markers --import-mode=importlib"
 testpaths = ["packages", "apps", "tools"]
 
 [tool.importlinter]
-root_packages = ["vp_units", "vp_core", "vp_evidence", "vp_audit", "vp_patient", "vp_drug", "vp_routes", "vp_pk", "vp_pd", "vp_immune", "vp_ddi", "vp_safety", "vp_uncertainty", "vp_validation", "vp_ingest", "vp_reporting", "vp_api", "vp_worker"]
+root_packages = ["vp_db", "vp_units", "vp_core", "vp_evidence", "vp_audit", "vp_patient", "vp_drug", "vp_routes", "vp_pk", "vp_pd", "vp_immune", "vp_ddi", "vp_safety", "vp_uncertainty", "vp_validation", "vp_ingest", "vp_reporting", "vp_api", "vp_worker"]
 
 [[tool.importlinter.contracts]]
 name = "Architecture layers (docs/ARCHITECTURE.md 2.1)"
@@ -72,6 +73,6 @@ layers = [
     "vp_ddi : vp_safety",
     "vp_immune : vp_pd : vp_pk : vp_routes",
     "vp_drug : vp_patient",
-    "vp_audit : vp_evidence",
+    "vp_audit : vp_db : vp_evidence",
     "vp_core : vp_units",
 ]

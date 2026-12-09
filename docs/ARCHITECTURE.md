@@ -112,7 +112,8 @@ parameter_record
   created_at, content_hash
 verification_event
   record_id, version, actor, action (verify|dispute|deprecate|resolve), comment, at
-  constraint: actor ≠ extracted_by;  dosing_critical ⇒ 2 distinct verify events
+  rule (DB trigger): dosing_critical ⇒ a verify by someone other than extracted_by
+  (extractor + 1 independent verifier = two people). Non-critical: one verify by any curator.
 source
   source_id, kind (doi|pmid|fda_label|ema_epar|smpc|guideline|dataset), identifier,
   title, year, url, licence_id → licence, retrieved_at, file_sha256 (stored copy if licence allows)
@@ -125,7 +126,7 @@ kb_snapshot
   created_at, created_by, note
 ```
 
-The two-person rule is enforced **in the database** (check constraint + trigger), not only in application code, so no API bug can bypass it.
+The two-person rule is enforced **in the database** (trigger + derived status view), not only in application code, so no API bug can bypass it.
 
 ### 4.2 Equation coefficients are evidence, DES-012
 

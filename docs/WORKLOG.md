@@ -1,0 +1,37 @@
+# Worklog (autonomous session 2026-12-09)
+
+Branch: `claude/phase0-foundations`. `main` is untouched, so nothing here is merged until you review it.
+
+## Done
+- P0-01 scaffold (on main), P0-05 units, P0-06 core types, P0-04 rule-1 guards + CI wiring.
+- P0-07 DB + migrations, P0-08 evidence schema, P0-09 verification workflow (DB level), P0-12 audit log. 19 raw-SQL integrity tests.
+
+## Decisions made without you (please review)
+| ID | Decision | Why | Reversible? |
+|---|---|---|---|
+| W-1 | Work on a branch, not `main` | Unsupervised run; you review before merge | Yes |
+| W-2 | Our own pint definitions file instead of pint's default | pint defaults can change between versions and silently change parsing | Yes |
+| W-3 | `mcg` and `U` are NOT accepted as units | `U` is ambiguous (units vs enzyme units); `mcg` should be mapped at ingest with an audit trail, not silently | Yes |
+| W-4 | "mL/min/1.73 m²" is not a unit: indexed values get their own type in vp_patient | It is a normalisation, not a unit; treating it as one hides a BSA assumption | Yes |
+| W-5 | Units-boundary lint bans float/ndarray but allows `int` | SPEC bans "raw floats"; ints are counts/versions/indices | Yes |
+| W-6 | `PendingDecision` is listed but does not fail CI; `UNSOURCED_PLACEHOLDER` fails CI | SPEC says unsourced values fail CI; pending decisions are expected during development | Yes |
+| W-8 | Added package `vp_db` (Alembic, hand-written SQL migrations, no autogenerate) | Integrity rules must live in SQL triggers; autogenerate cannot express them | Yes |
+| W-9 | Verification status is derived from an append-only event log (view), never stored as a flag | A mutable status column could be flipped without trace | Yes |
+| W-10 | After a dispute is resolved, the record must be re-verified | Safer: the original verification predates the doubt | Yes |
+| W-11 | Audit hash chain is computed inside PostgreSQL (client cannot forge seq/hash/time) | Single source of truth even with buggy clients | Yes |
+| W-12 | CI runs a Postgres 16 service and sets VP_REQUIRE_DB=1 so DB tests can never be silently skipped there | SPEC: integrity rules enforced in CI | Yes |
+| W-7 | Q8 implemented provisionally as `BoundsKind.MEASURED_EXACT` | Needed for the Estimate type; labelled, so easy to remove | Yes |
+
+## Mistakes I made (and fixed)
+| # | Mistake | Fix | Lesson |
+|---|---|---|---|
+| M-1 | Dimension check used `q.check("[]")`, which pint cannot parse for dimensionless | Special-cased dimensionless; caught by test | Test every enum value, not a sample |
+| M-2 | A test asserted pint's unit string order (`milligram * hour` vs `hour * milligram`) | Compare parsed units instead of strings | Never assert on formatting that the library controls |
+| M-3 | First mypy CI command (`mypy packages/*/src`) failed on module paths | Configured `packages` in pyproject and run plain `mypy` | Run the exact CI command locally before pushing |
+
+| M-4 | ARCHITECTURE §4.1 and PHASE0_PLAN said dosing-critical needs **2 verifiers besides the extractor**, but I told you in chat it's the extractor + **1** independent verifier | Code and docs now follow what I told you (extractor + 1 independent verifier = SPEC's "two-person"). Flagging it so you can choose the stricter version if you prefer | Re-read earlier docs before implementing a rule |
+| M-5 | Put the test PostgreSQL data dir in the scratchpad; its permissions were reset mid-run and the server crashed | Moved to /var/lib/postgresql/vptest | Keep long-running services out of directories the harness manages |
+
+## Blocked / waiting for you
+- Licence choice (AGPL-3.0 + CLA vs Apache-2.0): no LICENSE file added.
+- Q5 interpretation confirmation, Q6, Q7, Q8, Q10.
