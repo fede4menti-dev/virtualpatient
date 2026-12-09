@@ -14,5 +14,5 @@ requires = ["uv_build>=0.11,<0.12"]
 build-backend = "uv_build"
 
 [tool.uv.sources]
-vp-core = { workspace = true }
 vp-units = { workspace = true }
+vp-core = { workspace = true }
