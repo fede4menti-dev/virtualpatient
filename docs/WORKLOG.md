@@ -4,6 +4,7 @@ Branch: `claude/phase0-foundations`. `main` is untouched, so nothing here is mer
 
 ## Done
 - P0-01 scaffold (on main), P0-05 units, P0-06 core types, P0-04 rule-1 guards + CI wiring.
+- P0-18 API skeleton + P0-14 auth core: FastAPI app factory, OIDC JWT verification (RS256/ES256 only; iss/aud/exp/sub required), role → permission matrix, 15 tests with locally generated keys. Keycloak container + realm export still to do (P0-14/P0-20).
 - P0-15 (first pass): DATA_SOURCES.md, 11 sources checked by web search (primary texts still to read). OSP Suite GPLv2 confirmed → compare-only stands. emc SmPCs not usable for automated reuse.
 - P0-17 (partial): RISK_REGISTER.md draft (14 hazards mapped to controls and tests), MODEL_ASSUMPTIONS.md.
 - P0-13 reproducibility snapshot (canonical JSON + hash, dirty trees refused).
@@ -28,6 +29,9 @@ Branch: `claude/phase0-foundations`. `main` is untouched, so nothing here is mer
 | W-14 | If a record's latest version is disputed, the whole record is excluded (older verified version is not used) | Avoids silently using a value someone has just questioned | Yes |
 | W-15 | Resolver rejects records with an empty population, and only matches when every population key the record states is present and equal in the patient context | "Applies to everyone" and "sex unknown, so probably fine" are exactly the assumptions SPEC rule 6 forbids | Yes |
 | W-16 | Two verified records matching the same query raise `AmbiguousEvidenceError` | Conflicts must go through the §4.6 appraisal, never be picked arbitrarily | Yes |
+| W-17 | Added a `verifier` role on top of SPEC's four roles | The two-person rule needs to know who may verify | Yes |
+| W-18 | Admin role gets no clinical or evidence-editing permissions | Separation of duties: the person who manages accounts should not also be able to change evidence | Yes |
+| W-19 | Unknown roles in a token are ignored, never mapped | Avoids privilege mix-ups from IdP misconfiguration | Yes |
 | W-7 | Q8 implemented provisionally as `BoundsKind.MEASURED_EXACT` | Needed for the Estimate type; labelled, so easy to remove | Yes |
 
 ## Mistakes I made (and fixed)

@@ -1,0 +1,61 @@
+"""FastAPI application factory (P0-18)."""
+
+from typing import Annotated
+
+from fastapi import Depends, FastAPI
+from pydantic import BaseModel
+
+from vp_api.auth import (
+    KeyResolver,
+    Permission,
+    Principal,
+    current_principal,
+    jwks_key_resolver,
+    require,
+)
+from vp_api.settings import Settings
+
+DISCLAIMER = (
+    "Decision support only. Not a prescription. Research use only: not validated for clinical use."
+)
+
+
+class Health(BaseModel):
+    status: str
+    disclaimer: str
+
+
+class Me(BaseModel):
+    subject: str
+    username: str
+    roles: list[str]
+    permissions: list[str]
+
+
+def create_app(settings: Settings | None = None, resolve_key: KeyResolver | None = None) -> FastAPI:
+    settings = settings or Settings.from_env()
+    app = FastAPI(title="VirtualPatient API", version="0.0.0", description=DISCLAIMER)
+    app.state.settings = settings
+    app.state.resolve_key = resolve_key or jwks_key_resolver(settings.oidc_jwks_url)
+
+    @app.get("/health")
+    def health() -> Health:
+        return Health(status="ok", disclaimer=DISCLAIMER)
+
+    @app.get("/api/v1/me")
+    def me(principal: Annotated[Principal, Depends(current_principal)]) -> Me:
+        return Me(
+            subject=principal.subject,
+            username=principal.username,
+            roles=sorted(r.value for r in principal.roles),
+            permissions=sorted(p.value for p in principal.permissions),
+        )
+
+    @app.get("/api/v1/audit/ping")
+    def audit_ping(
+        principal: Annotated[Principal, Depends(require(Permission.AUDIT_READ))],
+    ) -> Me:
+        """Placeholder protected endpoint until the audit viewer lands; proves RBAC wiring."""
+        return me(principal)
+
+    return app
