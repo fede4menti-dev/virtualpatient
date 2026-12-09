@@ -137,3 +137,17 @@ def test_stale_doc_fails_check(repo: Path) -> None:
 def test_tests_dirs_ignored(repo: Path) -> None:
     write(repo, "packages/pk/tests/test_x.py", "UNSOURCED_PLACEHOLDER('t', 'test')\n")
     assert check_placeholders.scan(repo) == []
+
+
+def test_multiline_calls_detected(repo: Path) -> None:
+    write(
+        repo,
+        "packages/pk/src/vp_pk/y.py",
+        "X = PendingDecision(\n    'Q9', 'x'\n)\n"
+        "Y = UNSOURCED_PLACEHOLDER(\n    'kp_liver', 'r'\n)\n",
+    )
+    hits = check_placeholders.scan(repo)
+    assert [(h.kind, h.name, h.line) for h in hits] == [
+        ("PENDING", "Q9", 1),
+        ("UNSOURCED", "kp_liver", 4),
+    ]

@@ -42,11 +42,14 @@ def scan(root: Path) -> list[Hit]:
             rel = p.relative_to(root).as_posix()
             if rel in DEFINITION_FILES or "tests" in p.parts or ".venv" in p.parts:
                 continue
-            for n, text in enumerate(p.read_text(encoding="utf-8").splitlines(), start=1):
-                for m in UNSOURCED_RE.finditer(text):
-                    hits.append(Hit("UNSOURCED", rel, n, m.group(1) or "(unnamed)"))
-                for m in PENDING_RE.finditer(text):
-                    hits.append(Hit("PENDING", rel, n, m.group(1)))
+            # Scan the whole file, not line by line: calls are often split across lines.
+            text = p.read_text(encoding="utf-8")
+            for m in UNSOURCED_RE.finditer(text):
+                line = text.count("\n", 0, m.start()) + 1
+                hits.append(Hit("UNSOURCED", rel, line, m.group(1) or "(unnamed)"))
+            for m in PENDING_RE.finditer(text):
+                line = text.count("\n", 0, m.start()) + 1
+                hits.append(Hit("PENDING", rel, line, m.group(1)))
     return sorted(hits)
 
 
