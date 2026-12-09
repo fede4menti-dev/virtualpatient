@@ -121,9 +121,11 @@ licence
   licence_id, name, url, terms_summary, allows_storage, allows_redistribution, reviewed_by, reviewed_at
 conflict
   record_a, record_b, kind (value_disagreement|population_overlap|unit), fold_difference, status, resolution
-kb_snapshot
-  snapshot_id = sha256 over sorted (record_id, version, content_hash) of all VERIFIED records
-  created_at, created_by, note
+kb_snapshot (+ kb_snapshot_member)
+  snapshot_id = sha256 over sorted (record_id, version, content_hash, status) of the LATEST
+  version of every record that is verified or unverified; disputed/deprecated excluded
+  entirely (an older version is never silently substituted); fixtures excluded unless asked
+  created_at, created_by, note, include_fixtures
 ```
 
 The two-person rule is enforced **in the database** (trigger + derived status view), not only in application code, so no API bug can bypass it.

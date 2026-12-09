@@ -4,83 +4,16 @@ These go through raw SQL on purpose: the rules must hold even if application cod
 All records are test fixtures with arbitrary values, not evidence.
 """
 
-import hashlib
 import itertools
 import json
 import uuid
-from typing import Any
 
 import pytest
 from sqlalchemy import Connection, Engine, text
 from sqlalchemy.exc import DBAPIError, IntegrityError
 
 from vp_db import downgrade_to_base, upgrade_to_head
-
-LICENCE = "test-fixture-licence"
-
-
-def seed_source(c: Connection) -> uuid.UUID:
-    c.execute(
-        text(
-            "INSERT INTO evidence.licence (licence_id, name, url, terms_summary, allows_storage,"
-            " allows_redistribution, share_alike) VALUES (:l, 'Test', 'https://example.invalid',"
-            " 'test only', true, true, false) ON CONFLICT DO NOTHING"
-        ),
-        {"l": LICENCE},
-    )
-    sid = uuid.uuid4()
-    c.execute(
-        text(
-            "INSERT INTO evidence.source (source_id, kind, identifier, title, licence_id)"
-            " VALUES (:s, 'test_fixture', :i, 'Fixture', :l)"
-        ),
-        {"s": sid, "i": str(sid), "l": LICENCE},
-    )
-    return sid
-
-
-def add_record(
-    c: Connection,
-    source_id: uuid.UUID,
-    *,
-    record_id: uuid.UUID | None = None,
-    version: int = 1,
-    dosing_critical: bool = True,
-    extracted_by: str = "alice",
-    change_note: str | None = None,
-) -> uuid.UUID:
-    rid = record_id or uuid.uuid4()
-    payload: dict[str, Any] = {"rid": str(rid), "v": version}
-    c.execute(
-        text(
-            "INSERT INTO evidence.parameter_record (record_id, version, name, entity_type,"
-            " entity_ref, value_kind, value, unit, dimension, population, source_id,"
-            " source_locator, extraction_method, extracted_by, dosing_critical, is_fixture,"
-            " change_note, content_hash) VALUES (:r, :v, 'test_param', 'other', 'fixture',"
-            " 'point', 1.5, 'mg', '[mass]', '{}'::jsonb, :s, 'Table 1', 'manual', :by, :dc,"
-            " true, :note, :h)"
-        ),
-        {
-            "r": rid,
-            "v": version,
-            "s": source_id,
-            "by": extracted_by,
-            "dc": dosing_critical,
-            "note": change_note,
-            "h": hashlib.sha256(json.dumps(payload).encode()).hexdigest(),
-        },
-    )
-    return rid
-
-
-def act(c: Connection, rid: uuid.UUID, actor: str, action: str, comment: str | None = None) -> None:
-    c.execute(
-        text(
-            "INSERT INTO evidence.verification_event (record_id, version, actor, action, comment)"
-            " VALUES (:r, 1, :a, CAST(:act AS evidence.verification_action), :c)"
-        ),
-        {"r": rid, "a": actor, "act": action, "c": comment},
-    )
+from vp_db.testing import act, add_record, seed_source
 
 
 def status(c: Connection, rid: uuid.UUID, version: int = 1) -> str:

@@ -754,11 +754,17 @@ name = "vp-audit"
 version = "0.0.0"
 source = { editable = "packages/audit" }
 dependencies = [
+    { name = "pydantic" },
     { name = "vp-core" },
+    { name = "vp-units" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "vp-core", editable = "packages/core" }]
+requires-dist = [
+    { name = "pydantic", specifier = ">=2.9" },
+    { name = "vp-core", editable = "packages/core" },
+    { name = "vp-units", editable = "packages/units" },
+]
 
 [[package]]
 name = "vp-core"
@@ -835,13 +841,19 @@ name = "vp-evidence"
 version = "0.0.0"
 source = { editable = "packages/evidence" }
 dependencies = [
+    { name = "pydantic" },
+    { name = "sqlalchemy" },
     { name = "vp-core" },
+    { name = "vp-db" },
     { name = "vp-units" },
 ]
 
 [package.metadata]
 requires-dist = [
+    { name = "pydantic", specifier = ">=2.9" },
+    { name = "sqlalchemy", specifier = ">=2.0.36" },
     { name = "vp-core", editable = "packages/core" },
+    { name = "vp-db", editable = "packages/db" },
     { name = "vp-units", editable = "packages/units" },
 ]
 

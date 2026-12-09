@@ -4,6 +4,7 @@ Branch: `claude/phase0-foundations`. `main` is untouched, so nothing here is mer
 
 ## Done
 - P0-01 scaffold (on main), P0-05 units, P0-06 core types, P0-04 rule-1 guards + CI wiring.
+- P0-11 KB snapshots + evidence resolver (pinned snapshot, provenance capture).
 - P0-07 DB + migrations, P0-08 evidence schema, P0-09 verification workflow (DB level), P0-12 audit log. 19 raw-SQL integrity tests.
 
 ## Decisions made without you (please review)
@@ -20,6 +21,10 @@ Branch: `claude/phase0-foundations`. `main` is untouched, so nothing here is mer
 | W-10 | After a dispute is resolved, the record must be re-verified | Safer: the original verification predates the doubt | Yes |
 | W-11 | Audit hash chain is computed inside PostgreSQL (client cannot forge seq/hash/time) | Single source of truth even with buggy clients | Yes |
 | W-12 | CI runs a Postgres 16 service and sets VP_REQUIRE_DB=1 so DB tests can never be silently skipped there | SPEC: integrity rules enforced in CI | Yes |
+| W-13 | KB snapshots include unverified records (flagged), not only verified | With verifiers deferred (Q3), verified-only snapshots would block every run; ARCHITECTURE already said unverified → grade cap C | Yes |
+| W-14 | If a record's latest version is disputed, the whole record is excluded (older verified version is not used) | Avoids silently using a value someone has just questioned | Yes |
+| W-15 | Resolver rejects records with an empty population, and only matches when every population key the record states is present and equal in the patient context | "Applies to everyone" and "sex unknown, so probably fine" are exactly the assumptions SPEC rule 6 forbids | Yes |
+| W-16 | Two verified records matching the same query raise `AmbiguousEvidenceError` | Conflicts must go through the §4.6 appraisal, never be picked arbitrarily | Yes |
 | W-7 | Q8 implemented provisionally as `BoundsKind.MEASURED_EXACT` | Needed for the Estimate type; labelled, so easy to remove | Yes |
 
 ## Mistakes I made (and fixed)

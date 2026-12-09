@@ -49,6 +49,7 @@ known-first-party = ["vp_db", "vp_units", "vp_core", "vp_evidence", "vp_audit", 
 
 [tool.ruff.lint.per-file-ignores]
 "**/tests/**" = ["PLR2004", "PLR0913", "ANN"]
+"packages/db/src/vp_db/testing.py" = ["PLR0913"]
 
 [tool.mypy]
 strict = true
