@@ -1,0 +1,17 @@
+[project]
+name = "vp-evidence"
+version = "0.0.0"
+description = "Evidence Knowledge Base: records, verification, resolver, snapshots."
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "vp-units",
+    "vp-core",
+]
+
+[build-system]
+requires = ["uv_build>=0.11,<0.12"]
+build-backend = "uv_build"
+
+[tool.uv.sources]
+vp-units = { workspace = true }
+vp-core = { workspace = true }

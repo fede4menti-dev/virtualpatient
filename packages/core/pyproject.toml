@@ -1,0 +1,15 @@
+[project]
+name = "vp-core"
+version = "0.0.0"
+description = "Shared result types: Estimate, DomainVerdict, Grade, Provenance."
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "vp-units",
+]
+
+[build-system]
+requires = ["uv_build>=0.11,<0.12"]
+build-backend = "uv_build"
+
+[tool.uv.sources]
+vp-units = { workspace = true }

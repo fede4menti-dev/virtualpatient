@@ -1,0 +1,19 @@
+[project]
+name = "vp-ingest"
+version = "0.0.0"
+description = "PDF/OCR/FHIR/DOCX to structured patient, with review."
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "vp-units",
+    "vp-core",
+    "vp-patient",
+]
+
+[build-system]
+requires = ["uv_build>=0.11,<0.12"]
+build-backend = "uv_build"
+
+[tool.uv.sources]
+vp-units = { workspace = true }
+vp-core = { workspace = true }
+vp-patient = { workspace = true }

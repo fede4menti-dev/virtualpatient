@@ -1,0 +1,15 @@
+[project]
+name = "vp-worker"
+version = "0.0.0"
+description = "Celery worker entrypoint."
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "vp-core",
+]
+
+[build-system]
+requires = ["uv_build>=0.11,<0.12"]
+build-backend = "uv_build"
+
+[tool.uv.sources]
+vp-core = { workspace = true }

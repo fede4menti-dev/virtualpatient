@@ -1,0 +1,11 @@
+[project]
+name = "vp-units"
+version = "0.0.0"
+description = "Project pint registry and dimension-typed quantities."
+requires-python = ">=3.12,<3.13"
+dependencies = [
+]
+
+[build-system]
+requires = ["uv_build>=0.11,<0.12"]
+build-backend = "uv_build"

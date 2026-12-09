@@ -1,0 +1,23 @@
+[project]
+name = "vp-safety"
+version = "0.0.0"
+description = "Toxicity, QT, organ injury, special populations."
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "vp-units",
+    "vp-core",
+    "vp-evidence",
+    "vp-pk",
+    "vp-pd",
+]
+
+[build-system]
+requires = ["uv_build>=0.11,<0.12"]
+build-backend = "uv_build"
+
+[tool.uv.sources]
+vp-units = { workspace = true }
+vp-core = { workspace = true }
+vp-evidence = { workspace = true }
+vp-pk = { workspace = true }
+vp-pd = { workspace = true }
