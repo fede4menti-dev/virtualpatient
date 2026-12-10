@@ -56,7 +56,15 @@ class DraftRecord(BaseModel):
 
     key: str = Field(pattern=r"^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$")
     """'<entity_ref>.<name>', unique in the bundle; also seeds the record id."""
-    entity_type: Literal["equation_coefficient", "plausibility_range", "threshold", "enzyme"]
+    entity_type: Literal[
+        "equation_coefficient",
+        "plausibility_range",
+        "threshold",
+        "enzyme",
+        "organ",
+        "tissue",
+        "population",
+    ]
     value: str
     unit: str
     dimension: Dimension

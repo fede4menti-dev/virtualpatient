@@ -27,6 +27,9 @@ I am not a lawyer; the share-alike and SNOMED items need legal review before any
 | LOINC | Lab codes | Not yet checked | | | Not yet checked |
 | ICD-10 / ICD-11 | Diagnosis codes | Not yet checked | | | Not yet checked |
 | FAERS | Adverse event signals only | Not yet checked | | | Not yet checked |
+| Schlender et al. 2016, Clin Pharmacokinet 55:1573 (doi:10.1007/s40262-016-0422-3, PMC5107207) | Reference adult organ masses, blood flows, cardiac index, 30 to 100 y (`kb/drafts/physiology_adult_reference.json`) | **CC BY-NC 4.0** (stated in the article) | Draft records committed with attribution | **NonCommercial: incompatible with selling the app unless the numbers count as uncopyrightable facts, or Bayer/the authors grant permission.** Authors disclose Bayer employment (Q7 integrity signal: disclosed COI) | Checked (article XML), **needs legal review before any commercial release** |
+| Hurtado et al. 2012, Health Phys 102:292 (doi:10.1097/HP.0b013e318235163f, PMC3859249) | ICRU-46 tissue densities | NIH author manuscript: "available for text mining ... fair use" | Factual values only, with attribution | Densities are ICRU-46 tabulated facts; confirm reuse of the facts is fine | Checked (article XML), legal review |
+| Wayson et al. 2018, Phys Med Biol 63:165012 (doi:10.1088/1361-6560/aad313, PMC6343858) | ICRP 89 regional blood distribution | NIH author manuscript: "available for text mining ... fair use" | Factual values only, with attribution | As above | Checked (article XML), legal review |
 | DrugBank | Not used | Commercial licence required (SPEC §6) | | Excluded | Decided |
 
 ## Implications of the proprietary licence (Q9, switched 2026-12-10)

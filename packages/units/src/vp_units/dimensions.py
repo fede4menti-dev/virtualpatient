@@ -31,3 +31,5 @@ class Dimension(StrEnum):
     """e.g. a BMI slope coefficient in m²/kg."""
     MASS_PER_AREA = "[mass] / [length] ** 2"
     """e.g. body-mass index in kg/m²."""
+    FLOW_PER_AREA = "[length] / [time]"
+    """e.g. cardiac index in L/min/m² (volumetric flow per body surface area)."""
