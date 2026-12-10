@@ -59,13 +59,14 @@ class SimulationResult(BaseModel):
     dosed: pint.Quantity
     max_mass_balance_error: pint.Quantity
     numerical_error_estimate: pint.Quantity | None
+    """Max |difference| from a re-solve at tolerances / REFINEMENT_FACTOR, relative to the
+    largest amount of drug present in the body at any output time (VALIDATION.md N-10). None
+    for the exact reference path. Mass balance alone cannot detect an inaccurate solve: stiff
+    solvers conserve linear invariants even when the curve is wrong (VALIDATION.md N-5). An
+    indicator, not a guaranteed bound (campaign 2026-12-10)."""
     exact_segments: int
     """How many integration segments were too narrow for the ODE solver and were propagated
     with the exact matrix exponential instead (TINY_SEGMENT_ULPS). Reported, never hidden."""
-    """Max |difference| from a re-solve at tolerances / REFINEMENT_FACTOR, relative to the
-    largest amount dosed. None for the exact reference path. Mass balance alone cannot detect
-    an inaccurate solve: stiff solvers conserve linear invariants even when the curve is
-    wrong (VALIDATION.md N-5)."""
     method: str
 
 
@@ -325,7 +326,11 @@ def simulate(
         }
     )
     fine = _run(model, regimen, times, _OdePropagator(fine_settings), settings.method.value)
-    scale = float(np.max(coarse.dosed.to(_M).magnitude))
+    # Normalise by the most drug ever present in the body (compartments + depots), not the
+    # cumulative amount dosed: over a 28-day regimen the latter is ~35x larger and hid the
+    # error (VALIDATION.md N-10).
+    in_body = np.sum([amt.to(_M).magnitude for amt in coarse.amounts.values()], axis=0)
+    scale = float(np.max(in_body))
     worst = 0.0
     for name, amt in coarse.amounts.items():
         d = np.abs(amt.to(_M).magnitude - fine.amounts[name].to(_M).magnitude)

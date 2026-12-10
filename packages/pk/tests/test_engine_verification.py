@@ -416,3 +416,25 @@ def test_sub_resolution_segment_never_hangs_or_nans(method: SolverMethod, t_dose
     ref = simulate_reference(one_cpt(1, 1), reg, t)
     assert r.exact_segments >= 1
     close(r.concentrations["central"], ref.concentrations["central"], 1.0)
+
+
+def test_error_estimate_not_diluted_by_repeated_dosing() -> None:
+    """Found by the numerical campaign (VALIDATION.md N-10): the estimate was divided by the
+    cumulative amount dosed (56 x 100 mg), not by the drug actually in the body (~140 mg),
+    so a 28-day regimen under-reported its error about 35-fold."""
+    model = one_cpt(10, 1)
+    reg = Regimen(
+        doses=tuple(
+            Bolus(time=q(12 * i, "h"), amount=q(100, "mg"), compartment="central")
+            for i in range(56)
+        )
+    )
+    t = quantity_array(np.linspace(0, 672, 1345), "h")
+    s = SolverSettings(method=SolverMethod.BDF, rtol=1e-6, atol=1e-8, solver_units="mg_L_h")
+    r = simulate(model, reg, t, s)
+    ref = simulate_reference(model, reg, t)
+    a = ref.amounts["central"].magnitude
+    true_err = float(np.max(np.abs(r.amounts["central"].magnitude - a))) / float(a.max())
+    assert r.numerical_error_estimate is not None
+    est = float(r.numerical_error_estimate.magnitude)
+    assert true_err / 2 <= est <= true_err * 2
