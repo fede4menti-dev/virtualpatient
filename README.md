@@ -23,7 +23,27 @@ Every output carries an uncertainty interval and a confidence grade (A to D). An
 
 ## Status
 
-Phase 0 (foundations) in progress. See `docs/PHASE0_PLAN.md` and `docs/OPEN_QUESTIONS.md`. No simulation capability exists yet.
+Phase 0 (foundations) nearly complete; parts of Phases 1 and 2 built as tested code with demo pages. No validated drug model exists yet, so nothing here is fit for clinical use. See `docs/PHASE0_PLAN.md`, `docs/WORKLOG.md` and `docs/OPEN_QUESTIONS.md`.
+
+## Try the demo pages on your own computer
+
+Demo mode uses numbers you type in, stores nothing and grades every result C (draft evidence) or D (typed-in parameters). Never enable it in a clinical deployment.
+
+Needs Git, Node.js 22 or newer, and [uv](https://docs.astral.sh/uv/) (`curl -LsSf https://astral.sh/uv/install.sh | sh`, then reopen the terminal).
+
+Terminal window 1, the API (first run downloads Python 3.12 and the dependencies):
+
+```bash
+uv run vp-api-demo
+```
+
+Terminal window 2, the web app:
+
+```bash
+cd apps/web && npx pnpm@10.28.0 install && npx pnpm@10.28.0 dev --open
+```
+
+Pages with content: **Patients** (derived physiology and CYP2D6 phenotype), **Regimens** (interaction pre-check), **Simulate** (Monte Carlo concentration bands and what drives the spread), **Evidence** (needs the database, not part of the demo).
 
 ## Development
 
