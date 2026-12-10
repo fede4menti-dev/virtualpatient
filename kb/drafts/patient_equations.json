@@ -1,0 +1,473 @@
+{
+  "bundle_id": "patient_equations",
+  "extracted_by": "claude-assisted-draft",
+  "extraction_method": "assisted",
+  "sources": [
+    {
+      "key": "inker_2021",
+      "kind": "doi",
+      "identifier": "10.1056/NEJMoa2102953",
+      "pmid": "34554658",
+      "title": "New Creatinine- and Cystatin C-Based Equations to Estimate GFR without Race",
+      "year": 2021,
+      "url": "https://doi.org/10.1056/NEJMoa2102953",
+      "full_text_access": "PMC8822996 (author manuscript), read 2026-12-10"
+    },
+    {
+      "key": "mosteller_1987",
+      "kind": "doi",
+      "identifier": "10.1056/NEJM198710223171717",
+      "pmid": "3657876",
+      "title": "Simplified calculation of body-surface area",
+      "year": 1987,
+      "url": "https://doi.org/10.1056/NEJM198710223171717",
+      "full_text_access": "not accessible here (NEJM letter, no PMC copy)"
+    },
+    {
+      "key": "janmahasatian_2005",
+      "kind": "doi",
+      "identifier": "10.2165/00003088-200544100-00004",
+      "pmid": "16176118",
+      "title": "Quantification of lean bodyweight",
+      "year": 2005,
+      "url": "https://doi.org/10.2165/00003088-200544100-00004",
+      "full_text_access": "abstract only (PubMed); full text not accessible here"
+    },
+    {
+      "key": "fridericia_1920",
+      "kind": "doi",
+      "identifier": "10.1046/j.1542-474x.2003.08413.x",
+      "pmid": "14516292",
+      "title": "The duration of systole in an electrocardiogram in normal humans and in patients with heart disease (1920, English translation 2003)",
+      "year": 2003,
+      "url": "https://doi.org/10.1046/j.1542-474x.2003.08413.x",
+      "full_text_access": "PMC7328879 listed but PMC returned no text"
+    }
+  ],
+  "records": [
+    {
+      "key": "ckd_epi_2021_cr.intercept",
+      "entity_type": "equation_coefficient",
+      "value": "142",
+      "unit": "mL/min",
+      "dimension": "[length] ** 3 / [time]",
+      "population": {
+        "age_group": "adult",
+        "setting": "ambulatory, without serious coexisting conditions"
+      },
+      "source": "inker_2021",
+      "source_locator": "CKD-EPI 2021, Table 2, row '2021 CKD-EPI creatinine ... eGFRcr(AS), new', column 'Intercept mu'",
+      "check": "primary_text",
+      "dosing_critical": true,
+      "ci_low": "139",
+      "ci_high": "144",
+      "ci_level": "0.95",
+      "note": "Indexed to the reference BSA in ckd_epi_2021_cr.reference_bsa"
+    },
+    {
+      "key": "ckd_epi_2021_cr.kappa_female",
+      "entity_type": "equation_coefficient",
+      "value": "0.7",
+      "unit": "mg/dL",
+      "dimension": "[mass] / [length] ** 3",
+      "population": {
+        "age_group": "adult",
+        "setting": "ambulatory, without serious coexisting conditions"
+      },
+      "source": "inker_2021",
+      "source_locator": "Table 2 footnote: kappa is 0.7 for female participants",
+      "check": "primary_text",
+      "dosing_critical": true
+    },
+    {
+      "key": "ckd_epi_2021_cr.kappa_male",
+      "entity_type": "equation_coefficient",
+      "value": "0.9",
+      "unit": "mg/dL",
+      "dimension": "[mass] / [length] ** 3",
+      "population": {
+        "age_group": "adult",
+        "setting": "ambulatory, without serious coexisting conditions"
+      },
+      "source": "inker_2021",
+      "source_locator": "Table 2 footnote: kappa is 0.9 for male participants",
+      "check": "primary_text",
+      "dosing_critical": true
+    },
+    {
+      "key": "ckd_epi_2021_cr.a1_female",
+      "entity_type": "equation_coefficient",
+      "value": "-0.241",
+      "unit": "dimensionless",
+      "dimension": "[]",
+      "population": {
+        "age_group": "adult",
+        "setting": "ambulatory, without serious coexisting conditions"
+      },
+      "source": "inker_2021",
+      "source_locator": "CKD-EPI 2021, Table 2, row '2021 CKD-EPI creatinine ... eGFRcr(AS), new', column a1, F",
+      "check": "primary_text",
+      "dosing_critical": true,
+      "ci_low": "-0.344",
+      "ci_high": "-0.138",
+      "ci_level": "0.95"
+    },
+    {
+      "key": "ckd_epi_2021_cr.a1_male",
+      "entity_type": "equation_coefficient",
+      "value": "-0.302",
+      "unit": "dimensionless",
+      "dimension": "[]",
+      "population": {
+        "age_group": "adult",
+        "setting": "ambulatory, without serious coexisting conditions"
+      },
+      "source": "inker_2021",
+      "source_locator": "CKD-EPI 2021, Table 2, row '2021 CKD-EPI creatinine ... eGFRcr(AS), new', column a1, M",
+      "check": "primary_text",
+      "dosing_critical": true,
+      "ci_low": "-0.403",
+      "ci_high": "-0.202",
+      "ci_level": "0.95"
+    },
+    {
+      "key": "ckd_epi_2021_cr.a2",
+      "entity_type": "equation_coefficient",
+      "value": "-1.200",
+      "unit": "dimensionless",
+      "dimension": "[]",
+      "population": {
+        "age_group": "adult",
+        "setting": "ambulatory, without serious coexisting conditions"
+      },
+      "source": "inker_2021",
+      "source_locator": "CKD-EPI 2021, Table 2, row '2021 CKD-EPI creatinine ... eGFRcr(AS), new', column a2",
+      "check": "primary_text",
+      "dosing_critical": true,
+      "ci_low": "-1.211",
+      "ci_high": "-1.189",
+      "ci_level": "0.95"
+    },
+    {
+      "key": "ckd_epi_2021_cr.age_base",
+      "entity_type": "equation_coefficient",
+      "value": "0.9938",
+      "unit": "dimensionless",
+      "dimension": "[]",
+      "population": {
+        "age_group": "adult",
+        "setting": "ambulatory, without serious coexisting conditions"
+      },
+      "source": "inker_2021",
+      "source_locator": "CKD-EPI 2021, Table 2, row '2021 CKD-EPI creatinine ... eGFRcr(AS), new', column 'Coefficient c for Age'",
+      "check": "primary_text",
+      "dosing_critical": true,
+      "ci_low": "0.9935",
+      "ci_high": "0.9942",
+      "ci_level": "0.95",
+      "note": "Raised to the power of age in years"
+    },
+    {
+      "key": "ckd_epi_2021_cr.female_factor",
+      "entity_type": "equation_coefficient",
+      "value": "1.012",
+      "unit": "dimensionless",
+      "dimension": "[]",
+      "population": {
+        "age_group": "adult",
+        "setting": "ambulatory, without serious coexisting conditions"
+      },
+      "source": "inker_2021",
+      "source_locator": "CKD-EPI 2021, Table 2, row '2021 CKD-EPI creatinine ... eGFRcr(AS), new', column 'Coefficient d for Female Sex'",
+      "check": "primary_text",
+      "dosing_critical": true,
+      "ci_low": "1.000",
+      "ci_high": "1.023",
+      "ci_level": "0.95"
+    },
+    {
+      "key": "ckd_epi_2021_cr.reference_bsa",
+      "entity_type": "equation_coefficient",
+      "value": "1.73",
+      "unit": "m**2",
+      "dimension": "[length] ** 2",
+      "population": {
+        "age_group": "adult",
+        "setting": "ambulatory, without serious coexisting conditions"
+      },
+      "source": "inker_2021",
+      "source_locator": "Abstract and Table 2: eGFR reported in ml per minute per 1.73 m2 of body-surface area",
+      "check": "primary_text",
+      "dosing_critical": true
+    },
+    {
+      "key": "ckd_epi_2021_cr.creatinine_conversion",
+      "entity_type": "equation_coefficient",
+      "value": "88.4",
+      "unit": "umol/L/(mg/dL)",
+      "dimension": "[substance] / [mass]",
+      "population": {
+        "age_group": "adult",
+        "setting": "ambulatory, without serious coexisting conditions"
+      },
+      "source": "inker_2021",
+      "source_locator": "Table 1 footnote: to convert serum creatinine to micromoles per liter, multiply by 88.4",
+      "check": "primary_text",
+      "dosing_critical": true,
+      "note": "Used only when creatinine is reported in umol/L (UK labs)"
+    },
+    {
+      "key": "ckd_epi_2021_cr.validity_age_min",
+      "entity_type": "threshold",
+      "value": "18",
+      "unit": "year",
+      "dimension": "[time]",
+      "population": {
+        "age_group": "adult",
+        "setting": "ambulatory, without serious coexisting conditions"
+      },
+      "source": "inker_2021",
+      "source_locator": "Methods, Data Sources and Laboratory Methods: all the participants were 18 years of age or older",
+      "check": "primary_text",
+      "dosing_critical": true
+    },
+    {
+      "key": "bsa_mosteller.divisor",
+      "entity_type": "equation_coefficient",
+      "value": "3600",
+      "unit": "cm*kg/m**4",
+      "dimension": "[mass] / [length] ** 3",
+      "population": {
+        "scope": "as published; validity range not stated"
+      },
+      "source": "mosteller_1987",
+      "source_locator": "Letter text (single equation): BSA (m2) = sqrt(height (cm) x weight (kg) / 3600)",
+      "check": "secondary_sources",
+      "dosing_critical": true,
+      "secondary": [
+        "https://www.rxlist.com/script/main/art.asp?articlekey=39851",
+        "https://revistas.unal.edu.co/index.php/revfacmed/article/download/43328/44625/201241",
+        "https://pmc.ncbi.nlm.nih.gov/articles/PMC5217729/table/t0001"
+      ],
+      "note": "Unit cm*kg/m**4 makes sqrt(H*W/divisor) come out in m**2"
+    },
+    {
+      "key": "ffm_janmahasatian_2005.numerator",
+      "entity_type": "equation_coefficient",
+      "value": "9270",
+      "unit": "dimensionless",
+      "dimension": "[]",
+      "population": {
+        "age_group": "adult"
+      },
+      "source": "janmahasatian_2005",
+      "source_locator": "Results: final FFM model (WHS constants), both sexes",
+      "check": "secondary_sources",
+      "dosing_critical": true,
+      "secondary": [
+        "https://pmc.ncbi.nlm.nih.gov/articles/PMC10993957/table/T2",
+        "https://bmcpharmacoltoxicol.biomedcentral.com/articles/10.1186/2050-6511-14-53/tables/2",
+        "https://www.medicalalgorithms.com/equations-of-janmahasatian-et-al-for-estimating-fat-free-mass-ffm-in-adults"
+      ]
+    },
+    {
+      "key": "ffm_janmahasatian_2005.intercept_male",
+      "entity_type": "equation_coefficient",
+      "value": "6680",
+      "unit": "dimensionless",
+      "dimension": "[]",
+      "population": {
+        "age_group": "adult"
+      },
+      "source": "janmahasatian_2005",
+      "source_locator": "Results: final FFM model, male WHSmax/WHS50 constant",
+      "check": "secondary_sources",
+      "dosing_critical": true,
+      "secondary": [
+        "https://pmc.ncbi.nlm.nih.gov/articles/PMC10993957/table/T2",
+        "https://bmcpharmacoltoxicol.biomedcentral.com/articles/10.1186/2050-6511-14-53/tables/2",
+        "https://www.medicalalgorithms.com/equations-of-janmahasatian-et-al-for-estimating-fat-free-mass-ffm-in-adults"
+      ]
+    },
+    {
+      "key": "ffm_janmahasatian_2005.slope_male",
+      "entity_type": "equation_coefficient",
+      "value": "216",
+      "unit": "m**2/kg",
+      "dimension": "[length] ** 2 / [mass]",
+      "population": {
+        "age_group": "adult"
+      },
+      "source": "janmahasatian_2005",
+      "source_locator": "Results: final FFM model, male BMI coefficient",
+      "check": "secondary_sources",
+      "dosing_critical": true,
+      "secondary": [
+        "https://pmc.ncbi.nlm.nih.gov/articles/PMC10993957/table/T2",
+        "https://bmcpharmacoltoxicol.biomedcentral.com/articles/10.1186/2050-6511-14-53/tables/2",
+        "https://www.medicalalgorithms.com/equations-of-janmahasatian-et-al-for-estimating-fat-free-mass-ffm-in-adults"
+      ]
+    },
+    {
+      "key": "ffm_janmahasatian_2005.intercept_female",
+      "entity_type": "equation_coefficient",
+      "value": "8780",
+      "unit": "dimensionless",
+      "dimension": "[]",
+      "population": {
+        "age_group": "adult"
+      },
+      "source": "janmahasatian_2005",
+      "source_locator": "Results: final FFM model, female constant",
+      "check": "secondary_sources",
+      "dosing_critical": true,
+      "secondary": [
+        "https://pmc.ncbi.nlm.nih.gov/articles/PMC10993957/table/T2",
+        "https://bmcpharmacoltoxicol.biomedcentral.com/articles/10.1186/2050-6511-14-53/tables/2",
+        "https://www.medicalalgorithms.com/equations-of-janmahasatian-et-al-for-estimating-fat-free-mass-ffm-in-adults"
+      ]
+    },
+    {
+      "key": "ffm_janmahasatian_2005.slope_female",
+      "entity_type": "equation_coefficient",
+      "value": "244",
+      "unit": "m**2/kg",
+      "dimension": "[length] ** 2 / [mass]",
+      "population": {
+        "age_group": "adult"
+      },
+      "source": "janmahasatian_2005",
+      "source_locator": "Results: final FFM model, female BMI coefficient",
+      "check": "secondary_sources",
+      "dosing_critical": true,
+      "secondary": [
+        "https://pmc.ncbi.nlm.nih.gov/articles/PMC10993957/table/T2",
+        "https://bmcpharmacoltoxicol.biomedcentral.com/articles/10.1186/2050-6511-14-53/tables/2",
+        "https://www.medicalalgorithms.com/equations-of-janmahasatian-et-al-for-estimating-fat-free-mass-ffm-in-adults"
+      ]
+    },
+    {
+      "key": "ffm_janmahasatian_2005.validity_age_min",
+      "entity_type": "threshold",
+      "value": "18",
+      "unit": "year",
+      "dimension": "[time]",
+      "population": {
+        "age_group": "adult"
+      },
+      "source": "janmahasatian_2005",
+      "source_locator": "Abstract, Patients and Methods: population A (index dataset): age range 18-82 years",
+      "check": "primary_text",
+      "dosing_critical": true
+    },
+    {
+      "key": "ffm_janmahasatian_2005.validity_age_max",
+      "entity_type": "threshold",
+      "value": "82",
+      "unit": "year",
+      "dimension": "[time]",
+      "population": {
+        "age_group": "adult"
+      },
+      "source": "janmahasatian_2005",
+      "source_locator": "Abstract, Patients and Methods: population A (index dataset): age range 18-82 years",
+      "check": "primary_text",
+      "dosing_critical": true
+    },
+    {
+      "key": "ffm_janmahasatian_2005.validity_weight_min",
+      "entity_type": "threshold",
+      "value": "40.7",
+      "unit": "kg",
+      "dimension": "[mass]",
+      "population": {
+        "age_group": "adult"
+      },
+      "source": "janmahasatian_2005",
+      "source_locator": "Abstract, Patients and Methods: population A (index dataset): bodyweight 40.7-216.5 kg",
+      "check": "primary_text",
+      "dosing_critical": true
+    },
+    {
+      "key": "ffm_janmahasatian_2005.validity_weight_max",
+      "entity_type": "threshold",
+      "value": "216.5",
+      "unit": "kg",
+      "dimension": "[mass]",
+      "population": {
+        "age_group": "adult"
+      },
+      "source": "janmahasatian_2005",
+      "source_locator": "Abstract, Patients and Methods: population A (index dataset): bodyweight 40.7-216.5 kg",
+      "check": "primary_text",
+      "dosing_critical": true
+    },
+    {
+      "key": "ffm_janmahasatian_2005.validity_bmi_min",
+      "entity_type": "threshold",
+      "value": "17.1",
+      "unit": "kg/m**2",
+      "dimension": "[mass] / [length] ** 2",
+      "population": {
+        "age_group": "adult"
+      },
+      "source": "janmahasatian_2005",
+      "source_locator": "Abstract, Patients and Methods: population A (index dataset): BMI 17.1-69.9 kg/m2",
+      "check": "primary_text",
+      "dosing_critical": true
+    },
+    {
+      "key": "ffm_janmahasatian_2005.validity_bmi_max",
+      "entity_type": "threshold",
+      "value": "69.9",
+      "unit": "kg/m**2",
+      "dimension": "[mass] / [length] ** 2",
+      "population": {
+        "age_group": "adult"
+      },
+      "source": "janmahasatian_2005",
+      "source_locator": "Abstract, Patients and Methods: population A (index dataset): BMI 17.1-69.9 kg/m2",
+      "check": "primary_text",
+      "dosing_critical": true
+    },
+    {
+      "key": "qtc_fridericia.exponent",
+      "entity_type": "equation_coefficient",
+      "value": "0.3333333333333333",
+      "unit": "dimensionless",
+      "dimension": "[]",
+      "population": {
+        "scope": "as published; validity range not stated"
+      },
+      "source": "fridericia_1920",
+      "source_locator": "1920 paper (English translation 2003): QT proportional to the cube root of the RR interval",
+      "check": "secondary_sources",
+      "dosing_critical": true,
+      "secondary": [
+        "https://litfl.com/fridericia-formula",
+        "https://link.springer.com/article/10.1007/s10928-018-9587-8",
+        "https://cdn.clinicaltrials.gov/large-docs/52/NCT03692052/SAP_001.pdf"
+      ],
+      "note": "Exactly 1/3 (cube root), stored to double precision"
+    },
+    {
+      "key": "qtc_fridericia.rr_reference",
+      "entity_type": "equation_coefficient",
+      "value": "1",
+      "unit": "s",
+      "dimension": "[time]",
+      "population": {
+        "scope": "as published; validity range not stated"
+      },
+      "source": "fridericia_1920",
+      "source_locator": "Convention: RR expressed in seconds before taking the cube root",
+      "check": "secondary_sources",
+      "dosing_critical": true,
+      "secondary": [
+        "https://litfl.com/fridericia-formula",
+        "https://link.springer.com/article/10.1007/s10928-018-9587-8",
+        "https://cdn.clinicaltrials.gov/large-docs/52/NCT03692052/SAP_001.pdf"
+      ]
+    }
+  ]
+}

@@ -32,7 +32,7 @@ from vp_units.pydantic_types import (
     Volume,
     VolumetricFlow,
 )
-from vp_units.registry import Quantity, quantity, registry_fingerprint, ureg
+from vp_units.registry import Quantity, check_quantity, quantity, registry_fingerprint, ureg
 
 __all__ = [
     "Amount",
@@ -59,6 +59,7 @@ __all__ = [
     "Volume",
     "VolumetricFlow",
     "amount_to_mass",
+    "check_quantity",
     "check_quantity_array",
     "mass_to_amount",
     "quantity",
