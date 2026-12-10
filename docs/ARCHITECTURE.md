@@ -130,6 +130,8 @@ kb_snapshot (+ kb_snapshot_member)
 
 The two-person rule is enforced **in the database** (trigger + derived status view), not only in application code, so no API bug can bypass it.
 
+How many people (migration 0005, after M-14): a dosing-critical record extracted by hand needs one verifier who is not its extractor (two people in all). A dosing-critical record drafted with AI assistance needs **two different people**, because the AI cannot be one of the two. Other records need one check. Verifications count only since the last dispute or resolve, and the same person twice counts once. `evidence.record_verification` exposes the count ("1 of 2") to the UI.
+
 ### 4.2 Equation coefficients are evidence, DES-012
 
 The `142`, `0.9938`, `9270` etc. in SPEC §4.2 are published coefficients. They are stored as `equation_coefficient` records linked to an `equation` entity (citation, formula in LaTeX + sympy form, validity domain, units of each term). Python implements only the **functional form**; coefficients arrive via the resolver. Consequence: changing a coefficient is a KB change with verification, not a code change, and it changes the snapshot hash.
