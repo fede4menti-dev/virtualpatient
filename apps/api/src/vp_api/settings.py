@@ -12,8 +12,10 @@ class Settings(BaseModel):
     oidc_audience: str = Field(min_length=1)
     oidc_jwks_url: str = Field(min_length=1)
     demo_mode: bool = False
-    """Enables /api/v1/demo/* (abstract parameters only, no patient data, never graded above
-    D). Off unless VP_DEMO_MODE=1 is set explicitly."""
+    """Enables /api/v1/demo/* (typed-in values only: nothing stored, no identifiers). Off
+    unless VP_DEMO_MODE=1 is set explicitly."""
+    draft_bundle: str | None = None
+    """Path to the draft evidence bundle used by /api/v1/demo/derive (demo mode only)."""
 
     @classmethod
     def from_env(cls) -> "Settings":

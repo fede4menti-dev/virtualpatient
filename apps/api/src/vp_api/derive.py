@@ -1,0 +1,217 @@
+"""Derived physiology preview: POST /api/v1/demo/derive (demo mode only).
+
+Takes body measurements and labs typed into the Patient Builder, stores nothing, holds no
+identifiers, and returns each derived value with how it was calculated. Coefficients come from
+the draft evidence bundle, so every value is at best grade C until the records are verified.
+
+Each item is one of: ``ok`` (value shown, with its domain verdict and grade), ``blocked``
+(outside the equation's validated domain: no number, the reasons instead) or ``missing``
+(an input it needs was not given: nothing is imputed).
+"""
+
+from collections.abc import Callable
+from pathlib import Path
+from typing import Annotated, Literal
+
+from fastapi import APIRouter
+from pydantic import BaseModel, ConfigDict, Field
+
+from vp_core import Grade, GradeReason
+from vp_evidence.drafts import DraftBundle, load_bundle
+from vp_patient.coefficients import DraftBundleSource
+from vp_patient.equations import (
+    Derived,
+    OutsideValidityError,
+    bmi,
+    bsa_mosteller,
+    egfr_ckd_epi_2021_cr,
+    ffm_janmahasatian,
+    qtc_fridericia,
+)
+from vp_units.pydantic_types import Length, Mass, MassConcentration, MolarConcentration, Time
+
+
+class DeriveRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    sex: Literal["female", "male"] | None = None
+    age: Time | None = None
+    height: Length | None = None
+    weight: Mass | None = None
+    creatinine: Annotated[MassConcentration | MolarConcentration | None, Field()] = None
+    acute_care: bool | None = None
+    qt: Time | None = None
+    rr: Time | None = None
+
+
+class RecordUsed(BaseModel):
+    key: str
+    check: str
+    source_locator: str
+    citation_doi: str
+
+
+class DerivedItem(BaseModel):
+    key: str
+    label: str
+    status: Literal["ok", "blocked", "missing"]
+    value: str | None = None
+    """Formatted value with its unit, e.g. '1.82 m²'. Never a bare number."""
+    per: str | None = None
+    """Normalisation, e.g. 'per 1.73 m²' for eGFR."""
+    grade: Grade | None = None
+    grade_reasons: list[GradeReason] = []
+    domain: str | None = None
+    domain_reasons: list[str] = []
+    missing: list[str] = []
+    formula: str | None = None
+    citation: str | None = None
+    inputs: dict[str, str] = {}
+    records: list[RecordUsed] = []
+
+
+class DeriveResponse(BaseModel):
+    items: list[DerivedItem]
+    bundle_id: str
+    bundle_hash: str
+    notice: str
+
+
+def _fmt(d: Derived, unit: str, digits: int) -> str:
+    return f"{d.value.to(unit).magnitude:.{digits}f} {unit_label(unit)}"
+
+
+def unit_label(unit: str) -> str:
+    return {"m**2": "m²", "kg/m**2": "kg/m²"}.get(unit, unit)
+
+
+def _records(bundle: DraftBundle, d: Derived) -> list[RecordUsed]:
+    by_id = {r.record_id: r for r in bundle.records}
+    out = []
+    for ref in d.records:
+        r = by_id[ref.record_id]
+        out.append(
+            RecordUsed(
+                key=r.key,
+                check=r.check.value,
+                source_locator=r.source_locator,
+                citation_doi=bundle.source(r.source).identifier,
+            )
+        )
+    return out
+
+
+def _item(
+    key: str,
+    label: str,
+    needs: dict[str, object],
+    compute: Callable[[], tuple[Derived, str, int, str | None]],
+    bundle: DraftBundle,
+) -> DerivedItem:
+    missing = [name for name, v in needs.items() if v is None]
+    if missing:
+        return DerivedItem(key=key, label=label, status="missing", missing=missing)
+    try:
+        d, unit, digits, per = compute()
+    except OutsideValidityError as e:
+        return DerivedItem(
+            key=key,
+            label=label,
+            status="blocked",
+            domain=e.verdict.status.value,
+            domain_reasons=list(e.verdict.reasons),
+        )
+    return DerivedItem(
+        key=key,
+        label=label,
+        status="ok",
+        value=_fmt(d, unit, digits),
+        per=per,
+        grade=d.ceiling.grade,
+        grade_reasons=list(d.ceiling.reasons),
+        domain=d.verdict.status.value,
+        domain_reasons=list(d.verdict.reasons),
+        formula=d.formula,
+        citation=d.citation,
+        inputs=d.inputs,
+        records=_records(bundle, d),
+    )
+
+
+def router(bundle_path: Path) -> APIRouter:
+    bundle = load_bundle(bundle_path)
+    src = DraftBundleSource(bundle)
+    r = APIRouter(prefix="/api/v1/demo", tags=["demo"])
+
+    @r.post("/derive")
+    def derive(req: DeriveRequest) -> DeriveResponse:
+        h, w, a, s = req.height, req.weight, req.age, req.sex
+        items = [
+            _item(
+                "bsa",
+                "Body-surface area (Mosteller)",
+                {"height": h, "weight": w},
+                lambda: (bsa_mosteller(h, w, src), "m**2", 2, None),  # type: ignore[arg-type]
+                bundle,
+            ),
+            _bmi_item(req),
+            _item(
+                "ffm",
+                "Lean body weight (fat-free mass, Janmahasatian)",
+                {"height": h, "weight": w, "age": a, "sex": s},
+                lambda: (ffm_janmahasatian(h, w, a, s, src), "kg", 1, None),  # type: ignore[arg-type]
+                bundle,
+            ),
+            _item(
+                "egfr",
+                "eGFR (CKD-EPI 2021, creatinine, race-free)",
+                {"creatinine": req.creatinine, "age": a, "sex": s, "acute care": req.acute_care},
+                lambda: (
+                    egfr_ckd_epi_2021_cr(
+                        req.creatinine,  # type: ignore[arg-type]
+                        a,  # type: ignore[arg-type]
+                        s,  # type: ignore[arg-type]
+                        src,
+                        acute_care=bool(req.acute_care),
+                    ),
+                    "mL/min",
+                    0,
+                    "per 1.73 m²",
+                ),
+                bundle,
+            ),
+            _item(
+                "qtc",
+                "QTc (Fridericia)",
+                {"QT": req.qt, "RR": req.rr},
+                lambda: (qtc_fridericia(req.qt, req.rr, src), "ms", 0, None),  # type: ignore[arg-type]
+                bundle,
+            ),
+        ]
+        return DeriveResponse(
+            items=items,
+            bundle_id=bundle.bundle_id,
+            bundle_hash=bundle.hash,
+            notice=(
+                "Coefficients are unverified drafts: every value is at best grade C until two "
+                "people verify the records."
+            ),
+        )
+
+    return r
+
+
+def _bmi_item(req: DeriveRequest) -> DerivedItem:
+    missing = [n for n, v in {"height": req.height, "weight": req.weight}.items() if v is None]
+    if missing:
+        return DerivedItem(key="bmi", label="Body-mass index", status="missing", missing=missing)
+    b = bmi(req.height, req.weight)  # type: ignore[arg-type]
+    return DerivedItem(
+        key="bmi",
+        label="Body-mass index",
+        status="ok",
+        value=f"{b.magnitude:.1f} kg/m²",
+        formula="BMI = weight / height²",
+        citation="Definition (no coefficients)",
+        inputs={"height": f"{req.height:~P}", "weight": f"{req.weight:~P}"},
+    )

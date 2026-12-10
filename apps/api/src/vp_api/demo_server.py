@@ -4,11 +4,14 @@ Login is not set up in the demo (OIDC values are placeholders that reject every 
 only /health and /api/v1/demo/* work. Never use this entry point in a deployment.
 """
 
+from pathlib import Path
+
 import uvicorn
 
 from vp_api.app import create_app
 from vp_api.settings import Settings
 
+REPO_ROOT = Path(__file__).resolve().parents[4]
 LOCAL_ONLY = "127.0.0.1"
 PORT = 8000  # literal-ok: matches the web dev proxy
 
@@ -19,5 +22,6 @@ def main() -> None:
         oidc_audience="demo-no-login",
         oidc_jwks_url="http://127.0.0.1:9/demo-no-login",
         demo_mode=True,
+        draft_bundle=str(REPO_ROOT / "kb" / "drafts" / "patient_equations.json"),
     )
     uvicorn.run(create_app(settings), host=LOCAL_ONLY, port=PORT)

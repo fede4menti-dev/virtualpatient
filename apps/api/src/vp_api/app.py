@@ -1,5 +1,6 @@
 """FastAPI application factory (P0-18)."""
 
+from pathlib import Path
 from typing import Annotated
 
 from fastapi import Depends, FastAPI
@@ -42,6 +43,10 @@ def create_app(settings: Settings | None = None, resolve_key: KeyResolver | None
         from vp_api.demo import router as demo_router  # noqa: PLC0415
 
         app.include_router(demo_router())
+        if settings.draft_bundle is not None:
+            from vp_api.derive import router as derive_router  # noqa: PLC0415
+
+            app.include_router(derive_router(Path(settings.draft_bundle)))
 
     @app.get("/health")
     def health() -> Health:

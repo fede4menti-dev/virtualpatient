@@ -168,7 +168,7 @@ class _Run:
             equation_id=self.eq.id,
             formula=self.eq.formula,
             citation=self.eq.citation,
-            inputs={k: (v if isinstance(v, str) else f"{v:~P}") for k, v in inputs.items()},
+            inputs={k: (v if isinstance(v, str) else f"{v:.4g~P}") for k, v in inputs.items()},
             records=tuple(dict.fromkeys(c.ref for c in self.used)),
             verdict=verdict,
             ceiling=ceiling,
