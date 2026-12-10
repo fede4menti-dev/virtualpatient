@@ -33,11 +33,11 @@ checked by review rather than by a test).
 | REQ-026 | Each source's licence is recorded and checked before use | §6 | 0 | Partial | Licence register done; per-article review pending |
 | REQ-027 | Immutable, tamper-evident audit log | §3, §12 | 0 | Done | Writes from the API not yet audited |
 | REQ-030 | Patient inputs as in SPEC §4.1, missing values imputed only visibly | §4.1 | 1 | Planned | |
-| REQ-031 | Derived physiology with equation, source and validity range shown | §4.2 | 1 | Partial | BSA, LBM, eGFR, QTc; organ volumes and flows pending |
+| REQ-031 | Derived physiology with equation, source and validity range shown | §4.2 | 1 | Partial | BSA, LBM, eGFR, QTc; reference adult organ volumes and flows (30 to 100 y, sourced drafts); scaling to the individual pending |
 | REQ-032 | The patient becomes a distribution: unknowns sampled from population variability | §4.3 | 2 | Partial | Monte Carlo engine done; population records pending |
 | REQ-033 | Time-varying patient state | §4.4 | 3 | Planned | |
 | REQ-034 | Pharmacogenomic phenotypes from current CPIC tables | §4.1 | 2 | Partial | CYP2D6 only; other genes pending |
-| REQ-040 | Whole-body PBPK engine (perfusion-limited, eliminating organs, IV and oral) | §8.1 | 1 | Partial | Whole-body assembly with liver and kidney elimination, IV and first-order oral; segmented GI, permeability-limited tissues and Kp prediction pending |
+| REQ-040 | Whole-body PBPK engine (perfusion-limited, eliminating organs, IV and oral) | §8.1 | 1 | Partial | Whole-body assembly with liver and kidney elimination, IV and first-order oral, runs on the sourced reference adult; segmented GI, permeability-limited tissues and Kp prediction pending |
 | REQ-041 | PopPK / Bayesian TDM | §8.2 | 7 | Planned | |
 | REQ-042 | DDI: reversible, time-dependent and induction mechanisms; static model as cross-check | §8.3 | 2 | Partial | Mechanisms and static model; dynamic coupling pending |
 | REQ-043 | Transporter DDIs | §8.3 | 2 | Planned | |

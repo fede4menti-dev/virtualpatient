@@ -43,6 +43,7 @@ from typing import Self
 import pint
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from vp_patient.reference_body import ReferenceBody
 from vp_pk.engine import SimulationResult
 from vp_pk.model import NAME, Compartment, Depot, Flow, LinearPKModel
 from vp_pk.regimen import Bolus, DepotDose, Infusion
@@ -284,6 +285,29 @@ def build_model(
     if oral is not None:
         depots = (Depot(name=GUT_LUMEN, target=GUT, ka=oral.ka, availability=oral.fg),)
     return LinearPKModel(compartments=tuple(comps), flows=tuple(flows), depots=depots)
+
+
+def physiology_from_reference(body: ReferenceBody, gfr: pint.Quantity) -> Physiology:
+    """Physiology for :func:`build_model` from a sourced reference body (vp_patient).
+
+    Organ volumes, flows and blood pools are taken over unchanged; ``gfr`` comes from the
+    patient's renal function (the reference body records carry no GFR). Gut drains to the
+    liver and the liver's own flow is hepatic arterial, as the reference body defines them.
+    """
+    return Physiology(
+        arterial_volume=body.arterial_volume,
+        venous_volume=body.venous_volume,
+        tissues=tuple(
+            TissuePhysiology(
+                name=t.name,
+                volume=t.volume,
+                blood_flow=t.blood_flow,
+                drains_to=DrainsTo(t.drains_to),
+            )
+            for t in body.tissues
+        ),
+        gfr=gfr,
+    )
 
 
 def iv_bolus(time: pint.Quantity, amount: pint.Quantity) -> Bolus:
