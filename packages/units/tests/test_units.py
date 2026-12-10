@@ -171,3 +171,25 @@ def test_quantity_array_checks() -> None:
         u.quantity_array(np.array([1.0]), "mg", u.Dimension.VOLUME)
     with pytest.raises(u.DimensionError):
         u.quantity_array(np.zeros((2, 2)), "mg")
+
+
+# ---- indexed values (W-4) ----
+
+
+def test_indexed_to_absolute() -> None:
+    # 90 mL/min per 1.73 m² in a patient with BSA 2.0 m²: 90 · 2.0 / 1.73
+    x = u.IndexedQuantity(value=u.quantity(90, "mL/min"), reference_bsa=u.quantity(1.73, "m**2"))
+    assert x.to_absolute(u.quantity(2.0, "m**2")).to("mL/min").magnitude == pytest.approx(
+        90 * 2.0 / 1.73
+    )
+    assert "per" in x.describe()
+
+
+def test_indexed_rejects_bad_bsa() -> None:
+    with pytest.raises(ValidationError):
+        u.IndexedQuantity(value=u.quantity(90, "mL/min"), reference_bsa=u.quantity(1.73, "kg"))
+    with pytest.raises(ValidationError):
+        u.IndexedQuantity(value=u.quantity(90, "mL/min"), reference_bsa=u.quantity(0, "m**2"))
+    x = u.IndexedQuantity(value=u.quantity(90, "mL/min"), reference_bsa=u.quantity(1.73, "m**2"))
+    with pytest.raises(u.DimensionError):
+        x.to_absolute(u.quantity(70, "kg"))

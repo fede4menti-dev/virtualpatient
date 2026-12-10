@@ -13,6 +13,7 @@ from vp_units.arrays import check_quantity_array, quantity_array
 from vp_units.conversions import amount_to_mass, mass_to_amount
 from vp_units.dimensions import Dimension
 from vp_units.errors import DimensionError, NonFiniteQuantityError, UnitParseError, UnitsError
+from vp_units.indexed import IndexedQuantity
 from vp_units.pydantic_types import (
     Amount,
     AmountRate,
@@ -41,6 +42,7 @@ __all__ = [
     "Dimension",
     "DimensionError",
     "Dimensionless",
+    "IndexedQuantity",
     "Length",
     "Mass",
     "MassConcentration",
