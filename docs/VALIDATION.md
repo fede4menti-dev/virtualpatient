@@ -119,6 +119,7 @@ The linear trapezoid systematically overestimates AUC on sparse designs. This su
 |---|---|---|---|---|
 | N-10 | Error estimate 35x too small for a 28-day regimen | Normalised by cumulative amount dosed, not the drug in the body | Normalise by peak amount in the body; regression test fails on old code, passes on new | **Engine bug** |
 | N-11 | BDF fails on 7% of stiff cases at rtol 1e-8 | BDF's practical tolerance floor on stiff systems | Fails loudly as designed. Recommendation W-28: LSODA as production default, Radau as cross-check | Solver limit |
+| N-13 | CI failed: a solver that "should" fail at rtol 1e-11 succeeded | Whether a solver reaches its tolerance floor depends on the CPU; GitHub runners vary. Test was checking hardware behaviour | Test now forces a solver failure and checks the engine raises. Consistent with Q6: bit-identity only on the same image and CPU | Test design |
 | N-12 | Campaign metric showed 1.9e7 "relative error" | Relative to a trough of 3e-20 mg/L (physically zero) | Metrics now relative to peak level | Study design (same lesson as N-7) |
 
 ### Open numerical items

@@ -11,6 +11,7 @@ NOT physiological values and must never be used as such.
 
 import numpy as np
 import pytest
+import scipy.integrate
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
@@ -26,6 +27,7 @@ from vp_pk import (
     LinearPKModel,
     MassBalanceError,
     Regimen,
+    engine,
     simulate,
     simulate_reference,
 )
@@ -34,7 +36,7 @@ from vp_units import quantity, quantity_array
 
 # rtol 1e-8 is tight but inside every method's working range. An earlier rtol 1e-10 pushed the
 # self-check re-solve (tolerances / 10) below BDF's floor, which then failed loudly
-# (VALIDATION.md N-6; pinned by test_tolerance_below_solver_floor_fails_loudly).
+# (VALIDATION.md N-6; failure handling pinned by test_solver_failure_raises_never_returns_partial).
 TIGHT = SolverSettings(method=SolverMethod.BDF, rtol=1e-8, atol=1e-10, solver_units="mg_L_h")
 HYP = settings(max_examples=60, deadline=None, suppress_health_check=[HealthCheck.too_slow])
 HYP_RANDOM = settings(max_examples=25, deadline=None, suppress_health_check=[HealthCheck.too_slow])
@@ -361,23 +363,25 @@ def test_mass_balance_error_type_exists() -> None:
     assert issubclass(MassBalanceError, ArithmeticError)
 
 
-def test_tolerance_below_solver_floor_fails_loudly() -> None:
-    """Found by the random-model property test (VALIDATION.md N-6).
+def test_solver_failure_raises_never_returns_partial(monkeypatch: pytest.MonkeyPatch) -> None:
+    """If the ODE solver reports failure, the engine must raise, never return a partial curve.
 
-    BDF cannot meet rtol 1e-11 on this simple decay; the engine must raise, never return
-    a partial or wrong curve.
+    The first version provoked a real failure (BDF at rtol 1e-11). That proved CPU-dependent:
+    it failed locally but succeeded on some CI runners (VALIDATION.md N-13), so the failure is
+    now forced deterministically.
     """
-    s = SolverSettings(method=SolverMethod.BDF, rtol=1e-10, atol=1e-12, solver_units="mg_L_h")
-    model = LinearPKModel(
-        compartments=(
-            Compartment(name="c0", volume=q(1, "L")),
-            Compartment(name="c1", volume=q(1, "L")),
-        ),
-        eliminations=(Elimination(compartment="c0", clearance=q(12, "L/h")),),
-    )
-    reg = Regimen(doses=(Bolus(time=q(16, "h"), amount=q(110, "mg"), compartment="c0"),))
-    with pytest.raises(ArithmeticError, match="ODE solver failed"):
-        simulate(model, reg, times(96, 193), s)
+    real = scipy.integrate.solve_ivp
+
+    def failing(*args: object, **kwargs: object) -> object:
+        sol = real(*args, **kwargs)  # type: ignore[arg-type]
+        sol.success = False
+        sol.message = "forced failure for test"
+        return sol
+
+    monkeypatch.setattr(engine, "solve_ivp", failing)
+    reg = Regimen(doses=(Bolus(time=q(0, "h"), amount=q(1, "mg"), compartment="central"),))
+    with pytest.raises(ArithmeticError, match=r"ODE solver failed.*forced failure"):
+        simulate(one_cpt(10, 1), reg, times(24, 25), TIGHT)
 
 
 def test_error_estimate_tracks_true_error() -> None:
