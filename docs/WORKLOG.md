@@ -76,6 +76,7 @@ The other 23 were checked and kept as they are; each has a test or a CI step beh
 | M-8 | My closed-form Bateman reference formula returned NaN (0 · ∞) when elimination is faster than absorption | Symmetric, overflow-free form; property test covers k > ka | Write reference formulas in a numerically stable form from the start and test both parameter orderings |
 | M-9 | Two tests I wrote were wrong but never ran green before I described them (loose-tolerance test checked the wrong compartment; tight-tolerance threshold was tied to old settings). I also ran a 25-min test job without a timeout | Tests corrected with the reason written next to them; CI now has a hard timeout | Never report a test as meaningful until it has run; always put a timeout on long runs |
 | M-10 | My error estimate divided by the cumulative dose, hiding error on long regimens (N-10). Also an earlier edit left two field docstrings attached to the wrong fields in `SimulationResult` | Normalised by drug in the body; regression test; docstrings fixed | Test quantities on multi-dose regimens, not only single doses; re-read surrounding code after scripted edits |
+| M-11 | A chained git command failed halfway, so file deletions and licence changes landed in the wrong commits | Rebuilt the unpushed commits with correct contents before pushing | Stage each commit with one explicit `git add` and check `git show --stat` before pushing |
 
 ## Phase 0 status
 | Task | State |
