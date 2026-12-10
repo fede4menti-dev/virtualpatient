@@ -6,7 +6,8 @@ Evidence KB. Concentrations are the UNBOUND inhibitor concentration at the relev
 ([I]u); passing a total concentration is the caller's error and cannot be detected here.
 
 Equations (as in SPEC §8.3; static model as in Fahmi et al. 2009, Drug Metab Dispos
-37:1658-66, doi:10.1124/dmd.108.026252, and the FDA/ICH M12 mechanistic static model):
+37:1658-66, doi:10.1124/dmd.108.026252, and ICH M12 Step 5, EMA/CHMP/ICH/652460/2022,
+section 7.5.1.2 and Table 3, page 45/63; checked against that primary text 2026-12-10):
 
     Reversible:  A = 1 / (1 + [I]u / Ki)                       CLint,inh = A · CLint
     TDI (MBI):   dE/dt = kdeg·E0 - kdeg·E - λ·E,   λ = kinact·[I]u / (KI + [I]u)
@@ -17,7 +18,9 @@ Equations (as in SPEC §8.3; static model as in Fahmi et al. 2009, Drug Metab Di
         AUCR = 1 / [ (A·B·C)_g · (1 - Fg) + Fg ] · 1 / [ (A·B·C)_h · fm + (1 - fm) ]
 
 Validity: each form assumes a single enzyme pool, unbound-concentration-driven kinetics and,
-for the static model, constant [I]u. The dynamic (time-varying) answer comes from the PBPK
+for the static model, constant [I]u and negligible extrahepatic clearance of the victim (as
+ICH M12 states). M12 notes the static model "can be overly conservative and thus result in
+false positive results". The dynamic (time-varying) answer comes from the PBPK
 engine; the static ratio is the regulatory cross-check (SPEC §8.3), never the only answer.
 """
 

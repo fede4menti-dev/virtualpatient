@@ -129,8 +129,96 @@ The linear trapezoid systematically overestimates AUC on sparse designs. This su
 
 ## 2. Clinical validation
 
-Not started (Phase 1). Acceptance criteria: Q10, open.
+Not started (Phase 1, probe drugs). Acceptance criteria (Q10, decided 2026-12-10):
+
+```
+fold_error_i = predicted_i / observed_i
+within_2fold = count( 0.5 <= fold_error_i <= 2 ) / n          pass if >= 0.90
+GMFE         = 10^( (1/n) · Σ |log10(fold_error_i)| )
+regression   = GMFE_new / GMFE_baseline                          CI fails if > 1.10
+```
+
+Implemented in `vp_validation.metrics` and `vp_validation.acceptance`. A drug model is only labelled validated for the populations, routes and dose ranges in its study set.
 
 ## 3. Credibility assessment
 
-Not started (Phase 1).
+Not started (Phase 1). Framework: ASME V&V 40-2018 as used by the FDA credibility guidance (see 4.4).
+
+## 4. Benchmarks against current guidance (P0-16, checked 2026-12-10)
+
+What each benchmark says, where it comes from, and whether I read the primary text. "Read" means I extracted the text from the official document myself. "Not read" items are flagged for expert review and nothing in the engine depends on them yet.
+
+### 4.1 ICH M12, drug interaction studies (read)
+
+Source: ICH M12 Guideline on drug interaction studies, Step 5, EMA/CHMP/ICH/652460/2022. Endorsed by the ICH Assembly (Step 4) 21 May 2024; EMA date for coming into effect 30 November 2024. FDA published it as final guidance in August 2024, replacing its January 2020 in vitro and clinical DDI guidances. MHRA follows ICH guidelines; I have not found an MHRA-specific statement (flag).
+
+Mechanistic static model, section 7.5.1.2 (page 45/63). The equation assumes negligible extrahepatic clearance:
+
+```
+AUCR = 1 / ( [A_g · B_g · C_g] · (1 − F_g) + F_g )  ×  1 / ( [A_h · B_h · C_h] · f_m + (1 − f_m) )
+
+A = 1 / (1 + [I]/K_i)                                    reversible inhibition
+B = k_deg / ( k_deg + [I]·k_inact / ([I] + K_I) )        time-dependent inhibition
+C = 1 + d · E_max · [I] / ([I] + EC50)                   induction
+[I]_h = fu_p · ( C_max + (F_a · F_g · k_a · Dose) / Q_h / R_B )
+[I]_g = F_a · k_a · Dose / Q_en
+```
+
+- Decision band (page 45): AUCR between 0.80 and 1.25 means the risk of a clinically relevant interaction is low. Outside it, further evaluation is needed.
+- The guideline says the static model "can be overly conservative and thus result in false positive results". So in this app it is a cross-check on the dynamic PBPK result (SPEC §8.3), never the only DDI answer.
+- When inhibition and induction act together, the inhibition-only (C = 1) and induction-only (A = B = 1) predictions must be run as well, because each can mask the other.
+- The guideline gives defaults when data are missing: F_a = 1, F_g = 1, k_a, Q_en, Q_h, a 1% floor on fu_p, and d = 1. These are numbers. Under rule 1 each one goes into the knowledge base as a record citing M12 section 7.5.1.2 before the engine may use it. Nothing is hard-coded.
+
+Basic (screening) models, section 2.1:
+
+| Mechanism | Risk excluded if | Page |
+|---|---|---|
+| Reversible, systemic | C_max,u / K_i,u < 0.02 | 9 |
+| Reversible, gut CYP3A (oral) | (Dose / 250 mL) / K_i,u < 10 | 9 |
+| Time-dependent | (k_obs + k_deg) / k_deg < 1.25, with k_obs = k_inact · 5·C_max,u / (K_I,u + 5·C_max,u) | 10 |
+| Induction, basic kinetic | R = 1 / (1 + d · E_max · 10·C_max,u / (EC50,u + 10·C_max,u)) > 0.8 | 12 |
+
+Strength classes, section 5.3.2 (page 31). These drive the DDI pre-check labels:
+
+| Class | Inhibitor: AUC fold increase of a sensitive index substrate | Inducer: AUC decrease |
+|---|---|---|
+| Strong | ≥ 5 | ≥ 80% |
+| Moderate | ≥ 2 to < 5 | ≥ 50% to < 80% |
+| Weak | ≥ 1.25 to < 2 | ≥ 20% to < 50% |
+
+### 4.2 Guest et al. 2011, DDI prediction acceptance limits (NOT read)
+
+Guest EJ, Aarons L, Houston JB, Rostami-Hodjegan A, Galetin A. Critique of the two-fold measure of prediction success for ratios: application for the assessment of drug-drug interactions. Drug Metab Dispos 2011;39(2):170-3. PMID 21036951, DOI 10.1124/dmd.110.036103.
+
+- What I could confirm (abstract only): a fixed 2-fold limit is too lenient for small AUC ratios, so the paper proposes a limit that narrows as the observed ratio approaches 1.
+- Status: the full text could not be read here. There is no PMC copy, and the journal and ScienceDirect pages refused automated access (HTTP 403).
+- **Blocked until someone reads the primary text.** The equations and the limit parameter will not be written from memory. `vp_validation` will get a `guest_limits()` function only after the text has been read and the formula entered as a KB record.
+- Until then, DDI validation reports the plain fold error and states that the Guest check is pending.
+
+### 4.3 PBPK qualification and reporting (partly read)
+
+- **EMA:** Guideline on the reporting of PBPK modelling and simulation, EMA/CHMP/458101/2016. Adopted by CHMP 13 December 2018, in effect 1 July 2019. From the EMA guideline page, as I understand it:
+  - a PBPK platform has to be qualified for its intended use;
+  - the depth of evaluation scales with the regulatory impact of the simulation.
+
+  I could not read the PDF (HTTP 429), so no numeric acceptance criterion from it is used.
+- **FDA:** Physiologically Based Pharmacokinetic Analyses: Format and Content (2018). I have not confirmed whether it is still current (flag).
+- **The 2-fold criterion** for PK exposure is a convention in the PBPK literature, as SPEC §1 says. I found no FDA or EMA document that sets it as a regulatory pass mark. Our Q10 criterion is a project choice, not a regulatory one, and is labelled as such.
+
+### 4.4 Credibility of computational models (read: status only)
+
+- **ASME V&V 40-2018:** Assessing Credibility of Computational Modeling through Verification and Validation: Application to Medical Devices. Published 19 November 2018. The latest edition I found is 2018, which ASME lists as reaffirmed / stabilized maintenance. It is FDA-recognised as a complete standard.
+- **FDA final guidance:** Assessing the Credibility of Computational Modeling and Simulation in Medical Device Submissions, November 2023 (Federal Register 17 November 2023, docket FDA-2021-D-0980). It applies to first-principles (mechanistic) models, which covers PBPK. It builds on V&V 40's risk-informed approach: model influence × decision consequence sets how much evidence is needed.
+- **Plan:** `docs/CREDIBILITY.md` in Phase 1 will carry the context-of-use statement, the model-risk assessment and the credibility goals per factor. Contents of the standard itself are paywalled and were not read.
+
+### 4.5 Open benchmark items (expert review)
+
+| Item | Why open |
+|---|---|
+| Guest 2011 limits | Primary text not accessible here |
+| EMA PBPK guideline numeric content | PDF rate-limited (HTTP 429); only the guideline page read |
+| FDA 2018 PBPK format guidance status | Not confirmed current |
+| MHRA position on ICH M12 | Not found |
+| Q10 thresholds vs regulatory practice | Project choice; reviewer to confirm suitability |
+
+Sources: [ICH M12 (EMA)](https://www.ema.europa.eu/en/scientific-guidelines/ich-m12-drug-interaction-studies), [FDA M12 page](https://www.fda.gov/regulatory-information/search-fda-guidance-documents/m12-drug-interaction-studies), [EMA PBPK reporting guideline](https://www.ema.europa.eu/en/qualification-reporting-physiologically-based-pharmacokinetic-pbpk-modelling-simulation), [FDA CM&S credibility guidance](https://www.fda.gov/regulatory-information/search-fda-guidance-documents/assessing-credibility-computational-modeling-and-simulation-medical-device-submissions), [Federal Register notice](https://www.govinfo.gov/content/pkg/FR-2023-11-17/html/2023-25470.htm), [ASME V&V 40](https://www.asme.org/codes-standards/find-codes-standards/assessing-credibility-of-computational-modeling-through-verification-and-validation-application-to-medical-devices).
