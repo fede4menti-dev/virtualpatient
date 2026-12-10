@@ -187,3 +187,26 @@ def test_db_get_malformed_and_missing(engine: Engine) -> None:
     with engine.begin() as c:
         assert cat.get(c, "not-an-id") is None
         assert cat.get(c, f"{uuid.uuid4()}@1") is None
+
+
+def test_draft_needs_two_people_when_ai_drafted_and_dosing_critical() -> None:
+    e = DraftCatalog(BUNDLES).get("draft:pgx_cyp2d6:cyp2d6_star10.activity_value")
+    assert e is not None
+    assert (e.extraction_method, e.dosing_critical) == ("assisted", True)
+    assert (e.verifiers, e.verifiers_needed) == (0, 2)
+
+
+def test_db_entry_reports_verification_progress(engine: Engine) -> None:
+    cat = DatabaseCatalog(include_fixtures=True)
+    with engine.begin() as c:
+        rid = add_record(
+            c,
+            seed_source(c),
+            extraction_method="assisted",
+            extracted_by="ai-draft",
+            dosing_critical=True,
+        )
+        act(c, rid, "bob", "verify")
+        e = cat.get(c, f"{rid}@1")
+    assert e is not None
+    assert (e.status, e.verifiers, e.verifiers_needed) == (RecordStatus.UNVERIFIED, 1, 2)

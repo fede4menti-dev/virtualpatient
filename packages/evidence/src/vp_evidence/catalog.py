@@ -81,6 +81,15 @@ class CatalogEntry(BaseModel):
     version: int
     bundle: str | None = None
     quality_grade: str | None = None
+    verifiers: int = 0
+    """Distinct people whose verification counts (since the last dispute or resolve)."""
+    verifiers_needed: int = 1
+    """2 for dosing-critical AI-assisted records (the AI is not one of the two people)."""
+
+
+def verifiers_needed(*, dosing_critical: bool, extraction_method: str) -> int:
+    """Mirror of the database rule (migration 0005), for drafts not yet in the database."""
+    return 2 if dosing_critical and extraction_method == "assisted" else 1  # literal-ok: rule
 
 
 class CatalogQuery(BaseModel):
@@ -171,6 +180,9 @@ def _draft_entry(bundle: DraftBundle, record: DraftRecord) -> CatalogEntry:
         extracted_by=bundle.extracted_by,
         version=1,
         bundle=f"{bundle.bundle_id}@{bundle.hash[:12]}",
+        verifiers_needed=verifiers_needed(
+            dosing_critical=record.dosing_critical, extraction_method=bundle.extraction_method
+        ),
     )
 
 
@@ -212,11 +224,13 @@ WITH latest AS (
 SELECT l.record_id, l.version, l.name, l.entity_type, l.entity_ref, l.value_kind,
        l.value::text AS value_text, l.unit, l.dimension, l.distribution, l.population,
        l.source_locator, l.extraction_method, l.extracted_by, l.dosing_critical,
-       l.quality_grade, s.status::text AS status,
+       l.quality_grade, l.check_basis, l.secondary_sources, l.note,
+       s.status::text AS status, v.verifiers, v.verifiers_needed,
        src.kind AS src_kind, src.identifier AS src_identifier, src.title AS src_title,
        src.year AS src_year, src.url AS src_url
 FROM latest l
 JOIN evidence.record_status s USING (record_id, version)
+JOIN evidence.record_verification v USING (record_id, version)
 JOIN evidence.source src ON src.source_id = l.source_id
 """
 
@@ -254,10 +268,15 @@ def _db_entry(row: Any) -> CatalogEntry:  # noqa: ANN401  (SQLAlchemy Row)
             url=row.src_url,
         ),
         source_locator=row.source_locator,
+        check_basis=row.check_basis,
+        secondary=tuple(row.secondary_sources or ()),
+        note=row.note,
         extraction_method=row.extraction_method,
         extracted_by=row.extracted_by,
         version=row.version,
         quality_grade=row.quality_grade,
+        verifiers=row.verifiers,
+        verifiers_needed=row.verifiers_needed,
     )
 
 

@@ -34,8 +34,9 @@ DRAFT_NOTICE = (
     "by a person yet, so every one is unverified and any result using them is capped at grade C."
 )
 DATABASE_NOTICE = (
-    "Knowledge base records. Status is derived from verification events; dosing-critical "
-    "records need a verifier who is not the extractor."
+    "Knowledge base records. Status is derived from verification events. A dosing-critical "
+    "record needs a verifier who is not its extractor, and two different people if it was "
+    "drafted with AI assistance."
 )
 
 
