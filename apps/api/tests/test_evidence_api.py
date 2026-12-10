@@ -6,6 +6,7 @@ the database surfaces as 409. Database tests use fixture records (arbitrary valu
 Covers: REQ-084, REQ-021, REQ-090
 """
 
+import json
 import time
 import uuid
 from pathlib import Path
@@ -68,8 +69,22 @@ def test_demo_lists_drafts_without_login(demo: TestClient) -> None:
     assert body["store"] == "draft"
     assert body["can_verify"] is False
     assert "unverified" in body["notice"]
-    assert body["total"] == len(body["items"]) > 0
+    # total counts every draft record; one page holds at most the default limit (100).
+    expected = sum(len(json.loads(Path(b).read_text())["records"]) for b in BUNDLES)
+    assert body["total"] == expected
+    assert len(body["items"]) == min(expected, 100)
     assert {i["status"] for i in body["items"]} == {"unverified"}
+
+
+def test_demo_paging_reaches_every_record_once(demo: TestClient) -> None:
+    seen: list[str] = []
+    total = demo.get("/api/v1/evidence/records").json()["total"]
+    for offset in range(0, total, 37):
+        r = demo.get("/api/v1/evidence/records", params={"limit": 37, "offset": offset})
+        assert r.status_code == 200
+        seen += [i["id"] for i in r.json()["items"]]
+    assert len(seen) == total
+    assert len(set(seen)) == total
 
 
 def test_demo_filters_and_detail(demo: TestClient) -> None:

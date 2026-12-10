@@ -209,7 +209,10 @@ export function Evidence() {
         </label>
         <p role="status" className="text-sm text-neutral-700 dark:text-neutral-300" data-testid="evidence-count">
           {state.kind === "loading" && "Loading records..."}
-          {state.kind === "ready" && `${state.data.total} record${state.data.total === 1 ? "" : "s"}`}
+          {state.kind === "ready" &&
+            (state.data.items.length < state.data.total
+              ? `Showing the first ${state.data.items.length} of ${state.data.total} records: search or filter to narrow the list`
+              : `${state.data.total} record${state.data.total === 1 ? "" : "s"}`)}
         </p>
       </div>
 

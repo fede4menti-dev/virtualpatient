@@ -60,6 +60,16 @@ async function mock(page: Page, seen: string[] = []) {
   });
 }
 
+test("says so when the list is cut short, never shows a partial list as complete", async ({ page }) => {
+  await page.route("**/api/v1/evidence/records**", async (route) => {
+    await route.fulfill({ json: { ...LIST, total: 750 } });
+  });
+  await page.goto("/evidence");
+  await expect(page.getByTestId("evidence-count")).toHaveText(
+    "Showing the first 2 of 750 records: search or filter to narrow the list",
+  );
+});
+
 test("lists records with value, unit, status text and draft notice", async ({ page }) => {
   await mock(page);
   await page.goto("/evidence");
