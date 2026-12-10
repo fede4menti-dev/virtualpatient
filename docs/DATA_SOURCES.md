@@ -7,7 +7,7 @@ I am not a lawyer; the share-alike and SNOMED items need legal review before any
 
 | Source | Use | Licence (as found) | Storage / redistribution | Obligations | Status |
 |---|---|---|---|---|---|
-| OSP Suite (PK-Sim / MoBi, `ospsuite` R) | Reference engine for validation cross-checks | GPLv2 ([Suite repo](https://github.com/Open-Systems-Pharmacology/Suite), [ospsuite manual](https://open-systems-pharmacology.r-universe.dev/ospsuite/ospsuite.pdf)) | Run as a separate process only | GPLv2 is not compatible with AGPL-3.0 or Apache-2.0, so it can never be linked into our code. **Decision: compare-only, isolated container, never shipped in the runtime** (ARCHITECTURE §13) | Checked (search) |
+| OSP Suite (PK-Sim / MoBi, `ospsuite` R) | Reference engine for validation cross-checks | GPLv2 ([Suite repo](https://github.com/Open-Systems-Pharmacology/Suite), [ospsuite manual](https://open-systems-pharmacology.r-universe.dev/ospsuite/ospsuite.pdf)) | Run as a separate process only | GPLv2 cannot be linked into our proprietary code (nor into AGPL or Apache code). **Decision: compare-only, isolated container, never shipped in the runtime** (ARCHITECTURE §13) | Checked (search) |
 | ChEMBL | Compound properties, targets | CC BY-SA 3.0 ([EBI ChEMBL](https://www.ebi.ac.uk/chembl/g)) | Allowed | Attribution; **share-alike**: KB records derived from it must stay CC BY-SA, even in a future proprietary version | Checked (search) |
 | ClinPGx / PharmGKB | Pharmacogenomics annotations | CC BY-SA 4.0 ([catalog.data.gov](https://catalog.data.gov/dataset/clinpgx)) | Allowed | Attribution; **share-alike**; notify ClinPGx team for substantial API use; read their data-usage policy page | Checked (search) |
 | CPIC | Genotype → phenotype tables, guidelines | CC0 1.0 ([CPIC licensing](https://cpicpgx.org/?p=1245)) | Allowed | Attribution requested (not required). CPIC logo/acronym need NIH permission. CPIC content is moving into ClinPGx: check the licence of the moved content | Checked (search) |
@@ -29,7 +29,11 @@ I am not a lawyer; the share-alike and SNOMED items need legal review before any
 | FAERS | Adverse event signals only | Not yet checked | | | Not yet checked |
 | DrugBank | Not used | Commercial licence required (SPEC §6) | | Excluded | Decided |
 
-## Implications for the open-source / proprietary-later plan (Q9)
+## Implications of the proprietary licence (Q9, switched 2026-12-10)
+
+0. **Before any commercial release, every "Checked (search)" and "Not yet checked" source must be
+   confirmed for commercial use.** CC BY-SA, ODbL, CC0 and OGL all allow commercial use; the
+   share-alike ones attach conditions to the data, not to our code.
 
 1. **The code licence and the data licences are separate.** Whatever licence the code gets, KB
    records derived from ChEMBL, ClinPGx/PharmGKB or GtoPdb stay share-alike forever.

@@ -1,11 +1,12 @@
 # Contributing
 
-Thank you for your interest. Before you start:
+VirtualPatient is proprietary (see `LICENSE`). Contributions are accepted only from people
+who have signed a written agreement with the copyright holder that assigns, or exclusively
+licenses, the intellectual property in their work (for example an employment or contractor
+IP assignment). Pull requests from anyone else cannot be merged.
 
-1. **Licence.** VirtualPatient is licensed under the GNU AGPL v3 (see `LICENSE`).
-2. **Contributor License Agreement.** Every contributor must sign `CLA.md`. A bot asks you on
-   your first pull request; you sign by posting the comment it gives you. The CLA lets the
-   maintainer also offer the project under other licences in future.
-3. **Safety rules.** Read `SPEC.md` section 0. In particular: no numbers without a source
+For contributors under such an agreement:
+
+1. **Safety rules.** Read `SPEC.md` section 0. In particular: no numbers without a source
    (rule 1), and never commit patient data, credentials or licensed terminology content.
-4. **Checks.** Run `tools/check_all.sh` before opening a pull request; CI runs the same gates.
+2. **Checks.** Run `tools/check_all.sh` before opening a pull request; CI runs the same gates.
