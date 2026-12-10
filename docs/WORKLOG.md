@@ -44,6 +44,9 @@ Branch: `claude/phase0-foundations`. `main` is untouched, so nothing here is mer
 | W-27 | The "Research use only" watermark is a background image; the readable label is a separate bar at the top. axe flagged faint watermark text as a contrast failure | `Watermark.tsx` | Yes |
 | W-28 | Recommended production solver: LSODA at rtol 1e-8, atol 1e-10 (fastest, no failures, worst error 3.5e-8 in 1,216 cases); Radau as an independent cross-check for validation runs. BDF not used as default (loud failures on 7% of stiff cases) | VALIDATION.md campaign | Yes |
 | W-29 | Decided Q6, Q7, Q8, Q10 at your request (see OPEN_QUESTIONS.md); Q7 and Q10 still need expert and guidance review | Delegated | Yes |
+| W-30 | Q6: your Monte Carlo approach implemented as `vp_uncertainty.run_monte_carlo`; re-running is not needed for determinism (the campaign showed 100% bit-identical re-runs), so the many simulations sample the patient's uncertain parameters instead. "Certainty" is reported as probabilities with confidence intervals, not as "% accuracy", which only clinical validation can measure | `packages/uncertainty` | Yes |
+| W-31 | Q7: author and institution reputation is not scored. Replaced by checkable integrity signals (retraction, expression of concern, peer review, regulator review, conflict-of-interest disclosure) and by independent replication | Prestige is a weak proxy for correctness and biases against new and smaller groups; evidence-grading systems such as GRADE judge the study, not the authors | Yes |
+| W-32 | Q9: switched to proprietary; CLA and CLA bot removed; `cla-signatures` branch left in place for you to delete | You asked; reversible for future versions | Yes |
 
 ## Review of W-1 to W-27 (2026-12-10, at your request)
 
