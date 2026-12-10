@@ -1131,6 +1131,9 @@ name = "vp-ddi"
 version = "0.0.0"
 source = { editable = "packages/ddi" }
 dependencies = [
+    { name = "numpy" },
+    { name = "scipy" },
+    { name = "vp-audit" },
     { name = "vp-core" },
     { name = "vp-evidence" },
     { name = "vp-pd" },
@@ -1140,6 +1143,9 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
+    { name = "numpy", specifier = ">=2.1" },
+    { name = "scipy", specifier = ">=1.14" },
+    { name = "vp-audit", editable = "packages/audit" },
     { name = "vp-core", editable = "packages/core" },
     { name = "vp-evidence", editable = "packages/evidence" },
     { name = "vp-pd", editable = "packages/pd" },

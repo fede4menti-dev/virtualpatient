@@ -5,6 +5,9 @@ description = "Interaction engine (PK, PD, pharmaceutical)."
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "vp-units",
+    "vp-audit",
+    "numpy>=2.1",
+    "scipy>=1.14",
     "vp-core",
     "vp-evidence",
     "vp-pk",
@@ -16,6 +19,7 @@ requires = ["uv_build>=0.11,<0.12"]
 build-backend = "uv_build"
 
 [tool.uv.sources]
+vp-audit = { workspace = true }
 vp-units = { workspace = true }
 vp-core = { workspace = true }
 vp-evidence = { workspace = true }
