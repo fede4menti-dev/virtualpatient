@@ -7,7 +7,7 @@ the tests. Do not edit by hand; CI checks that it is current.
 |---|---|---|---|
 | REQ-001 No invented numbers: every value used in a calculation comes from a knowledge-base record with source, units, population and variability | Done | 0 | `packages/evidence/tests/test_drafts.py`<br>`tools/tests/test_guards.py` |
 | REQ-002 A value that cannot be sourced is an `UNSOURCED_PLACEHOLDER` that fails CI | Done | 0 | `tools/tests/test_guards.py` |
-| REQ-003 Every output carries an interval and a confidence grade; a bare number is never shown | Done | 0 | `apps/api/tests/test_ddi_demo.py`<br>`apps/api/tests/test_demo.py`<br>`packages/core/tests/test_core_types.py` |
+| REQ-003 Every output carries an interval and a confidence grade; a bare number is never shown | Done | 0 | `apps/api/tests/test_ddi_demo.py`<br>`apps/api/tests/test_demo.py`<br>`apps/api/tests/test_pbpk_demo.py`<br>`packages/core/tests/test_core_types.py` |
 | REQ-004 Applicability domain: outside it the result is "Extrapolated: not validated" or blocked | Done | 0 | `apps/api/tests/test_derive.py`<br>`packages/core/tests/test_core_types.py`<br>`packages/core/tests/test_domain_rules_and_grading.py`<br>`packages/patient/tests/test_equations.py`<br>`packages/patient/tests/test_reference_body.py` |
 | REQ-005 "Decision support only. Not a prescription." always visible; the app never says "give this dose" | Done | 0 | `apps/web/e2e/shell.spec.ts` |
 | REQ-006 "Research use only" watermark until certified | Done | 0 | `apps/web/e2e/shell.spec.ts` |
@@ -29,7 +29,7 @@ the tests. Do not edit by hand; CI checks that it is current.
 | REQ-032 The patient becomes a distribution: unknowns sampled from population variability | Partial | 2 | `packages/uncertainty/tests/test_monte_carlo.py` |
 | REQ-033 Time-varying patient state | Planned | 3 | none |
 | REQ-034 Pharmacogenomic phenotypes from current CPIC tables | Partial | 2 | `apps/api/tests/test_pgx_endpoint.py`<br>`apps/web/e2e/patients.spec.ts`<br>`packages/patient/tests/test_pgx.py` |
-| REQ-040 Whole-body PBPK engine (perfusion-limited, eliminating organs, IV and oral) | Partial | 1 | `packages/patient/tests/test_reference_body.py`<br>`packages/pk/tests/test_pbpk.py`<br>`packages/pk/tests/test_reference_pbpk.py` |
+| REQ-040 Whole-body PBPK engine (perfusion-limited, eliminating organs, IV and oral) | Partial | 1 | `apps/api/tests/test_pbpk_demo.py`<br>`apps/web/e2e/wholebody.spec.ts`<br>`packages/patient/tests/test_reference_body.py`<br>`packages/pk/tests/test_pbpk.py`<br>`packages/pk/tests/test_reference_pbpk.py` |
 | REQ-041 PopPK / Bayesian TDM | Planned | 7 | none |
 | REQ-042 DDI: reversible, time-dependent and induction mechanisms; static model as cross-check | Partial | 2 | `apps/api/tests/test_ddi_demo.py`<br>`apps/web/e2e/regimens.spec.ts`<br>`packages/ddi/tests/test_mechanisms.py` |
 | REQ-043 Transporter DDIs | Planned | 2 | none |
@@ -38,20 +38,20 @@ the tests. Do not edit by hand; CI checks that it is current.
 | REQ-046 Safety and toxicity engine | Planned | 5 | none |
 | REQ-047 Routes of administration, each validated separately | Planned | 4 | none |
 | REQ-048 Biologics (TMDD, FcRn) | Planned | 8 | none |
-| REQ-050 Monte Carlo (at least 1,000 runs by default) with 5th to 95th percentile bands | Done | 2 | `apps/api/tests/test_demo.py`<br>`apps/web/e2e/simulate.spec.ts`<br>`packages/uncertainty/tests/test_monte_carlo.py` |
+| REQ-050 Monte Carlo (at least 1,000 runs by default) with 5th to 95th percentile bands | Done | 2 | `apps/api/tests/test_demo.py`<br>`apps/api/tests/test_pbpk_demo.py`<br>`apps/web/e2e/simulate.spec.ts`<br>`apps/web/e2e/wholebody.spec.ts`<br>`packages/uncertainty/tests/test_monte_carlo.py` |
 | REQ-051 Global sensitivity (Sobol) showing what drives the uncertainty, in the UI | Done | 2 | `apps/api/tests/test_demo.py`<br>`apps/web/e2e/simulate.spec.ts`<br>`packages/uncertainty/tests/test_sobol.py` |
 | REQ-052 Confidence grade A to D computed by rules | Done | 0 | `apps/api/tests/test_ddi_demo.py`<br>`packages/core/tests/test_domain_rules_and_grading.py` |
 | REQ-060 Validation: fold error, GMFE, pass/fail against acceptance criteria | Partial | 1 | `packages/pk/tests/test_nca.py`<br>`packages/validation/tests/test_acceptance.py`<br>`packages/validation/tests/test_metrics.py` |
 | REQ-061 CI fails on GMFE regression beyond the threshold | Partial | 1 | `packages/validation/tests/test_acceptance.py` |
 | REQ-062 Probe-drug validation (midazolam, caffeine, ...) | Planned | 1 | none |
 | REQ-070 Document ingestion with clinician review | Planned | 6 | none |
-| REQ-080 Units on every number, confidence badge, uncertainty band on every chart | Partial | 1 | `apps/web/e2e/patients.spec.ts`<br>`apps/web/e2e/simulate.spec.ts` |
+| REQ-080 Units on every number, confidence badge, uncertainty band on every chart | Partial | 1 | `apps/web/e2e/patients.spec.ts`<br>`apps/web/e2e/simulate.spec.ts`<br>`apps/web/e2e/wholebody.spec.ts` |
 | REQ-081 Patient safety banner on every screen | Partial | 0 | `apps/web/e2e/shell.spec.ts` |
 | REQ-082 WCAG 2.2 AA; colour only for meaning | Done | 0 | `apps/web/e2e/evidence.spec.ts`<br>`apps/web/e2e/patients.spec.ts`<br>`apps/web/e2e/shell.spec.ts` |
 | REQ-083 Light and dark mode | Done | 0 | `apps/web/e2e/shell.spec.ts` |
 | REQ-084 Evidence Library with search, verification status and verify/dispute workflow | Done | 0 | `apps/api/tests/test_evidence_api.py`<br>`apps/web/e2e/evidence.spec.ts`<br>`packages/evidence/tests/test_catalog.py` |
 | REQ-085 Regimen Builder with live interaction pre-check | Partial | 1 | `apps/web/e2e/regimens.spec.ts` |
-| REQ-086 Simulation results workspace (concentration plots with bands, sensitivity) | Partial | 1 | `apps/api/tests/test_demo.py`<br>`apps/web/e2e/simulate.spec.ts` |
+| REQ-086 Simulation results workspace (concentration plots with bands, sensitivity) | Partial | 1 | `apps/api/tests/test_demo.py`<br>`apps/api/tests/test_pbpk_demo.py`<br>`apps/web/e2e/simulate.spec.ts`<br>`apps/web/e2e/wholebody.spec.ts` |
 | REQ-090 Roles and permissions (clinician, pharmacist, curator, verifier, admin) with SSO (OIDC) | Done | 0 | `apps/api/tests/test_auth.py`<br>`apps/api/tests/test_evidence_api.py` |
 | REQ-091 Patient data can stay inside the hospital network | Done | 0 | `tools/tests/test_compose.py` |
 | REQ-092 Encryption in transit and at rest, retention, de-identified research mode | Planned | 9 | none |
