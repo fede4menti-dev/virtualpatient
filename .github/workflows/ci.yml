@@ -11,6 +11,8 @@ permissions:
 jobs:
   python:
     runs-on: ubuntu-24.04
+    # Hard stop: a solver hang (VALIDATION.md N-8) must fail CI, not run for 6 hours.
+    timeout-minutes: 30
     services:
       postgres:
         image: postgres:16

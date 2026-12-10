@@ -36,6 +36,10 @@ Branch: `claude/phase0-foundations`. `main` is untouched, so nothing here is mer
 | W-20 | `AGPL-3.0-only` rather than `-or-later` | Keeps the choice of any future AGPL version with you; with the CLA you can still relicense | Yes |
 | W-21 | CLA bot is the GitHub Action (signatures on branch `cla-signatures`) instead of the cla-assistant.io app I first mentioned | Nothing for you to install or configure | Yes |
 | W-7 | Q8 implemented provisionally as `BoundsKind.MEASURED_EXACT` | Needed for the Estimate type; labelled, so easy to remove | Yes |
+| W-22 | Started the PK numerical engine (linear compartment ODE engine, closed forms, NCA, GMFE) ahead of the Phase 1 review, because you asked me to start running and iterating on the maths overnight. It contains no clinical values, only verified mathematics | Branch only; Phase 1 review still applies to it | Yes |
+| W-23 | "Adjust the math" means fixing numerics against exact mathematics, never tuning clinical numbers to fit data | All findings in VALIDATION.md §1 | Yes |
+| W-24 | Your Riemann-sum idea is implemented as the trapezoid / log-trapezoid AUC (the second-order and exact relatives of a Riemann sum), with a test proving the convergence order | `vp_pk/nca.py`, VALIDATION.md | Yes |
+| W-25 | Segments too narrow for the ODE solver use the exact matrix exponential, and the count is reported in every result | Prevents a hang (N-8) | Yes |
 
 ## Mistakes I made (and fixed)
 | # | Mistake | Fix | Lesson |
@@ -48,6 +52,8 @@ Branch: `claude/phase0-foundations`. `main` is untouched, so nothing here is mer
 | M-5 | Put the test PostgreSQL data dir in the scratchpad; its permissions were reset mid-run and the server crashed | Moved to /var/lib/postgresql/vptest | Keep long-running services out of directories the harness manages |
 | M-6 | Committed c0a98fb while ruff still reported an (auto-fixable) import-order error, so CI fails on that commit | Fixed in the next commit | Gate every commit on the full check script (now `tools/check_all.sh`), not on reading output by eye |
 | M-7 | The placeholder gate scanned line by line, so a `PendingDecision(` or `UNSOURCED_PLACEHOLDER(` call split over two lines was invisible to CI, which would defeat SPEC rule 1 | Gate now scans whole files; regression test added for multi-line calls | When writing a guard, test it against the formatter's real output, not only one-liners |
+| M-8 | My closed-form Bateman reference formula returned NaN (0 · ∞) when elimination is faster than absorption | Symmetric, overflow-free form; property test covers k > ka | Write reference formulas in a numerically stable form from the start and test both parameter orderings |
+| M-9 | Two tests I wrote were wrong but never ran green before I described them (loose-tolerance test checked the wrong compartment; tight-tolerance threshold was tied to old settings). I also ran a 25-min test job without a timeout | Tests corrected with the reason written next to them; CI now has a hard timeout | Never report a test as meaningful until it has run; always put a timeout on long runs |
 
 ## Phase 0 status
 | Task | State |
