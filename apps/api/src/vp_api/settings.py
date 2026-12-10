@@ -16,6 +16,8 @@ class Settings(BaseModel):
     unless VP_DEMO_MODE=1 is set explicitly."""
     draft_bundle: str | None = None
     """Path to the draft evidence bundle used by /api/v1/demo/derive (demo mode only)."""
+    pgx_bundle: str | None = None
+    """Path to the CYP2D6 draft bundle used by /api/v1/demo/pgx/cyp2d6 (demo mode only)."""
 
     @classmethod
     def from_env(cls) -> "Settings":

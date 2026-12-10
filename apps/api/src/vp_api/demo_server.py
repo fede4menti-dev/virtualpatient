@@ -23,5 +23,6 @@ def main() -> None:
         oidc_jwks_url="http://127.0.0.1:9/demo-no-login",
         demo_mode=True,
         draft_bundle=str(REPO_ROOT / "kb" / "drafts" / "patient_equations.json"),
+        pgx_bundle=str(REPO_ROOT / "kb" / "drafts" / "pgx_cyp2d6.json"),
     )
     uvicorn.run(create_app(settings), host=LOCAL_ONLY, port=PORT)

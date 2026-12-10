@@ -188,7 +188,7 @@ def cyp2d6_phenotype(diplotype: str, src: CoefficientSource) -> Cyp2d6Result:
         score_is_exact=exact,
         phenotype=possible[0] if len(possible) == 1 else None,
         possible=possible,
-        working=f"AS = {' + '.join(terms)} = {score_text}",
+        working=f"AS = {' + '.join(terms)} {'=' if exact else '>='} {_fmt(low)}",
         records=tuple(dict.fromkeys(c.ref for c in used)),
         ceiling=ceiling,
     )

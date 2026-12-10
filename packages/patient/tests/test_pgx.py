@@ -65,6 +65,11 @@ def test_unknown_copy_number_is_not_defaulted_to_two() -> None:
     assert r.activity_score == ">= 0.5"
 
 
+def test_working_for_unknown_copy_number_reads_as_a_bound() -> None:
+    w = cyp2d6_phenotype("*10xN/*4", SRC).working
+    assert w == "AS = *10xN (0.25 · N, N >= 2 unknown) + *4 (0) >= 0.5"
+
+
 def test_no_function_duplication_is_exact() -> None:
     r = cyp2d6_phenotype("*4xN/*4", SRC)
     assert r.phenotype is P.POOR

@@ -47,6 +47,10 @@ def create_app(settings: Settings | None = None, resolve_key: KeyResolver | None
             from vp_api.derive import router as derive_router  # noqa: PLC0415
 
             app.include_router(derive_router(Path(settings.draft_bundle)))
+        if settings.pgx_bundle is not None:
+            from vp_api.pgx import router as pgx_router  # noqa: PLC0415
+
+            app.include_router(pgx_router(Path(settings.pgx_bundle)))
 
     @app.get("/health")
     def health() -> Health:
