@@ -13,8 +13,8 @@ the tests. Do not edit by hand; CI checks that it is current.
 | REQ-006 "Research use only" watermark until certified | Done | 0 | `apps/web/e2e/shell.spec.ts` |
 | REQ-010 Units on every quantity; raw floats banned at module boundaries; no silent conversions | Done | 0 | `packages/units/tests/test_units.py`<br>`tools/tests/test_guards.py` |
 | REQ-011 Stiff solvers with explicit tolerances | Done | 1 | `packages/pk/tests/test_engine_verification.py` |
-| REQ-012 Mass balance holds at every output time (relative tolerance 1e-6), checked by a property test over random regimens | Partial | 1 | `packages/pk/tests/test_engine_verification.py`<br>`packages/pk/tests/test_pipeline.py` |
-| REQ-013 Solver agrees with analytical one- and two-compartment solutions | Done | 1 | `packages/pk/tests/test_engine_verification.py`<br>`packages/pk/tests/test_pipeline.py` |
+| REQ-012 Mass balance holds at every output time (relative tolerance 1e-6), checked by a property test over random regimens | Partial | 1 | `packages/pk/tests/test_engine_verification.py`<br>`packages/pk/tests/test_pbpk.py`<br>`packages/pk/tests/test_pipeline.py` |
+| REQ-013 Solver agrees with analytical one- and two-compartment solutions | Done | 1 | `packages/pk/tests/test_engine_verification.py`<br>`packages/pk/tests/test_pbpk.py`<br>`packages/pk/tests/test_pipeline.py` |
 | REQ-014 Every simulation stores a reproducibility snapshot; a re-run gives identical output | Partial | 0 | `packages/audit/tests/test_snapshot.py` |
 | REQ-020 Knowledge-base parameter records with source, locator, population, distribution, versioning | Done | 0 | `packages/db/tests/test_db_integrity.py`<br>`packages/evidence/tests/test_resolver.py` |
 | REQ-021 Two-person verification for dosing-critical records; AI cannot be one of the two | Done | 0 | `apps/api/tests/test_evidence_api.py`<br>`packages/db/tests/test_db_integrity.py`<br>`packages/evidence/tests/test_catalog.py` |
@@ -29,7 +29,7 @@ the tests. Do not edit by hand; CI checks that it is current.
 | REQ-032 The patient becomes a distribution: unknowns sampled from population variability | Partial | 2 | `packages/uncertainty/tests/test_monte_carlo.py` |
 | REQ-033 Time-varying patient state | Planned | 3 | none |
 | REQ-034 Pharmacogenomic phenotypes from current CPIC tables | Partial | 2 | `apps/api/tests/test_pgx_endpoint.py`<br>`apps/web/e2e/patients.spec.ts`<br>`packages/patient/tests/test_pgx.py` |
-| REQ-040 Whole-body PBPK engine (perfusion-limited, eliminating organs, IV and oral) | Planned | 1 | none |
+| REQ-040 Whole-body PBPK engine (perfusion-limited, eliminating organs, IV and oral) | Partial | 1 | `packages/pk/tests/test_pbpk.py` |
 | REQ-041 PopPK / Bayesian TDM | Planned | 7 | none |
 | REQ-042 DDI: reversible, time-dependent and induction mechanisms; static model as cross-check | Partial | 2 | `apps/api/tests/test_ddi_demo.py`<br>`apps/web/e2e/regimens.spec.ts`<br>`packages/ddi/tests/test_mechanisms.py` |
 | REQ-043 Transporter DDIs | Planned | 2 | none |
@@ -59,6 +59,6 @@ the tests. Do not edit by hand; CI checks that it is current.
 
 ## Summary
 
-Done: 24, Partial: 13, Planned: 13, Process: 1. Total: 51.
+Done: 24, Partial: 14, Planned: 12, Process: 1. Total: 51.
 
-Requirements with no test yet (13): REQ-030, REQ-033, REQ-040, REQ-041, REQ-043, REQ-044, REQ-045, REQ-046, REQ-047, REQ-048, REQ-062, REQ-070, REQ-092.
+Requirements with no test yet (12): REQ-030, REQ-033, REQ-041, REQ-043, REQ-044, REQ-045, REQ-046, REQ-047, REQ-048, REQ-062, REQ-070, REQ-092.

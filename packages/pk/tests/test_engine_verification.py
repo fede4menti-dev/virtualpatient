@@ -25,6 +25,7 @@ from vp_pk import (
     DepotDose,
     Elimination,
     Exchange,
+    Flow,
     Infusion,
     LinearPKModel,
     MassBalanceError,
@@ -187,11 +188,29 @@ def model_and_regimen(draw: st.DrawFn) -> tuple[LinearPKModel, Regimen]:
         for j in range(i + 1, n)
         if draw(st.booleans())
     )
+    # Directional flows (PBPK blood flows and metabolism); target None = out of the body.
+    flows = tuple(
+        Flow(
+            source=names[i],
+            target=draw(st.sampled_from([None, *[nm for nm in names if nm != names[i]]])),
+            clearance=q(draw(flow), "L/h"),
+            partition=q(draw(st.floats(0.05, 50)), "dimensionless"),
+        )
+        for i in range(n)
+        if draw(st.booleans())
+    )
     depots = tuple(
-        Depot(name=f"d{i}", target=draw(st.sampled_from(names)), ka=q(draw(ka), "1/h"))
+        Depot(
+            name=f"d{i}",
+            target=draw(st.sampled_from(names)),
+            ka=q(draw(ka), "1/h"),
+            availability=q(draw(st.floats(0, 1)), "dimensionless"),
+        )
         for i in range(draw(st.integers(0, 2)))
     )
-    model = LinearPKModel(compartments=comps, eliminations=elim, exchanges=exch, depots=depots)
+    model = LinearPKModel(
+        compartments=comps, eliminations=elim, exchanges=exch, flows=flows, depots=depots
+    )
     doses: list[Bolus | Infusion | DepotDose] = []
     for _ in range(draw(st.integers(1, 6))):
         t0 = q(draw(st.floats(0, 48)), "h")

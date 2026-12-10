@@ -12,7 +12,7 @@ from vp_pk.engine import (
     simulate,
     simulate_reference,
 )
-from vp_pk.model import Compartment, Depot, Elimination, Exchange, LinearPKModel
+from vp_pk.model import Compartment, Depot, Elimination, Exchange, Flow, LinearPKModel
 from vp_pk.regimen import Bolus, DepotDose, Infusion, Regimen
 
 __all__ = [
@@ -24,6 +24,7 @@ __all__ = [
     "DepotDose",
     "Elimination",
     "Exchange",
+    "Flow",
     "Infusion",
     "LinearPKModel",
     "MassBalanceError",

@@ -99,11 +99,18 @@ def _build(model: LinearPKModel) -> _System:
         k[b, a] += q / vol[a]
         k[b, b] -= q / vol[b]
         k[a, b] += q / vol[b]
+    for f in model.flows:
+        i = idx[f.source]
+        rate = f.clearance.to(_Q).magnitude / (vol[i] * f.partition_value())
+        k[i, i] -= rate
+        k[elim if f.target is None else idx[f.target], i] += rate
     for d in model.depots:
         di, ti = idx[d.name], idx[d.target]
         ka = d.ka.to(_R).magnitude
+        avail = d.availability_value()
         k[di, di] -= ka
-        k[ti, di] += ka
+        k[ti, di] += ka * avail
+        k[elim, di] += ka - ka * avail
     return _System(k, idx, model.compartment_names, model.depot_names, vol, n)
 
 

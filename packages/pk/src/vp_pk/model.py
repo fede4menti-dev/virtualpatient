@@ -75,23 +75,69 @@ class Exchange(_Frozen):
         return self
 
 
+class Flow(_Frozen):
+    """Directional linear transfer out of ``source``: rate = clearance · C_source / partition.
+
+    ``target`` None means out of the body (counted as eliminated). ``partition`` (default 1)
+    divides the source concentration. In a perfusion-limited PBPK model a tissue drains to
+    blood with clearance Q_T and partition Kp_T / B:P, and hepatic metabolism leaves the liver
+    with clearance CL_int · fu and partition Kp_liver (SPEC §8.1).
+    """
+
+    source: str = Field(pattern=NAME)
+    target: str | None = Field(default=None, pattern=NAME)
+    clearance: pint.Quantity
+    partition: pint.Quantity | None = None
+
+    @model_validator(mode="after")
+    def _check(self) -> Self:
+        if self.target == self.source:
+            raise ValueError(f"a flow cannot return to its source {self.source!r}")
+        _non_negative(self.clearance, Dimension.VOLUMETRIC_FLOW, "flow clearance")
+        if self.partition is not None:
+            _positive(self.partition, Dimension.DIMENSIONLESS, f"partition of {self.source}")
+        return self
+
+    def partition_value(self) -> float:  # units-ok: dimensionless divisor for the engine
+        if self.partition is None:
+            return 1.0
+        return float(self.partition.to("dimensionless").magnitude)
+
+
 class Depot(_Frozen):
-    """First-order absorption site feeding ``target`` with rate constant ka."""
+    """First-order absorption site feeding ``target`` with rate constant ka.
+
+    ``availability`` (default 1) is the fraction of absorbed drug that reaches ``target``
+    intact; the rest is eliminated at the absorption site as it passes (for the gut wall this
+    is F_g in F = F_a · F_g · F_h, SPEC §7.3). Absorbed drug therefore leaves the depot at
+    ka · A, of which ka · availability · A enters ``target``.
+    """
 
     name: str = Field(pattern=NAME)
     target: str = Field(pattern=NAME)
     ka: pint.Quantity
+    availability: pint.Quantity | None = None
 
     @model_validator(mode="after")
     def _check(self) -> Self:
         _positive(self.ka, Dimension.RATE, f"ka of depot {self.name}")
+        if self.availability is not None:
+            f = check_quantity(self.availability, Dimension.DIMENSIONLESS).to("dimensionless")
+            if not 0 <= f.magnitude <= 1:
+                raise ValueError(f"availability of depot {self.name} must be within [0, 1]")
         return self
+
+    def availability_value(self) -> float:  # units-ok: dimensionless fraction for the engine
+        if self.availability is None:
+            return 1.0
+        return float(self.availability.to("dimensionless").magnitude)
 
 
 class LinearPKModel(_Frozen):
     compartments: tuple[Compartment, ...] = Field(min_length=1)
     eliminations: tuple[Elimination, ...] = ()
     exchanges: tuple[Exchange, ...] = ()
+    flows: tuple[Flow, ...] = ()
     depots: tuple[Depot, ...] = ()
 
     @model_validator(mode="after")
@@ -109,6 +155,11 @@ class LinearPKModel(_Frozen):
         for x in self.exchanges:
             if x.a not in known or x.b not in known:
                 raise ValueError(f"exchange between unknown compartments {x.a!r}, {x.b!r}")
+        for f in self.flows:
+            if f.source not in known:
+                raise ValueError(f"flow from unknown compartment {f.source!r}")
+            if f.target is not None and f.target not in known:
+                raise ValueError(f"flow into unknown compartment {f.target!r}")
         for d in self.depots:
             if d.target not in known:
                 raise ValueError(f"depot {d.name!r} targets unknown compartment {d.target!r}")
