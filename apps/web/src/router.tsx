@@ -1,6 +1,8 @@
 import { createBrowserRouter } from "react-router";
 
+import { CALLBACK_PATH } from "./auth/oidc";
 import { Layout } from "./components/Layout";
+import { AuthCallback } from "./pages/AuthCallback";
 import { Evidence } from "./pages/Evidence";
 import { Home } from "./pages/Home";
 import { NotBuilt } from "./pages/NotBuilt";
@@ -26,6 +28,7 @@ export const router = createBrowserRouter([
         path: item.path.slice(1),
         element: PAGES[item.path] ?? <NotBuilt item={item} />,
       })),
+      { path: CALLBACK_PATH.slice(1), element: <AuthCallback /> },
       { path: "*", element: <NotFound /> },
     ],
   },

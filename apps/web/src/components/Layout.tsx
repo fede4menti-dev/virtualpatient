@@ -1,5 +1,6 @@
 import { NavLink, Outlet } from "react-router";
 
+import { AuthStatus } from "../auth/AuthStatus";
 import { NAV } from "../routes";
 import { PatientBanner } from "./PatientBanner";
 import { SafetyFooter } from "./SafetyFooter";
@@ -31,8 +32,9 @@ export function Layout() {
               </li>
             ))}
           </ul>
-          <div className="mt-6">
+          <div className="mt-6 space-y-4">
             <ThemeToggle />
+            <AuthStatus />
           </div>
         </nav>
         <main id="main" className="flex-1 p-6">

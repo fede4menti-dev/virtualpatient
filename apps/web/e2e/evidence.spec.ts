@@ -36,6 +36,8 @@ const record = (over: Record<string, unknown>) => ({
   version: 1,
   bundle: "b@abc",
   quality_grade: null,
+  verifiers: 0,
+  verifiers_needed: 2,
   ...over,
 });
 
@@ -89,13 +91,45 @@ test("choosing a record shows the source, the exact place and the extraction", a
   await page.goto("/evidence");
   await page.getByRole("button", { name: "x.y" }).click();
   const detail = page.getByTestId("evidence-detail");
-  await expect(detail).toContainText("dosing-critical: needs a second person to verify");
+  await expect(detail).toContainText("dosing-critical");
   await expect(detail).toContainText("Applies to");
   await expect(detail).toContainText("AI-assisted draft");
   await expect(detail).toContainText("read in the primary source");
   const src = page.getByTestId("evidence-source");
   await expect(src).toContainText("Table 3, column 2");
   await expect(src.getByRole("link", { name: "DOI 10.0000/test" })).toHaveAttribute("href", "https://doi.org/10.0000/test");
+});
+
+test("AI-drafted dosing-critical record says two people are needed", async ({ page }) => {
+  await mock(page);
+  await page.goto("/evidence");
+  await page.getByRole("button", { name: "x.y" }).click();
+  await expect(page.getByTestId("evidence-detail")).toContainText("needs two different people to verify");
+  await expect(page.getByTestId("verify-progress")).toHaveText("0 of 2 people");
+  await expect(page.getByTestId("evidence-actions")).toHaveCount(0); // demo: no actions
+});
+
+const DB_LIST = { ...LIST, store: "database", can_verify: true, items: [record({ id: "11111111-1111-1111-1111-111111111111@1", store: "database" })] };
+
+test("verifier actions: comment required, database message shown, success reloads", async ({ page }) => {
+  const posts: unknown[] = [];
+  let reply: { status: number; json: unknown } = { status: 409, json: { detail: "two-person rule: ..." } };
+  await page.route("**/api/v1/evidence/records?**", (r) => r.fulfill({ json: DB_LIST }));
+  await page.route("**/api/v1/evidence/records/*/actions", async (r) => {
+    posts.push(r.request().postDataJSON());
+    await r.fulfill({ status: reply.status, json: reply.json });
+  });
+  await page.goto("/evidence");
+  await page.getByRole("button", { name: "x.y" }).click();
+  await page.getByRole("button", { name: "Dispute" }).click();
+  await expect(page.getByRole("alert")).toContainText("Write a comment first");
+  expect(posts).toHaveLength(0);
+  await page.getByRole("button", { name: "Verify: matches the source" }).click();
+  await expect(page.getByRole("alert")).toContainText("Not recorded: two-person rule");
+  reply = { status: 200, json: { ...DB_LIST.items[0], status: "unverified", verifiers: 1 } };
+  await page.getByRole("button", { name: "Verify: matches the source" }).click();
+  await expect(page.getByTestId("evidence-actions").getByRole("status")).toContainText("Recorded");
+  expect(posts.at(-1)).toEqual({ action: "verify", comment: null });
 });
 
 test("server down is an alert, not an empty library", async ({ page }) => {
