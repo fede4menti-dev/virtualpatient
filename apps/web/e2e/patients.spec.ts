@@ -1,0 +1,107 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+
+/** API-shaped responses with made-up numbers. */
+const OK_ITEM = {
+  key: "bsa",
+  label: "Body-surface area (Mosteller)",
+  status: "ok",
+  value: "1.77 m²",
+  per: null,
+  grade: "C",
+  grade_reasons: [{ code: "UNVERIFIED_PARAMETERS", message: "1 of 1 parameters not yet verified" }],
+  domain: "extrapolated_not_validated",
+  domain_reasons: ["RANGE_NOT_STATED_IN_SOURCE: no validity range in source"],
+  missing: [],
+  formula: "BSA = sqrt(height · weight / k)",
+  citation: "Mosteller RD. N Engl J Med 1987;317:1098",
+  inputs: { height: "165 cm", weight: "68 kg" },
+  records: [{ key: "bsa_mosteller.divisor", check: "secondary_sources", source_locator: "Letter text", citation_doi: "10.1056/x" }],
+};
+const BLOCKED_ITEM = {
+  ...OK_ITEM,
+  key: "egfr",
+  label: "eGFR (CKD-EPI 2021, creatinine, race-free)",
+  status: "blocked",
+  value: null,
+  grade: null,
+  domain: "blocked",
+  domain_reasons: ["AGE_BELOW_VALIDATED_RANGE: not classified (Q5: if in doubt, blocked)"],
+  formula: null,
+  records: [],
+};
+const MISSING_ITEM = { ...BLOCKED_ITEM, key: "qtc", label: "QTc (Fridericia)", status: "missing", domain: null, domain_reasons: [], missing: ["QT", "RR"] };
+
+function respond(items: unknown[]) {
+  return { items, bundle_id: "patient_equations", bundle_hash: "a".repeat(64), notice: "Coefficients are unverified drafts." };
+}
+
+async function mock(page: Page, items: unknown[], sent?: Record<string, unknown>[]) {
+  await page.route("**/api/v1/demo/derive", async (route) => {
+    sent?.push(route.request().postDataJSON() as Record<string, unknown>);
+    await route.fulfill({ json: respond(items) });
+  });
+}
+
+test("sends only what was typed, with units, never defaults", async ({ page }) => {
+  const sent: Record<string, unknown>[] = [];
+  await mock(page, [OK_ITEM], sent);
+  await page.goto("/patients");
+  await page.getByLabel("Height (cm)").fill("165");
+  await page.getByLabel("Serum creatinine (µmol/L)").fill("70");
+  await expect.poll(() => sent.at(-1)).toEqual({
+    height: { value: 165, unit: "cm" },
+    creatinine: { value: 70, unit: "umol/L" },
+  });
+});
+
+test("creatinine unit switch changes the unit sent", async ({ page }) => {
+  const sent: Record<string, unknown>[] = [];
+  await mock(page, [OK_ITEM], sent);
+  await page.goto("/patients");
+  await page.getByLabel("Unit").selectOption("mg/dL");
+  await page.getByLabel("Serum creatinine (mg/dL)").fill("0.8");
+  await expect.poll(() => sent.at(-1)).toEqual({ creatinine: { value: 0.8, unit: "mg/dL" } });
+});
+
+test("shows value, grade, extrapolation flag and evidence trail", async ({ page }) => {
+  await mock(page, [OK_ITEM]);
+  await page.goto("/patients");
+  const card = page.getByTestId("derived-bsa");
+  await expect(card.getByTestId("value-bsa")).toHaveText("1.77 m²");
+  await expect(card).toContainText("Grade C");
+  await expect(card).toContainText("Extrapolated, not validated");
+  await card.getByText("How calculated").click();
+  await expect(card).toContainText("bsa_mosteller.divisor");
+  await expect(card).toContainText("via 2+ secondary sources");
+});
+
+test("blocked values show reasons and no number", async ({ page }) => {
+  await mock(page, [BLOCKED_ITEM, MISSING_ITEM]);
+  await page.goto("/patients");
+  const egfr = page.getByTestId("derived-egfr");
+  await expect(egfr).toContainText("Blocked");
+  await expect(egfr).toContainText("AGE_BELOW_VALIDATED_RANGE");
+  await expect(egfr.getByTestId("value-egfr")).toHaveCount(0);
+  await expect(page.getByTestId("derived-qtc")).toContainText("Needs: QT, RR");
+});
+
+test("says plainly when the demo server is not running", async ({ page }) => {
+  await page.route("**/api/v1/demo/derive", (route) => route.fulfill({ status: 404, json: {} }));
+  await page.goto("/patients");
+  await expect(page.getByRole("alert")).toContainText("demo server is not running");
+});
+
+for (const scheme of ["light", "dark"] as const) {
+  test(`derived panel has no WCAG 2.2 AA violations (${scheme})`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    await mock(page, [OK_ITEM, BLOCKED_ITEM, MISSING_ITEM]);
+    await page.goto("/patients");
+    await expect(page.getByTestId("derived-list")).toBeVisible();
+    await page.getByTestId("derived-bsa").getByText("How calculated").click();
+    const results = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+      .analyze();
+    expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(", ")}`)).toEqual([]);
+  });
+}

@@ -4,12 +4,14 @@ import { Layout } from "./components/Layout";
 import { Evidence } from "./pages/Evidence";
 import { Home } from "./pages/Home";
 import { NotBuilt } from "./pages/NotBuilt";
+import { Patients } from "./pages/Patients";
 import { Simulate } from "./pages/Simulate";
 import { NAV } from "./routes";
 
 const PAGES: Record<string, React.ReactNode> = {
   "/evidence": <Evidence />,
   "/simulate": <Simulate />,
+  "/patients": <Patients />,
 };
 
 export const router = createBrowserRouter([

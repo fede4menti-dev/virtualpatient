@@ -54,3 +54,13 @@
   .viz-band { fill: Highlight; fill-opacity: 0.3; }
   .viz-line, .viz-dot { stroke: CanvasText; }
 }
+
+/* Missing or imputed values are visibly hatched (SPEC §11.3 item 2). Light enough to keep text contrast. */
+.vp-hatched {
+  background-color: #ffffff;
+  background-image: repeating-linear-gradient(135deg, transparent 0 6px, rgb(0 0 0 / 0.05) 6px 8px);
+}
+.dark .vp-hatched {
+  background-color: #0a0a0a;
+  background-image: repeating-linear-gradient(135deg, transparent 0 6px, rgb(255 255 255 / 0.07) 6px 8px);
+}
