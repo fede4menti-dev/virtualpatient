@@ -43,12 +43,8 @@ uv run pytest
 
 ## Licence
 
-GNU Affero General Public License v3.0 only (`AGPL-3.0-only`), see `LICENSE`.
-If you run a modified version as a network service, you must offer its source code to its users.
-
-Contributors sign the Contributor License Agreement in `CLA.md` (a bot asks on your first
-pull request), which also allows the maintainer to offer the project under other licences.
-See `CONTRIBUTING.md`.
+Proprietary, all rights reserved (see `LICENSE`). Versions published before 2026-12-10 were
+AGPL-3.0 and stay so for anyone who obtained them then.
 
 Data from third-party sources keeps its own licence (see `docs/DATA_SOURCES.md`).
 
