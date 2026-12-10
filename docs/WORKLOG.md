@@ -43,6 +43,20 @@ Branch: `claude/phase0-foundations`. `main` is untouched, so nothing here is mer
 | W-26 | Web stack versions: React 19, React Router 7 (not 8, which is newer but less proven), TypeScript 7, Vite 8, Tailwind 4, Playwright pinned to 1.63.0 to match the browser in this container | `apps/web/package.json` | Yes |
 | W-27 | The "Research use only" watermark is a background image; the readable label is a separate bar at the top. axe flagged faint watermark text as a contrast failure | `Watermark.tsx` | Yes |
 
+## Review of W-1 to W-27 (2026-12-10, at your request)
+
+Each decision was checked against the code and tests. All 27 were already implemented; four had gaps, now closed:
+
+| ID | Contribution to the app | Gap found | Now |
+|---|---|---|---|
+| W-4 | Stops a hidden BSA assumption when using eGFR-type values for dosing | Type did not exist | `vp_units.IndexedQuantity`: X_abs = X_idx · BSA_patient / BSA_ref, reference BSA always explicit |
+| W-6 | Lets development continue while questions are open, without risking a release with unanswered ones | No release gate | `vp-placeholders --release` fails on any PendingDecision |
+| W-13 | Runs are possible before verifiers exist, but can never look better than grade C | Cap only in docs | `vp_core.grade_ceiling`: rule-based, reason codes for the UI |
+| Q5 | "If in doubt, blocked", deterministic and auditable | Only the verdict type existed | `vp_core.DomainRuleTable`: frozen, hashed, unlisted gap = BLOCKED |
+
+Also: canonical hashing moved to `vp_core` so every layer hashes the same way (one implementation, `vp_audit` re-exports it).
+The other 23 were checked and kept as they are; each has a test or a CI step behind it (e.g. W-9/W-10/W-11 in `test_db_integrity.py`, W-15/W-16 in `test_resolver.py`, W-18/W-19 in `test_auth.py`).
+
 ## Mistakes I made (and fixed)
 | # | Mistake | Fix | Lesson |
 |---|---|---|---|
