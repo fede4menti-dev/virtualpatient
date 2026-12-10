@@ -1,0 +1,182 @@
+{
+ "bundle_id": "pgx_cyp2d6",
+ "extracted_by": "claude-assisted-draft",
+ "extraction_method": "assisted",
+ "sources": [
+  {
+   "key": "caudle_2020",
+   "kind": "doi",
+   "identifier": "10.1111/cts.12692",
+   "pmid": "31647186",
+   "title": "Standardizing CYP2D6 Genotype to Phenotype Translation: Consensus Recommendations from the Clinical Pharmacogenetics Implementation Consortium and Dutch Pharmacogenetics Working Group",
+   "year": 2020,
+   "url": "https://doi.org/10.1111/cts.12692",
+   "full_text_access": "PMC6951851 (open access), read 2026-12-10"
+  }
+ ],
+ "records": [
+  {
+   "key": "cyp2d6_phenotype.nm_lower",
+   "entity_type": "threshold",
+   "value": "1.25",
+   "unit": "dimensionless",
+   "dimension": "[]",
+   "population": {
+    "scope": "drug-agnostic CYP2D6 genotype to phenotype translation, CPIC/DPWG consensus (published 2020); check the current CPIC allele table before clinical use"
+   },
+   "source": "caudle_2020",
+   "check": "primary_text",
+   "dosing_critical": true,
+   "source_locator": "Table 3, column 'Consensus contiguous definition (AS)': NM 1.25 <= x <= 2.25; IM 0 < x < 1.25",
+   "note": "Inclusive lower bound of normal metabolizer; activity scores below it (and above 0) are intermediate"
+  },
+  {
+   "key": "cyp2d6_phenotype.um_lower",
+   "entity_type": "threshold",
+   "value": "2.25",
+   "unit": "dimensionless",
+   "dimension": "[]",
+   "population": {
+    "scope": "drug-agnostic CYP2D6 genotype to phenotype translation, CPIC/DPWG consensus (published 2020); check the current CPIC allele table before clinical use"
+   },
+   "source": "caudle_2020",
+   "check": "primary_text",
+   "dosing_critical": true,
+   "source_locator": "Table 3, column 'Consensus contiguous definition (AS)': UM > 2.25; NM upper bound 2.25 inclusive",
+   "note": "Exclusive lower bound of ultrarapid metabolizer; poor metabolizer is AS exactly 0 (same column)"
+  },
+  {
+   "key": "cyp2d6_star1.activity_value",
+   "entity_type": "enzyme",
+   "value": "1",
+   "unit": "dimensionless",
+   "dimension": "[]",
+   "population": {
+    "scope": "drug-agnostic CYP2D6 genotype to phenotype translation, CPIC/DPWG consensus (published 2020); check the current CPIC allele table before clinical use"
+   },
+   "source": "caudle_2020",
+   "check": "primary_text",
+   "dosing_critical": true,
+   "source_locator": "Text: activity value '1.0 for normal function'; Table 3: *1/*1 listed at NM AS 2.0"
+  },
+  {
+   "key": "cyp2d6_star2.activity_value",
+   "entity_type": "enzyme",
+   "value": "1",
+   "unit": "dimensionless",
+   "dimension": "[]",
+   "population": {
+    "scope": "drug-agnostic CYP2D6 genotype to phenotype translation, CPIC/DPWG consensus (published 2020); check the current CPIC allele table before clinical use"
+   },
+   "source": "caudle_2020",
+   "check": "primary_text",
+   "dosing_critical": true,
+   "source_locator": "Table 3: *1/*2 listed at NM AS 2.0; footnote a: *2 considered normal function by CPIC and DPWG, assignment challenged",
+   "note": "Function of *2 has been challenged (paper footnote a); some laboratories report it differently Derived: the paper gives the example diplotype's activity score, not the allele value directly"
+  },
+  {
+   "key": "cyp2d6_star3.activity_value",
+   "entity_type": "enzyme",
+   "value": "0",
+   "unit": "dimensionless",
+   "dimension": "[]",
+   "population": {
+    "scope": "drug-agnostic CYP2D6 genotype to phenotype translation, CPIC/DPWG consensus (published 2020); check the current CPIC allele table before clinical use"
+   },
+   "source": "caudle_2020",
+   "check": "primary_text",
+   "dosing_critical": true,
+   "source_locator": "Table 3: *3/*4 listed as PM (AS 0), so both alleles have activity value 0",
+   "note": "Derived: the paper gives the example diplotype's activity score, not the allele value directly"
+  },
+  {
+   "key": "cyp2d6_star4.activity_value",
+   "entity_type": "enzyme",
+   "value": "0",
+   "unit": "dimensionless",
+   "dimension": "[]",
+   "population": {
+    "scope": "drug-agnostic CYP2D6 genotype to phenotype translation, CPIC/DPWG consensus (published 2020); check the current CPIC allele table before clinical use"
+   },
+   "source": "caudle_2020",
+   "check": "primary_text",
+   "dosing_critical": true,
+   "source_locator": "Table 3: *4/*4 listed as PM (AS 0)",
+   "note": "Derived: the paper gives the example diplotype's activity score, not the allele value directly"
+  },
+  {
+   "key": "cyp2d6_star5.activity_value",
+   "entity_type": "enzyme",
+   "value": "0",
+   "unit": "dimensionless",
+   "dimension": "[]",
+   "population": {
+    "scope": "drug-agnostic CYP2D6 genotype to phenotype translation, CPIC/DPWG consensus (published 2020); check the current CPIC allele table before clinical use"
+   },
+   "source": "caudle_2020",
+   "check": "primary_text",
+   "dosing_critical": true,
+   "source_locator": "Table 3: *5/*5 listed as PM (AS 0)",
+   "note": "Derived: the paper gives the example diplotype's activity score, not the allele value directly"
+  },
+  {
+   "key": "cyp2d6_star6.activity_value",
+   "entity_type": "enzyme",
+   "value": "0",
+   "unit": "dimensionless",
+   "dimension": "[]",
+   "population": {
+    "scope": "drug-agnostic CYP2D6 genotype to phenotype translation, CPIC/DPWG consensus (published 2020); check the current CPIC allele table before clinical use"
+   },
+   "source": "caudle_2020",
+   "check": "primary_text",
+   "dosing_critical": true,
+   "source_locator": "Table 3: *5/*6 listed as PM (AS 0), with *5 = 0",
+   "note": "Derived: the paper gives the example diplotype's activity score, not the allele value directly"
+  },
+  {
+   "key": "cyp2d6_star9.activity_value",
+   "entity_type": "enzyme",
+   "value": "0.5",
+   "unit": "dimensionless",
+   "dimension": "[]",
+   "population": {
+    "scope": "drug-agnostic CYP2D6 genotype to phenotype translation, CPIC/DPWG consensus (published 2020); check the current CPIC allele table before clinical use"
+   },
+   "source": "caudle_2020",
+   "check": "primary_text",
+   "dosing_critical": true,
+   "source_locator": "Table 3: *1/*9 listed at NM AS 1.5, with *1 = 1",
+   "note": "Derived: the paper gives the example diplotype's activity score, not the allele value directly"
+  },
+  {
+   "key": "cyp2d6_star10.activity_value",
+   "entity_type": "enzyme",
+   "value": "0.25",
+   "unit": "dimensionless",
+   "dimension": "[]",
+   "population": {
+    "scope": "drug-agnostic CYP2D6 genotype to phenotype translation, CPIC/DPWG consensus (published 2020); check the current CPIC allele table before clinical use"
+   },
+   "source": "caudle_2020",
+   "check": "primary_text",
+   "dosing_critical": true,
+   "source_locator": "Text (Discussion): 'Assigning an activity value of 0.25 to the CYP2D6*10 allele'; Table 3: *1/*10 at AS 1.25"
+  },
+  {
+   "key": "cyp2d6_star41.activity_value",
+   "entity_type": "enzyme",
+   "value": "0.5",
+   "unit": "dimensionless",
+   "dimension": "[]",
+   "population": {
+    "scope": "drug-agnostic CYP2D6 genotype to phenotype translation, CPIC/DPWG consensus (published 2020); check the current CPIC allele table before clinical use"
+   },
+   "source": "caudle_2020",
+   "check": "primary_text",
+   "dosing_critical": true,
+   "source_locator": "Table 3: *1/*41 listed at NM AS 1.5, with *1 = 1; *41/*41 at IM AS 1",
+   "note": "Derived: the paper gives the example diplotype's activity score, not the allele value directly"
+  }
+ ]
+}
