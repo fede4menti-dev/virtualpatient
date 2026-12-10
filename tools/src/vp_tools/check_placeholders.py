@@ -3,6 +3,7 @@
 * Any ``UNSOURCED_PLACEHOLDER`` outside its definition and tests FAILS CI (SPEC rule 1).
 * ``PendingDecision`` uses are listed (they mark open product decisions) but do not fail.
 * ``--write`` regenerates docs/PLACEHOLDERS.md; ``--check`` (CI) also fails if it is stale.
+* ``--release`` also fails on any ``PendingDecision`` (release builds must answer every one).
 """
 
 import re
@@ -88,6 +89,13 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{h.path}:{h.line}: UNSOURCED_PLACEHOLDER {h.name!r} must be replaced by evidence")
     if unsourced:
         status = 1
+    # W-6: pending decisions are allowed during development, never in a release build.
+    if "--release" in args:
+        pending = [h for h in hits if h.kind == "PENDING"]
+        for h in pending:
+            print(f"{h.path}:{h.line}: PendingDecision {h.name!r} must be resolved before release")
+        if pending:
+            status = 1
     if status == 0:
         print(f"placeholders: OK ({len(hits)} pending decision(s) listed in {DOC})")
     return status

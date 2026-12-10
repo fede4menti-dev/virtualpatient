@@ -129,6 +129,18 @@ def test_pending_listed_but_passes(repo: Path) -> None:
     assert check_placeholders.main(["--check"]) == 0
 
 
+def test_pending_fails_release_build(repo: Path) -> None:
+    """W-6: pending decisions are fine in development, never in a release."""
+    write(repo, "packages/evidence/src/vp_evidence/c.py", "Q = PendingDecision('Q4', 'fold')\n")
+    check_placeholders.main(["--write"])
+    assert check_placeholders.main(["--check"]) == 0
+    assert check_placeholders.main(["--check", "--release"]) == 1
+
+
+def test_release_passes_when_nothing_pending(repo: Path) -> None:
+    assert check_placeholders.main(["--write", "--release"]) == 0
+
+
 def test_stale_doc_fails_check(repo: Path) -> None:
     write(repo, "docs/PLACEHOLDERS.md", "old\n")
     assert check_placeholders.main(["--check"]) == 1
