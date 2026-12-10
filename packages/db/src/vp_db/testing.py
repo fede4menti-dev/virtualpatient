@@ -51,6 +51,7 @@ def add_record(
     dimension: str = "[mass]",
     population: dict[str, Any] | None = None,
     is_fixture: bool = True,
+    extraction_method: str = "manual",
 ) -> uuid.UUID:
     """Insert a point-value record. ``value`` is passed as text to keep floats out of the API."""
     rid = record_id or uuid.uuid4()
@@ -62,7 +63,7 @@ def add_record(
             " entity_ref, value_kind, value, unit, dimension, population, source_id,"
             " source_locator, extraction_method, extracted_by, dosing_critical, is_fixture,"
             " change_note, content_hash) VALUES (:r, :v, :name, :et, :er, 'point',"
-            " CAST(:val AS float8), :unit, :dim, CAST(:pop AS jsonb), :s, 'Table 1', 'manual',"
+            " CAST(:val AS float8), :unit, :dim, CAST(:pop AS jsonb), :s, 'Table 1', :em,"
             " :by, :dc, :fx, :note, :h)"
         ),
         {
@@ -77,6 +78,7 @@ def add_record(
             "pop": json.dumps(pop),
             "s": source_id,
             "by": extracted_by,
+            "em": extraction_method,
             "dc": dosing_critical,
             "fx": is_fixture,
             "note": change_note,

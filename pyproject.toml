@@ -60,6 +60,8 @@ known-first-party = ["vp_db", "vp_units", "vp_core", "vp_evidence", "vp_audit", 
 [tool.ruff.lint.per-file-ignores]
 "**/tests/**" = ["PLR2004", "PLR0913", "ANN"]
 "packages/db/src/vp_db/testing.py" = ["PLR0913"]
+# Migrations are constant SQL assembled from module constants; nothing comes from users.
+"packages/db/src/vp_db/migrations/**" = ["S608"]
 # Published equations take as many parameters as the equation has; all but the first are keyword-only.
 "packages/pk/src/vp_pk/analytical.py" = ["PLR0913"]
 # Time-boxed research scripts (not shipped): thresholds and formatting are part of the study.

@@ -246,3 +246,74 @@ def test_app_role_privileges(engine: Engine) -> None:
         "DELETE": False,
         "TRUNCATE": False,
     }
+
+
+# ---------------- two people for AI-assisted dosing-critical records (M-14) ----------------
+
+
+def _progress(c: Connection, rid: uuid.UUID) -> tuple[int, int]:
+    row = c.execute(
+        text(
+            "SELECT verifiers, verifiers_needed FROM evidence.record_verification"
+            " WHERE record_id = :r AND version = 1"
+        ),
+        {"r": rid},
+    ).one()
+    return int(row.verifiers), int(row.verifiers_needed)
+
+
+def test_assisted_dosing_critical_needs_two_different_people(engine: Engine) -> None:
+    with engine.begin() as c:
+        rid = add_record(
+            c,
+            seed_source(c),
+            extraction_method="assisted",
+            extracted_by="ai-draft",
+            dosing_critical=True,
+        )
+        act(c, rid, "bob", "verify")
+        assert status(c, rid) == "unverified"
+        assert _progress(c, rid) == (1, 2)
+        act(c, rid, "bob", "verify")  # the same person again does not count twice
+        assert status(c, rid) == "unverified"
+        act(c, rid, "carol", "verify")
+        assert status(c, rid) == "verified"
+        assert _progress(c, rid) == (2, 2)
+
+
+def test_assisted_not_critical_needs_one(engine: Engine) -> None:
+    with engine.begin() as c:
+        rid = add_record(
+            c,
+            seed_source(c),
+            extraction_method="assisted",
+            extracted_by="ai-draft",
+            dosing_critical=False,
+        )
+        act(c, rid, "bob", "verify")
+        assert status(c, rid) == "verified"
+
+
+def test_manual_dosing_critical_still_needs_one_other_person(engine: Engine) -> None:
+    with engine.begin() as c:
+        rid = add_record(c, seed_source(c), extracted_by="alice", dosing_critical=True)
+        assert _progress(c, rid) == (0, 1)
+        act(c, rid, "bob", "verify")
+        assert status(c, rid) == "verified"
+
+
+def test_dispute_resets_the_count(engine: Engine) -> None:
+    with engine.begin() as c:
+        rid = add_record(
+            c,
+            seed_source(c),
+            extraction_method="assisted",
+            extracted_by="ai-draft",
+            dosing_critical=True,
+        )
+        act(c, rid, "bob", "verify")
+        act(c, rid, "carol", "verify")
+        act(c, rid, "dana", "dispute", "Table 2 differs")
+        act(c, rid, "dana", "resolve", "checked: Table 2 is a different population")
+        assert status(c, rid) == "unverified"
+        assert _progress(c, rid) == (0, 2)
