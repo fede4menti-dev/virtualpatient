@@ -28,6 +28,17 @@ function fakeResponse() {
     seed: 1,
     solver: "LSODA rtol=1e-06 atol=1e-08",
     worst_numerical_error: 3e-6,
+    sensitivity: {
+      metric: "AUC over the last dosing interval (linear-up / log-down trapezoid)",
+      method: "Sobol indices",
+      rows_per_matrix: 128,
+      evaluations: 512,
+      items: [
+        { parameter: "Clearance", first_order: 1.007, first_order_ci: [0.756, 1.256], total: 1.0, total_ci: [0.847, 1.162] },
+        { parameter: "Central volume", first_order: -0.0004, first_order_ci: [-0.017, 0.016], total: 0.008, total_ci: [0.004, 0.015] },
+      ],
+    },
+    sensitivity_note: null as string | null,
   };
 }
 
@@ -141,3 +152,22 @@ for (const scheme of ["light", "dark"] as const) {
     expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(", ")}`)).toEqual([]);
   });
 }
+
+test("sensitivity panel names the top driver with its interval", async ({ page }) => {
+  await page.route("**/api/v1/demo/simulate", (route) => route.fulfill({ json: fakeResponse() }));
+  await runExample(page);
+  await expect(page.getByTestId("sensitivity-summary")).toContainText("Clearance");
+  await expect(page.getByTestId("sensitivity-summary")).toContainText("85% to 116%");
+  await expect(page.getByTestId("sensitivity-bar")).toHaveCount(2);
+  await page.getByTestId("sensitivity-bar").nth(1).focus();
+  await expect(page.getByTestId("sensitivity-tooltip")).toContainText("Central volume");
+  await expect(page.getByTestId("sensitivity-tooltip")).toContainText("Total: 0.8% (95% interval 0.4% to 1.5%)");
+  await expect(page.getByTestId("sensitivity-tooltip")).toContainText("First-order (alone): 0.0%");
+});
+
+test("a failed sensitivity analysis is said, not hidden", async ({ page }) => {
+  const body = { ...fakeResponse(), sensitivity: null, sensitivity_note: "sensitivity analysis could not run: x" };
+  await page.route("**/api/v1/demo/simulate", (route) => route.fulfill({ json: body }));
+  await runExample(page);
+  await expect(page.getByTestId("sensitivity-note")).toHaveText("sensitivity analysis could not run: x");
+});

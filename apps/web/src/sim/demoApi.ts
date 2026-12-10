@@ -41,6 +41,24 @@ export interface DemoResponse {
   seed: number;
   solver: string;
   worst_numerical_error: number;
+  sensitivity: Sensitivity | null;
+  sensitivity_note: string | null;
+}
+
+export interface Sensitivity {
+  metric: string;
+  method: string;
+  rows_per_matrix: number;
+  evaluations: number;
+  items: SensitivityItem[];
+}
+
+export interface SensitivityItem {
+  parameter: string;
+  first_order: number;
+  first_order_ci: [number, number];
+  total: number;
+  total_ci: [number, number];
 }
 
 export type DemoOutcome = { ok: true; data: DemoResponse } | { ok: false; message: string };

@@ -1,6 +1,7 @@
 import { useRef, useState, type FormEvent } from "react";
 
 import { BandChart } from "../components/BandChart";
+import { SensitivityChart } from "../components/SensitivityChart";
 import { runDemo, type DemoRequest, type DemoResponse } from "../sim/demoApi";
 
 /**
@@ -228,6 +229,20 @@ function Results({ data, req }: { data: DemoResponse; req: DemoRequest }) {
         targetLower={req.target_lower.value}
         targetUpper={req.target_upper.value}
       />
+      {data.sensitivity ? (
+        <SensitivityChart
+          title="What drives the spread in exposure"
+          metric={data.sensitivity.metric}
+          method={data.sensitivity.method}
+          rowsPerMatrix={data.sensitivity.rows_per_matrix}
+          evaluations={data.sensitivity.evaluations}
+          items={data.sensitivity.items}
+        />
+      ) : (
+        <p className="text-sm" data-testid="sensitivity-note">
+          {data.sensitivity_note ?? "No sensitivity analysis for this run."}
+        </p>
+      )}
       <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-sm">
         <dt>Band precision</dt>
         <dd>
