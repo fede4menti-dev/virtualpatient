@@ -14,8 +14,11 @@ export interface BandChartProps {
   p50: number[];
   p95: number[];
   unit: string;
-  targetLower: number;
-  targetUpper: number;
+  /** Optional target window; omit both to draw no window. */
+  targetLower?: number | null;
+  targetUpper?: number | null;
+  /** Start on a log10 concentration axis (the reader can switch). */
+  initialLog?: boolean;
 }
 
 const W = 720;
@@ -24,17 +27,37 @@ const M = { top: 16, right: 132, bottom: 44, left: 64 };
 const PW = W - M.left - M.right;
 const PH = H - M.top - M.bottom;
 const TABLE_ROWS = 25;
+/** Log axis spans at most this many decades below its top; lower values fall off the plot. */
+const MAX_DECADES = 5;
 
 export function BandChart(props: BandChartProps) {
-  const { times, p05, p50, p95, targetLower, targetUpper } = props;
+  const { times, p05, p50, p95 } = props;
+  const target =
+    props.targetLower != null && props.targetUpper != null
+      ? { lower: props.targetLower, upper: props.targetUpper }
+      : null;
+  const targetUpper = target?.upper ?? 0;
   const titleId = useId();
+  const clipId = useId();
   const [hover, setHover] = useState<number | null>(null);
+  const [log, setLog] = useState(props.initialLog ?? false);
 
   const geom = useMemo(() => {
     const tMax = times[times.length - 1] ?? 1;
-    const yTop = niceMax(Math.max(...p95, targetUpper));
     const x = (t: number) => M.left + (t / tMax) * PW;
-    const y = (c: number) => M.top + PH - (c / yTop) * PH;
+    const top = Math.max(...p95, targetUpper);
+    const positive = [...p05, ...p50].filter((c) => c > 0);
+    const logTop = 10 ** Math.ceil(Math.log10(top > 0 ? top : 1));
+    const logBottom = Math.max(
+      10 ** Math.floor(Math.log10(positive.length ? Math.min(...positive) : logTop / 10)),
+      logTop / 10 ** MAX_DECADES,
+    );
+    const yTop = log ? logTop : niceMax(top);
+    const span = Math.log10(logTop) - Math.log10(logBottom);
+    // On the log axis, zero and values below the bottom map below the plot and are clipped off.
+    const y = log
+      ? (c: number) => (c > 0 ? M.top + PH - ((Math.log10(c) - Math.log10(logBottom)) / span) * PH : M.top + 2 * PH)
+      : (c: number) => M.top + PH - (c / yTop) * PH;
     const line = p50.map((c, i) => `${i ? "L" : "M"}${x(times[i]!).toFixed(1)},${y(c).toFixed(1)}`).join("");
     const upper = p95.map((c, i) => `${i ? "L" : "M"}${x(times[i]!).toFixed(1)},${y(c).toFixed(1)}`).join("");
     const lower = p05
@@ -46,12 +69,13 @@ export function BandChart(props: BandChartProps) {
       x,
       y,
       tMax,
-      yTicks: ticks(yTop),
+      yTicks: log ? decades(logBottom, logTop) : ticks(yTop),
+      logBottom,
       xTicks: ticks(niceMax(tMax)).filter((t) => t <= tMax),
       line,
       band: `${upper}${lower}Z`,
     };
-  }, [times, p05, p50, p95, targetUpper]);
+  }, [times, p05, p50, p95, targetUpper, log]);
 
   const last = times.length - 1;
   const nearest = (px: number) => {
@@ -80,9 +104,15 @@ export function BandChart(props: BandChartProps) {
 
   return (
     <figure className="viz-root space-y-2">
-      <figcaption id={titleId} className="font-semibold">
-        {props.title}
-      </figcaption>
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <figcaption id={titleId} className="font-semibold">
+          {props.title}
+        </figcaption>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={log} onChange={(e) => setLog(e.target.checked)} data-testid="log-toggle" />
+          Log scale
+        </label>
+      </div>
       <div className="relative">
         <svg
           viewBox={`0 0 ${W} ${H}`}
@@ -123,25 +153,40 @@ export function BandChart(props: BandChartProps) {
             Concentration ({props.unit})
           </text>
 
-          <rect
-            x={M.left}
-            width={PW}
-            y={geom.y(targetUpper)}
-            height={geom.y(targetLower) - geom.y(targetUpper)}
-            className="viz-window"
-            data-testid="target-window"
-          />
-          <line x1={M.left} x2={M.left + PW} y1={geom.y(targetUpper)} y2={geom.y(targetUpper)} className="viz-window-edge" />
-          <line x1={M.left} x2={M.left + PW} y1={geom.y(targetLower)} y2={geom.y(targetLower)} className="viz-window-edge" />
+          {target && (
+            <>
+              <rect
+                x={M.left}
+                width={PW}
+                y={geom.y(target.upper)}
+                height={Math.min(geom.y(target.lower), M.top + PH) - geom.y(target.upper)}
+                className="viz-window"
+                data-testid="target-window"
+              />
+              <line x1={M.left} x2={M.left + PW} y1={geom.y(target.upper)} y2={geom.y(target.upper)} className="viz-window-edge" />
+              {geom.y(target.lower) <= M.top + PH && (
+                <line x1={M.left} x2={M.left + PW} y1={geom.y(target.lower)} y2={geom.y(target.lower)} className="viz-window-edge" />
+              )}
+            </>
+          )}
 
-          <path d={geom.band} className="viz-band" data-testid="band-area" />
-          <path d={geom.line} className="viz-line" data-testid="median-line" />
+          <clipPath id={clipId}>
+            <rect x={M.left} y={M.top} width={PW} height={PH} />
+          </clipPath>
+          <g clipPath={`url(#${clipId})`}>
+            <path d={geom.band} className="viz-band" data-testid="band-area" />
+            <path d={geom.line} className="viz-line" data-testid="median-line" />
+          </g>
           <line x1={M.left} x2={M.left} y1={M.top} y2={M.top + PH} className="viz-axis" />
           <line x1={M.left} x2={M.left + PW} y1={M.top + PH} y2={M.top + PH} className="viz-axis" />
 
           {spreadLabels([
-            { key: "upper", y: geom.y(targetUpper), text: `Target upper ${fmt(targetUpper)}`, strong: false },
-            { key: "lower", y: geom.y(targetLower), text: `Target lower ${fmt(targetLower)}`, strong: false },
+            ...(target
+              ? [
+                  { key: "upper", y: geom.y(target.upper), text: `Target upper ${fmt(target.upper)}`, strong: false },
+                  { key: "lower", y: geom.y(target.lower), text: `Target lower ${fmt(target.lower)}`, strong: false },
+                ]
+              : []),
             { key: "median", y: geom.y(p50[last]!), text: "Median", strong: true },
           ]).map((l) => (
             <text
@@ -188,7 +233,10 @@ export function BandChart(props: BandChartProps) {
         )}
       </div>
       <p className="text-sm text-neutral-700 dark:text-neutral-300">
-        Shaded blue: 90% of simulated patients fall inside (5th to 95th percentile). Grey: target window.
+        Shaded blue: 90% of simulated patients fall inside (5th to 95th percentile).
+        {target && " Grey: target window."}
+        {log &&
+          ` Log scale: values below ${fmt(geom.logBottom)} ${props.unit}, including zero, fall below the axis and are not drawn; the table shows them.`}
       </p>
       <details>
         <summary className="cursor-pointer text-sm">Show the numbers as a table</summary>
@@ -245,6 +293,13 @@ function niceMax(v: number): number {
   const p = 10 ** Math.floor(Math.log10(v));
   for (const m of [1, 2, 5, 10]) if (m * p >= v) return m * p;
   return 10 * p;
+}
+
+/** Every power of ten from bottom to top inclusive. */
+function decades(bottom: number, top: number): number[] {
+  const out: number[] = [];
+  for (let k = Math.round(Math.log10(bottom)); k <= Math.round(Math.log10(top)); k++) out.push(10 ** k);
+  return out;
 }
 
 function ticks(top: number): number[] {

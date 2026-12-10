@@ -3,6 +3,7 @@ import { useRef, useState, type FormEvent } from "react";
 import { BandChart } from "../components/BandChart";
 import { SensitivityChart } from "../components/SensitivityChart";
 import { runDemo, type DemoRequest, type DemoResponse } from "../sim/demoApi";
+import { WholeBodySim } from "./WholeBody";
 
 /**
  * Demo Simulate page. Runs the real PK engine and Monte Carlo on numbers the user types in.
@@ -75,6 +76,41 @@ type Run =
   | { kind: "done"; data: DemoResponse; request: DemoRequest };
 
 export function Simulate() {
+  const [mode, setMode] = useState<"simple" | "whole">("simple");
+  return (
+    <section aria-labelledby="page-title" className="max-w-5xl space-y-4">
+      <h1 id="page-title" className="text-2xl font-semibold">
+        Simulate (demo)
+      </h1>
+      <div role="tablist" aria-label="Model" className="flex gap-2 border-b border-neutral-300 dark:border-neutral-700">
+        {(
+          [
+            ["simple", "Simple model (1 or 2 compartments)"],
+            ["whole", "Whole body (reference adult)"],
+          ] as const
+        ).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            id={`tab-${id}`}
+            aria-selected={mode === id}
+            aria-controls={`panel-${id}`}
+            onClick={() => setMode(id)}
+            className={`-mb-px border-b-2 px-3 py-2 ${mode === id ? "border-neutral-900 font-semibold dark:border-neutral-100" : "border-transparent"}`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <div role="tabpanel" id={`panel-${mode}`} aria-labelledby={`tab-${mode}`}>
+        {mode === "simple" ? <SimpleSim /> : <WholeBodySim />}
+      </div>
+    </section>
+  );
+}
+
+function SimpleSim() {
   const [route, setRoute] = useState<"iv_bolus" | "oral">("iv_bolus");
   const [v, setV] = useState<Values>(EMPTY);
   const [run, setRun] = useState<Run>({ kind: "idle" });
@@ -99,10 +135,7 @@ export function Simulate() {
   };
 
   return (
-    <section aria-labelledby="page-title" className="max-w-5xl space-y-4">
-      <h1 id="page-title" className="text-2xl font-semibold">
-        Simulate (demo)
-      </h1>
+    <div className="space-y-4">
       <div
         role="note"
         data-testid="demo-warning"
@@ -188,7 +221,7 @@ export function Simulate() {
         )}
         {run.kind === "done" && <Results data={run.data} req={run.request} />}
       </div>
-    </section>
+    </div>
   );
 }
 

@@ -85,7 +85,7 @@ export async function runDemo(req: DemoRequest, signal?: AbortSignal): Promise<D
   return { ok: true, data: (await r.json()) as DemoResponse };
 }
 
-async function errorDetail(r: Response): Promise<string> {
+export async function errorDetail(r: Response): Promise<string> {
   try {
     const body = (await r.json()) as { detail?: unknown };
     if (typeof body.detail === "string") return body.detail;

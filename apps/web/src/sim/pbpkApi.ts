@@ -1,0 +1,116 @@
+/** Wire types for POST /api/v1/demo/pbpk (apps/api/src/vp_api/pbpk_demo.py). */
+
+import { errorDetail, type GradeReason, type Quantity } from "./demoApi";
+
+export const TISSUES = [
+  "lung",
+  "liver",
+  "gut",
+  "kidney",
+  "brain",
+  "heart",
+  "muscle",
+  "adipose",
+  "skin",
+  "bone",
+  "gonads",
+] as const;
+export type Tissue = (typeof TISSUES)[number];
+
+export interface PbpkRequest {
+  sex: "female" | "male";
+  age: Quantity;
+  gfr: Quantity;
+  drug: {
+    fu: Quantity;
+    blood_plasma_ratio: Quantity;
+    kp: Record<Tissue, Quantity>;
+    hepatic_intrinsic_clearance: { median: Quantity; cv: Quantity };
+    renal_secretion: Quantity;
+    fraction_reabsorbed: Quantity;
+  };
+  route: "iv_bolus" | "oral";
+  oral?: { absorption_rate: { median: Quantity; cv: Quantity }; fa: Quantity; fg: Quantity };
+  dose: Quantity;
+  interval: Quantity;
+  number_of_doses: number;
+  horizon: Quantity;
+  target_lower?: Quantity;
+  target_upper?: Quantity;
+  samples: number;
+  seed: number;
+}
+
+export interface TissueRow {
+  name: Tissue;
+  volume_l: number;
+  blood_flow_l_per_h: number | null;
+  drains_to: "venous" | "liver";
+  kp: number;
+  median_cmax_mg_per_l: number;
+  median_tmax_h: number;
+  curve: { unit: "mg/L"; p05: number[]; p50: number[]; p95: number[] };
+}
+
+export interface DerivedValue {
+  name: string;
+  value: number;
+  unit: string;
+  formula: string;
+}
+
+export interface PbpkResponse {
+  times_unit: "h";
+  times: number[];
+  plasma: { unit: "mg/L"; p05: number[]; p50: number[]; p95: number[] };
+  body: {
+    sex: string;
+    age_years: number;
+    body_weight_kg: number;
+    height_cm: number;
+    arterial_volume_l: number;
+    venous_volume_l: number;
+    interpolated_between: [number, number];
+    record_count: number;
+    all_verified: boolean;
+    sources: string[];
+  };
+  tissues: TissueRow[];
+  derived: DerivedValue[];
+  probability_in_window: string | null;
+  probability_ci: [number, number] | null;
+  window_definition: string | null;
+  grade: string;
+  grade_reasons: GradeReason[];
+  samples: number;
+  seed: number;
+  solver: string;
+  worst_numerical_error: number;
+}
+
+export type PbpkOutcome = { ok: true; data: PbpkResponse } | { ok: false; message: string };
+
+/** Never throws: a failed run becomes a message the page shows as it is. */
+export async function runPbpk(req: PbpkRequest, signal?: AbortSignal): Promise<PbpkOutcome> {
+  let r: Response;
+  try {
+    r = await fetch("/api/v1/demo/pbpk", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(req),
+      signal,
+    });
+  } catch (e) {
+    return { ok: false, message: `Could not reach the demo server (${e instanceof Error ? e.message : String(e)}).` };
+  }
+  if (r.status === 404) {
+    return {
+      ok: false,
+      message: "The whole-body demo is not available. Start the demo server with: uv run vp-api-demo",
+    };
+  }
+  if (!r.ok) {
+    return { ok: false, message: `The server refused the run (HTTP ${r.status}): ${await errorDetail(r)}` };
+  }
+  return { ok: true, data: (await r.json()) as PbpkResponse };
+}
