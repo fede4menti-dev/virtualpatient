@@ -5,6 +5,7 @@ The numbers here are arbitrary test magnitudes, not physiological values.
 
 import math
 
+import numpy as np
 import pint
 import pytest
 from hypothesis import given
@@ -154,3 +155,19 @@ def test_conversion_requires_right_dimensions() -> None:
         u.mass_to_amount(u.quantity(1, "mL"), u.quantity(1, "g/mol"))
     with pytest.raises(u.DimensionError):
         u.mass_to_amount(u.quantity(1, "mg"), u.quantity(1, "g"))
+
+
+# ---- arrays ----
+
+
+def test_quantity_array_checks() -> None:
+    a = u.quantity_array(np.array([0.0, 1.0, 2.0]), "mg/L", u.Dimension.MASS_CONCENTRATION)
+    assert a.to("µg/mL").magnitude.tolist() == [0.0, 1.0, 2.0]
+    with pytest.raises(ValueError, match="read-only"):
+        a.magnitude[0] = 5.0
+    with pytest.raises(u.NonFiniteQuantityError):
+        u.quantity_array(np.array([1.0, np.nan]), "mg")
+    with pytest.raises(u.DimensionError):
+        u.quantity_array(np.array([1.0]), "mg", u.Dimension.VOLUME)
+    with pytest.raises(u.DimensionError):
+        u.quantity_array(np.zeros((2, 2)), "mg")

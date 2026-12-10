@@ -9,6 +9,7 @@ Rules enforced here:
 * Mass <-> amount conversion needs an explicit molecular weight (no implicit conversion).
 """
 
+from vp_units.arrays import check_quantity_array, quantity_array
 from vp_units.conversions import amount_to_mass, mass_to_amount
 from vp_units.dimensions import Dimension
 from vp_units.errors import DimensionError, NonFiniteQuantityError, UnitParseError, UnitsError
@@ -56,8 +57,10 @@ __all__ = [
     "Volume",
     "VolumetricFlow",
     "amount_to_mass",
+    "check_quantity_array",
     "mass_to_amount",
     "quantity",
+    "quantity_array",
     "registry_fingerprint",
     "ureg",
 ]
