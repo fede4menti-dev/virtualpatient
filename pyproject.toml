@@ -62,6 +62,8 @@ known-first-party = ["vp_db", "vp_units", "vp_core", "vp_evidence", "vp_audit", 
 "packages/db/src/vp_db/testing.py" = ["PLR0913"]
 # Published equations take as many parameters as the equation has; all but the first are keyword-only.
 "packages/pk/src/vp_pk/analytical.py" = ["PLR0913"]
+# Time-boxed research scripts (not shipped): thresholds and formatting are part of the study.
+"studies/**" = ["PLR2004", "E501", "PLC0415", "UP031", "SIM115", "RUF002", "T201"]
 
 [tool.mypy]
 strict = true
