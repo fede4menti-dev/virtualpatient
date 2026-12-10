@@ -28,8 +28,9 @@ class BoundsKind(StrEnum):
     """5th to 95th percentile from Monte Carlo over population variability and uncertainty."""
 
     MEASURED_EXACT = "measured_no_model_uncertainty"
-    """Provisional labelled exception (OPEN_QUESTIONS Q8): value taken or trivially derived
-    from measurements with no model uncertainty. Must still be shown as such in the UI."""
+    """Labelled exception to SPEC rule 2 (Q8, decided 2026-12-10): a value measured, or
+    derived from measurements by an exact formula (e.g. BMI), with no model uncertainty.
+    The UI must label it "measured" rather than show it as a prediction."""
 
 
 class Estimate(BaseModel):
