@@ -44,6 +44,7 @@ from vp_units.pydantic_types import (
 MAX_SAMPLES = 2000  # literal-ok: request-size limit, not a clinical value
 MAX_DOSES = 200  # literal-ok: request-size limit
 OUTPUT_POINTS = 241  # literal-ok: plot resolution
+WINDOW_POINTS = 121  # literal-ok: evaluation resolution over the last dosing interval
 MIN_WINDOW_POINTS = 2  # literal-ok: need two points in the last dosing interval
 # Monte Carlo spread from parameter CVs dwarfs solver error at rtol 1e-6 (worst 2.7e-6 relative
 # for LSODA in the 2026-12-10 campaign, VALIDATION.md), so the demo uses it for speed.
@@ -186,7 +187,23 @@ def router() -> APIRouter:
         if req.route == "oral" and req.absorption_rate is not None:
             dists["ka"] = LogNormal(median=req.absorption_rate.median, cv=req.absorption_rate.cv)
         end = float(req.horizon.to("h").magnitude)
-        times = quantity_array(np.linspace(0.0, end, OUTPUT_POINTS), "h")
+        tau = float(req.interval.to("h").magnitude)
+        last_start = tau * (req.number_of_doses - 1)
+        if last_start + tau > end:
+            raise HTTPException(422, "horizon must reach the end of the last dosing interval")
+        # Plot grid plus every dose time plus a fine grid over the last interval, so the window
+        # check sees the true IV peak and trough whatever the plot length (M-12).
+        dose_times = tau * np.arange(req.number_of_doses)
+        grid = np.unique(
+            np.concatenate(
+                [
+                    np.linspace(0.0, end, OUTPUT_POINTS),
+                    dose_times,
+                    np.linspace(last_start, last_start + tau, WINDOW_POINTS),
+                ]
+            )
+        )
+        times = quantity_array(grid, "h")
         try:
             mc = run_monte_carlo(
                 _build(req),
@@ -202,10 +219,11 @@ def router() -> APIRouter:
         bands = mc.percentiles("central", [5, 50, 95])
         c = mc.concentrations["central"].to("mg/L").magnitude
         t = times.magnitude
-        last_start = float(req.interval.to("h").magnitude) * (req.number_of_doses - 1)
-        window = t >= last_start
+        # Judge the last dosing interval only: after it the drug simply washes out, and
+        # counting that tail would mark every patient as leaving the window (M-12).
+        window = (t >= last_start) & (t <= last_start + tau)
         if window.sum() < MIN_WINDOW_POINTS:
-            raise HTTPException(422, "horizon must extend past the last dose")
+            raise HTTPException(422, "the last dosing interval is too short")
         lo = req.target_lower.to("mg/L").magnitude
         hi = req.target_upper.to("mg/L").magnitude
         seg = c[:, window]
@@ -227,8 +245,9 @@ def router() -> APIRouter:
             probability_in_window_value=float(prob.estimate.magnitude),
             probability_ci=(float(prob.lower.magnitude), float(prob.upper.magnitude)),
             window_definition=(
-                "share of simulated patients whose whole concentration curve after the last dose "
-                "stays between the lower and upper target"
+                "share of simulated patients whose concentration stays between the lower and "
+                "upper target for the whole of the last dosing interval (checked at every dose "
+                f"time and at {WINDOW_POINTS} evenly spaced points across that interval)"
             ),
             grade=Grade.D,
             grade_reasons=[

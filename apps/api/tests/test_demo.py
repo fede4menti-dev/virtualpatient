@@ -66,3 +66,42 @@ def test_demo_rejects_bad_input() -> None:
     assert c.post("/api/v1/demo/simulate", json=inverted).status_code == 422
     oral_missing = {**BODY, "route": "oral"}
     assert c.post("/api/v1/demo/simulate", json=oral_missing).status_code == 422
+
+
+def test_washout_after_last_interval_does_not_count() -> None:
+    """M-12: only the last dosing interval is judged, so extending the plot changes nothing."""
+    c = client(True)
+    short = c.post("/api/v1/demo/simulate", json={**BODY, "horizon": q(48, "h")}).json()
+    long = c.post("/api/v1/demo/simulate", json={**BODY, "horizon": q(200, "h")}).json()
+    assert short["probability_in_window_value"] == long["probability_in_window_value"]
+    too_short = c.post("/api/v1/demo/simulate", json={**BODY, "horizon": q(40, "h")})
+    assert too_short.status_code == 422
+
+
+def test_probability_matches_closed_form_monte_carlo() -> None:
+    """Single IV bolus: C(t) = D/V * exp(-CL/V * t), so 'in window over [0, tau]' is
+    D/V <= upper and D/V * exp(-CL/V * tau) >= lower. A 10^6-draw numpy estimate with an
+    independent generator must agree within 4 binomial standard errors of the API's n."""
+    n = 2000
+    body = {
+        **BODY,
+        "number_of_doses": 1,
+        "target_lower": q(1, "mg/L"),
+        "target_upper": q(6, "mg/L"),
+        "horizon": q(12, "h"),
+        "samples": n,
+    }
+    got = (
+        client(True).post("/api/v1/demo/simulate", json=body).json()["probability_in_window_value"]
+    )
+    rng = np.random.default_rng(12345)
+    m = 1_000_000
+
+    def lognormal(median: float, cv: float) -> np.ndarray:
+        return median * np.exp(np.sqrt(np.log1p(cv**2)) * rng.standard_normal(m))
+
+    cl, v = lognormal(2, 0.3), lognormal(20, 0.2)
+    c0 = 100 / v
+    expected = float(np.mean((c0 <= 6) & (c0 * np.exp(-cl / v * 12) >= 1)))
+    se = np.sqrt(expected * (1 - expected) / n)
+    assert abs(got - expected) < 4 * se, (got, expected, se)
