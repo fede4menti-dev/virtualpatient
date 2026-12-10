@@ -39,4 +39,6 @@ class Settings(BaseModel):
             oidc_jwks_url=os.environ["VP_OIDC_JWKS_URL"],
             demo_mode=os.environ.get("VP_DEMO_MODE") == "1",
             database_url=os.environ.get("VP_DATABASE_URL") or None,
+            draft_bundle=os.environ.get("VP_DRAFT_BUNDLE") or None,
+            pgx_bundle=os.environ.get("VP_PGX_BUNDLE") or None,
         )
