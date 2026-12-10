@@ -22,3 +22,7 @@ node_modules/
 phi/
 *.phi.*
 uploads/
+# web
+apps/web/test-results/
+apps/web/playwright-report/
+*.tsbuildinfo

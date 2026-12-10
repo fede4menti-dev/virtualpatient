@@ -1,0 +1,18 @@
+@import "tailwindcss";
+
+/* Dark mode follows a class on <html>, set from the user's choice or the OS preference. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  /* Colour carries meaning only (SPEC §11.1): danger and caution. Neutrals for everything else. */
+  --color-danger: #b42318;
+  --color-danger-dark: #ff8a80;
+  --color-caution: #8a5a00;
+  --color-caution-dark: #ffcc66;
+  --font-sans: ui-sans-serif, system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+:focus-visible {
+  outline: 3px solid #1d4ed8;
+  outline-offset: 2px;
+}

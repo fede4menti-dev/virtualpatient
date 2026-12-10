@@ -47,3 +47,25 @@ jobs:
         run: uv run vp-placeholders --check
       - name: Tests
         run: uv run pytest -q
+
+  web:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - name: Enable pnpm (version from package.json)
+        run: corepack enable
+      - name: Install (locked)
+        run: pnpm install --frozen-lockfile
+      - name: Typecheck and build
+        run: pnpm run build
+      - name: Install Chromium for Playwright
+        run: pnpm exec playwright install --with-deps chromium
+      - name: "E2E: safety footer, watermark, banner on every route; axe WCAG 2.2 AA"
+        run: pnpm exec playwright test
