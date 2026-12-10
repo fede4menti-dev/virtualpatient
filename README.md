@@ -43,7 +43,14 @@ uv run pytest
 
 ## Licence
 
-Not yet chosen (see `docs/OPEN_QUESTIONS.md` Q9). Until a LICENSE file is added, all rights are reserved by default.
+GNU Affero General Public License v3.0 only (`AGPL-3.0-only`), see `LICENSE`.
+If you run a modified version as a network service, you must offer its source code to its users.
+
+Contributors sign the Contributor License Agreement in `CLA.md` (a bot asks on your first
+pull request), which also allows the maintainer to offer the project under other licences.
+See `CONTRIBUTING.md`.
+
+Data from third-party sources keeps its own licence (see `docs/DATA_SOURCES.md`).
 
 ## Data and patient information
 

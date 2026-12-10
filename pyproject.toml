@@ -3,6 +3,7 @@ name = "virtualpatient"
 version = "0.0.0"
 description = "Whole-body pharmacology simulator. Research use only."
 requires-python = ">=3.12,<3.13"
+license = "AGPL-3.0-only"
 dependencies = ["vp-units", "vp-core", "vp-evidence", "vp-audit", "vp-patient", "vp-drug", "vp-routes", "vp-pk", "vp-pd", "vp-immune", "vp-ddi", "vp-safety", "vp-uncertainty", "vp-validation", "vp-ingest", "vp-reporting", "vp-api", "vp-worker"]
 
 [tool.uv]
