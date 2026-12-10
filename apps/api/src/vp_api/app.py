@@ -38,6 +38,11 @@ def create_app(settings: Settings | None = None, resolve_key: KeyResolver | None
     app.state.settings = settings
     app.state.resolve_key = resolve_key or jwks_key_resolver(settings.oidc_jwks_url)
 
+    if settings.demo_mode:
+        from vp_api.demo import router as demo_router  # noqa: PLC0415
+
+        app.include_router(demo_router())
+
     @app.get("/health")
     def health() -> Health:
         return Health(status="ok", disclaimer=DISCLAIMER)
