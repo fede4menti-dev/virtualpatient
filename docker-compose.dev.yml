@@ -1,0 +1,95 @@
+# Development stack (P0-20). Not for clinical use: demo endpoints are on and the login
+# realm has test users. Start with:  tools/dev-up.sh
+#
+# Networks: "backend" is internal (no route to the internet) and holds the database and API,
+# so patient data cannot leave this machine from those services (SPEC §12). Only the web
+# server and the login server are reachable, and only from this computer (127.0.0.1).
+name: virtualpatient
+
+x-api-env: &api-env
+  VP_DATABASE_URL: postgresql+psycopg://vp:${VP_DEV_DB_PASSWORD:?run tools/dev-env.sh first}@postgres:5432/vp
+  VP_OIDC_ISSUER: http://localhost:8080/realms/virtualpatient
+  VP_OIDC_AUDIENCE: vp-api
+  VP_OIDC_JWKS_URL: http://keycloak:8080/realms/virtualpatient/protocol/openid-connect/certs
+  VP_DEMO_MODE: "1"
+  VP_DRAFT_BUNDLE: /app/kb/drafts/patient_equations.json
+  VP_PGX_BUNDLE: /app/kb/drafts/pgx_cyp2d6.json
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: vp
+      POSTGRES_DB: vp
+      POSTGRES_PASSWORD: ${VP_DEV_DB_PASSWORD:?run tools/dev-env.sh first}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks: [backend]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U vp -d vp"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: kcadmin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${VP_DEV_KC_ADMIN_PASSWORD:?run tools/dev-env.sh first}
+      VP_DEV_USER_PASSWORD: ${VP_DEV_USER_PASSWORD:?run tools/dev-env.sh first}
+      KC_HOSTNAME: http://localhost:8080
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HEALTH_ENABLED: "true"
+    volumes:
+      - ./deploy/keycloak:/opt/keycloak/data/import:ro
+    ports: ["127.0.0.1:8080:8080"]
+    networks: [edge, backend]
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q UP <&3"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+
+  migrate:
+    build: { context: ., dockerfile: deploy/api.Dockerfile }
+    image: virtualpatient-api:dev
+    command: ["vp-kb", "setup", "--drafts", "/app/kb/drafts"]
+    environment: *api-env
+    networks: [backend]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  api:
+    image: virtualpatient-api:dev
+    environment: *api-env
+    networks: [backend]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      keycloak: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 3s
+      timeout: 5s
+      retries: 30
+
+  web:
+    build:
+      context: .
+      dockerfile: deploy/web.Dockerfile
+      args:
+        VITE_OIDC_AUTHORITY: http://localhost:8080/realms/virtualpatient
+        VITE_OIDC_CLIENT_ID: vp-web
+    image: virtualpatient-web:dev
+    ports: ["127.0.0.1:8081:8081"]
+    networks: [edge, backend]
+    depends_on:
+      api: { condition: service_healthy }
+
+networks:
+  edge: {}
+  backend:
+    internal: true
+
+volumes:
+  pgdata: {}

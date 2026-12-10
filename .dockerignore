@@ -1,0 +1,19 @@
+# Keep images small and free of local state, secrets and patient data.
+.git
+.venv
+**/__pycache__
+**/.mypy_cache
+**/.ruff_cache
+**/.pytest_cache
+**/.hypothesis
+.import_linter_cache
+**/node_modules
+apps/web/dist
+apps/web/test-results
+apps/web/playwright-report
+.env
+.env.*
+*.pem
+*.key
+phi/
+uploads/

@@ -43,7 +43,19 @@ Terminal window 2, the web app:
 cd apps/web && npx pnpm@10.28.0 install && npx pnpm@10.28.0 dev --open
 ```
 
-Pages with content: **Patients** (derived physiology and CYP2D6 phenotype), **Regimens** (interaction pre-check), **Simulate** (Monte Carlo concentration bands and what drives the spread), **Evidence** (needs the database, not part of the demo).
+Pages with content: **Patients** (derived physiology and CYP2D6 phenotype), **Regimens** (interaction pre-check), **Simulate** (Monte Carlo concentration bands and what drives the spread), **Evidence** (the draft records with their sources, read-only).
+
+## Run the full app with login and the database (Docker)
+
+Needs [Docker Desktop](https://www.docker.com/products/docker-desktop/). One command, from the repository folder:
+
+```bash
+tools/dev-up.sh
+```
+
+The first run builds the images (a few minutes). It then prints the address (http://localhost:8081) and the test logins: **alice** (curator and verifier), **bob** (verifier), **carol** (clinician), **dana** (admin), all with one generated password kept in the git-ignored `.env`. Stop it with `tools/dev-up.sh down`; the data is kept.
+
+In this mode the Evidence Library shows the knowledge base. A verifier can verify, dispute, resolve or deprecate records; the database enforces the rules (a dosing-critical record drafted by AI needs two different people). Development only: the test users and demo endpoints must never reach a clinical deployment.
 
 ## Development
 
