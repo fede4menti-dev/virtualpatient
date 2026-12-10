@@ -1,4 +1,7 @@
-"""Each guard must catch a deliberate violation (PHASE0_PLAN P0-03/P0-04 acceptance)."""
+"""Each guard must catch a deliberate violation (PHASE0_PLAN P0-03/P0-04 acceptance).
+
+Covers: REQ-001, REQ-002, REQ-010
+"""
 
 from pathlib import Path
 

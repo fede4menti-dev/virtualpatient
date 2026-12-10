@@ -2,6 +2,8 @@
 
 Database tests use fixture records with arbitrary values (not evidence) and need
 VP_TEST_ADMIN_URL, like the other integrity tests.
+
+Covers: REQ-084, REQ-025, REQ-021
 """
 
 import json

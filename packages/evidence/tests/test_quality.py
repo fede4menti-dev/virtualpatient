@@ -1,3 +1,8 @@
+"""Evidence source quality grading (Q7).
+
+Covers: REQ-023
+"""
+
 import pytest
 
 from vp_evidence.quality import (

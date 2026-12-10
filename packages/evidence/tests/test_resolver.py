@@ -1,4 +1,7 @@
-"""Tests for KB snapshots and the evidence resolver (P0-11). Values are arbitrary fixtures."""
+"""Tests for KB snapshots and the evidence resolver (P0-11). Values are arbitrary fixtures.
+
+Covers: REQ-022, REQ-020
+"""
 
 import uuid
 

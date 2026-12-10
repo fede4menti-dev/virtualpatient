@@ -7,6 +7,8 @@ Three independent answers are compared:
 
 All parameter values are arbitrary numbers chosen to span a wide numerical range; they are
 NOT physiological values and must never be used as such.
+
+Covers: REQ-011, REQ-012, REQ-013
 """
 
 import numpy as np

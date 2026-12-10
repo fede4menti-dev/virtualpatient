@@ -3,6 +3,8 @@
 Expected values are computed here independently, with the published coefficients typed in
 from the sources (SPEC §14: tests first, independent check). If a coefficient record changes,
 these tests fail on purpose: a coefficient change must be a reviewed evidence change.
+
+Covers: REQ-031, REQ-004
 """
 
 import math

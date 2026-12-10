@@ -1,4 +1,7 @@
-"""AUC by trapezoidal rules vs exact integrals (Riemann-type sums). Arbitrary magnitudes."""
+"""AUC by trapezoidal rules vs exact integrals (Riemann-type sums). Arbitrary magnitudes.
+
+Covers: REQ-060
+"""
 
 import itertools
 

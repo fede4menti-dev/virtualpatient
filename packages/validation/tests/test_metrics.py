@@ -1,4 +1,7 @@
-"""GMFE and fold-error tests (SPEC §1 formula). Arbitrary values."""
+"""GMFE and fold-error tests (SPEC §1 formula). Arbitrary values.
+
+Covers: REQ-060
+"""
 
 import numpy as np
 import pytest

@@ -1,4 +1,7 @@
-"""Derived-physiology preview: values explained, blocked or missing, never imputed."""
+"""Derived-physiology preview: values explained, blocked or missing, never imputed.
+
+Covers: REQ-031, REQ-004, REQ-025
+"""
 
 from pathlib import Path
 

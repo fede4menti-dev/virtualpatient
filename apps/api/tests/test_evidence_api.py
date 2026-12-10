@@ -2,6 +2,8 @@
 
 Draft store: demo mode, no login. Database store: login and permissions, two-person rule from
 the database surfaces as 409. Database tests use fixture records (arbitrary values).
+
+Covers: REQ-084, REQ-021, REQ-090
 """
 
 import time

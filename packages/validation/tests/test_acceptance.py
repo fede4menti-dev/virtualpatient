@@ -1,3 +1,8 @@
+"""Validation acceptance and GMFE regression gate (Q10).
+
+Covers: REQ-060, REQ-061
+"""
+
 from vp_validation.acceptance import RegressionCheck, passes
 
 

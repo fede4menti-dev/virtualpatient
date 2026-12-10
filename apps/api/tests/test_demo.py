@@ -1,6 +1,8 @@
 """Demo endpoint: off by default, grade D always, results agree with exact maths.
 
 Arbitrary parameters, not clinical values.
+
+Covers: REQ-050, REQ-051, REQ-003, REQ-086
 """
 
 import numpy as np

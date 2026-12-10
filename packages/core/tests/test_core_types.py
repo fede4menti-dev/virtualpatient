@@ -1,4 +1,7 @@
-"""Tests for vp_core result types (P0-06, DES-020, DES-030). Magnitudes are arbitrary."""
+"""Tests for vp_core result types (P0-06, DES-020, DES-030). Magnitudes are arbitrary.
+
+Covers: REQ-003, REQ-004
+"""
 
 from uuid import uuid4
 

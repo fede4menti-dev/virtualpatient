@@ -1,4 +1,7 @@
-"""vp-kb command line against a real database."""
+"""vp-kb command line against a real database.
+
+Covers: REQ-024
+"""
 
 from pathlib import Path
 

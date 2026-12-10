@@ -1,4 +1,7 @@
-"""Tests for canonical hashing and simulation snapshots (P0-13). Values are arbitrary."""
+"""Tests for canonical hashing and simulation snapshots (P0-13). Values are arbitrary.
+
+Covers: REQ-014, REQ-027
+"""
 
 import math
 import uuid

@@ -1,4 +1,7 @@
-"""Draft bundle import into the knowledge base (DES-012): unverified, idempotent, versioned."""
+"""Draft bundle import into the knowledge base (DES-012): unverified, idempotent, versioned.
+
+Covers: REQ-024, REQ-026
+"""
 
 from pathlib import Path
 

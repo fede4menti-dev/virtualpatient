@@ -1,6 +1,8 @@
 """End to end: simulate -> explicit noise handling -> AUC, against exact integrals.
 
 Arbitrary parameters, not clinical values.
+
+Covers: REQ-012, REQ-013
 """
 
 import numpy as np

@@ -7,6 +7,8 @@ Ishigami function (Ishigami & Homma 1990, doi:10.1109/ISUMA.1990.151285), X_i ~ 
     S_Ti: VT1 = V1 + V13,  VT2 = V2,  VT3 = V13
 Additive log-normal model Y = a1 ln X1 + a2 ln X2, ln X_i ~ N(mu_i, sigma_i^2):
     S_i = S_Ti = a_i^2 sigma_i^2 / Σ_k a_k^2 sigma_k^2
+
+Covers: REQ-051
 """
 
 from collections.abc import Mapping

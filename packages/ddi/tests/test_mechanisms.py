@@ -1,6 +1,8 @@
 """DDI mechanisms against closed forms, limits and properties.
 
 All constants here are arbitrary test values, not drug parameters.
+
+Covers: REQ-042
 """
 
 import math

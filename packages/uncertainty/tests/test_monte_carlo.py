@@ -5,6 +5,8 @@ One-compartment IV bolus with log-normal clearance CL:
     C(t) evaluated at the (100 - p)-th percentile of CL:
     CL_q = CL_median · exp(sigma · Phi^-1(q)),  sigma = sqrt(ln(1 + CV^2)).
     AUC(0..inf) = D/CL, so P(AUC > x) = P(CL < D/x) = Phi((ln(D/x) - ln CL_median) / sigma).
+
+Covers: REQ-050, REQ-032
 """
 
 from collections.abc import Mapping

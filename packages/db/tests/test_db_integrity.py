@@ -2,6 +2,8 @@
 
 These go through raw SQL on purpose: the rules must hold even if application code is buggy.
 All records are test fixtures with arbitrary values, not evidence.
+
+Covers: REQ-020, REQ-021, REQ-027
 """
 
 import itertools

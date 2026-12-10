@@ -1,4 +1,7 @@
-"""Q5 domain rule tables and the rule-based grade ceiling (W-13)."""
+"""Q5 domain rule tables and the rule-based grade ceiling (W-13).
+
+Covers: REQ-004, REQ-052
+"""
 
 import pytest
 from pydantic import ValidationError

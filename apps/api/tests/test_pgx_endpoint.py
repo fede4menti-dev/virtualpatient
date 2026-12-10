@@ -1,4 +1,7 @@
-"""CYP2D6 preview endpoint: off without demo mode, answers from the draft bundle, never guesses."""
+"""CYP2D6 preview endpoint: off without demo mode, answers from the draft bundle, never guesses.
+
+Covers: REQ-034
+"""
 
 from pathlib import Path
 

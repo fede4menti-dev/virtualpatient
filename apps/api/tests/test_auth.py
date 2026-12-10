@@ -1,4 +1,7 @@
-"""Auth and RBAC tests (P0-14). Uses a locally generated key instead of a live Keycloak."""
+"""Auth and RBAC tests (P0-14). Uses a locally generated key instead of a live Keycloak.
+
+Covers: REQ-090
+"""
 
 import time
 from typing import Any

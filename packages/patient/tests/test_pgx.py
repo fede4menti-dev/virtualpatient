@@ -1,6 +1,8 @@
 """CYP2D6 phenotype translation against every example in the source's Table 3.
 
 Caudle et al. 2020, Clin Transl Sci 13:116, doi:10.1111/cts.12692, Table 3 (consensus).
+
+Covers: REQ-034
 """
 
 from pathlib import Path

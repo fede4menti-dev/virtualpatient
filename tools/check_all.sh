@@ -10,4 +10,5 @@ uv run lint-imports
 uv run vp-lint-literals
 uv run vp-lint-units
 uv run vp-placeholders --check
+uv run vp-trace --check
 uv run pytest -q

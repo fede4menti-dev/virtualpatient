@@ -1,6 +1,8 @@
 """Tests for vp_units (P0-05, DES-001).
 
 The numbers here are arbitrary test magnitudes, not physiological values.
+
+Covers: REQ-010
 """
 
 import math

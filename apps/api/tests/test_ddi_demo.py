@@ -1,4 +1,7 @@
-"""DDI static demo endpoint against closed forms. Arbitrary numbers, not drug data."""
+"""DDI static demo endpoint against closed forms. Arbitrary numbers, not drug data.
+
+Covers: REQ-042, REQ-003, REQ-052
+"""
 
 import pytest
 from fastapi.testclient import TestClient

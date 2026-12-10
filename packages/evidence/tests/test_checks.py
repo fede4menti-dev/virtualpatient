@@ -1,4 +1,7 @@
-"""Tests for automatic KB checks (P0-10). Values are arbitrary."""
+"""Tests for automatic KB checks (P0-10). Values are arbitrary.
+
+Covers: REQ-023
+"""
 
 import pytest
 from hypothesis import given

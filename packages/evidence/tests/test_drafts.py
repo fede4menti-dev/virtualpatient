@@ -1,4 +1,7 @@
-"""Draft bundles: every value traceable, checked, unverified, and stable."""
+"""Draft bundles: every value traceable, checked, unverified, and stable.
+
+Covers: REQ-001, REQ-024
+"""
 
 import json
 from pathlib import Path

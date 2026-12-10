@@ -45,6 +45,8 @@ jobs:
         run: uv run vp-lint-units
       - name: "Rule 1: no UNSOURCED_PLACEHOLDER; PLACEHOLDERS.md up to date"
         run: uv run vp-placeholders --check
+      - name: "Traceability: every Done/Partial requirement has a test; matrix up to date"
+        run: uv run vp-trace --check
       - name: Tests
         run: uv run pytest -q
 

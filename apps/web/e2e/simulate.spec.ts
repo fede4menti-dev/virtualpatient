@@ -1,3 +1,4 @@
+// Covers: REQ-086, REQ-050, REQ-051, REQ-080
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
