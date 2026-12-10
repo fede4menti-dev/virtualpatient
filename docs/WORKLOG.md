@@ -40,6 +40,8 @@ Branch: `claude/phase0-foundations`. `main` is untouched, so nothing here is mer
 | W-23 | "Adjust the math" means fixing numerics against exact mathematics, never tuning clinical numbers to fit data | All findings in VALIDATION.md §1 | Yes |
 | W-24 | Your Riemann-sum idea is implemented as the trapezoid / log-trapezoid AUC (the second-order and exact relatives of a Riemann sum), with a test proving the convergence order | `vp_pk/nca.py`, VALIDATION.md | Yes |
 | W-25 | Segments too narrow for the ODE solver use the exact matrix exponential, and the count is reported in every result | Prevents a hang (N-8) | Yes |
+| W-26 | Web stack versions: React 19, React Router 7 (not 8, which is newer but less proven), TypeScript 7, Vite 8, Tailwind 4, Playwright pinned to 1.63.0 to match the browser in this container | `apps/web/package.json` | Yes |
+| W-27 | The "Research use only" watermark is a background image; the readable label is a separate bar at the top. axe flagged faint watermark text as a contrast failure | `Watermark.tsx` | Yes |
 
 ## Mistakes I made (and fixed)
 | # | Mistake | Fix | Lesson |
@@ -66,7 +68,9 @@ Branch: `claude/phase0-foundations`. `main` is untouched, so nothing here is mer
 | P0-15 data sources | First pass; primary licence texts and 10 sources still to read |
 | P0-17 process docs | Risk register + assumptions drafted; REGULATORY.md and ADRs still to do |
 | P0-18 API | Skeleton done; evidence CRUD/verification endpoints still to do |
-| P0-02 requirements traceability, P0-16 benchmarks, P0-19 web shell, P0-20 compose, P0-21 report | Not started |
+| P0-19 web shell | Done: layout on every route, light/dark, Playwright + axe WCAG 2.2 AA (34 tests), CI job. Evidence page waits on P0-18 |
+| Phase 1 groundwork (ahead of review, W-22) | Linear PK engine, closed forms, NCA, GMFE; 51 PK/validation tests; findings in VALIDATION.md |
+| P0-02 requirements traceability, P0-16 benchmarks, P0-20 compose, P0-21 report | Not started |
 
 ## How to check this work
 - CI: GitHub → Actions, branch `claude/phase0-foundations`.
