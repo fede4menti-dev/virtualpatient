@@ -1,0 +1,329 @@
+import { useRef, useState, type FormEvent } from "react";
+
+import { BandChart } from "../components/BandChart";
+import { runDemo, type DemoRequest, type DemoResponse } from "../sim/demoApi";
+
+/**
+ * Demo Simulate page. Runs the real PK engine and Monte Carlo on numbers the user types in.
+ *
+ * It is not a drug model: there is no drug search, no patient and no evidence record behind any
+ * number here, so every result is grade D (SPEC §9). The real Simulate screen replaces this in
+ * Phase 1 once drug models come from verified evidence records.
+ */
+
+type Field =
+  | "dose"
+  | "interval"
+  | "doses"
+  | "clMedian"
+  | "clCv"
+  | "vMedian"
+  | "vCv"
+  | "kaMedian"
+  | "kaCv"
+  | "f"
+  | "lower"
+  | "upper"
+  | "horizon"
+  | "samples"
+  | "seed";
+
+type Values = Record<Field, string>;
+
+const EMPTY: Values = {
+  dose: "",
+  interval: "",
+  doses: "",
+  clMedian: "",
+  clCv: "",
+  vMedian: "",
+  vCv: "",
+  kaMedian: "",
+  kaCv: "",
+  f: "",
+  lower: "",
+  upper: "",
+  horizon: "",
+  samples: "500",
+  seed: "1",
+};
+
+/** Made-up numbers for trying the page. Not a real drug, not from any source. */
+const EXAMPLE: Values = {
+  dose: "100",
+  interval: "12",
+  doses: "6",
+  clMedian: "2",
+  clCv: "30",
+  vMedian: "20",
+  vCv: "20",
+  kaMedian: "1",
+  kaCv: "40",
+  f: "80",
+  lower: "2",
+  upper: "12",
+  horizon: "84",
+  samples: "500",
+  seed: "1",
+};
+
+type Run =
+  | { kind: "idle" }
+  | { kind: "running" }
+  | { kind: "error"; message: string }
+  | { kind: "done"; data: DemoResponse; request: DemoRequest };
+
+export function Simulate() {
+  const [route, setRoute] = useState<"iv_bolus" | "oral">("iv_bolus");
+  const [v, setV] = useState<Values>(EMPTY);
+  const [run, setRun] = useState<Run>({ kind: "idle" });
+  const abort = useRef<AbortController | null>(null);
+
+  const set = (f: Field) => (e: { target: { value: string } }) => setV((o) => ({ ...o, [f]: e.target.value }));
+
+  const onSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    const req = toRequest(route, v);
+    if (typeof req === "string") {
+      setRun({ kind: "error", message: req });
+      return;
+    }
+    abort.current?.abort();
+    const ctl = new AbortController();
+    abort.current = ctl;
+    setRun({ kind: "running" });
+    const out = await runDemo(req, ctl.signal);
+    if (ctl.signal.aborted) return;
+    setRun(out.ok ? { kind: "done", data: out.data, request: req } : { kind: "error", message: out.message });
+  };
+
+  return (
+    <section aria-labelledby="page-title" className="max-w-5xl space-y-4">
+      <h1 id="page-title" className="text-2xl font-semibold">
+        Simulate (demo)
+      </h1>
+      <div
+        role="note"
+        data-testid="demo-warning"
+        className="rounded border-2 border-caution p-3 text-caution dark:border-caution-dark dark:text-caution-dark"
+      >
+        <strong>Demo with numbers you type in.</strong> No drug, no patient and no evidence record is behind these
+        results, so every result is grade D and must not inform any treatment.
+      </div>
+
+      <form onSubmit={onSubmit} className="space-y-4" aria-label="Demo simulation inputs">
+        <fieldset className="space-y-2">
+          <legend className="font-semibold">Route</legend>
+          <div className="flex gap-4">
+            <label className="flex items-center gap-2">
+              <input type="radio" name="route" checked={route === "iv_bolus"} onChange={() => setRoute("iv_bolus")} />
+              IV bolus
+            </label>
+            <label className="flex items-center gap-2">
+              <input type="radio" name="route" checked={route === "oral"} onChange={() => setRoute("oral")} />
+              Oral (first-order absorption)
+            </label>
+          </div>
+        </fieldset>
+
+        <div className="grid gap-4 md:grid-cols-3">
+          <fieldset className="space-y-2">
+            <legend className="font-semibold">Regimen</legend>
+            <Num label="Dose" unit="mg" value={v.dose} onChange={set("dose")} />
+            <Num label="Dosing interval" unit="h" value={v.interval} onChange={set("interval")} />
+            <Num label="Number of doses" unit="" value={v.doses} onChange={set("doses")} step="1" />
+            <Num label="Simulate up to" unit="h" value={v.horizon} onChange={set("horizon")} />
+          </fieldset>
+          <fieldset className="space-y-2">
+            <legend className="font-semibold">Model parameters (median and spread)</legend>
+            <Num label="Clearance, median" unit="L/h" value={v.clMedian} onChange={set("clMedian")} />
+            <Num label="Clearance, variability (CV)" unit="%" value={v.clCv} onChange={set("clCv")} />
+            <Num label="Volume, median" unit="L" value={v.vMedian} onChange={set("vMedian")} />
+            <Num label="Volume, variability (CV)" unit="%" value={v.vCv} onChange={set("vCv")} />
+            {route === "oral" && (
+              <>
+                <Num label="Absorption rate, median" unit="1/h" value={v.kaMedian} onChange={set("kaMedian")} />
+                <Num label="Absorption rate, variability (CV)" unit="%" value={v.kaCv} onChange={set("kaCv")} />
+                <Num label="Bioavailability" unit="%" value={v.f} onChange={set("f")} />
+              </>
+            )}
+          </fieldset>
+          <fieldset className="space-y-2">
+            <legend className="font-semibold">Target and run</legend>
+            <Num label="Target lower" unit="mg/L" value={v.lower} onChange={set("lower")} />
+            <Num label="Target upper" unit="mg/L" value={v.upper} onChange={set("upper")} />
+            <Num label="Simulated patients" unit="" value={v.samples} onChange={set("samples")} step="1" />
+            <Num label="Random seed" unit="" value={v.seed} onChange={set("seed")} step="1" />
+          </fieldset>
+        </div>
+
+        <div className="flex flex-wrap gap-3">
+          <button
+            type="submit"
+            disabled={run.kind === "running"}
+            className="rounded bg-neutral-900 px-4 py-2 font-semibold text-white disabled:opacity-60 dark:bg-neutral-100 dark:text-neutral-900"
+          >
+            {run.kind === "running" ? "Running..." : "Run simulation"}
+          </button>
+          <button
+            type="button"
+            onClick={() => setV(EXAMPLE)}
+            className="rounded border border-neutral-500 px-4 py-2"
+          >
+            Fill in made-up example
+          </button>
+          <button type="button" onClick={() => setV(EMPTY)} className="rounded border border-neutral-500 px-4 py-2">
+            Clear
+          </button>
+        </div>
+      </form>
+
+      <div aria-live="polite">
+        {run.kind === "running" && <p>Running {v.samples} simulated patients...</p>}
+        {run.kind === "error" && (
+          <p role="alert" className="rounded border border-danger p-3 text-danger dark:border-danger-dark dark:text-danger-dark">
+            {run.message}
+          </p>
+        )}
+        {run.kind === "done" && <Results data={run.data} req={run.request} />}
+      </div>
+    </section>
+  );
+}
+
+function Results({ data, req }: { data: DemoResponse; req: DemoRequest }) {
+  const c = data.concentration;
+  return (
+    <div className="space-y-4" data-testid="demo-results">
+      <div className="flex flex-wrap items-start gap-4">
+        <div
+          data-testid="grade-badge"
+          className="rounded border-2 border-caution px-3 py-2 font-semibold text-caution dark:border-caution-dark dark:text-caution-dark"
+        >
+          Confidence grade {data.grade}
+        </div>
+        <ul className="text-sm">
+          {data.grade_reasons.map((r) => (
+            <li key={r.code}>
+              <span className="font-mono">{r.code}</span>: {r.message}
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div className="rounded border border-neutral-300 p-3 dark:border-neutral-700">
+        <p className="text-lg">
+          Probability of staying in the target window:{" "}
+          <strong data-testid="probability">{data.probability_in_window}</strong>
+        </p>
+        <p className="text-sm text-neutral-700 dark:text-neutral-300">Measured as the {data.window_definition}.</p>
+      </div>
+      <BandChart
+        title={`Simulated concentration, ${req.route === "oral" ? "oral" : "IV bolus"}, ${data.samples} simulated patients`}
+        times={data.times}
+        timeUnit={data.times_unit}
+        p05={c.p05}
+        p50={c.p50}
+        p95={c.p95}
+        unit={c.unit}
+        targetLower={req.target_lower.value}
+        targetUpper={req.target_upper.value}
+      />
+      <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-sm">
+        <dt>Band precision</dt>
+        <dd>
+          ±{data.band_precision.toPrecision(2)} {c.unit} (how much the 95th percentile would move with a different
+          random seed)
+        </dd>
+        <dt>Solver</dt>
+        <dd>{data.solver}</dd>
+        <dt>Worst numerical error</dt>
+        <dd>{data.worst_numerical_error.toExponential(1)} (relative to peak drug in the body)</dd>
+        <dt>Reproduce</dt>
+        <dd>
+          Seed {data.seed}, {data.samples} samples: the same inputs give the same result every time.
+        </dd>
+      </dl>
+    </div>
+  );
+}
+
+function Num(props: {
+  label: string;
+  unit: string;
+  value: string;
+  onChange: (e: { target: { value: string } }) => void;
+  step?: string;
+}) {
+  return (
+    <label className="block">
+      <span className="block text-sm">
+        {props.label}
+        {props.unit && <span className="text-neutral-700 dark:text-neutral-300"> ({props.unit})</span>}
+      </span>
+      <input
+        type="number"
+        inputMode="decimal"
+        step={props.step ?? "any"}
+        min="0"
+        required
+        value={props.value}
+        onChange={props.onChange}
+        className="mt-1 w-full rounded border border-neutral-500 bg-white px-2 py-1 dark:bg-neutral-900"
+      />
+    </label>
+  );
+}
+
+/** Builds the request, or returns a message naming the first problem. Never fills in a value. */
+export function toRequest(route: "iv_bolus" | "oral", v: Values): DemoRequest | string {
+  const n = (f: Field, name: string): number | string => {
+    const x = Number(v[f]);
+    if (v[f].trim() === "" || !Number.isFinite(x)) return `${name} is missing.`;
+    if (x < 0) return `${name} cannot be negative.`;
+    return x;
+  };
+  const fields: [Field, string][] = [
+    ["dose", "Dose"],
+    ["interval", "Dosing interval"],
+    ["doses", "Number of doses"],
+    ["clMedian", "Clearance median"],
+    ["clCv", "Clearance variability"],
+    ["vMedian", "Volume median"],
+    ["vCv", "Volume variability"],
+    ["lower", "Target lower"],
+    ["upper", "Target upper"],
+    ["horizon", "Simulate up to"],
+    ["samples", "Simulated patients"],
+    ["seed", "Random seed"],
+  ];
+  if (route === "oral") {
+    fields.push(["kaMedian", "Absorption rate median"], ["kaCv", "Absorption rate variability"], ["f", "Bioavailability"]);
+  }
+  const got: Partial<Record<Field, number>> = {};
+  for (const [f, name] of fields) {
+    const x = n(f, name);
+    if (typeof x === "string") return x;
+    got[f] = x;
+  }
+  const g = got as Record<Field, number>;
+  const q = (value: number, unit: string) => ({ value, unit });
+  const pct = (x: number) => q(x / 100, "dimensionless");
+  const req: DemoRequest = {
+    route,
+    dose: q(g.dose, "mg"),
+    interval: q(g.interval, "h"),
+    number_of_doses: g.doses,
+    clearance: { median: q(g.clMedian, "L/h"), cv: pct(g.clCv) },
+    volume: { median: q(g.vMedian, "L"), cv: pct(g.vCv) },
+    target_lower: q(g.lower, "mg/L"),
+    target_upper: q(g.upper, "mg/L"),
+    horizon: q(g.horizon, "h"),
+    samples: g.samples,
+    seed: g.seed,
+  };
+  if (route === "oral") {
+    req.absorption_rate = { median: q(g.kaMedian, "1/h"), cv: pct(g.kaCv) };
+    req.bioavailability = pct(g.f);
+  }
+  return req;
+}

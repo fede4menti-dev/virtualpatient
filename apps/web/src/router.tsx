@@ -4,7 +4,13 @@ import { Layout } from "./components/Layout";
 import { Evidence } from "./pages/Evidence";
 import { Home } from "./pages/Home";
 import { NotBuilt } from "./pages/NotBuilt";
+import { Simulate } from "./pages/Simulate";
 import { NAV } from "./routes";
+
+const PAGES: Record<string, React.ReactNode> = {
+  "/evidence": <Evidence />,
+  "/simulate": <Simulate />,
+};
 
 export const router = createBrowserRouter([
   {
@@ -14,7 +20,7 @@ export const router = createBrowserRouter([
       { index: true, element: <Home /> },
       ...NAV.map((item) => ({
         path: item.path.slice(1),
-        element: item.path === "/evidence" ? <Evidence /> : <NotBuilt item={item} />,
+        element: PAGES[item.path] ?? <NotBuilt item={item} />,
       })),
       { path: "*", element: <NotFound /> },
     ],
