@@ -17,6 +17,8 @@ dependencies = [
     "vp-uncertainty",
     "numpy>=2.1",
     "uvicorn>=0.32",
+    "sqlalchemy>=2.0.36",
+    "vp-db",
 ]
 
 [project.scripts]
@@ -35,3 +37,4 @@ vp-audit = { workspace = true }
 vp-pk = { workspace = true }
 vp-ddi = { workspace = true }
 vp-uncertainty = { workspace = true }
+vp-db = { workspace = true }

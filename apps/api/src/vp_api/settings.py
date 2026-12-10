@@ -18,6 +18,11 @@ class Settings(BaseModel):
     """Path to the draft evidence bundle used by /api/v1/demo/derive (demo mode only)."""
     pgx_bundle: str | None = None
     """Path to the CYP2D6 draft bundle used by /api/v1/demo/pgx/cyp2d6 (demo mode only)."""
+    database_url: str | None = None
+    """PostgreSQL URL (SQLAlchemy form). With it, /api/v1/evidence serves the knowledge base
+    behind login. Without it, demo mode serves the draft bundles read-only."""
+    evidence_bundles: tuple[str, ...] = ()
+    """Draft bundles shown by the Evidence Library in demo mode when there is no database."""
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -33,4 +38,5 @@ class Settings(BaseModel):
             oidc_audience=os.environ["VP_OIDC_AUDIENCE"],
             oidc_jwks_url=os.environ["VP_OIDC_JWKS_URL"],
             demo_mode=os.environ.get("VP_DEMO_MODE") == "1",
+            database_url=os.environ.get("VP_DATABASE_URL") or None,
         )

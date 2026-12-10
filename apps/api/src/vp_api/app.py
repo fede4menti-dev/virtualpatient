@@ -33,7 +33,14 @@ class Me(BaseModel):
     permissions: list[str]
 
 
-def create_app(settings: Settings | None = None, resolve_key: KeyResolver | None = None) -> FastAPI:
+def create_app(
+    settings: Settings | None = None,
+    resolve_key: KeyResolver | None = None,
+    *,
+    evidence_include_fixtures: bool = False,
+) -> FastAPI:
+    """``evidence_include_fixtures`` is for tests only: it shows fixture records in the
+    Evidence Library. It is not settable from the environment."""
     settings = settings or Settings.from_env()
     app = FastAPI(title="VirtualPatient API", version="0.0.0", description=DISCLAIMER)
     app.state.settings = settings
@@ -54,6 +61,19 @@ def create_app(settings: Settings | None = None, resolve_key: KeyResolver | None
             from vp_api.pgx import router as pgx_router  # noqa: PLC0415
 
             app.include_router(pgx_router(Path(settings.pgx_bundle)))
+
+    if settings.database_url is not None:
+        from sqlalchemy import create_engine  # noqa: PLC0415
+
+        from vp_api.evidence import database_router  # noqa: PLC0415
+
+        engine = create_engine(settings.database_url, pool_pre_ping=True)
+        app.state.engine = engine
+        app.include_router(database_router(engine, include_fixtures=evidence_include_fixtures))
+    elif settings.demo_mode and settings.evidence_bundles:
+        from vp_api.evidence import draft_router  # noqa: PLC0415
+
+        app.include_router(draft_router([Path(p) for p in settings.evidence_bundles]))
 
     @app.get("/health")
     def health() -> Health:

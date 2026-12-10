@@ -1,0 +1,189 @@
+"""Evidence catalog (P0-18): draft bundles and the database give the same view.
+
+Database tests use fixture records with arbitrary values (not evidence) and need
+VP_TEST_ADMIN_URL, like the other integrity tests.
+"""
+
+import json
+import uuid
+from pathlib import Path
+
+import pytest
+from sqlalchemy import Engine
+
+from vp_db.testing import act, add_record, seed_source
+from vp_evidence.catalog import (
+    CatalogQuery,
+    DatabaseCatalog,
+    DraftCatalog,
+    EvidenceRuleViolation,
+    RecordStatus,
+    VerificationAction,
+    parse_db_id,
+)
+
+REPO = Path(__file__).resolve().parents[3]
+BUNDLES = sorted((REPO / "kb" / "drafts").glob("*.json"))
+
+
+# ---------------------------------------------------------------- drafts
+
+
+def test_draft_catalog_lists_every_record_as_unverified() -> None:
+    cat = DraftCatalog(BUNDLES)
+    page = cat.search(CatalogQuery(limit=500))
+    n = sum(len(json.loads(p.read_text())["records"]) for p in BUNDLES)
+    assert page.total == n == len(page.items)
+    assert {e.status for e in page.items} == {RecordStatus.UNVERIFIED}
+    assert all(e.store == "draft" and e.source_locator for e in page.items)
+
+
+def test_draft_entry_carries_source_and_locator() -> None:
+    cat = DraftCatalog(BUNDLES)
+    e = cat.get("draft:pgx_cyp2d6:cyp2d6_phenotype.nm_lower")
+    assert e is not None
+    assert (e.entity_ref, e.name, e.value, e.unit) == (
+        "cyp2d6_phenotype",
+        "nm_lower",
+        "1.25",
+        "dimensionless",
+    )
+    assert e.source.identifier == "10.1111/cts.12692"
+    assert "Table 3" in e.source_locator
+    assert e.dosing_critical
+    assert e.bundle is not None
+    assert e.bundle.startswith("pgx_cyp2d6@")
+
+
+def test_draft_search_text_status_and_type() -> None:
+    cat = DraftCatalog(BUNDLES)
+    hits = cat.search(CatalogQuery(text="cyp2d6 star10"))
+    assert [e.name for e in hits.items] == ["activity_value"]
+    assert cat.search(CatalogQuery(status=RecordStatus.VERIFIED)).total == 0
+    thresholds = cat.search(CatalogQuery(entity_type="threshold"))
+    assert thresholds.total >= 2
+    assert all(e.entity_type == "threshold" for e in thresholds.items)
+
+
+def test_draft_paging() -> None:
+    cat = DraftCatalog(BUNDLES)
+    first = cat.search(CatalogQuery(limit=5))
+    second = cat.search(CatalogQuery(limit=5, offset=5))
+    assert len(first.items) == 5
+    assert not {e.id for e in first.items} & {e.id for e in second.items}
+
+
+def test_unknown_id_is_none_and_empty_catalog_refused() -> None:
+    assert DraftCatalog(BUNDLES).get("draft:nope:x.y") is None
+    with pytest.raises(ValueError, match="at least one"):
+        DraftCatalog([])
+
+
+def test_duplicate_bundle_refused() -> None:
+    with pytest.raises(ValueError, match="duplicate"):
+        DraftCatalog([BUNDLES[0], BUNDLES[0]])
+
+
+def test_parse_db_id() -> None:
+    rid = str(uuid.uuid4())
+    assert parse_db_id(f"{rid}@3") == (rid, 3)
+    for bad in ("x@1", f"{rid}", f"{rid}@", f"{rid}@v1", "draft:a:b.c"):
+        assert parse_db_id(bad) is None
+
+
+# ---------------------------------------------------------------- database
+
+
+def test_db_catalog_shows_latest_version_and_derived_status(engine: Engine) -> None:
+    cat = DatabaseCatalog(include_fixtures=True)
+    with engine.begin() as c:
+        src = seed_source(c)
+        rid = add_record(c, src, name="clearance", entity_ref="drug_x", value="2.5")
+        add_record(c, src, record_id=rid, version=2, change_note="corrected", value="3.5")
+        page = cat.search(c, CatalogQuery())
+    assert page.total == 1
+    (e,) = page.items
+    assert (e.version, e.value, e.status, e.store) == (
+        2,
+        "3.5",
+        RecordStatus.UNVERIFIED,
+        "database",
+    )
+
+
+def test_db_catalog_hides_fixtures_by_default(engine: Engine) -> None:
+    with engine.begin() as c:
+        add_record(c, seed_source(c))
+        assert DatabaseCatalog().search(c, CatalogQuery()).total == 0
+
+
+def test_db_search_filters(engine: Engine) -> None:
+    cat = DatabaseCatalog(include_fixtures=True)
+    with engine.begin() as c:
+        src = seed_source(c)
+        a = add_record(c, src, name="fu_plasma", entity_ref="midazolam", entity_type="drug")
+        add_record(c, src, name="abundance", entity_ref="cyp3a4", entity_type="enzyme")
+        act(c, a, "bob", "verify")
+        assert [e.name for e in cat.search(c, CatalogQuery(text="midazolam")).items] == [
+            "fu_plasma"
+        ]
+        assert cat.search(c, CatalogQuery(entity_type="enzyme")).total == 1
+        verified = cat.search(c, CatalogQuery(status=RecordStatus.VERIFIED))
+        assert [e.entity_ref for e in verified.items] == ["midazolam"]
+
+
+def test_db_verify_by_second_person(engine: Engine) -> None:
+    cat = DatabaseCatalog(include_fixtures=True)
+    with engine.begin() as c:
+        rid = add_record(c, seed_source(c), extracted_by="alice")
+        e = cat.act(
+            c, entry_id=f"{rid}@1", actor="bob", action=VerificationAction.VERIFY, comment=None
+        )
+    assert e.status == RecordStatus.VERIFIED
+
+
+def test_db_two_person_rule_surfaces_as_violation(engine: Engine) -> None:
+    cat = DatabaseCatalog(include_fixtures=True)
+    with engine.begin() as c:
+        rid = add_record(c, seed_source(c), extracted_by="alice", dosing_critical=True)
+        with pytest.raises(EvidenceRuleViolation, match="two-person rule"):
+            cat.act(
+                c,
+                entry_id=f"{rid}@1",
+                actor="alice",
+                action=VerificationAction.VERIFY,
+                comment=None,
+            )
+        # The failed action left nothing behind and the transaction is still usable.
+        got = cat.get(c, f"{rid}@1")
+        assert got is not None
+        assert got.status == RecordStatus.UNVERIFIED
+
+
+def test_db_dispute_needs_comment(engine: Engine) -> None:
+    cat = DatabaseCatalog(include_fixtures=True)
+    with engine.begin() as c:
+        rid = add_record(c, seed_source(c))
+        with pytest.raises(EvidenceRuleViolation):
+            cat.act(
+                c,
+                entry_id=f"{rid}@1",
+                actor="bob",
+                action=VerificationAction.DISPUTE,
+                comment=None,
+            )
+        e = cat.act(
+            c,
+            entry_id=f"{rid}@1",
+            actor="bob",
+            action=VerificationAction.DISPUTE,
+            comment="Table 2 gives a different value",
+        )
+    assert e.status == RecordStatus.DISPUTED
+
+
+def test_db_get_malformed_and_missing(engine: Engine) -> None:
+    cat = DatabaseCatalog(include_fixtures=True)
+    with engine.begin() as c:
+        assert cat.get(c, "not-an-id") is None
+        assert cat.get(c, f"{uuid.uuid4()}@1") is None

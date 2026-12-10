@@ -44,8 +44,9 @@ test("watermark never blocks clicks", async ({ page }) => {
 });
 
 test("evidence page says plainly when the service is unavailable", async ({ page }) => {
+  await page.route("**/api/v1/evidence/records**", (r) => r.fulfill({ status: 500 }));
   await page.goto("/evidence");
-  await expect(page.getByRole("status")).toContainText("Evidence service not available");
+  await expect(page.getByRole("alert")).toContainText("Evidence service not available");
 });
 
 test("no invented patient values in the banner", async ({ page }) => {

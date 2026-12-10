@@ -1,0 +1,117 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+
+/** API-shaped records. Values are arbitrary test data, not evidence. */
+const record = (over: Record<string, unknown>) => ({
+  id: "draft:b:x.y",
+  store: "draft",
+  name: "y",
+  entity_type: "threshold",
+  entity_ref: "x",
+  value_kind: "point",
+  value: "1.25",
+  unit: "dimensionless",
+  dimension: "[]",
+  ci_low: null,
+  ci_high: null,
+  ci_level: null,
+  population: { scope: "test population" },
+  status: "unverified",
+  dosing_critical: true,
+  source: {
+    kind: "doi",
+    identifier: "10.0000/test",
+    title: "A test source",
+    year: 2020,
+    url: null,
+    pmid: "123",
+    access_note: "read in full",
+  },
+  source_locator: "Table 3, column 2",
+  check_basis: "primary_text",
+  secondary: [],
+  note: "a note",
+  extraction_method: "assisted",
+  extracted_by: "Claude (AI-assisted draft)",
+  version: 1,
+  bundle: "b@abc",
+  quality_grade: null,
+  ...over,
+});
+
+const LIST = {
+  items: [
+    record({}),
+    record({ id: "draft:b:x.z", name: "z", status: "disputed", value: "2", unit: "mL/min", dosing_critical: false }),
+  ],
+  total: 2,
+  store: "draft",
+  notice: "Draft records. None has been checked by a person yet, so every one is unverified.",
+  can_verify: false,
+};
+
+async function mock(page: Page, seen: string[] = []) {
+  await page.route("**/api/v1/evidence/records**", async (route) => {
+    seen.push(route.request().url());
+    await route.fulfill({ json: LIST });
+  });
+}
+
+test("lists records with value, unit, status text and draft notice", async ({ page }) => {
+  await mock(page);
+  await page.goto("/evidence");
+  await expect(page.getByTestId("evidence-count")).toHaveText("2 records");
+  await expect(page.getByTestId("evidence-notice")).toContainText("Drafts only");
+  await expect(page.getByTestId("evidence-notice")).toContainText("not available here");
+  const table = page.getByTestId("evidence-table");
+  await expect(table).toContainText("x.y");
+  await expect(table).toContainText("(no unit)");
+  await expect(table).toContainText("mL/min");
+  await expect(table.getByText("Unverified")).toBeVisible();
+  await expect(table.getByText("⚠ Disputed")).toBeVisible();
+});
+
+test("filters go to the API, nothing filtered in the page", async ({ page }) => {
+  const seen: string[] = [];
+  await mock(page, seen);
+  await page.goto("/evidence");
+  await page.getByLabel("Search").fill("cyp2d6");
+  await page.getByLabel("Status").selectOption("verified");
+  await page.getByLabel("Type").selectOption("enzyme");
+  await expect.poll(() => seen.at(-1) ?? "").toContain("entity_type=enzyme");
+  const last = new URL(seen.at(-1) ?? "");
+  expect(last.searchParams.get("q")).toBe("cyp2d6");
+  expect(last.searchParams.get("status")).toBe("verified");
+});
+
+test("choosing a record shows the source, the exact place and the extraction", async ({ page }) => {
+  await mock(page);
+  await page.goto("/evidence");
+  await page.getByRole("button", { name: "x.y" }).click();
+  const detail = page.getByTestId("evidence-detail");
+  await expect(detail).toContainText("dosing-critical: needs a second person to verify");
+  await expect(detail).toContainText("Applies to");
+  await expect(detail).toContainText("AI-assisted draft");
+  await expect(detail).toContainText("read in the primary source");
+  const src = page.getByTestId("evidence-source");
+  await expect(src).toContainText("Table 3, column 2");
+  await expect(src.getByRole("link", { name: "DOI 10.0000/test" })).toHaveAttribute("href", "https://doi.org/10.0000/test");
+});
+
+test("server down is an alert, not an empty library", async ({ page }) => {
+  await page.route("**/api/v1/evidence/records**", (r) => r.fulfill({ status: 404 }));
+  await page.goto("/evidence");
+  await expect(page.getByRole("alert")).toContainText("demo server is not running");
+});
+
+for (const scheme of ["light", "dark"] as const) {
+  test(`evidence page passes axe (${scheme})`, async ({ page }) => {
+    await mock(page);
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.goto("/evidence");
+    await page.getByRole("button", { name: "x.y" }).click();
+    await expect(page.getByTestId("evidence-detail")).toBeVisible();
+    const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
+    expect(results.violations).toEqual([]);
+  });
+}
