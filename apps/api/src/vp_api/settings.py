@@ -18,6 +18,8 @@ class Settings(BaseModel):
     """Path to the draft evidence bundle used by /api/v1/demo/derive (demo mode only)."""
     pgx_bundle: str | None = None
     """Path to the CYP2D6 draft bundle used by /api/v1/demo/pgx/cyp2d6 (demo mode only)."""
+    physiology_bundle: str | None = None
+    """Path to the reference physiology draft bundle used by /api/v1/demo/pbpk (demo only)."""
     database_url: str | None = None
     """PostgreSQL URL (SQLAlchemy form). With it, /api/v1/evidence serves the knowledge base
     behind login. Without it, demo mode serves the draft bundles read-only."""
@@ -41,4 +43,5 @@ class Settings(BaseModel):
             database_url=os.environ.get("VP_DATABASE_URL") or None,
             draft_bundle=os.environ.get("VP_DRAFT_BUNDLE") or None,
             pgx_bundle=os.environ.get("VP_PGX_BUNDLE") or None,
+            physiology_bundle=os.environ.get("VP_PHYSIOLOGY_BUNDLE") or None,
         )

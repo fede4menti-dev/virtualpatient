@@ -61,6 +61,10 @@ def create_app(
             from vp_api.pgx import router as pgx_router  # noqa: PLC0415
 
             app.include_router(pgx_router(Path(settings.pgx_bundle)))
+        if settings.physiology_bundle is not None:
+            from vp_api.pbpk_demo import router as pbpk_router  # noqa: PLC0415
+
+            app.include_router(pbpk_router(Path(settings.physiology_bundle)))
 
     if settings.database_url is not None:
         from sqlalchemy import create_engine  # noqa: PLC0415

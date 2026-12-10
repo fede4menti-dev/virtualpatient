@@ -14,6 +14,7 @@ x-api-env: &api-env
   VP_DEMO_MODE: "1"
   VP_DRAFT_BUNDLE: /app/kb/drafts/patient_equations.json
   VP_PGX_BUNDLE: /app/kb/drafts/pgx_cyp2d6.json
+  VP_PHYSIOLOGY_BUNDLE: /app/kb/drafts/physiology_adult_reference.json
 
 services:
   postgres:
