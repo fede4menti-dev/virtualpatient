@@ -114,10 +114,17 @@ The other 23 were checked and kept as they are; each has a test or a CI step beh
 - CI: GitHub → Actions, branch `claude/phase0-foundations`.
 - Locally: `tools/check_all.sh` (DB tests need `VP_TEST_ADMIN_URL`, see `conftest.py`).
 
+## Phase 1 progress (2026-12-10)
+- Whole-body perfusion-limited PBPK engine (liver and kidney elimination, IV and first-order oral), exact checks against the well-stirred liver, renal clearance, F = Fa·Fg·Fh and partition equilibrium.
+- Sourced reference adult body: 464 draft records (Schlender 2016, Hurtado 2012, Wayson 2018) extracted by a re-runnable script; volumes and flows for both sexes, 30 to 100 y; masses sum to body weight within 1%, flows to cardiac index × BSA within 2%.
+- Simulate page, "Whole body" tab: reference body + user-typed drug values, Monte Carlo bands for plasma and every tissue, formulas shown, log axis. Grade D with four reasons; hazard H-018.
+- Still to do: individual scaling (A-0023), Kp prediction (blocked, below), segmented GI (A-0018), permeability-limited tissues, probe-drug validation, creatinine → GFR wiring in the whole-body tab.
+
 ## Blocked / waiting for you
 - Make the GitHub repo private (Q9; only you can change visibility).
 - Verifiers (Q3): until two qualified people check records, every result stays at grade C or below.
 - Expert review: Q7 quality scale (pharmacologist), Q10 thresholds against regulatory practice, risk register (Clinical Safety Officer), REGULATORY.md (regulatory specialist).
 - Primary texts I could not read here: Guest et al. 2011 (DDI acceptance limits), EMA PBPK reporting guideline PDF. A PDF from your library login would unblock both.
+- **Kp prediction (Phase 1) is blocked on paywalled sources.** Rodgers & Rowland 2005 (J Pharm Sci 94:1259) and 2006 (J Pharm Sci 95:1238) give the method and the tissue composition data; neither is in PubMed Central. Tried open alternatives on 2026-12-10: Pearce et al. 2017 (PMC6186149) and a 2019 DMD microsomal-partitioning paper (PMC6750188); PMC holds front matter only for both. Until a PDF arrives, Kp stays a user-entered value in the demo, labelled as such. Without Kp prediction the probe-drug validation cannot start, because fitting Kp to the observed data would not be a validation.
 - Lawyer review of the proprietary LICENSE before any sale.
 - Q11 to Q13 (stack deviations, web shell in Phase 0, coefficients as KB records) were built as proposed; say if you disagree.
