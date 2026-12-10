@@ -1,0 +1,321 @@
+import { useState, type FormEvent } from "react";
+
+/**
+ * Interaction pre-check demo (SPEC §8.3, §11.3 item 4 "live pre-check panel"). Runs the
+ * mechanistic static model on numbers typed in: no drug search, no evidence records, so every
+ * answer is grade D. The real Regimen Builder replaces this once drug models come from
+ * verified records; the static ratio then becomes the cross-check on the dynamic PBPK answer.
+ */
+
+type Key =
+  | "fm"
+  | "fg"
+  | "iLiver"
+  | "iGut"
+  | "ki"
+  | "kinact"
+  | "kiTdi"
+  | "kdegLiver"
+  | "kdegGut"
+  | "emax"
+  | "ec50"
+  | "d";
+type Values = Record<Key, string>;
+type Mech = { reversible: boolean; tdi: boolean; induction: boolean };
+
+const EMPTY: Values = {
+  fm: "",
+  fg: "",
+  iLiver: "",
+  iGut: "",
+  ki: "",
+  kinact: "",
+  kiTdi: "",
+  kdegLiver: "",
+  kdegGut: "",
+  emax: "",
+  ec50: "",
+  d: "",
+};
+
+/** Made-up numbers for trying the page. Not a real drug pair, not from any source. */
+const EXAMPLE: Values = { ...EMPTY, fm: "90", fg: "50", iLiver: "2", iGut: "10", ki: "1" };
+
+interface Factor {
+  mechanism: "reversible" | "time_dependent" | "induction";
+  site: "liver" | "gut";
+  symbol: string;
+  value: number;
+  given: boolean;
+}
+
+interface DdiResponse {
+  auc_ratio: number;
+  summary: string;
+  factors: Factor[];
+  liver_product: number;
+  gut_product: number;
+  formula: string;
+  citation: string;
+  grade: string;
+  grade_reasons: { code: string; message: string }[];
+}
+
+type Run = { kind: "idle" } | { kind: "running" } | { kind: "error"; message: string } | { kind: "done"; data: DdiResponse };
+
+const MECH_LABEL: Record<Factor["mechanism"], string> = {
+  reversible: "Reversible inhibition (A)",
+  time_dependent: "Time-dependent inhibition (B)",
+  induction: "Induction (C)",
+};
+
+/** Builds the request or names the first problem. Never fills in a value. */
+export function toDdiRequest(v: Values, m: Mech): Record<string, unknown> | string {
+  if (!m.reversible && !m.tdi && !m.induction) return "Choose at least one mechanism.";
+  const need: [Key, string][] = [
+    ["fm", "fm"],
+    ["fg", "Fg"],
+    ["iLiver", "Unbound inhibitor at the liver"],
+    ["iGut", "Unbound inhibitor in the gut wall"],
+  ];
+  if (m.reversible) need.push(["ki", "Ki"]);
+  if (m.tdi) need.push(["kinact", "kinact"], ["kiTdi", "KI"], ["kdegLiver", "kdeg (liver)"], ["kdegGut", "kdeg (gut)"]);
+  if (m.induction) need.push(["emax", "Emax"], ["ec50", "EC50"], ["d", "d"]);
+  const g: Partial<Record<Key, number>> = {};
+  for (const [k, name] of need) {
+    const x = Number(v[k]);
+    if (v[k].trim() === "" || !Number.isFinite(x)) return `${name} is missing.`;
+    if (x < 0) return `${name} cannot be negative.`;
+    g[k] = x;
+  }
+  const n = g as Record<Key, number>;
+  const q = (value: number, unit: string) => ({ value, unit });
+  const frac = (pct: number) => q(pct / 100, "dimensionless");
+  return {
+    fm: frac(n.fm),
+    fg: frac(n.fg),
+    inhibitor_liver: q(n.iLiver, "umol/L"),
+    inhibitor_gut: q(n.iGut, "umol/L"),
+    ...(m.reversible ? { reversible: { ki: q(n.ki, "umol/L") } } : {}),
+    ...(m.tdi
+      ? {
+          time_dependent: {
+            kinact: q(n.kinact, "1/min"),
+            ki: q(n.kiTdi, "umol/L"),
+            kdeg_liver: q(n.kdegLiver, "1/min"),
+            kdeg_gut: q(n.kdegGut, "1/min"),
+          },
+        }
+      : {}),
+    ...(m.induction ? { induction: { emax: q(n.emax, "dimensionless"), ec50: q(n.ec50, "umol/L"), d: q(n.d, "dimensionless") } } : {}),
+  };
+}
+
+export function Regimens() {
+  const [v, setV] = useState<Values>(EMPTY);
+  const [m, setM] = useState<Mech>({ reversible: false, tdi: false, induction: false });
+  const [run, setRun] = useState<Run>({ kind: "idle" });
+  const set = (k: Key) => (e: { target: { value: string } }) => setV((o) => ({ ...o, [k]: e.target.value }));
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    const body = toDdiRequest(v, m);
+    if (typeof body === "string") {
+      setRun({ kind: "error", message: body });
+      return;
+    }
+    setRun({ kind: "running" });
+    try {
+      const r = await fetch("/api/v1/demo/ddi/static", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      if (r.status === 404) throw new Error("The demo server is not running. Start it with: uv run vp-api-demo");
+      if (!r.ok) {
+        const detail = ((await r.json().catch(() => ({}))) as { detail?: unknown }).detail;
+        throw new Error(`The server refused the calculation (HTTP ${r.status}): ${typeof detail === "string" ? detail : JSON.stringify(detail)}`);
+      }
+      setRun({ kind: "done", data: (await r.json()) as DdiResponse });
+    } catch (err) {
+      setRun({ kind: "error", message: err instanceof Error ? err.message : String(err) });
+    }
+  };
+
+  const check = (k: keyof Mech, label: string) => (
+    <label className="flex items-center gap-2">
+      <input type="checkbox" checked={m[k]} onChange={(e) => setM((o) => ({ ...o, [k]: e.target.checked }))} />
+      {label}
+    </label>
+  );
+
+  return (
+    <section aria-labelledby="page-title" className="max-w-5xl space-y-4">
+      <h1 id="page-title" className="text-2xl font-semibold">
+        Interaction pre-check (demo)
+      </h1>
+      <div
+        role="note"
+        data-testid="ddi-warning"
+        className="rounded border-2 border-caution p-3 text-caution dark:border-caution-dark dark:text-caution-dark"
+      >
+        <strong>Demo: numbers you type, not drug data.</strong> Every result is grade D. This is the static model that will
+        cross-check the full simulation; it assumes the inhibitor level stays constant.
+      </div>
+      <form onSubmit={submit} className="grid gap-4 md:grid-cols-2" aria-label="Interaction inputs">
+        <fieldset className="space-y-2">
+          <legend className="font-semibold">Victim drug</legend>
+          <Num label="fm: share of clearance through the affected enzyme" unit="%" value={v.fm} onChange={set("fm")} />
+          <Num label="Fg: fraction escaping gut-wall metabolism" unit="%" value={v.fg} onChange={set("fg")} />
+        </fieldset>
+        <fieldset className="space-y-2">
+          <legend className="font-semibold">Perpetrator, unbound concentration</legend>
+          <Num label="At the liver enzyme" unit="µmol/L" value={v.iLiver} onChange={set("iLiver")} />
+          <Num label="In the gut wall" unit="µmol/L" value={v.iGut} onChange={set("iGut")} />
+        </fieldset>
+        <fieldset className="space-y-2 md:col-span-2">
+          <legend className="font-semibold">Mechanisms</legend>
+          <div className="flex flex-wrap gap-6">
+            {check("reversible", "Reversible inhibition")}
+            {check("tdi", "Time-dependent inhibition")}
+            {check("induction", "Induction")}
+          </div>
+          <div className="grid gap-4 md:grid-cols-3">
+            {m.reversible && <Num label="Ki" unit="µmol/L" value={v.ki} onChange={set("ki")} />}
+            {m.tdi && (
+              <>
+                <Num label="kinact" unit="1/min" value={v.kinact} onChange={set("kinact")} />
+                <Num label="KI" unit="µmol/L" value={v.kiTdi} onChange={set("kiTdi")} />
+                <Num label="kdeg (liver)" unit="1/min" value={v.kdegLiver} onChange={set("kdegLiver")} />
+                <Num label="kdeg (gut)" unit="1/min" value={v.kdegGut} onChange={set("kdegGut")} />
+              </>
+            )}
+            {m.induction && (
+              <>
+                <Num label="Emax (fold above baseline)" unit="none" value={v.emax} onChange={set("emax")} />
+                <Num label="EC50" unit="µmol/L" value={v.ec50} onChange={set("ec50")} />
+                <Num label="d (scaling factor)" unit="none" value={v.d} onChange={set("d")} />
+              </>
+            )}
+          </div>
+        </fieldset>
+        <div className="flex flex-wrap gap-3 md:col-span-2">
+          <button type="submit" className="rounded bg-neutral-900 px-4 py-2 text-white dark:bg-neutral-100 dark:text-neutral-900">
+            Calculate
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setV(EXAMPLE);
+              setM({ reversible: true, tdi: false, induction: false });
+            }}
+            className="rounded border border-neutral-500 px-4 py-2"
+          >
+            Fill in made-up example
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setV(EMPTY);
+              setM({ reversible: false, tdi: false, induction: false });
+              setRun({ kind: "idle" });
+            }}
+            className="rounded border border-neutral-500 px-4 py-2"
+          >
+            Clear
+          </button>
+        </div>
+      </form>
+      <div aria-live="polite">
+        {run.kind === "running" && <p role="status">Calculating...</p>}
+        {run.kind === "error" && (
+          <p role="alert" className="rounded border border-danger p-3 text-danger dark:border-danger-dark dark:text-danger-dark">
+            {run.message}
+          </p>
+        )}
+        {run.kind === "done" && <DdiResult data={run.data} />}
+      </div>
+    </section>
+  );
+}
+
+function DdiResult({ data }: { data: DdiResponse }) {
+  const fmt = (x: number) => (Math.abs(x) >= 0.01 ? x.toPrecision(3) : x.toExponential(2));
+  return (
+    <div className="space-y-3 rounded border border-neutral-300 p-3 dark:border-neutral-700" data-testid="ddi-result">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <p className="text-lg">
+          AUC ratio <strong data-testid="ddi-aucr">{fmt(data.auc_ratio)}</strong>
+        </p>
+        <span className="rounded border-2 border-caution px-2 py-0.5 text-sm font-semibold text-caution dark:border-caution-dark dark:text-caution-dark">
+          Confidence grade {data.grade}
+        </span>
+      </div>
+      <p>{data.summary}</p>
+      <ul className="text-sm">
+        {data.grade_reasons.map((r) => (
+          <li key={r.code}>
+            <span className="font-mono">{r.code}</span>: {r.message}
+          </li>
+        ))}
+      </ul>
+      <table className="text-left text-sm" data-testid="ddi-factors">
+        <caption className="text-left font-semibold">Enzyme factors (1 = no effect)</caption>
+        <thead>
+          <tr>
+            <th className="pr-4">Mechanism</th>
+            <th className="pr-4">Liver</th>
+            <th>Gut wall</th>
+          </tr>
+        </thead>
+        <tbody>
+          {(["reversible", "time_dependent", "induction"] as const).map((mech) => {
+            const l = data.factors.find((f) => f.mechanism === mech && f.site === "liver")!;
+            const g = data.factors.find((f) => f.mechanism === mech && f.site === "gut")!;
+            return (
+              <tr key={mech}>
+                <td className="pr-4">{MECH_LABEL[mech]}</td>
+                <td className="pr-4">{l.given ? fmt(l.value) : "1 (not given)"}</td>
+                <td>{g.given ? fmt(g.value) : "1 (not given)"}</td>
+              </tr>
+            );
+          })}
+          <tr className="border-t border-neutral-300 dark:border-neutral-700">
+            <td className="pr-4 font-semibold">Combined A·B·C</td>
+            <td className="pr-4">{fmt(data.liver_product)}</td>
+            <td>{fmt(data.gut_product)}</td>
+          </tr>
+        </tbody>
+      </table>
+      <details>
+        <summary className="cursor-pointer text-sm">How calculated</summary>
+        <div className="mt-2 space-y-1 text-sm">
+          <p className="font-mono">{data.formula}</p>
+          <p>A = 1 / (1 + [I]u / Ki); B = kdeg / (kdeg + kinact·[I]u / (KI + [I]u)); C = 1 + d·Emax·[I]u / (EC50 + [I]u)</p>
+          <p>Source: {data.citation}</p>
+        </div>
+      </details>
+    </div>
+  );
+}
+
+function Num(props: { label: string; unit: string; value: string; onChange: (e: { target: { value: string } }) => void }) {
+  return (
+    <label className="block">
+      <span className="block text-sm">
+        {props.label} <span className="text-neutral-700 dark:text-neutral-300">({props.unit})</span>
+      </span>
+      <input
+        type="number"
+        inputMode="decimal"
+        step="any"
+        min="0"
+        value={props.value}
+        onChange={props.onChange}
+        className={`mt-1 w-full rounded border border-neutral-500 px-2 py-1 dark:bg-neutral-900 ${
+          props.value.trim() === "" ? "vp-hatched" : "bg-white"
+        }`}
+      />
+    </label>
+  );
+}

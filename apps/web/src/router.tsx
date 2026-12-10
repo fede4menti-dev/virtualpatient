@@ -5,6 +5,7 @@ import { Evidence } from "./pages/Evidence";
 import { Home } from "./pages/Home";
 import { NotBuilt } from "./pages/NotBuilt";
 import { Patients } from "./pages/Patients";
+import { Regimens } from "./pages/Regimens";
 import { Simulate } from "./pages/Simulate";
 import { NAV } from "./routes";
 
@@ -12,6 +13,7 @@ const PAGES: Record<string, React.ReactNode> = {
   "/evidence": <Evidence />,
   "/simulate": <Simulate />,
   "/patients": <Patients />,
+  "/regimens": <Regimens />,
 };
 
 export const router = createBrowserRouter([
