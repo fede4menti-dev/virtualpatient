@@ -7,8 +7,8 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from vp_pk.nca import AucMethod, auc, cmax_tmax
-from vp_units import quantity_array
+from vp_pk.nca import AucMethod, NegativeBeyondNoiseError, auc, cmax_tmax, zero_solver_noise
+from vp_units import quantity, quantity_array
 
 
 def mono(c0: float, k: float, end: float, n: int):  # type: ignore[no-untyped-def]
@@ -80,3 +80,24 @@ def test_cmax_tmax_first_occurrence() -> None:
     cmax, tmax = cmax_tmax(t, c)
     assert cmax.magnitude == 5.0
     assert tmax.magnitude == 1.0
+
+
+def test_zero_solver_noise_reports_changes() -> None:
+    c = quantity_array(np.array([1.0, -1e-14, 0.5, -2e-15]), "mg/L")
+    cleaned, n = zero_solver_noise(c, quantity(1e-12, "mg/L"))
+    assert n == 2
+    assert cleaned.magnitude.tolist() == [1.0, 0.0, 0.5, 0.0]
+
+
+def test_zero_solver_noise_refuses_real_negatives() -> None:
+    c = quantity_array(np.array([1.0, -1e-3]), "mg/L")
+    with pytest.raises(NegativeBeyondNoiseError):
+        zero_solver_noise(c, quantity(1e-12, "mg/L"))
+
+
+def test_zero_solver_noise_floor_units_and_sign() -> None:
+    c = quantity_array(np.array([1.0, -5e-13]), "mg/L")
+    _, n = zero_solver_noise(c, quantity(1e-6, "ng/mL"))  # 1e-9 mg/L
+    assert n == 1
+    with pytest.raises(ValueError, match=">= 0"):
+        zero_solver_noise(c, quantity(-1, "mg/L"))

@@ -75,7 +75,7 @@ The estimate can under-read the true error by up to about 15% (0.85 seen on anot
 
 ### Open numerical items
 
-- Tiny negative amounts (around −1e-14 mg) appear in solver tails. NCA rejects negatives; a policy is needed (an explicit noise floor tied to `numerical_error_estimate`, never silent clamping). Decision pending, not implemented.
+- Tiny negative amounts (around −1e-14 mg) appear in solver tails. `nca.auc` still rejects negatives. `nca.zero_solver_noise(c, noise_floor)` zeroes values in [−floor, 0), returns how many it changed, and raises on anything more negative. The floor has no default; the caller derives it from `numerical_error_estimate`. How the production pipeline sets the floor (multiplier on the estimate) is a Phase 1 decision; the end-to-end test uses 10x the estimate and matches the exact AUC to 1e-5 relative.
 - A solver could in principle hang in other untested corners. The CI timeout catches it in tests; the production worker needs its own per-job timeout (Celery `time_limit`, Phase 1).
 
 ## 2. Clinical validation

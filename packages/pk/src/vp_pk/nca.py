@@ -16,7 +16,8 @@ from enum import StrEnum
 import numpy as np
 import pint
 
-from vp_units import Dimension, check_quantity_array, quantity
+from vp_units import Dimension, check_quantity_array, quantity, quantity_array
+from vp_units.registry import check_quantity
 
 MIN_SAMPLES = 2  # literal-ok: an area needs at least two samples
 
@@ -59,3 +60,30 @@ def cmax_tmax(t: pint.Quantity, c: pint.Quantity) -> tuple[pint.Quantity, pint.Q
     tt, cc = _arrays(t, c)
     i = int(np.argmax(cc))
     return quantity(float(cc[i]), "mg/L"), quantity(float(tt[i]), "h")
+
+
+class NegativeBeyondNoiseError(ValueError):
+    """A concentration is more negative than the stated numerical noise floor."""
+
+
+def zero_solver_noise(c: pint.Quantity, noise_floor: pint.Quantity) -> tuple[pint.Quantity, int]:
+    """Set values in [-noise_floor, 0) to zero and say how many were changed.
+
+    ODE solvers produce tiny negative amounts (about -1e-14 mg/L seen) in elimination tails.
+    The caller must state the floor explicitly, normally derived from the run's
+    ``numerical_error_estimate``; there is no default. Anything more negative than the floor
+    is a real error and raises. Returns (cleaned concentrations, number changed) so the change
+    is reported, never hidden (SPEC §14: no silent clamping).
+    """
+    cc = check_quantity_array(c, Dimension.MASS_CONCENTRATION).to("mg/L").magnitude
+    floor = check_quantity(noise_floor, Dimension.MASS_CONCENTRATION).to("mg/L").magnitude
+    if not floor >= 0:
+        raise ValueError("noise_floor must be >= 0")
+    if np.any(cc < -floor):
+        worst = float(cc.min())
+        raise NegativeBeyondNoiseError(
+            f"concentration {worst} mg/L is below -noise_floor ({-floor} mg/L)"
+        )
+    noisy = cc < 0
+    cleaned = np.where(noisy, 0.0, cc)
+    return quantity_array(cleaned, "mg/L", Dimension.MASS_CONCENTRATION), int(noisy.sum())
