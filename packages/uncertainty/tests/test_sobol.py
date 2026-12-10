@@ -191,3 +191,23 @@ def test_engine_bolus_cmax_depends_only_on_volume() -> None:
     assert by["cl"].total.estimate.magnitude == pytest.approx(0, abs=1e-9)
     assert by["v"].total.estimate.magnitude == pytest.approx(1, abs=0.15)
     assert r.output_variance.check("[mass]**2/[length]**6")
+
+
+def test_indices_do_not_depend_on_an_added_constant() -> None:
+    """Variance decomposition is shift-invariant, so the estimates must be too (A-0013).
+
+    Without centring, adding 1e4 to Ishigami makes the first-order intervals ~100x wider.
+    """
+    d = SobolDesign(n=2**10, seed=4, bootstrap=100, confidence=CONF)
+
+    def shifted(p: Mapping[str, pint.Quantity]) -> pint.Quantity:
+        return quantity_array(ishigami(p).magnitude + 1e4, "dimensionless")
+
+    a, b = sobol_indices(ishigami, ISH, d), sobol_indices(shifted, ISH, d)
+    for x, y in zip(a.indices, b.indices, strict=True):
+        assert y.first_order.estimate.magnitude == pytest.approx(
+            x.first_order.estimate.magnitude, abs=1e-6
+        )
+        width_a = x.first_order.upper.magnitude - x.first_order.lower.magnitude
+        width_b = y.first_order.upper.magnitude - y.first_order.lower.magnitude
+        assert width_b == pytest.approx(width_a, rel=1e-3)

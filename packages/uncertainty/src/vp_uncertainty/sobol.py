@@ -14,6 +14,15 @@ Commun 117:35-43, doi:10.1016/S0010-4655(98)00154-4):
     V_Ti       ~ (1/2N) · Σ_j ( f(A)_j - f(A_B^(i))_j )^2                 total
     S_i = V_i / Var(Y),   S_Ti = V_Ti / Var(Y)
 
+Centring: outputs are shifted by f0 = mean of [f(A), f(B)] before the first-order estimator.
+This leaves its expectation unchanged, because A_B^(i) and A have the same distribution:
+    E[ (f(B) - c) · (f(A_B^(i)) - f(A)) ] = V_i - c · E[ f(A_B^(i)) - f(A) ] = V_i
+but removes the variance term proportional to f0^2, which otherwise dominates when the mean
+output is large relative to its spread (seen in the demo: S_1 interval -0.07 to 1.96 at
+N = 128 without centring). Subtracting c ~ f0 is the device discussed by Sobol' 2001, Math
+Comput Simul 55:271-280, doi:10.1016/S0378-4754(00)00270-6 (page to confirm, A-0013).
+The Jansen total estimator is shift-invariant already.
+
 Cost: N · (d + 2) model evaluations. Confidence intervals come from a bootstrap over the N
 rows (percentile method). Estimates are reported as computed: a small negative S_i is
 sampling noise and is shown with its interval, never clamped to zero (SPEC §14).
@@ -94,8 +103,10 @@ def _estimates(
 ) -> tuple["np.ndarray", "np.ndarray", float]:  # units-ok: unit-free model outputs
     """S_i, S_Ti for every column of fab (shape N x d) and Var(Y)."""
     two = 2  # literal-ok: Jansen (1999) estimator, 1/(2N)
-    var = float(np.var(np.concatenate([fa, fb]), ddof=1))
-    first = np.mean(fb[:, None] * (fab - fa[:, None]), axis=0) / var
+    both = np.concatenate([fa, fb])
+    var = float(np.var(both, ddof=1))
+    f0 = float(np.mean(both))
+    first = np.mean((fb - f0)[:, None] * (fab - fa[:, None]), axis=0) / var
     total = np.mean((fa[:, None] - fab) ** two, axis=0) / two / var
     return first, total, var
 

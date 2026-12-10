@@ -105,3 +105,24 @@ def test_probability_matches_closed_form_monte_carlo() -> None:
     expected = float(np.mean((c0 <= 6) & (c0 * np.exp(-cl / v * 12) >= 1)))
     se = np.sqrt(expected * (1 - expected) / n)
     assert abs(got - expected) < 4 * se, (got, expected, se)
+
+
+def test_sensitivity_at_steady_state_is_driven_by_clearance() -> None:
+    """At steady state AUC over one dosing interval = Dose / CL, independent of V.
+
+    With k = CL/V = 0.1 /h and tau = 12 h, after 20 doses the accumulation is complete to
+    exp(-0.1 · 12 · 19) ~ 1e-10, so the total index of clearance is ~1 and of volume ~0.
+    """
+    body = {**BODY, "number_of_doses": 20, "horizon": q(240, "h"), "samples": 100}
+    r = client(True).post("/api/v1/demo/simulate", json=body)
+    assert r.status_code == 200, r.text
+    s = r.json()["sensitivity"]
+    assert r.json()["sensitivity_note"] is None
+    assert s["evaluations"] == s["rows_per_matrix"] * (2 + 2)
+    items = {i["parameter"]: i for i in s["items"]}
+    assert s["items"][0]["parameter"] == "Clearance"
+    assert items["Clearance"]["total"] > 0.95
+    assert items["Central volume"]["total"] < 0.01
+    for i in s["items"]:
+        lo, hi = i["total_ci"]
+        assert lo <= i["total"] <= hi

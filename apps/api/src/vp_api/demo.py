@@ -28,7 +28,8 @@ from vp_pk import (
     LinearPKModel,
     Regimen,
 )
-from vp_uncertainty import LogNormal, run_monte_carlo
+from vp_pk.nca import AucMethod, auc
+from vp_uncertainty import LogNormal, PkOutput, SobolDesign, run_monte_carlo, sobol_indices
 from vp_uncertainty.monte_carlo import ModelBuilder
 from vp_units import quantity, quantity_array
 from vp_units.pydantic_types import (
@@ -49,6 +50,9 @@ MIN_WINDOW_POINTS = 2  # literal-ok: need two points in the last dosing interval
 # Monte Carlo spread from parameter CVs dwarfs solver error at rtol 1e-6 (worst 2.7e-6 relative
 # for LSODA in the 2026-12-10 campaign, VALIDATION.md), so the demo uses it for speed.
 DEMO_WORKERS = 4  # literal-ok: process count, not a clinical value
+SENSITIVITY_N = 128  # literal-ok: Sobol rows per matrix (power of two), cost N·(d + 2) runs
+SENSITIVITY_BOOTSTRAP = 200  # literal-ok: bootstrap resamples for the index intervals
+LABELS = {"clearance": "Clearance", "volume": "Central volume", "ka": "Absorption rate (ka)"}
 DEMO_SOLVER = SolverSettings(method=SolverMethod.LSODA, rtol=1e-6, atol=1e-8, solver_units="mg_L_h")
 
 
@@ -101,6 +105,28 @@ class Band(BaseModel):
     p95: list[float]
 
 
+class SensitivityItem(BaseModel):
+    parameter: str
+    # units-ok: dimensionless Sobol indices (fractions of output variance) on the JSON wire
+    first_order: float
+    # units-ok: dimensionless, bootstrap interval of first_order
+    first_order_ci: tuple[float, float]
+    # units-ok: dimensionless Sobol total index
+    total: float
+    # units-ok: dimensionless, bootstrap interval of total
+    total_ci: tuple[float, float]
+
+
+class Sensitivity(BaseModel):
+    """Which uncertain parameters drive the spread of exposure (Sobol indices, SPEC §9)."""
+
+    metric: str
+    method: str
+    rows_per_matrix: int
+    evaluations: int
+    items: list[SensitivityItem]
+
+
 class DemoResponse(BaseModel):
     times_unit: Literal["h"]
     # units-ok: JSON wire boundary, unit given in times_unit
@@ -121,6 +147,8 @@ class DemoResponse(BaseModel):
     solver: str
     # units-ok: dimensionless, relative to the peak amount in the body
     worst_numerical_error: float
+    sensitivity: Sensitivity | None
+    sensitivity_note: str | None
 
 
 @dataclass(frozen=True)
@@ -167,6 +195,72 @@ class _DemoBuilder:
 
 def _build(req: DemoRequest) -> ModelBuilder:
     return _DemoBuilder(request_json=req.model_dump_json())
+
+
+@dataclass(frozen=True)
+class _WindowAuc:
+    """AUC over the last dosing interval (linear-up / log-down), the sensitivity metric."""
+
+    start: pint.Quantity
+    end: pint.Quantity
+
+    def __call__(self, t: pint.Quantity, c: pint.Quantity) -> pint.Quantity:
+        th = t.to("h").magnitude
+        keep = (th >= self.start.to("h").magnitude) & (th <= self.end.to("h").magnitude)
+        return auc(
+            quantity_array(th[keep], "h"),
+            quantity_array(c.to("mg/L").magnitude[keep], "mg/L"),
+            AucMethod.LINEAR_UP_LOG_DOWN,
+        )
+
+
+def _sensitivity(
+    req: DemoRequest, dists: Mapping[str, LogNormal], times: pint.Quantity, window: _WindowAuc
+) -> tuple[Sensitivity | None, str | None]:
+    out = PkOutput(
+        build=_build(req),
+        times=times,
+        settings=DEMO_SOLVER,
+        compartment="central",
+        metric=window,
+        workers=DEMO_WORKERS,
+    )
+    design = SobolDesign(
+        n=SENSITIVITY_N,
+        seed=req.seed,
+        bootstrap=SENSITIVITY_BOOTSTRAP,
+        confidence=quantity(0.95, "dimensionless"),  # literal-ok: CI level
+    )
+    try:
+        r = sobol_indices(out, dists, design)
+    except (ArithmeticError, ValueError) as e:
+        return None, f"sensitivity analysis could not run: {e}"
+    items = [
+        SensitivityItem(
+            parameter=LABELS.get(s.parameter, s.parameter),
+            first_order=float(s.first_order.estimate.magnitude),
+            first_order_ci=(
+                float(s.first_order.lower.magnitude),
+                float(s.first_order.upper.magnitude),
+            ),
+            total=float(s.total.estimate.magnitude),
+            total_ci=(float(s.total.lower.magnitude), float(s.total.upper.magnitude)),
+        )
+        for s in r.ranked()
+    ]
+    return (
+        Sensitivity(
+            metric="AUC over the last dosing interval (linear-up / log-down trapezoid)",
+            method=(
+                "Sobol indices: Saltelli 2010 design and first-order estimator, Jansen 1999 "
+                "total-order estimator, 95% bootstrap intervals"
+            ),
+            rows_per_matrix=SENSITIVITY_N,
+            evaluations=r.evaluations,
+            items=items,
+        ),
+        None,
+    )
 
 
 def router() -> APIRouter:
@@ -228,6 +322,12 @@ def router() -> APIRouter:
         hi = req.target_upper.to("mg/L").magnitude
         seg = c[:, window]
         inside = (seg.max(axis=1) <= hi) & (seg.min(axis=1) >= lo)
+        sens, sens_note = _sensitivity(
+            req,
+            dists,
+            times,
+            _WindowAuc(quantity(last_start, "h"), quantity(last_start + tau, "h")),
+        )
         prob = mc.probability(
             inside.tolist(), quantity(0.95, "dimensionless")
         )  # literal-ok: CI level
@@ -263,6 +363,8 @@ def router() -> APIRouter:
             seed=mc.seed,
             solver=f"{DEMO_SOLVER.method.value} rtol={DEMO_SOLVER.rtol} atol={DEMO_SOLVER.atol}",
             worst_numerical_error=float(mc.worst_numerical_error.magnitude),
+            sensitivity=sens,
+            sensitivity_note=sens_note,
         )
 
     return r
