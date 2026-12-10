@@ -91,25 +91,32 @@ The other 23 were checked and kept as they are; each has a test or a CI step beh
 | M-14 | The two-person rule let **one** person verify a dosing-critical record drafted by AI: the rule only required "verifier is not the extractor", and the extractor was the AI. I had told you the AI can never be one of the two people, so the database did not match what I said. Found in a live test of the new Docker stack | Migration 0005: AI-assisted dosing-critical records need two different people; status is derived, so the earlier single check now correctly reads "1 of 2". Tests for both cases, same-person-twice and dispute reset | When a rule names "people", test it with every kind of extractor, including the AI |
 | M-15 | Two slips caught before commit: I put a lint-suppression comment inside an SQL string (it would have broken the migration), and two of my new test expectations were wrong (a search for "cyp2d6 phenotype" also matches the paper's title, by design; one wording changed with M-14) | Suppression moved to config; the test expectations corrected to the intended behaviour, not the code changed to fit them | Check where a comment lands in multi-line strings; when a test fails, decide first whether the code or the expectation is wrong, and say which |
 
-## Phase 0 status
+## Phase 0 status (updated 2026-12-10)
 | Task | State |
 |---|---|
-| P0-01 scaffold, P0-03 CI | Done (CI: lint, format, mypy strict, layer contract, 3 rule guards, tests with Postgres 16) |
+| P0-01 scaffold, P0-03 CI | Done (CI: lint, format, mypy strict, layer contract, 4 rule guards incl. traceability, tests with Postgres 16, web build + Playwright) |
+| P0-02 requirements traceability | Done: `docs/REQUIREMENTS.md` (51 REQs), `vp-trace` builds `docs/TRACEABILITY.md`, CI fails on an untested Done/Partial REQ or a stale matrix |
 | P0-04 rule-1 guards, P0-05 units, P0-06 core types | Done |
-| P0-07 DB, P0-08 evidence schema, P0-09 verification, P0-12 audit | Done (enforced in SQL) |
-| P0-10 KB checks, P0-11 snapshots + resolver, P0-13 sim snapshot | Done |
-| P0-14 auth | Core done (JWT + RBAC); Keycloak container/realm still to do |
-| P0-15 data sources | First pass; primary licence texts and 10 sources still to read |
-| P0-17 process docs | Risk register + assumptions drafted; REGULATORY.md and ADRs still to do |
-| P0-18 API | Skeleton done; evidence CRUD/verification endpoints still to do |
-| P0-19 web shell | Done: layout on every route, light/dark, Playwright + axe WCAG 2.2 AA (34 tests), CI job. Evidence page waits on P0-18 |
-| Phase 1 groundwork (ahead of review, W-22) | Linear PK engine, closed forms, NCA, GMFE; 51 PK/validation tests; findings in VALIDATION.md |
-| P0-02 requirements traceability, P0-16 benchmarks, P0-20 compose, P0-21 report | Not started |
+| P0-07 DB, P0-08 evidence schema, P0-09 verification, P0-12 audit | Done (enforced in SQL; two-person rule for AI drafts, migration 0005) |
+| P0-10 KB checks, P0-11 snapshots + resolver, P0-13 sim snapshot | Done (no-CI conflict rule still a pending decision, Q4) |
+| P0-14 auth | Done: Keycloak realm, OIDC code + PKCE login in the web app, JWT + RBAC in the API |
+| P0-15 data sources | First pass; primary licence texts still to read for several sources |
+| P0-16 benchmarks | Done with gaps: ICH M12 read from the primary text; Guest 2011 and EMA PBPK guideline not readable here (VALIDATION.md §4) |
+| P0-17 process docs | Done (drafts for review): risk register (17 hazards), REGULATORY.md, MODEL_ASSUMPTIONS.md, ADRs 0001 to 0005 |
+| P0-18 API | Done: health, me, evidence catalogue + verification actions, demo endpoints |
+| P0-19 web shell | Done; Evidence Library live against the database |
+| P0-20 dev environment | Done without Redis and worker (no background job yet; ADR-0002). `tools/dev-up.sh` |
+| P0-21 report | Done: `docs/reports/phase0.md` |
+| Phase 1 groundwork (ahead of review, W-22) | Linear PK engine, closed forms, NCA, GMFE, Monte Carlo, Sobol, demo pages |
 
 ## How to check this work
 - CI: GitHub → Actions, branch `claude/phase0-foundations`.
 - Locally: `tools/check_all.sh` (DB tests need `VP_TEST_ADMIN_URL`, see `conftest.py`).
 
 ## Blocked / waiting for you
-- CLA.md is adapted from the Apache ICLA and marked draft: have a lawyer review it before accepting outside pull requests.
-- Q5 interpretation confirmation, Q6, Q7, Q8, Q10.
+- Make the GitHub repo private (Q9; only you can change visibility).
+- Verifiers (Q3): until two qualified people check records, every result stays at grade C or below.
+- Expert review: Q7 quality scale (pharmacologist), Q10 thresholds against regulatory practice, risk register (Clinical Safety Officer), REGULATORY.md (regulatory specialist).
+- Primary texts I could not read here: Guest et al. 2011 (DDI acceptance limits), EMA PBPK reporting guideline PDF. A PDF from your library login would unblock both.
+- Lawyer review of the proprietary LICENSE before any sale.
+- Q11 to Q13 (stack deviations, web shell in Phase 0, coefficients as KB records) were built as proposed; say if you disagree.
