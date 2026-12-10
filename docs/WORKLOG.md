@@ -33,6 +33,8 @@ Branch: `claude/phase0-foundations`. `main` is untouched, so nothing here is mer
 | W-17 | Added a `verifier` role on top of SPEC's four roles | The two-person rule needs to know who may verify | Yes |
 | W-18 | Admin role gets no clinical or evidence-editing permissions | Separation of duties: the person who manages accounts should not also be able to change evidence | Yes |
 | W-19 | Unknown roles in a token are ignored, never mapped | Avoids privilege mix-ups from IdP misconfiguration | Yes |
+| W-20 | `AGPL-3.0-only` rather than `-or-later` | Keeps the choice of any future AGPL version with you; with the CLA you can still relicense | Yes |
+| W-21 | CLA bot is the GitHub Action (signatures on branch `cla-signatures`) instead of the cla-assistant.io app I first mentioned | Nothing for you to install or configure | Yes |
 | W-7 | Q8 implemented provisionally as `BoundsKind.MEASURED_EXACT` | Needed for the Estimate type; labelled, so easy to remove | Yes |
 
 ## Mistakes I made (and fixed)
@@ -65,5 +67,5 @@ Branch: `claude/phase0-foundations`. `main` is untouched, so nothing here is mer
 - Locally: `tools/check_all.sh` (DB tests need `VP_TEST_ADMIN_URL`, see `conftest.py`).
 
 ## Blocked / waiting for you
-- Licence choice (AGPL-3.0 + CLA vs Apache-2.0): no LICENSE file added.
+- CLA.md is adapted from the Apache ICLA and marked draft: have a lawyer review it before accepting outside pull requests.
 - Q5 interpretation confirmation, Q6, Q7, Q8, Q10.
