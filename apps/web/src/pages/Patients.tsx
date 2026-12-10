@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Cyp2d6Panel } from "../components/Cyp2d6Panel";
 
 /**
  * Patient Builder preview (SPEC §11.3 item 2): body measurements and labs on the left, derived
@@ -224,6 +225,7 @@ export function Patients() {
           )}
         </div>
       </div>
+      <Cyp2d6Panel />
     </section>
   );
 }

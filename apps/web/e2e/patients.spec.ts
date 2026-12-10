@@ -105,3 +105,83 @@ for (const scheme of ["light", "dark"] as const) {
     expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(", ")}`)).toEqual([]);
   });
 }
+
+const PGX_OK = {
+  status: "ok",
+  message: null,
+  diplotype: "*1/*10",
+  activity_score: "1.25",
+  score_is_exact: true,
+  phenotype: "normal metabolizer",
+  possible: ["normal metabolizer"],
+  working: "AS = *1 (1) + *10 (0.25) = 1.25",
+  grade: "C",
+  grade_reasons: [{ code: "UNVERIFIED_PARAMETERS", message: "4 of 4 parameters not yet verified" }],
+  citation: "Caudle KE et al. Clin Transl Sci 2020;13:116-124",
+  records: [{ key: "cyp2d6_star10.activity_value", check: "primary_text", source_locator: "Table 3", citation_doi: "10.1111/cts.12692", note: null }],
+  bundle_id: "pgx_cyp2d6",
+  bundle_hash: "b".repeat(64),
+};
+
+test("CYP2D6: empty means not given, never assumed normal", async ({ page }) => {
+  await mock(page, [OK_ITEM]);
+  await page.goto("/patients");
+  await expect(page.getByTestId("pgx-result")).toContainText("no phenotype is assumed");
+});
+
+test("CYP2D6: shows phenotype, score and the working", async ({ page }) => {
+  const sent: unknown[] = [];
+  await mock(page, [OK_ITEM]);
+  await page.route("**/api/v1/demo/pgx/cyp2d6", async (route) => {
+    sent.push(route.request().postDataJSON());
+    await route.fulfill({ json: PGX_OK });
+  });
+  await page.goto("/patients");
+  await page.getByLabel(/CYP2D6 diplotype/).fill(" *1/*10 ");
+  await expect(page.getByTestId("pgx-phenotype")).toHaveText("Normal metabolizer");
+  await expect(page.getByTestId("pgx-score")).toHaveText("1.25");
+  await page.getByText("How calculated").last().click();
+  await expect(page.getByTestId("pgx-working")).toHaveText("AS = *1 (1) + *10 (0.25) = 1.25");
+  expect(sent.at(-1)).toEqual({ diplotype: "*1/*10" });
+});
+
+test("CYP2D6: unknown copy number lists the possibilities", async ({ page }) => {
+  await mock(page, [OK_ITEM]);
+  const body = {
+    ...PGX_OK,
+    diplotype: "*10xN/*4",
+    activity_score: ">= 0.5",
+    score_is_exact: false,
+    phenotype: null,
+    possible: ["intermediate metabolizer", "normal metabolizer", "ultrarapid metabolizer"],
+  };
+  await page.route("**/api/v1/demo/pgx/cyp2d6", (route) => route.fulfill({ json: body }));
+  await page.goto("/patients");
+  await page.getByLabel(/CYP2D6 diplotype/).fill("*10xN/*4");
+  await expect(page.getByTestId("pgx-phenotype")).toHaveText("Indeterminate");
+  await expect(page.getByTestId("pgx-possible")).toContainText("intermediate metabolizer, normal metabolizer, ultrarapid metabolizer");
+});
+
+test("CYP2D6: an allele with no record is refused", async ({ page }) => {
+  await mock(page, [OK_ITEM]);
+  const body = { ...PGX_OK, status: "unknown_allele", message: "no activity value on record for CYP2D6 *17: phenotype not assigned", phenotype: null };
+  await page.route("**/api/v1/demo/pgx/cyp2d6", (route) => route.fulfill({ json: body }));
+  await page.goto("/patients");
+  await page.getByLabel(/CYP2D6 diplotype/).fill("*1/*17");
+  await expect(page.getByTestId("pgx-refused")).toContainText("No phenotype assigned");
+  await expect(page.getByTestId("pgx-refused")).toContainText("*17");
+});
+
+for (const mode of ["light", "dark"] as const) {
+  test(`CYP2D6 result has no WCAG 2.2 AA violations (${mode})`, async ({ page }) => {
+    await mock(page, [OK_ITEM]);
+    await page.route("**/api/v1/demo/pgx/cyp2d6", (route) => route.fulfill({ json: PGX_OK }));
+    await page.goto("/patients");
+    if (mode === "dark") await page.evaluate(() => document.documentElement.classList.add("dark"));
+    await page.getByLabel(/CYP2D6 diplotype/).fill("*1/*10");
+    await page.getByText("How calculated").last().click();
+    await expect(page.getByTestId("pgx-working")).toBeVisible();
+    const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+    expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(", ")}`)).toEqual([]);
+  });
+}
