@@ -13,6 +13,7 @@ dependencies = [
     "vp-evidence",
     "vp-audit",
     "vp-pk",
+    "vp-ddi",
     "vp-uncertainty",
     "numpy>=2.1",
     "uvicorn>=0.32",
@@ -32,4 +33,5 @@ vp-core = { workspace = true }
 vp-units = { workspace = true }
 vp-audit = { workspace = true }
 vp-pk = { workspace = true }
+vp-ddi = { workspace = true }
 vp-uncertainty = { workspace = true }

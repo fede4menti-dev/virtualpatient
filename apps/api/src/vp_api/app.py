@@ -43,6 +43,9 @@ def create_app(settings: Settings | None = None, resolve_key: KeyResolver | None
         from vp_api.demo import router as demo_router  # noqa: PLC0415
 
         app.include_router(demo_router())
+        from vp_api.ddi_demo import router as ddi_router  # noqa: PLC0415
+
+        app.include_router(ddi_router())
         if settings.draft_bundle is not None:
             from vp_api.derive import router as derive_router  # noqa: PLC0415
 
