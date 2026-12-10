@@ -1330,6 +1330,9 @@ name = "vp-uncertainty"
 version = "0.0.0"
 source = { editable = "packages/uncertainty" }
 dependencies = [
+    { name = "numpy" },
+    { name = "scipy" },
+    { name = "vp-audit" },
     { name = "vp-core" },
     { name = "vp-pk" },
     { name = "vp-units" },
@@ -1337,6 +1340,9 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
+    { name = "numpy", specifier = ">=2.1" },
+    { name = "scipy", specifier = ">=1.15" },
+    { name = "vp-audit", editable = "packages/audit" },
     { name = "vp-core", editable = "packages/core" },
     { name = "vp-pk", editable = "packages/pk" },
     { name = "vp-units", editable = "packages/units" },

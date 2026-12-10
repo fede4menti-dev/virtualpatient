@@ -7,6 +7,9 @@ dependencies = [
     "vp-units",
     "vp-core",
     "vp-pk",
+    "vp-audit",
+    "numpy>=2.1",
+    "scipy>=1.15",
 ]
 
 [build-system]
@@ -17,3 +20,4 @@ build-backend = "uv_build"
 vp-units = { workspace = true }
 vp-core = { workspace = true }
 vp-pk = { workspace = true }
+vp-audit = { workspace = true }
