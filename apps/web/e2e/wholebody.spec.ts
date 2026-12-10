@@ -176,6 +176,24 @@ test("a blocked age is shown as the server says it", async ({ page }) => {
   await expect(page.getByTestId("pbpk-results")).toHaveCount(0);
 });
 
+test("an older server without the whole-body model is named as such", async ({ page }) => {
+  await page.route("**/api/v1/demo/pbpk", (route) => route.fulfill({ status: 404, json: { detail: "Not Found" } }));
+  await page.route("**/health", (route) => route.fulfill({ json: { status: "ok", disclaimer: "x" } }));
+  await openTab(page);
+  await page.getByRole("button", { name: "Fill in made-up example" }).click();
+  await page.getByRole("button", { name: "Run whole-body simulation" }).click();
+  await expect(page.getByRole("alert")).toContainText("older version without the whole-body model");
+});
+
+test("no server at all is named as such", async ({ page }) => {
+  await page.route("**/api/v1/demo/pbpk", (route) => route.fulfill({ status: 404 }));
+  await page.route("**/health", (route) => route.fulfill({ status: 502 }));
+  await openTab(page);
+  await page.getByRole("button", { name: "Fill in made-up example" }).click();
+  await page.getByRole("button", { name: "Run whole-body simulation" }).click();
+  await expect(page.getByRole("alert")).toHaveText("The demo server is not running. Start it with ./demo.sh");
+});
+
 for (const scheme of ["light", "dark"] as const) {
   test(`whole-body results pass axe (${scheme})`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: scheme });

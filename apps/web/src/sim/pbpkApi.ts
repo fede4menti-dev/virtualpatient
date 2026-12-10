@@ -104,9 +104,12 @@ export async function runPbpk(req: PbpkRequest, signal?: AbortSignal): Promise<P
     return { ok: false, message: `Could not reach the demo server (${e instanceof Error ? e.message : String(e)}).` };
   }
   if (r.status === 404) {
+    const serverUp = await fetch("/health").then((h) => h.ok, () => false);
     return {
       ok: false,
-      message: "The whole-body demo is not available. Start the demo server with: uv run vp-api-demo",
+      message: serverUp
+        ? "The demo server that is running is an older version without the whole-body model. Stop it (Ctrl+C in its window) and start it again with ./demo.sh"
+        : "The demo server is not running. Start it with ./demo.sh",
     };
   }
   if (!r.ok) {
