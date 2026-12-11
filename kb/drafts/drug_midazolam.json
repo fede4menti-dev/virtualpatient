@@ -1,0 +1,235 @@
+{
+  "bundle_id": "drug_midazolam",
+  "extracted_by": "claude-assisted-draft",
+  "extraction_method": "assisted",
+  "sources": [
+    {
+      "key": "bjorkman_2005",
+      "kind": "doi",
+      "identifier": "10.1111/j.1365-2125.2004.02225.x",
+      "pmid": "15948934",
+      "title": "Prediction of drug disposition in infants and children by means of physiologically based pharmacokinetic (PBPK) modelling: theophylline and midazolam as model drugs",
+      "year": 2005,
+      "url": "https://doi.org/10.1111/j.1365-2125.2004.02225.x",
+      "full_text_access": "PMC1884855 (free to read), HTML read 2026-12-11 by automated fetch; the reference list was not read verbatim, so the primary studies it cites still need checking"
+    },
+    {
+      "key": "kvitne_2023",
+      "kind": "doi",
+      "identifier": "10.1007/s40262-023-01257-z",
+      "pmid": "37162619",
+      "title": "Intraindividual Variability in Absolute Bioavailability and Clearance of Midazolam in Healthy Individuals",
+      "year": 2023,
+      "url": "https://doi.org/10.1007/s40262-023-01257-z",
+      "full_text_access": "PMC10338616 (open access, CC BY-NC 4.0), full-text XML read 2026-12-11"
+    }
+  ],
+  "records": [
+    {
+      "key": "midazolam.fu",
+      "entity_type": "drug",
+      "value": "0.024",
+      "unit": "dimensionless",
+      "dimension": "[]",
+      "population": {"age_group": "adult"},
+      "source": "bjorkman_2005",
+      "source_locator": "Methods, 'Drug distribution in blood': 'For midazolam, literature values of f_u = 0.024 [38] ... were used for adults'; Table 4, adult column, f_u (%) 2.4",
+      "check": "primary_text",
+      "dosing_critical": true,
+      "note": "Fraction unbound in plasma. Björkman takes it from his ref [38] (Mandema 1992, per the summary of the reference list); a verifier should read that study too"
+    },
+    {
+      "key": "midazolam.blood_plasma_ratio",
+      "entity_type": "drug",
+      "value": "0.80",
+      "unit": "dimensionless",
+      "dimension": "[]",
+      "population": {"age_group": "adult"},
+      "source": "bjorkman_2005",
+      "source_locator": "Methods, 'Drug distribution in blood': '... and lambda = 0.80 [18] were used for adults'",
+      "check": "primary_text",
+      "dosing_critical": true,
+      "note": "Blood:plasma concentration ratio (lambda in the paper). Original value from ref [18], Björkman 2001 (J Pharm Sci 90:1226)"
+    },
+    {
+      "key": "midazolam.unbound_intrinsic_clearance_per_liver_mass",
+      "entity_type": "drug",
+      "value": "19.3",
+      "unit": "L/min/kg",
+      "dimension": "[length] ** 3 / [time] / [mass]",
+      "population": {"age_group": "adult", "scope": "unbound intrinsic hepatic clearance per kg of liver"},
+      "source": "bjorkman_2005",
+      "source_locator": "Results: 'The CLu,i values for midazolam ... 19.3 [18], 21.7 [38] and 16.9 [44] l min-1 kg-1 liver. The intermediate value of 19.3 l min-1 kg-1 was used.'",
+      "check": "primary_text",
+      "dosing_critical": true,
+      "note": "The Methods define CLu,i in ml min-1 per kg liver but the Results print l min-1 kg-1. The litre reading is the one consistent with the paper's own Table 4 (adult hepatic extraction 38% male / 35% female); a millilitre reading would give an extraction near 0.1%. The three source values (16.9 to 21.7) are kept in this note as the spread between studies"
+    },
+    {
+      "key": "midazolam.kp_brain",
+      "entity_type": "drug", "value": "1.1", "unit": "dimensionless", "dimension": "[]",
+      "population": {"age_group": "adult", "scope": "predicted (scaled from rat with a four-compartment model), not measured in humans"},
+      "source": "bjorkman_2005",
+      "source_locator": "Table 3, midazolam kp column, row BRN: printed '1.3; 1.1 (a)', footnote a 'In neonates and adults'",
+      "check": "primary_text", "dosing_critical": true,
+      "note": "Tissue:plasma partition coefficient. The adult value is read as the footnote-a value; the footnote's attachment is not spelled out, so a verifier must confirm it"
+    },
+    {
+      "key": "midazolam.kp_heart",
+      "entity_type": "drug", "value": "1.6", "unit": "dimensionless", "dimension": "[]",
+      "population": {"age_group": "adult", "scope": "predicted (scaled from rat with a four-compartment model), not measured in humans"},
+      "source": "bjorkman_2005",
+      "source_locator": "Table 3, midazolam kp column, row HRT: printed '2.0; 1.6 (a)'",
+      "check": "primary_text", "dosing_critical": true,
+      "note": "Adult value read as the footnote-a value (see midazolam.kp_brain)"
+    },
+    {
+      "key": "midazolam.kp_lungs",
+      "entity_type": "drug", "value": "1.7", "unit": "dimensionless", "dimension": "[]",
+      "population": {"age_group": "adult", "scope": "predicted (scaled from rat with a four-compartment model), not measured in humans"},
+      "source": "bjorkman_2005",
+      "source_locator": "Table 3, midazolam kp column, row LNG: printed '2.0; 1.7 (a)'",
+      "check": "primary_text", "dosing_critical": true,
+      "note": "Adult value read as the footnote-a value (see midazolam.kp_brain)"
+    },
+    {
+      "key": "midazolam.kp_liver",
+      "entity_type": "drug", "value": "1.6", "unit": "dimensionless", "dimension": "[]",
+      "population": {"age_group": "adult", "scope": "predicted (scaled from rat with a four-compartment model), not measured in humans"},
+      "source": "bjorkman_2005",
+      "source_locator": "Table 3, midazolam kp column, row LVR: printed '1.9; 1.6 (a)'",
+      "check": "primary_text", "dosing_critical": true,
+      "note": "Adult value read as the footnote-a value (see midazolam.kp_brain)"
+    },
+    {
+      "key": "midazolam.kp_kidneys",
+      "entity_type": "drug", "value": "1.4", "unit": "dimensionless", "dimension": "[]",
+      "population": {"age_group": "adult", "scope": "predicted (scaled from rat with a four-compartment model), not measured in humans"},
+      "source": "bjorkman_2005",
+      "source_locator": "Table 3, midazolam kp column, row KDN: printed '1.7; 1.4 (a)'",
+      "check": "primary_text", "dosing_critical": true,
+      "note": "Adult value read as the footnote-a value (see midazolam.kp_brain)"
+    },
+    {
+      "key": "midazolam.kp_skin",
+      "entity_type": "drug", "value": "0.63", "unit": "dimensionless", "dimension": "[]",
+      "population": {"age_group": "adult", "scope": "predicted (scaled from rat with a four-compartment model), not measured in humans"},
+      "source": "bjorkman_2005",
+      "source_locator": "Table 3, midazolam kp column, row SKN: printed '0.72; 0.63 (a)'",
+      "check": "primary_text", "dosing_critical": true,
+      "note": "Adult value read as the footnote-a value (see midazolam.kp_brain)"
+    },
+    {
+      "key": "midazolam.kp_stomach",
+      "entity_type": "drug", "value": "2.4", "unit": "dimensionless", "dimension": "[]",
+      "population": {"age_group": "adult", "scope": "predicted (scaled from rat with a four-compartment model), not measured in humans"},
+      "source": "bjorkman_2005",
+      "source_locator": "Table 3, midazolam kp column, row STM: printed '3.0; 2.4 (a)'",
+      "check": "primary_text", "dosing_critical": true,
+      "note": "Not used yet: the reference body has one gastrointestinal mass (stomach not separate), so the intestine value is used for it (MODEL_ASSUMPTIONS A-0025)"
+    },
+    {
+      "key": "midazolam.kp_intestines",
+      "entity_type": "drug", "value": "1.5", "unit": "dimensionless", "dimension": "[]",
+      "population": {"age_group": "adult", "scope": "predicted (scaled from rat with a four-compartment model), not measured in humans"},
+      "source": "bjorkman_2005",
+      "source_locator": "Table 3, midazolam kp column, row GUT: printed '1.9; 1.5 (a)'",
+      "check": "primary_text", "dosing_critical": true,
+      "note": "Adult value read as the footnote-a value (see midazolam.kp_brain)"
+    },
+    {
+      "key": "midazolam.kp_spleen_pancreas",
+      "entity_type": "drug", "value": "1.0", "unit": "dimensionless", "dimension": "[]",
+      "population": {"age_group": "adult", "scope": "predicted (scaled from rat with a four-compartment model), not measured in humans"},
+      "source": "bjorkman_2005",
+      "source_locator": "Table 3, midazolam kp column, row PSP (pooled spleen and pancreas): printed '1.2; 1.0 (a)'",
+      "check": "primary_text", "dosing_critical": true,
+      "note": "Adult value read as the footnote-a value (see midazolam.kp_brain)"
+    },
+    {
+      "key": "midazolam.kp_muscle",
+      "entity_type": "drug", "value": "0.45", "unit": "dimensionless", "dimension": "[]",
+      "population": {"age_group": "adult", "scope": "predicted (scaled from rat with a four-compartment model), not measured in humans"},
+      "source": "bjorkman_2005",
+      "source_locator": "Table 3, midazolam kp column, row MSC, Adult row: 0.45",
+      "check": "primary_text", "dosing_critical": true
+    },
+    {
+      "key": "midazolam.kp_adipose",
+      "entity_type": "drug", "value": "2.8", "unit": "dimensionless", "dimension": "[]",
+      "population": {"age_group": "adult", "scope": "predicted (scaled from rat with a four-compartment model), not measured in humans"},
+      "source": "bjorkman_2005",
+      "source_locator": "Table 3, midazolam kp column, row FAT, Adult row: 2.8",
+      "check": "primary_text", "dosing_critical": true
+    },
+    {
+      "key": "midazolam.kp_carcass",
+      "entity_type": "drug", "value": "0.66", "unit": "dimensionless", "dimension": "[]",
+      "population": {"age_group": "adult", "scope": "predicted (scaled from rat with a four-compartment model), not measured in humans"},
+      "source": "bjorkman_2005",
+      "source_locator": "Table 3, midazolam kp column, row CRC (carcass, rest of body): printed '0.74; 0.66 (a)'",
+      "check": "primary_text", "dosing_critical": true,
+      "note": "Used for bone and gonads, which have no row of their own in the model's tissue list (MODEL_ASSUMPTIONS A-0025)"
+    },
+    {
+      "key": "midazolam.kp_hard_bone",
+      "entity_type": "drug", "value": "0", "unit": "dimensionless", "dimension": "[]",
+      "population": {"age_group": "adult", "scope": "predicted (scaled from rat with a four-compartment model), not measured in humans"},
+      "source": "bjorkman_2005",
+      "source_locator": "Table 3, midazolam kp column, row BNE (hard bone): printed '0; 0 (a)'; row BMA (yellow bone marrow): 'As for FAT'",
+      "check": "primary_text", "dosing_critical": false,
+      "note": "Not used: the reference body's bone mass includes marrow and the marrow share is not in the knowledge base yet, so bone uses the carcass value (A-0025)"
+    },
+    {
+      "key": "midazolam.fraction_excreted_unchanged_max",
+      "entity_type": "drug",
+      "value": "0.001",
+      "unit": "dimensionless",
+      "dimension": "[]",
+      "population": {"age_group": "adult"},
+      "source": "bjorkman_2005",
+      "source_locator": "Methods: 'The renal excretion of midazolam is negligible (<0.1%) [42]'; Table 4 footnote: 'For midazolam, CL_R and f_e are negligible'",
+      "check": "primary_text",
+      "dosing_critical": false,
+      "note": "Printed as '<0.1%'; stored as that upper bound. Original source ref [42] (Smith 1981, per the reference-list summary)"
+    },
+    {
+      "key": "midazolam.iv_clearance_mean_healthy",
+      "entity_type": "drug",
+      "value": "31",
+      "unit": "L/h",
+      "dimension": "[length] ** 3 / [time]",
+      "population": {"health": "healthy volunteers", "n": "33", "sex": "26 female, 7 male", "age": "28 +/- 8 years (mean +/- SD)", "body_weight": "69 +/- 9 kg", "setting": "Oslo University Hospital, Norway; 32 of 33 Caucasian"},
+      "source": "kvitne_2023",
+      "source_locator": "Table 2, row 'Clearance (L/h)', column 'Week 0 (n = 33)': 31 +/- 9.9 (mean +/- SD). Dose: 1.0 mg IV midazolam 2 h after 1.5 mg oral (Methods)",
+      "check": "primary_text",
+      "dosing_critical": false,
+      "note": "Observed plasma clearance, used to check the model's predicted clearance, not to set it"
+    },
+    {
+      "key": "midazolam.iv_clearance_sd_healthy",
+      "entity_type": "drug",
+      "value": "9.9",
+      "unit": "L/h",
+      "dimension": "[length] ** 3 / [time]",
+      "population": {"health": "healthy volunteers", "n": "33", "sex": "26 female, 7 male", "age": "28 +/- 8 years (mean +/- SD)", "body_weight": "69 +/- 9 kg", "setting": "Oslo University Hospital, Norway; 32 of 33 Caucasian"},
+      "source": "kvitne_2023",
+      "source_locator": "Table 2, row 'Clearance (L/h)', column 'Week 0 (n = 33)': 31 +/- 9.9 (mean +/- SD)",
+      "check": "primary_text",
+      "dosing_critical": true,
+      "note": "Between-person SD of plasma clearance; sets the spread of the simulated population (CV = SD / mean)"
+    },
+    {
+      "key": "midazolam.oral_bioavailability_mean_healthy",
+      "entity_type": "drug",
+      "value": "0.46",
+      "unit": "dimensionless",
+      "dimension": "[]",
+      "population": {"health": "healthy volunteers", "n": "33", "sex": "26 female, 7 male", "age": "28 +/- 8 years (mean +/- SD)", "formulation": "1.5 mg oral syrup, fasted at least 2 h"},
+      "source": "kvitne_2023",
+      "source_locator": "Table 2, row 'Absolute bioavailability (%)', column 'Week 0 (n = 33)': 46 +/- 18",
+      "check": "primary_text",
+      "dosing_critical": false,
+      "note": "Not used yet: kept to check a future oral model. The oral route stays blocked until gut absorption values are sourced"
+    }
+  ]
+}

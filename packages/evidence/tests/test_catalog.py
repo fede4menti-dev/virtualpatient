@@ -32,12 +32,19 @@ BUNDLES = sorted((REPO / "kb" / "drafts").glob("*.json"))
 
 
 def test_draft_catalog_lists_every_record_as_unverified() -> None:
+    # Page through: the pass must not depend on how many records exist (M-16, M-20).
     cat = DraftCatalog(BUNDLES)
-    page = cat.search(CatalogQuery(limit=500))
     n = sum(len(json.loads(p.read_text())["records"]) for p in BUNDLES)
-    assert page.total == n == len(page.items)
-    assert {e.status for e in page.items} == {RecordStatus.UNVERIFIED}
-    assert all(e.store == "draft" and e.source_locator for e in page.items)
+    items = []
+    while True:
+        page = cat.search(CatalogQuery(limit=100, offset=len(items)))
+        assert page.total == n
+        if not page.items:
+            break
+        items.extend(page.items)
+    assert len(items) == n == len({e.id for e in items})
+    assert {e.status for e in items} == {RecordStatus.UNVERIFIED}
+    assert all(e.store == "draft" and e.source_locator for e in items)
 
 
 def test_draft_entry_carries_source_and_locator() -> None:
