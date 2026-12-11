@@ -111,6 +111,7 @@ The other 23 were checked and kept as they are; each has a test or a CI step beh
 | M-23 | First version of the interaction screen measured the AUC ratio over a fixed 24 h after the victim's dose. With a strong inhibitor the victim clears several times more slowly, so the window cut off much of its exposure: median ratio 4.4 where the static model gives 6.1. I had also used the perpetrator's trough as a lower bound for the dynamic ratio, which is wrong for time-dependent inhibition and induction (the enzyme lags the concentration). A later edit then crashed on solver round-off (−2e-12 mg/L) and reported "0% of exposure captured" because a tail at zero was treated as unknown | Window now grows until 99% of a slow patient's exposure is held (A-0033); trough bound removed, replaced by a direction check; round-off at or below solver tolerance reported as zero and larger negatives refused (A-0032); a tail at zero counts as zero. That last fix was itself incomplete: on the live server the round-off came out at +1e-12 (not falling), so the tail still read as unknown and the window ran to its 336 h maximum. Now any value at or below the solver noise floor (atol / venous volume) counts as zero whatever its sign, in a separate function with deterministic tests for both signs. A test also fails if the window is put back to 24 h (checked by mutation) | Check summary ratios against a closed-form or static value before trusting a window; bounds need a proof, not intuition; never branch on the sign of a value at solver round-off, and test such rules with fixed inputs, not live runs |
 | M-24 | In the effect-compartment step weight g(x) I swapped the two branches of a guard, so every normal step used x = 1. Also put a check that could never fail into the indirect-response validator, and wrote test units the project's registry does not define (mmHg, an empty unit) | The linear-ramp test, written first, failed (0.276 against 0.0535) before anything was committed; guard fixed, the dead check removed, tests use mmol/L and "dimensionless" | Keep writing the exact-solution test before the code: it caught this one; a step input alone would not have (zero slope) |
 | M-25 | When I added the IV infusion route, the doctor screen still gave infusion runs the bolus note ("a brief spike at each dose that is not a real peak", A-0028) and listed A-0028 instead of A-0035. My infusion tests checked the numbers and the headline labels but not the notes. I caught it by reading a real generated report | Note and assumption list now depend on the route; a test checks both routes | When a feature adds a new case, review every text the result carries for that case, not only the numbers |
+| M-26 | First TMDD build recorded the output at a dose time before adding that dose (the segment before the dose wrote its end point), breaking the rule used everywhere else that output at a dose time includes the dose. It also silently ignored doses after the last output time | Caught by a test written first (level at the dose time must equal Dose/V); outputs at segment ends are now taken only at the start of the next segment, and a dose after the last output time is refused. I also first set the QSS-vs-full tolerance at a binding speed where the true approximation error is about 5%; I checked that the error falls tenfold per tenfold faster binding (so it is the approximation, not a bug) and turned that into the test | Write the dose-time and limit-case tests first for every new engine, as for the linear one |
 
 ## Phase 0 status (updated 2026-12-10)
 | Task | State |
@@ -174,6 +175,16 @@ The other 23 were checked and kept as they are; each has a test or a CI step beh
 - **Not built:** PDF, OCR, DOCX and CDA. In demo mode the review log isn't stored.
 - **W-53:** the assessment date is pre-filled with today's date, visible and editable. The staleness threshold has no default.
 - **W-54:** LOINC codes are used as identifiers. I haven't checked the LOINC licence yet; it needs confirming before any release (DATA_SOURCES).
+
+## Phase 8 progress (2026-12-11): biologics structure
+
+- **TMDD model** for biologics (A-0039): the full Mager & Jusko form and its quasi-steady-state approximation. Tests check:
+  - that it matches the exact one-compartment solution when there's no target;
+  - mass balance on random systems;
+  - that clearance falls with dose;
+  - that QSS converges to the full model.
+- **Drug-class registry** (A-0040): biologics are "structure only". No biologic has sourced values, so nothing runs for a patient.
+- **Not built:** FcRn, the SC route, immunogenicity.
 
 ## Blocked / waiting for you
 - Make the GitHub repo private (Q9; only you can change visibility).
