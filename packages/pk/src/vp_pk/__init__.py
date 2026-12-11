@@ -13,12 +13,14 @@ from vp_pk.engine import (
     simulate_reference,
 )
 from vp_pk.model import Compartment, Depot, Elimination, Exchange, Flow, LinearPKModel
+from vp_pk.modulation import ClearanceModulation
 from vp_pk.regimen import Bolus, DepotDose, Infusion, Regimen
 
 __all__ = [
     "MASS_BALANCE_RTOL",
     "SOLVER_UNITS",
     "Bolus",
+    "ClearanceModulation",
     "Compartment",
     "Depot",
     "DepotDose",

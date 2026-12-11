@@ -14,7 +14,7 @@ Design:
 """
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 import pint
@@ -25,6 +25,7 @@ from scipy.linalg import expm
 
 from vp_audit import SolverSettings
 from vp_pk.model import LinearPKModel
+from vp_pk.modulation import ClearanceModulation
 from vp_pk.regimen import Bolus, DepotDose, Regimen
 from vp_units import Dimension, check_quantity_array, quantity, quantity_array
 
@@ -71,27 +72,52 @@ class SimulationResult(BaseModel):
 
 
 @dataclass(frozen=True)
+class _Mod:
+    """Modulated elimination: K(t) = k + Σ f_c(t) · parts[c] (see vp_pk.modulation)."""
+
+    t: Vec
+    parts: tuple[Vec, ...]
+    factors: tuple[Vec, ...]
+
+    def k_at(self, k: Vec, t: float) -> Vec:
+        out = k.copy()
+        for part, f in zip(self.parts, self.factors, strict=True):
+            out += float(np.interp(t, self.t, f)) * part
+        return out
+
+
+@dataclass(frozen=True)
 class _System:
-    k: Vec  # (n, n) rate matrix in 1/h
+    k: Vec  # (n, n) rate matrix in 1/h (without modulated elimination terms)
     idx: dict[str, int]
     comp_names: tuple[str, ...]
     depot_names: tuple[str, ...]
     volumes: Vec
     n: int
+    mod: _Mod | None = None
 
 
-def _build(model: LinearPKModel) -> _System:
+def _build(model: LinearPKModel, modulation: ClearanceModulation | None = None) -> _System:
     names = model.compartment_names + model.depot_names
     n = len(names) + 1  # + eliminated
     idx = {name: i for i, name in enumerate(names)}
     elim = n - 1
     vol = np.array([c.volume.to(_V).magnitude for c in model.compartments], dtype=np.float64)
     k = np.zeros((n, n), dtype=np.float64)
+    modulated = set(modulation.factors) if modulation is not None else set()
+    unknown = modulated - set(model.compartment_names)
+    if unknown:
+        raise ValueError(f"modulation names unknown compartments {sorted(unknown)}")
+    parts = {c: np.zeros((n, n), dtype=np.float64) for c in modulated}
+
+    def eliminate(source: str, rate: float) -> None:
+        i = idx[source]
+        m = parts.get(source, k)
+        m[i, i] -= rate
+        m[elim, i] += rate
+
     for e in model.eliminations:
-        i = idx[e.compartment]
-        rate = e.clearance.to(_Q).magnitude / vol[i]
-        k[i, i] -= rate
-        k[elim, i] += rate
+        eliminate(e.compartment, e.clearance.to(_Q).magnitude / vol[idx[e.compartment]])
     for x in model.exchanges:
         a, b = idx[x.a], idx[x.b]
         q = x.flow.to(_Q).magnitude
@@ -102,8 +128,11 @@ def _build(model: LinearPKModel) -> _System:
     for f in model.flows:
         i = idx[f.source]
         rate = f.clearance.to(_Q).magnitude / (vol[i] * f.partition_value())
+        if f.target is None:
+            eliminate(f.source, rate)
+            continue
         k[i, i] -= rate
-        k[elim if f.target is None else idx[f.target], i] += rate
+        k[idx[f.target], i] += rate
     for d in model.depots:
         di, ti = idx[d.name], idx[d.target]
         ka = d.ka.to(_R).magnitude
@@ -111,7 +140,18 @@ def _build(model: LinearPKModel) -> _System:
         k[di, di] -= ka
         k[ti, di] += ka * avail
         k[elim, di] += ka - ka * avail
-    return _System(k, idx, model.compartment_names, model.depot_names, vol, n)
+    mod = None
+    if modulation is not None:
+        empty = sorted(c for c, m in parts.items() if not np.any(m))
+        if empty:
+            raise ValueError(f"no elimination to modulate in compartments {empty}")
+        names_sorted = sorted(parts)
+        mod = _Mod(
+            t=modulation.grid_hours(),
+            parts=tuple(parts[c] for c in names_sorted),
+            factors=tuple(modulation.factor_values(c) for c in names_sorted),
+        )
+    return _System(k, idx, model.compartment_names, model.depot_names, vol, n, mod)
 
 
 @dataclass(frozen=True)
@@ -144,6 +184,9 @@ class _OdePropagator:
     def __call__(self, sys: _System, seg: _Segment) -> tuple[Vec, Vec]:
         if _is_tiny(seg):
             self.exact_segments += 1
+            if sys.mod is not None:
+                # f is constant to float precision over a tiny segment: freeze it at t0
+                sys = replace(sys, k=sys.mod.k_at(sys.k, seg.t0), mod=None)
             return _exact_propagator(sys, seg)
         return _ode_solve(self.settings, sys, seg)
 
@@ -152,8 +195,13 @@ def _ode_solve(settings: SolverSettings, sys: _System, seg: _Segment) -> tuple[V
     # scipy needs strictly increasing t_eval: solve at unique times, then map back
     # (repeated output times crashed the solver before; VALIDATION.md N-3).
     uniq, inverse = np.unique(seg.t_eval, return_inverse=True)
+    mod = sys.mod
+
+    def jac(t: float, _y: Vec) -> Vec:
+        return sys.k if mod is None else mod.k_at(sys.k, t)
+
     sol = solve_ivp(
-        lambda _t, y: sys.k @ y + seg.r,
+        lambda t, y: jac(t, y) @ y + seg.r,
         (seg.t0, seg.t1),
         seg.y0,
         method=settings.method.value,
@@ -161,7 +209,7 @@ def _ode_solve(settings: SolverSettings, sys: _System, seg: _Segment) -> tuple[V
         rtol=settings.rtol,
         atol=settings.atol,
         # A callable, not the matrix: LSODA only accepts callables (VALIDATION.md N-4).
-        jac=lambda _t, _y: sys.k,
+        jac=jac,
     )
     if not sol.success:
         raise ArithmeticError(f"ODE solver failed on [{seg.t0}, {seg.t1}] h: {sol.message}")
@@ -275,17 +323,24 @@ def _mass_balance(states: Vec, doses: _Doses, t_out: Vec) -> tuple[Vec, Vec, flo
     return dosed, unabsorbed, worst
 
 
-def _run(
+def _run(  # noqa: PLR0913
     model: LinearPKModel,
     regimen: Regimen,
     times: pint.Quantity,
     propagate: Propagator,
     method: str,
+    *,
+    modulation: ClearanceModulation | None = None,
 ) -> SimulationResult:
-    sys = _build(model)
+    sys = _build(model, modulation)
     t_out = check_quantity_array(times, Dimension.TIME).to(_T).magnitude.astype(np.float64)
     if t_out.size == 0 or np.any(t_out < 0) or np.any(np.diff(t_out) < 0):
         raise ValueError("output times must be non-empty, >= 0 and non-decreasing")
+    if sys.mod is not None and t_out[-1] > sys.mod.t[-1]:
+        raise ValueError(
+            f"the modulation grid ends at {sys.mod.t[-1]} h, before the last output time "
+            f"{t_out[-1]} h; the engine never extrapolates a modulation"
+        )
     doses = _collect(sys, regimen)
     states = _integrate(sys, doses, t_out, propagate)
     dosed, unabsorbed, worst = _mass_balance(states, doses, t_out)
@@ -312,27 +367,46 @@ def _run(
 
 
 def simulate(
-    model: LinearPKModel, regimen: Regimen, times: pint.Quantity, settings: SolverSettings
+    model: LinearPKModel,
+    regimen: Regimen,
+    times: pint.Quantity,
+    settings: SolverSettings,
+    *,
+    modulation: ClearanceModulation | None = None,
 ) -> SimulationResult:
     """Production path: stiff ODE solver with the caller's explicit tolerances.
 
     Solves twice (second time with tolerances divided by REFINEMENT_FACTOR) and reports the
     difference as ``numerical_error_estimate``. Downstream grading decides what is acceptable;
-    the engine never hides it.
+    the engine never hides it. ``modulation`` scales elimination over time (vp_pk.modulation).
     """
     if settings.solver_units != SOLVER_UNITS:
         raise ValueError(
             f"settings.solver_units must be {SOLVER_UNITS!r} (atol is interpreted in mg), "
             f"got {settings.solver_units!r}"
         )
-    coarse = _run(model, regimen, times, _OdePropagator(settings), settings.method.value)
+    coarse = _run(
+        model,
+        regimen,
+        times,
+        _OdePropagator(settings),
+        settings.method.value,
+        modulation=modulation,
+    )
     fine_settings = settings.model_copy(
         update={
             "rtol": settings.rtol / REFINEMENT_FACTOR,
             "atol": settings.atol / REFINEMENT_FACTOR,
         }
     )
-    fine = _run(model, regimen, times, _OdePropagator(fine_settings), settings.method.value)
+    fine = _run(
+        model,
+        regimen,
+        times,
+        _OdePropagator(fine_settings),
+        settings.method.value,
+        modulation=modulation,
+    )
     # Normalise by the most drug ever present in the body (compartments + depots), not the
     # cumulative amount dosed: over a 28-day regimen the latter is ~35x larger and hid the
     # error (VALIDATION.md N-10).
