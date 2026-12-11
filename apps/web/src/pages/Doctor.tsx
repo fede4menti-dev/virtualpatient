@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { BandChart } from "../components/BandChart";
 import { CompareView, type Scenario } from "./Compare";
+import { ImportReview } from "./ImportReview";
+import type { ReviewedPatient } from "../sim/ingestApi";
 import {
   downloadReport,
   listDrugs,
@@ -63,6 +65,13 @@ export function DoctorSim() {
   const [run, setRun] = useState<Run>({ kind: "idle" });
   const [scenarioA, setScenarioA] = useState<Scenario | null>(null);
   const [report, setReport] = useState<string | null>(null);
+  const [imported, setImported] = useState<ReviewedPatient | null>(null);
+  const onBuilt = (p: ReviewedPatient) => {
+    setImported(p);
+    if (p.sex) setSex(p.sex);
+    if (p.age_years !== null) setAge(String(p.age_years));
+    if (p.creatinine_umol_l !== null) setCreat(String(p.creatinine_umol_l));
+  };
   const abort = useRef<AbortController | null>(null);
 
   useEffect(() => {
@@ -146,6 +155,25 @@ export function DoctorSim() {
         the body is a reference adult, not this patient. Results are grade D and must not inform any treatment.
       </div>
 
+      <ImportReview onBuilt={onBuilt} />
+      {imported && (
+        <div role="status" className="rounded border border-neutral-400 p-3 text-sm dark:border-neutral-600" data-testid="import-applied">
+          <p className="font-semibold">Filled in from the reviewed file. Check each value below before simulating.</p>
+          {imported.missing.length > 0 && <p>Not in the file, enter by hand: {imported.missing.join(", ")}.</p>}
+          {imported.allergies.length > 0 && <p>Allergies: {imported.allergies.join(", ")}.</p>}
+          {imported.medications.length > 0 && (
+            <p>Medicines in the file (check the checklist below against these): {imported.medications.join(", ")}.</p>
+          )}
+          {imported.conditions.length > 0 && <p>Conditions: {imported.conditions.join(", ")}.</p>}
+          {imported.weight_kg !== null && (
+            <p>
+              Weight {imported.weight_kg} kg{imported.height_cm !== null ? `, height ${imported.height_cm} cm` : ""}: not used yet (the body is
+              not scaled to the patient, A-0023).
+            </p>
+          )}
+          <p className="text-xs">{imported.audit_note}</p>
+        </div>
+      )}
       <form onSubmit={onSubmit} className="space-y-4" aria-label="Doctor screen inputs">
         <div className="grid gap-4 md:grid-cols-3">
           <fieldset className="space-y-2">

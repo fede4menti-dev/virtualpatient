@@ -165,6 +165,16 @@ The other 23 were checked and kept as they are; each has a test or a CI step beh
 - **What-if compare**: keep a run as scenario A, change something, run again. It shows what changed, both sets of results and both charts on one scale, and does not pick between them.
 - Found and fixed M-25 (infusion runs carried the bolus note) by reading a real report.
 
+## Phase 6 progress (2026-12-11): document import
+
+- **FHIR R4 and CSV import** with clinician review (A-0038). Each field shows where it came from (resource and path, or CSV row) and the raw text. Units are converted or refused, never assumed. Stale, undated and future-dated values are flagged, and conflicts (two weights; "no known allergies" against a listed allergy) are shown at the top.
+- **Review rules are enforced on the server**: every critical field needs a decision, each conflict keeps one value, and blocking values must be edited or rejected. Nothing is imputed.
+- **Creatinine in mg/dL is refused**, not converted, because creatinine's molar mass isn't in the knowledge base yet.
+- **The doctor screen fills sex, age and creatinine** from the reviewed file and lists medicines, so the clinician can check the checklist against them.
+- **Not built:** PDF, OCR, DOCX and CDA. In demo mode the review log isn't stored.
+- **W-53:** the assessment date is pre-filled with today's date, visible and editable. The staleness threshold has no default.
+- **W-54:** LOINC codes are used as identifiers. I haven't checked the LOINC licence yet; it needs confirming before any release (DATA_SOURCES).
+
 ## Blocked / waiting for you
 - Make the GitHub repo private (Q9; only you can change visibility).
 - Verifiers (Q3): until two qualified people check records, every result stays at grade C or below.

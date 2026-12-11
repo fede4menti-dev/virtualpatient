@@ -52,7 +52,7 @@ checked by review rather than by a test).
 | REQ-060 | Validation: fold error, GMFE, pass/fail against acceptance criteria | §1, §10 | 1 | Partial | Metrics done; clinical datasets pending |
 | REQ-061 | CI fails on GMFE regression beyond the threshold | §10, Q10 | 1 | Partial | Check implemented; no validated drugs yet |
 | REQ-062 | Probe-drug validation (midazolam, caffeine, ...) | §10 | 1 | Partial | Midazolam IV clearance consistency check (fold 1.02, VALIDATION.md 2.1), not a validation; digitised concentration-time data still needed |
-| REQ-070 | Document ingestion with clinician review | §5 | 6 | Planned | |
+| REQ-070 | Document ingestion with clinician review | §5 | 6 | Partial | FHIR R4 bundle and CSV labs with source locations, unit checks, staleness, conflicts and accept/edit/reject review (A-0038); no PDF/OCR/DOCX/CDA; review log returned but not stored in demo mode |
 | REQ-071 | Report export (PDF/HTML) with patient, regimen, results, uncertainty, grade, citations and snapshot ID | §11.3 | 7 | Partial | Doctor-screen HTML report (offline, no scripts; print to PDF from the browser); no native PDF yet; not stored server-side |
 | REQ-072 | What-if: clone a scenario, change one thing, compare side by side or overlaid | §11.3 | 7 | Partial | Doctor screen: keep A, change inputs, run B; changes, ranges and both charts on one scale; no dose optimiser yet |
 | REQ-080 | Units on every number, confidence badge, uncertainty band on every chart | §11.1 | 1 | Partial | Demo pages |

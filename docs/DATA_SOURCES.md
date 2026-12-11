@@ -24,7 +24,7 @@ I am not a lawyer; the share-alike and SNOMED items need legal review before any
 | PubChem | Compound data | Not yet checked | | | Not yet checked |
 | LactMed | Lactation | Not yet checked | | | Not yet checked |
 | Orphanet | Rare disease codes | Not yet checked | | | Not yet checked |
-| LOINC | Lab codes | Not yet checked | | | Not yet checked |
+| LOINC | Lab codes | Not yet checked | Five codes used as identifiers in `vp_ingest` (creatinine, weight, height) | | Not yet checked: confirm the LOINC licence and its required notice before any release (W-54) |
 | ICD-10 / ICD-11 | Diagnosis codes | Not yet checked | | | Not yet checked |
 | FAERS | Adverse event signals only | Not yet checked | | | Not yet checked |
 | Schlender et al. 2016, Clin Pharmacokinet 55:1573 (doi:10.1007/s40262-016-0422-3, PMC5107207) | Reference adult organ masses, blood flows, cardiac index, 30 to 100 y (`kb/drafts/physiology_adult_reference.json`) | **CC BY-NC 4.0** (stated in the article) | Draft records committed with attribution | **NonCommercial: incompatible with selling the app unless the numbers count as uncopyrightable facts, or Bayer/the authors grant permission.** Authors disclose Bayer employment (Q7 integrity signal: disclosed COI) | Checked (article XML), **needs legal review before any commercial release** |

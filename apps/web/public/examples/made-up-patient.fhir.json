@@ -1,0 +1,24 @@
+{
+  "resourceType": "Bundle",
+  "type": "collection",
+  "meta": { "tag": [{ "display": "MADE-UP EXAMPLE: not a real person" }] },
+  "entry": [
+    { "resource": { "resourceType": "Patient", "id": "example", "gender": "female", "birthDate": "1981-03-14" } },
+    { "resource": { "resourceType": "Observation", "id": "creat-1", "status": "final",
+        "code": { "coding": [{ "system": "http://loinc.org", "code": "14682-9" }], "text": "Creatinine" },
+        "valueQuantity": { "value": 72, "unit": "umol/L", "system": "http://unitsofmeasure.org", "code": "umol/L" },
+        "effectiveDateTime": "2026-12-01" } },
+    { "resource": { "resourceType": "Observation", "id": "weight-1", "status": "final",
+        "code": { "coding": [{ "system": "http://loinc.org", "code": "29463-7" }], "text": "Body weight" },
+        "valueQuantity": { "value": 64, "unit": "kg", "system": "http://unitsofmeasure.org", "code": "kg" },
+        "effectiveDateTime": "2026-11-20" } },
+    { "resource": { "resourceType": "Observation", "id": "weight-2", "status": "final",
+        "code": { "coding": [{ "system": "http://loinc.org", "code": "29463-7" }], "text": "Body weight" },
+        "valueQuantity": { "value": 69, "unit": "kg", "system": "http://unitsofmeasure.org", "code": "kg" },
+        "effectiveDateTime": "2024-02-02" } },
+    { "resource": { "resourceType": "AllergyIntolerance", "id": "allergy-1", "code": { "text": "Penicillin" } } },
+    { "resource": { "resourceType": "MedicationStatement", "id": "med-1", "status": "active",
+        "medicationCodeableConcept": { "text": "Omeprazole 20 mg capsule" } } },
+    { "resource": { "resourceType": "Encounter", "id": "enc-1" } }
+  ]
+}
