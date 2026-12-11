@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { BandChart } from "../components/BandChart";
+import { CompareView, type Scenario } from "./Compare";
 import {
+  downloadReport,
   listDrugs,
   listRoutes,
   runClinician,
@@ -37,7 +39,7 @@ type Run =
   | { kind: "idle" }
   | { kind: "running" }
   | { kind: "error"; message: string }
-  | { kind: "done"; data: ClinicianResponse };
+  | { kind: "done"; data: ClinicianResponse; req: ClinicianRequest };
 
 const fmt = (x: number) => (Math.abs(x) >= 100 ? x.toFixed(0) : Math.abs(x) >= 1 ? x.toPrecision(3) : x.toPrecision(2));
 
@@ -59,6 +61,8 @@ export function DoctorSim() {
   const [assayCv, setAssayCv] = useState("");
   const [assaySd, setAssaySd] = useState("");
   const [run, setRun] = useState<Run>({ kind: "idle" });
+  const [scenarioA, setScenarioA] = useState<Scenario | null>(null);
+  const [report, setReport] = useState<string | null>(null);
   const abort = useRef<AbortController | null>(null);
 
   useEffect(() => {
@@ -128,7 +132,7 @@ export function DoctorSim() {
     setRun({ kind: "running" });
     const out = await runClinician(req, ctl.signal);
     if (ctl.signal.aborted) return;
-    setRun(out.ok ? { kind: "done", data: out.data } : { kind: "error", message: out.message });
+    setRun(out.ok ? { kind: "done", data: out.data, req } : { kind: "error", message: out.message });
   };
 
   return (
@@ -348,6 +352,50 @@ export function DoctorSim() {
         )}
       </form>
 
+      {run.kind === "done" && (
+        <div className="flex flex-wrap items-center gap-3" data-testid="doctor-actions">
+          <button
+            type="button"
+            className="rounded border border-neutral-500 px-3 py-1"
+            onClick={() => {
+              const req = run.req;
+              setReport("Preparing the report…");
+              void downloadReport(req).then((o) => {
+                if (!o.ok) return setReport(o.message);
+                const url = URL.createObjectURL(o.data.blob);
+                const a = document.createElement("a");
+                a.href = url;
+                a.download = o.data.name;
+                a.click();
+                URL.revokeObjectURL(url);
+                setReport(`Report saved as ${o.data.name}.`);
+              });
+            }}
+          >
+            Download report (HTML)
+          </button>
+          <button
+            type="button"
+            className="rounded border border-neutral-500 px-3 py-1"
+            onClick={() => setScenarioA({ req: run.req, data: run.data })}
+          >
+            Keep as scenario A for comparison
+          </button>
+          {report && (
+            <p role="status" className="text-sm">
+              {report}
+            </p>
+          )}
+        </div>
+      )}
+      {run.kind === "done" && scenarioA && scenarioA.data.snapshot.snapshot_id !== run.data.snapshot.snapshot_id && (
+        <CompareView a={scenarioA} b={{ req: run.req, data: run.data }} onClear={() => setScenarioA(null)} />
+      )}
+      {scenarioA && (run.kind !== "done" || scenarioA.data.snapshot.snapshot_id === run.data.snapshot.snapshot_id) && (
+        <p className="text-sm" data-testid="scenario-a-kept">
+          Scenario A kept. Change one thing above and press Simulate to compare.
+        </p>
+      )}
       {run.kind === "done" && <DoctorResults data={run.data} />}
     </div>
   );
@@ -456,6 +504,10 @@ function DoctorResults({ data }: { data: ClinicianResponse }) {
           ))}
         </ul>
       </div>
+      <p className="text-xs text-neutral-700 dark:text-neutral-300" data-testid="doctor-snapshot">
+        Reproducibility snapshot {data.snapshot.snapshot_id.slice(0, 12)} (seed {data.snapshot.seed},{" "}
+        {data.snapshot.samples} simulated patients, code {data.snapshot.code_commit.slice(0, 12)})
+      </p>
 
       <h2 className="text-lg font-semibold">
         {data.drug}, intravenous: what to expect in a patient like this

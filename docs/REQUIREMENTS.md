@@ -23,7 +23,7 @@ checked by review rather than by a test).
 | REQ-011 | Stiff solvers with explicit tolerances | §2 | 1 | Done | |
 | REQ-012 | Mass balance holds at every output time (relative tolerance 1e-6), checked by a property test over random regimens | §8.1 | 1 | Partial | Compartment engine done; whole-body PBPK not yet |
 | REQ-013 | Solver agrees with analytical one- and two-compartment solutions | §10 | 1 | Done | |
-| REQ-014 | Every simulation stores a reproducibility snapshot; a re-run gives identical output | §3 | 0 | Partial | Snapshot schema and hashing done; not yet stored per run |
+| REQ-014 | Every simulation stores a reproducibility snapshot; a re-run gives identical output | §3 | 0 | Partial | Snapshot schema and hashing done; doctor-screen results carry a snapshot and re-run identically (A-0037); not yet stored per run |
 | REQ-020 | Knowledge-base parameter records with source, locator, population, distribution, versioning | §6 | 0 | Done | |
 | REQ-021 | Two-person verification for dosing-critical records; AI cannot be one of the two | §6 | 0 | Done | Enforced in the database (M-14) |
 | REQ-022 | Engine parameters resolve to verified records, otherwise the run is downgraded or blocked | §6 | 0 | Done | Unverified caps the grade at C |
@@ -53,6 +53,8 @@ checked by review rather than by a test).
 | REQ-061 | CI fails on GMFE regression beyond the threshold | §10, Q10 | 1 | Partial | Check implemented; no validated drugs yet |
 | REQ-062 | Probe-drug validation (midazolam, caffeine, ...) | §10 | 1 | Partial | Midazolam IV clearance consistency check (fold 1.02, VALIDATION.md 2.1), not a validation; digitised concentration-time data still needed |
 | REQ-070 | Document ingestion with clinician review | §5 | 6 | Planned | |
+| REQ-071 | Report export (PDF/HTML) with patient, regimen, results, uncertainty, grade, citations and snapshot ID | §11.3 | 7 | Partial | Doctor-screen HTML report (offline, no scripts; print to PDF from the browser); no native PDF yet; not stored server-side |
+| REQ-072 | What-if: clone a scenario, change one thing, compare side by side or overlaid | §11.3 | 7 | Partial | Doctor screen: keep A, change inputs, run B; changes, ranges and both charts on one scale; no dose optimiser yet |
 | REQ-080 | Units on every number, confidence badge, uncertainty band on every chart | §11.1 | 1 | Partial | Demo pages |
 | REQ-081 | Patient safety banner on every screen | §11.1 | 0 | Partial | Placeholder until patients exist |
 | REQ-082 | WCAG 2.2 AA; colour only for meaning | §11.1 | 0 | Done | axe checks in light and dark |

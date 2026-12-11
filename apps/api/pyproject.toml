@@ -20,6 +20,7 @@ dependencies = [
     "sqlalchemy>=2.0.36",
     "vp-db",
     "vp-routes",
+    "vp-reporting",
 ]
 
 [project.scripts]
@@ -41,3 +42,4 @@ vp-ddi = { workspace = true }
 vp-uncertainty = { workspace = true }
 vp-db = { workspace = true }
 vp-routes = { workspace = true }
+vp-reporting = { workspace = true }

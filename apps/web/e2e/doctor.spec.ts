@@ -1,4 +1,4 @@
-// Covers: REQ-001, REQ-003, REQ-004, REQ-005, REQ-041, REQ-080, REQ-082, REQ-086
+// Covers: REQ-001, REQ-003, REQ-004, REQ-005, REQ-014, REQ-041, REQ-047, REQ-071, REQ-072, REQ-080, REQ-082, REQ-086
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
@@ -18,10 +18,22 @@ const ROUTES = [
   { id: "rectal", name: "Rectal", status: "not_modelled", detail: "x", assumptions: [] },
 ];
 
-function fakeResult() {
+function fakeResult(id = "a".repeat(64)) {
   const times = Array.from({ length: 25 }, (_, i) => i);
   const p50 = times.map((t) => 30 * Math.exp(-0.3 * t));
   return {
+    snapshot: {
+      snapshot_id: id,
+      request_hash: id,
+      drug_bundle: "d",
+      physiology_bundle: "p",
+      equations_bundle: "e",
+      code_commit: "0123456789abcdef",
+      solver: "LSODA rtol=1e-06 atol=1e-09",
+      seed: 1,
+      samples: 300,
+    },
+    citations: [{ key: "bjorkman_2005", identifier: "10.1111/x", title: "t", year: 2005 }],
     drug: "Midazolam",
     route: "iv_bolus",
     times_unit: "h",
@@ -112,8 +124,11 @@ async function open(page: Page, sent: unknown[] = [], result: object | null = fa
   await page.route("**/api/v1/demo/clinician/drugs", (route) => route.fulfill({ json: DRUGS }));
   await page.route("**/api/v1/demo/clinician/routes", (route) => route.fulfill({ json: ROUTES }));
   await page.route("**/api/v1/demo/clinician/simulate", async (route) => {
-    sent.push(route.request().postDataJSON());
-    await route.fulfill(result === null ? { status: 422, json: { detail: "BLOCKED: x" } } : { json: result });
+    const body = route.request().postDataJSON();
+    sent.push(body);
+    // Each distinct request gets its own snapshot id, as the server does.
+    const id = Array.from(JSON.stringify(body)).reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7).toString(16).padStart(64, "0");
+    await route.fulfill(result === null ? { status: 422, json: { detail: "BLOCKED: x" } } : { json: { ...result, snapshot: { ...(result as { snapshot: object }).snapshot, snapshot_id: id } } });
   });
   await page.goto("/simulate");
 }
@@ -198,6 +213,64 @@ test("infusion asks for its duration and sends it in minutes", async ({ page }) 
   await expect(page.getByTestId("doctor-results")).toBeVisible();
   expect(sent[0]).toMatchObject({ route: "iv_infusion", infusion_duration: { value: 30, unit: "min" } });
 });
+
+test("report download posts the same request and saves an HTML file", async ({ page }) => {
+  const sent: Record<string, unknown>[] = [];
+  const reported: unknown[] = [];
+  await open(page, sent);
+  await page.route("**/api/v1/demo/clinician/report", async (route) => {
+    reported.push(route.request().postDataJSON());
+    await route.fulfill({
+      body: "<!DOCTYPE html><title>r</title>",
+      headers: { "Content-Type": "text/html", "Content-Disposition": 'attachment; filename="virtualpatient-report-abc.html"' },
+    });
+  });
+  await fill(page);
+  await page.getByRole("button", { name: "Simulate" }).click();
+  await expect(page.getByTestId("doctor-snapshot")).toContainText("Reproducibility snapshot");
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download report (HTML)" }).click();
+  expect((await download).suggestedFilename()).toBe("virtualpatient-report-abc.html");
+  expect(reported[0]).toEqual(sent[0]);
+  await expect(page.getByRole("status")).toContainText("Report saved");
+});
+
+test("what-if: keep A, change the dose, see both side by side", async ({ page }) => {
+  await open(page);
+  await fill(page);
+  await page.getByRole("button", { name: "Simulate" }).click();
+  await page.getByRole("button", { name: /Keep as scenario A/ }).click();
+  await expect(page.getByTestId("scenario-a-kept")).toBeVisible();
+  await expect(page.getByTestId("compare")).toHaveCount(0);
+  await page.getByLabel("Dose (mg)").fill("2");
+  await page.getByRole("button", { name: "Simulate" }).click();
+  const cmp = page.getByTestId("compare");
+  await expect(cmp).toBeVisible();
+  await expect(cmp.getByTestId("compare-changes")).toContainText("Dose");
+  await expect(cmp.getByTestId("compare-changes")).toContainText("1 mg");
+  await expect(cmp.getByTestId("compare-changes")).toContainText("2 mg");
+  await expect(cmp.getByTestId("compare-changes")).not.toContainText("Sex");
+  await expect(cmp.getByTestId("compare-metrics")).toContainText("Total exposure");
+  await expect(cmp).toContainText("does not pick between them");
+  await expect(cmp.getByRole("img")).toHaveCount(2);
+  await cmp.getByRole("button", { name: "Clear scenario A" }).click();
+  await expect(page.getByTestId("compare")).toHaveCount(0);
+});
+
+for (const scheme of ["light", "dark"] as const) {
+  test(`what-if comparison passes axe (${scheme})`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    await open(page);
+    await fill(page);
+    await page.getByRole("button", { name: "Simulate" }).click();
+    await page.getByRole("button", { name: /Keep as scenario A/ }).click();
+    await page.getByLabel("Dose (mg)").fill("2");
+    await page.getByRole("button", { name: "Simulate" }).click();
+    await expect(page.getByTestId("compare")).toBeVisible();
+    const res = await new AxeBuilder({ page }).include('[data-testid="compare"]').withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
+    expect(res.violations).toEqual([]);
+  });
+}
 
 test("routes with no model are listed as blocked for every drug", async ({ page }) => {
   await open(page);

@@ -13,13 +13,17 @@ Safety rules (as for the other demo endpoints):
   model does not cover is BLOCKED (Q5: if in doubt, block).
 """
 
+import os
+import subprocess
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 from typing import Annotated, Literal
 
 import numpy as np
 import pint
 from fastapi import APIRouter, HTTPException
+from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from vp_api.demo import MAX_DOSES
@@ -45,10 +49,12 @@ from vp_api.pbpk_demo import (
     pbpk_response,
     run_pbpk,
 )
+from vp_api.report import to_report
 from vp_api.tdm import TdmInput, TdmUpdate, bayes_update, plasma_clearance
 from vp_core import DomainStatus, Grade, GradeReason
+from vp_core.canonical import canonical_hash
 from vp_drug.small_molecule import DRUG_SPECS, DrugModel, load_drug_model
-from vp_evidence.drafts import load_bundle
+from vp_evidence.drafts import DraftBundle, load_bundle
 from vp_patient.coefficients import DraftBundleSource
 from vp_patient.equations import OutsideValidityError, bsa_mosteller, egfr_ckd_epi_2021_cr
 from vp_patient.reference_body import ReferenceBody, reference_body
@@ -58,6 +64,7 @@ from vp_pk.clearance import (
 )
 from vp_pk.nca import AucMethod, auc
 from vp_pk.pbpk import VENOUS
+from vp_reporting import render_report
 from vp_routes import ROUTES, availability
 from vp_units import Dimension, check_quantity, quantity, quantity_array
 from vp_units.pydantic_types import Mass, MolarConcentration, Time
@@ -71,6 +78,12 @@ NO_PEAK_NOTE = (
     "fast it is injected and mixed, which the model does not represent: it mixes the dose "
     "instantly into venous blood, so the chart shows a brief spike at each dose that is not a "
     "real peak (A-0028)."
+)
+INFUSION_PEAK_NOTE = (
+    "No peak level is shown: the level is highest at the end of each infusion, but the model "
+    "has only one study of healthy volunteers behind it and its distribution phase is not "
+    "validated, so the screen reports levels from 1 h after the end of the last infusion "
+    "(A-0035)."
 )
 P_LOW, P_MID, P_HIGH = 5, 50, 95  # literal-ok: percentile levels shown (SPEC §9)
 DISPLAY_UNIT = "ug/L"
@@ -214,6 +227,28 @@ class TdmResult(BaseModel):
     assumptions: list[str]
 
 
+class Citation(BaseModel):
+    key: str
+    identifier: str
+    title: str
+    year: int
+
+
+class Snapshot(BaseModel):
+    """Everything needed to re-run this result and get the same numbers (SPEC §3)."""
+
+    snapshot_id: str
+    """Hash of every field below."""
+    request_hash: str
+    drug_bundle: str
+    physiology_bundle: str
+    equations_bundle: str
+    code_commit: str
+    solver: str
+    seed: int
+    samples: int
+
+
 class ClinicianResponse(BaseModel):
     drug: str
     route: str
@@ -237,6 +272,8 @@ class ClinicianResponse(BaseModel):
     seed: int
     detail: PbpkResponse
     """The full whole-body result (tissues, derived values) for the 'show working' view."""
+    citations: list[Citation]
+    snapshot: Snapshot
     tdm: TdmResult | None = None
 
 
@@ -491,6 +528,13 @@ TDM_CITATION = (
     "and comparison with non-Bayesian methods. J Pharm Sci 1982;71:1344-8. "
     "doi:10.1002/jps.2600711209"
 )
+TDM_SOURCE = Citation(
+    key="sheiner_1982",
+    identifier="doi:10.1002/jps.2600711209",
+    title="Bayesian individualization of pharmacokinetics: simple implementation and comparison "
+    "with non-Bayesian methods",
+    year=1982,  # literal-ok: publication year of the cited paper
+)
 
 
 def _infusion_h(req: PbpkRequest) -> float:
@@ -594,17 +638,73 @@ class _Context:
         return _Prepared(drug, body, kidney, pbpk_req, variability)
 
 
+KIDNEY_SOURCES = ("inker_2021", "mosteller_1987")
+"""Equation-bundle sources the doctor screen uses: CKD-EPI 2021 and Mosteller BSA."""
+
+
+@lru_cache(maxsize=1)
+def code_commit() -> str:
+    """The code version for the snapshot: VP_CODE_COMMIT if set, else git, else 'unknown'."""
+    env = os.environ.get("VP_CODE_COMMIT")
+    if env:
+        return env
+    try:
+        out = subprocess.run(
+            ["git", "rev-parse", "HEAD"],  # noqa: S607
+            cwd=Path(__file__).parent,
+            capture_output=True,
+            text=True,
+            timeout=5,  # literal-ok: seconds to wait for git
+            check=True,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return "unknown (not a git checkout and VP_CODE_COMMIT not set)"
+    return out.stdout.strip()
+
+
+def _citations(bundles: list[tuple[DraftBundle, tuple[str, ...] | None]]) -> list[Citation]:
+    out: list[Citation] = []
+    for b, keys in bundles:
+        for src in b.sources:
+            if keys is None or src.key in keys:
+                out.append(
+                    Citation(key=src.key, identifier=src.identifier, title=src.title, year=src.year)
+                )
+    return out
+
+
 def router(physiology_bundle: Path, equations_bundle: Path, drug_bundle: Path) -> APIRouter:
     phys_bundle = load_bundle(physiology_bundle)
     phys_sources = [f"{s.key}: {s.identifier}" for s in phys_bundle.sources]
     dbundle = load_bundle(drug_bundle)
+    eq_bundle = load_bundle(equations_bundle)
     drugs = {m.spec_id: m for m in [load_drug_model(dbundle, "midazolam")]}
     ctx = _Context(
         drugs=drugs,
         phys_src=DraftBundleSource(phys_bundle),
         phys_keys=[r.key for r in phys_bundle.records],
-        eq_src=DraftBundleSource(load_bundle(equations_bundle)),
+        eq_src=DraftBundleSource(eq_bundle),
     )
+    missing = set(KIDNEY_SOURCES) - {x.key for x in eq_bundle.sources}
+    if missing:
+        raise ValueError(f"equations bundle lacks sources {sorted(missing)}")
+    citations = _citations([(dbundle, None), (phys_bundle, None), (eq_bundle, KIDNEY_SOURCES)])
+
+    def snapshot(req: ClinicianRequest, solver: str, seed: int, samples: int) -> Snapshot:
+        snap = Snapshot(
+            snapshot_id="",
+            request_hash=canonical_hash(req.model_dump(mode="json")),
+            drug_bundle=dbundle.hash,
+            physiology_bundle=phys_bundle.hash,
+            equations_bundle=eq_bundle.hash,
+            code_commit=code_commit(),
+            solver=solver,
+            seed=seed,
+            samples=samples,
+        )
+        sid = canonical_hash(snap.model_dump(mode="json", exclude={"snapshot_id"}))
+        return snap.model_copy(update={"snapshot_id": sid})
+
     r = APIRouter(prefix="/api/v1/demo/clinician", tags=["demo"])
 
     @r.get("/drugs")
@@ -634,6 +734,18 @@ def router(physiology_bundle: Path, equations_bundle: Path, drug_bundle: Path) -
 
     @r.post("/simulate")
     def simulate(req: ClinicianRequest) -> ClinicianResponse:
+        return run_clinician(req)
+
+    @r.post("/report", response_class=HTMLResponse)
+    def report(req: ClinicianRequest) -> HTMLResponse:
+        res = run_clinician(req)
+        name = f"virtualpatient-report-{res.snapshot.snapshot_id[:12]}.html"
+        return HTMLResponse(
+            render_report(to_report(req, res)),
+            headers={"Content-Disposition": f'attachment; filename="{name}"'},
+        )
+
+    def run_clinician(req: ClinicianRequest) -> ClinicianResponse:
         prep = ctx.prepare(req)
         drug, body, kidney, pbpk_req, variability = (
             prep.drug,
@@ -707,8 +819,12 @@ def router(physiology_bundle: Path, equations_bundle: Path, drug_bundle: Path) -
             ],
             variability=variability,
             renal_note=drug.renal_note,
-            peak_note=NO_PEAK_NOTE,
-            assumptions=[*drug.mapping_assumptions, "A-0027", "A-0028"],
+            peak_note=INFUSION_PEAK_NOTE if req.route == "iv_infusion" else NO_PEAK_NOTE,
+            assumptions=[
+                *drug.mapping_assumptions,
+                "A-0027",
+                "A-0035" if req.route == "iv_infusion" else "A-0028",
+            ],
             body_note=(
                 f"Body: the reference {body.sex} aged {body.age.to('year').magnitude:g} y "
                 f"({body.body_weight.to('kg').magnitude:.1f} kg, "
@@ -720,6 +836,11 @@ def router(physiology_bundle: Path, equations_bundle: Path, drug_bundle: Path) -
             samples=run.mc.n,
             seed=run.mc.seed,
             detail=detail,
+            citations=[
+                *citations,
+                *([TDM_SOURCE] if tdm else []),
+            ],
+            snapshot=snapshot(req, detail.solver, run.mc.seed, run.mc.n),
             tdm=tdm,
         )
 

@@ -108,6 +108,17 @@ def test_headline_is_timed_from_the_end_of_the_infusion(infusion: dict[str, Any]
     assert infusion["route"] == "iv_infusion"
 
 
+def test_infusion_gets_its_own_note_and_assumption(
+    infusion: dict[str, Any], bolus: dict[str, Any]
+) -> None:
+    # Found on a real report: the infusion showed the bolus spike note (M-25).
+    assert "IV bolus" not in infusion["peak_note"]
+    assert "end of each infusion" in infusion["peak_note"]
+    assert "A-0035" in infusion["assumptions"]
+    assert "A-0028" not in infusion["assumptions"]
+    assert "A-0028" in bolus["assumptions"]
+
+
 def test_drug_list_offers_the_infusion() -> None:
     drugs = CLIENT.get("/api/v1/demo/clinician/drugs").json()
     mid = next(d for d in drugs if d["id"] == "midazolam")

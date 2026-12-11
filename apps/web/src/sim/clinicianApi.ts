@@ -68,7 +68,28 @@ export interface Metric {
   explanation: string;
 }
 
+export interface Snapshot {
+  snapshot_id: string;
+  request_hash: string;
+  drug_bundle: string;
+  physiology_bundle: string;
+  equations_bundle: string;
+  code_commit: string;
+  solver: string;
+  seed: number;
+  samples: number;
+}
+
+export interface Citation {
+  key: string;
+  identifier: string;
+  title: string;
+  year: number;
+}
+
 export interface ClinicianResponse {
+  snapshot: Snapshot;
+  citations: Citation[];
   drug: string;
   route: string;
   times_unit: "h";
@@ -158,6 +179,23 @@ export async function listRoutes(): Promise<Outcome<RouteListing[]>> {
     const r = await fetch("/api/v1/demo/clinician/routes");
     if (!r.ok) return { ok: false, message: `HTTP ${r.status}: ${await errorDetail(r)}` };
     return { ok: true, data: (await r.json()) as RouteListing[] };
+  } catch (e) {
+    return { ok: false, message: `Could not reach the demo server (${e instanceof Error ? e.message : String(e)}).` };
+  }
+}
+
+/** Ask the server for the HTML report of this request (it re-runs the same seeded simulation). */
+export async function downloadReport(req: ClinicianRequest): Promise<Outcome<{ blob: Blob; name: string }>> {
+  try {
+    const r = await fetch("/api/v1/demo/clinician/report", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(req),
+    });
+    if (!r.ok) return { ok: false, message: `HTTP ${r.status}: ${await errorDetail(r)}` };
+    const cd = r.headers.get("Content-Disposition") ?? "";
+    const name = /filename="([^"]+)"/.exec(cd)?.[1] ?? "virtualpatient-report.html";
+    return { ok: true, data: { blob: await r.blob(), name } };
   } catch (e) {
     return { ok: false, message: `Could not reach the demo server (${e instanceof Error ? e.message : String(e)}).` };
   }
