@@ -25,6 +25,7 @@ def main() -> None:
         draft_bundle=str(REPO_ROOT / "kb" / "drafts" / "patient_equations.json"),
         pgx_bundle=str(REPO_ROOT / "kb" / "drafts" / "pgx_cyp2d6.json"),
         physiology_bundle=str(REPO_ROOT / "kb" / "drafts" / "physiology_adult_reference.json"),
+        drug_bundle=str(REPO_ROOT / "kb" / "drafts" / "drug_midazolam.json"),
         evidence_bundles=tuple(
             str(p) for p in sorted((REPO_ROOT / "kb" / "drafts").glob("*.json"))
         ),

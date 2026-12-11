@@ -15,6 +15,7 @@ x-api-env: &api-env
   VP_DRAFT_BUNDLE: /app/kb/drafts/patient_equations.json
   VP_PGX_BUNDLE: /app/kb/drafts/pgx_cyp2d6.json
   VP_PHYSIOLOGY_BUNDLE: /app/kb/drafts/physiology_adult_reference.json
+  VP_DRUG_BUNDLE: /app/kb/drafts/drug_midazolam.json
 
 services:
   postgres:

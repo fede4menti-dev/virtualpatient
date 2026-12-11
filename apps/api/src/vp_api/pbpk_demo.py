@@ -54,13 +54,15 @@ from vp_pk.pbpk import (
     oral_dose,
 )
 from vp_pk.regimen import Bolus, DepotDose
-from vp_uncertainty import LogNormal, run_monte_carlo
+from vp_uncertainty import LogNormal, MonteCarloResult, run_monte_carlo
 from vp_units import Dimension, quantity, quantity_array
 from vp_units.pydantic_types import Dimensionless, Mass, MassConcentration, Time, VolumetricFlow
 
 MIN_SAMPLES = 50  # literal-ok: request-size limit, not a clinical value
 CI_LEVEL = 0.95  # literal-ok: confidence level of the reported interval
 P_LOW, P_MID, P_HIGH = 5, 50, 95  # literal-ok: percentile levels shown (SPEC §9)
+EARLY_START_H = 1e-4  # literal-ok: numerical resolution after each dose (h), not clinical
+EARLY_POINTS = 40  # literal-ok: number of log-spaced points from EARLY_START_H to one plot step
 
 
 class Drug(BaseModel):
@@ -321,11 +323,23 @@ def _grid(req: PbpkRequest) -> tuple[np.ndarray, float, float]:
     last = tau * (req.number_of_doses - 1)
     if last + tau > end:
         raise HTTPException(422, "horizon must reach the end of the last dosing interval")
+    doses = tau * np.arange(req.number_of_doses)
+    step = end / (OUTPUT_POINTS - 1)
+    # Dense, log-spaced points just after each dose: an IV bolus first mixes into the venous
+    # pool, and that fast first phase is far shorter than the plot step. Without these points
+    # the trapezoid AUC overstates it (found 2026-12-11: 50 vs Dose/CL = 31.5 ug*h/L).
+    early = (doses[:, None] + np.geomspace(EARLY_START_H, step, EARLY_POINTS)[None, :]).ravel()
+    # A point just before each repeat dose, so the jump at the dose is not drawn or integrated
+    # as a slope from the previous plot point (found 2026-12-11: 3 doses gave AUC 238 against
+    # an upper bound of Dose/CL = 192 ug*h/L).
+    pre = doses[1:] - EARLY_START_H
     grid = np.unique(
         np.concatenate(
             [
                 np.linspace(0.0, end, OUTPUT_POINTS),
-                tau * np.arange(req.number_of_doses),
+                doses,
+                early[early <= end],
+                pre,
                 np.linspace(last, last + tau, WINDOW_POINTS),
             ]
         )
@@ -346,6 +360,167 @@ def _check(req: PbpkRequest, names: set[str]) -> None:
         raise HTTPException(422, "target_lower must be below target_upper")
 
 
+NOT_SCALED_REASON = GradeReason(
+    code="REFERENCE_INDIVIDUAL_NOT_SCALED",
+    message="reference adult for this sex and age, not scaled to any person's weight, height "
+    "or body composition",
+)
+
+
+def body_reason(body: ReferenceBody) -> GradeReason:
+    return GradeReason(
+        code="REFERENCE_BODY_UNVERIFIED",
+        message=f"body built from {len(body.records)} draft records nobody has checked yet",
+    )
+
+
+@dataclass(frozen=True)
+class PbpkRun:
+    """One Monte Carlo PBPK run: every sample kept, every value with its unit."""
+
+    grid: pint.Quantity
+    """Output times (time), 1-D."""
+    last: pint.Quantity
+    """Time of the last dose."""
+    tau: pint.Quantity
+    """Dosing interval (the single-dose window when only one dose is given)."""
+    plasma: pint.Quantity
+    """Plasma concentration, one row per simulated patient (venous blood / B:P)."""
+    mc: MonteCarloResult
+    phys: Physiology
+
+
+def run_pbpk(req: PbpkRequest, body: ReferenceBody) -> PbpkRun:
+    """Simulate the request on the reference body. Raises HTTPException on bad input."""
+    _check(req, {t.name for t in body.tissues})
+    body_json = _body_json(body)
+    phys = _physiology(body_json, req.gfr)
+    grid, last, tau = _grid(req)
+    times = quantity_array(grid, "h", Dimension.TIME)
+    hic = req.drug.hepatic_intrinsic_clearance
+    dists = {"cl_int": LogNormal(median=hic.median, cv=hic.cv)}
+    if req.oral is not None:
+        ka = req.oral.absorption_rate
+        dists["ka"] = LogNormal(median=ka.median, cv=ka.cv)
+    try:
+        mc = run_monte_carlo(
+            _PbpkBuilder(req.model_dump_json(), body_json),
+            dists,
+            times,
+            DEMO_SOLVER,
+            n=req.samples,
+            seed=req.seed,
+            workers=DEMO_WORKERS,
+        )
+    except (ArithmeticError, ValueError) as e:
+        raise HTTPException(422, f"simulation failed: {e}") from e
+    bp = float(req.drug.blood_plasma_ratio.to("dimensionless").magnitude)
+    plasma = quantity_array(
+        mc.concentrations[VENOUS].to("mg/L").magnitude / bp,
+        "mg/L",
+        Dimension.MASS_CONCENTRATION,
+        ndim=2,
+    )
+    return PbpkRun(
+        grid=times,
+        last=quantity(last, "h", Dimension.TIME),
+        tau=quantity(tau, "h", Dimension.TIME),
+        plasma=plasma,
+        mc=mc,
+        phys=phys,
+    )
+
+
+def pbpk_response(  # noqa: PLR0913
+    req: PbpkRequest,
+    body: ReferenceBody,
+    run: PbpkRun,
+    *,
+    sources: list[str],
+    grade: Grade,
+    grade_reasons: list[GradeReason],
+) -> PbpkResponse:
+    """The whole-body response for a finished run."""
+    grid = run.grid.to("h").magnitude
+    last = float(run.last.to("h").magnitude)
+    tau = float(run.tau.to("h").magnitude)
+    plasma = run.plasma.to("mg/L").magnitude
+    mc, phys = run.mc, run.phys
+    pct = {p: np.percentile(plasma, p, axis=0) for p in (P_LOW, P_MID, P_HIGH)}
+    rows = []
+    for t in body.tissues:
+        ct = mc.concentrations[t.name].to("mg/L").magnitude
+        tp = {p: np.percentile(ct, p, axis=0) for p in (P_LOW, P_MID, P_HIGH)}
+        med = tp[P_MID]
+        i = int(np.argmax(med))
+        rows.append(
+            TissueRow(
+                name=t.name,
+                volume_l=float(t.volume.to("L").magnitude),
+                blood_flow_l_per_h=None
+                if t.blood_flow is None
+                else float(t.blood_flow.to("L/h").magnitude),
+                drains_to=t.drains_to,
+                kp=float(req.drug.kp[t.name].to("dimensionless").magnitude),
+                median_cmax_mg_per_l=float(med[i]),
+                median_tmax_h=float(grid[i]),
+                curve=Band(
+                    unit="mg/L",
+                    p05=tp[P_LOW].tolist(),
+                    p50=med.tolist(),
+                    p95=tp[P_HIGH].tolist(),
+                ),
+            )
+        )
+    prob_text, prob_ci, window_def = None, None, None
+    if req.target_lower is not None and req.target_upper is not None:
+        win = (grid >= last) & (grid <= last + tau)
+        seg = plasma[:, win]
+        lo = req.target_lower.to("mg/L").magnitude
+        hi = req.target_upper.to("mg/L").magnitude
+        inside = (seg.max(axis=1) <= hi) & (seg.min(axis=1) >= lo)
+        prob = mc.probability(inside.tolist(), quantity(CI_LEVEL, "dimensionless"))
+        prob_text = prob.as_percent()
+        prob_ci = (float(prob.lower.magnitude), float(prob.upper.magnitude))
+        window_def = (
+            "share of simulated patients whose plasma concentration stays between the "
+            "targets for the whole of the last dosing interval"
+        )
+    return PbpkResponse(
+        times_unit="h",
+        times=grid.tolist(),
+        plasma=Band(
+            unit="mg/L",
+            p05=pct[P_LOW].tolist(),
+            p50=pct[P_MID].tolist(),
+            p95=pct[P_HIGH].tolist(),
+        ),
+        body=BodySummary(
+            sex=body.sex,
+            age_years=float(body.age.to("year").magnitude),
+            body_weight_kg=float(body.body_weight.to("kg").magnitude),
+            height_cm=float(body.height.to("cm").magnitude),
+            arterial_volume_l=float(body.arterial_volume.to("L").magnitude),
+            venous_volume_l=float(body.venous_volume.to("L").magnitude),
+            interpolated_between=body.interpolated_between,
+            record_count=len(body.records),
+            all_verified=body.all_verified,
+            sources=sources,
+        ),
+        tissues=rows,
+        derived=_derived(req, phys),
+        probability_in_window=prob_text,
+        probability_ci=prob_ci,
+        window_definition=window_def,
+        grade=grade,
+        grade_reasons=list(grade_reasons),
+        samples=mc.n,
+        seed=mc.seed,
+        solver=f"{DEMO_SOLVER.method.value} rtol={DEMO_SOLVER.rtol} atol={DEMO_SOLVER.atol}",
+        worst_numerical_error=float(mc.worst_numerical_error.magnitude),
+    )
+
+
 def router(bundle_path: Path) -> APIRouter:
     bundle = load_bundle(bundle_path)
     src = DraftBundleSource(bundle)
@@ -359,120 +534,16 @@ def router(bundle_path: Path) -> APIRouter:
             body = reference_body(src, keys, req.sex, req.age)
         except OutsideValidityError as e:
             raise HTTPException(422, str(e)) from e
-        _check(req, {t.name for t in body.tissues})
-        body_json = _body_json(body)
-        phys = _physiology(body_json, req.gfr)
-        grid, last, tau = _grid(req)
-        times = quantity_array(grid, "h", Dimension.TIME)
-        hic = req.drug.hepatic_intrinsic_clearance
-        dists = {"cl_int": LogNormal(median=hic.median, cv=hic.cv)}
-        if req.oral is not None:
-            ka = req.oral.absorption_rate
-            dists["ka"] = LogNormal(median=ka.median, cv=ka.cv)
-        try:
-            mc = run_monte_carlo(
-                _PbpkBuilder(req.model_dump_json(), body_json),
-                dists,
-                times,
-                DEMO_SOLVER,
-                n=req.samples,
-                seed=req.seed,
-                workers=DEMO_WORKERS,
-            )
-        except (ArithmeticError, ValueError) as e:
-            raise HTTPException(422, f"simulation failed: {e}") from e
-        bp = float(req.drug.blood_plasma_ratio.to("dimensionless").magnitude)
-        plasma = mc.concentrations[VENOUS].to("mg/L").magnitude / bp
-        pct = {p: np.percentile(plasma, p, axis=0) for p in (P_LOW, P_MID, P_HIGH)}
-        rows = []
-        for t in body.tissues:
-            ct = mc.concentrations[t.name].to("mg/L").magnitude
-            tp = {p: np.percentile(ct, p, axis=0) for p in (P_LOW, P_MID, P_HIGH)}
-            med = tp[P_MID]
-            i = int(np.argmax(med))
-            rows.append(
-                TissueRow(
-                    name=t.name,
-                    volume_l=float(t.volume.to("L").magnitude),
-                    blood_flow_l_per_h=None
-                    if t.blood_flow is None
-                    else float(t.blood_flow.to("L/h").magnitude),
-                    drains_to=t.drains_to,
-                    kp=float(req.drug.kp[t.name].to("dimensionless").magnitude),
-                    median_cmax_mg_per_l=float(med[i]),
-                    median_tmax_h=float(grid[i]),
-                    curve=Band(
-                        unit="mg/L",
-                        p05=tp[P_LOW].tolist(),
-                        p50=med.tolist(),
-                        p95=tp[P_HIGH].tolist(),
-                    ),
-                )
-            )
-        prob_text, prob_ci, window_def = None, None, None
-        if req.target_lower is not None and req.target_upper is not None:
-            win = (grid >= last) & (grid <= last + tau)
-            seg = plasma[:, win]
-            lo = req.target_lower.to("mg/L").magnitude
-            hi = req.target_upper.to("mg/L").magnitude
-            inside = (seg.max(axis=1) <= hi) & (seg.min(axis=1) >= lo)
-            prob = mc.probability(inside.tolist(), quantity(CI_LEVEL, "dimensionless"))
-            prob_text = prob.as_percent()
-            prob_ci = (float(prob.lower.magnitude), float(prob.upper.magnitude))
-            window_def = (
-                "share of simulated patients whose plasma concentration stays between the "
-                "targets for the whole of the last dosing interval"
-            )
-        return PbpkResponse(
-            times_unit="h",
-            times=grid.tolist(),
-            plasma=Band(
-                unit="mg/L",
-                p05=pct[P_LOW].tolist(),
-                p50=pct[P_MID].tolist(),
-                p95=pct[P_HIGH].tolist(),
+        run = run_pbpk(req, body)
+        reasons = [
+            GradeReason(
+                code="DEMO_USER_PARAMETERS",
+                message="drug values and GFR typed by the user, not from the evidence base",
             ),
-            body=BodySummary(
-                sex=body.sex,
-                age_years=float(body.age.to("year").magnitude),
-                body_weight_kg=float(body.body_weight.to("kg").magnitude),
-                height_cm=float(body.height.to("cm").magnitude),
-                arterial_volume_l=float(body.arterial_volume.to("L").magnitude),
-                venous_volume_l=float(body.venous_volume.to("L").magnitude),
-                interpolated_between=body.interpolated_between,
-                record_count=len(body.records),
-                all_verified=body.all_verified,
-                sources=sources,
-            ),
-            tissues=rows,
-            derived=_derived(req, phys),
-            probability_in_window=prob_text,
-            probability_ci=prob_ci,
-            window_definition=window_def,
-            grade=Grade.D,
-            grade_reasons=[
-                GradeReason(
-                    code="DEMO_USER_PARAMETERS",
-                    message="drug values and GFR typed by the user, not from the evidence base",
-                ),
-                GradeReason(
-                    code="REFERENCE_BODY_UNVERIFIED",
-                    message=f"body built from {len(body.records)} draft records nobody has "
-                    "checked yet",
-                ),
-                GradeReason(
-                    code="REFERENCE_INDIVIDUAL_NOT_SCALED",
-                    message="reference adult for this sex and age, not scaled to any person's "
-                    "weight, height or body composition",
-                ),
-                GradeReason(
-                    code="MODEL_NOT_VALIDATED", message="no validated drug model is involved"
-                ),
-            ],
-            samples=mc.n,
-            seed=mc.seed,
-            solver=f"{DEMO_SOLVER.method.value} rtol={DEMO_SOLVER.rtol} atol={DEMO_SOLVER.atol}",
-            worst_numerical_error=float(mc.worst_numerical_error.magnitude),
-        )
+            body_reason(body),
+            NOT_SCALED_REASON,
+            GradeReason(code="MODEL_NOT_VALIDATED", message="no validated drug model is involved"),
+        ]
+        return pbpk_response(req, body, run, sources=sources, grade=Grade.D, grade_reasons=reasons)
 
     return r

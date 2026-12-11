@@ -65,6 +65,16 @@ def create_app(
             from vp_api.pbpk_demo import router as pbpk_router  # noqa: PLC0415
 
             app.include_router(pbpk_router(Path(settings.physiology_bundle)))
+            if settings.drug_bundle is not None and settings.draft_bundle is not None:
+                from vp_api.clinician import router as clinician_router  # noqa: PLC0415
+
+                app.include_router(
+                    clinician_router(
+                        Path(settings.physiology_bundle),
+                        Path(settings.draft_bundle),
+                        Path(settings.drug_bundle),
+                    )
+                )
 
     if settings.database_url is not None:
         from sqlalchemy import create_engine  # noqa: PLC0415
