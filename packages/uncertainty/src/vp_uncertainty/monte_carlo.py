@@ -186,6 +186,28 @@ def run_monte_carlo(  # noqa: PLR0913
     sampler = qmc.LatinHypercube(d=len(names), rng=np.random.default_rng(seed))
     u = sampler.random(n)
     columns = {nm: distributions[nm].from_uniform(u[:, j]) for j, nm in enumerate(names)}
+    return simulate_samples(build, columns, times, settings, seed=seed, workers=workers)
+
+
+def simulate_samples(  # noqa: PLR0913
+    build: ModelBuilder,
+    columns: Mapping[str, pint.Quantity],
+    times: pint.Quantity,
+    settings: SolverSettings,
+    *,
+    seed: int,
+    workers: int = 1,
+) -> MonteCarloResult:
+    """Simulate given parameter samples (one 1-D quantity array per parameter, equal length).
+
+    Used by run_monte_carlo (prior samples) and by Bayesian TDM (posterior samples).
+    """
+    names = sorted(columns)
+    if not names:
+        raise ValueError("need at least one parameter column")
+    n = len(columns[names[0]].magnitude)
+    if any(len(columns[nm].magnitude) != n for nm in names):
+        raise ValueError("every parameter column must have the same number of samples")
     rows = [
         {nm: (float(columns[nm][i].magnitude), f"{columns[nm].units}") for nm in names}
         for i in range(n)
@@ -204,7 +226,7 @@ def run_monte_carlo(  # noqa: PLR0913
         seed=seed,
         n=n,
         times=times,
-        parameters=columns,
+        parameters=dict(columns),
         concentrations=conc,
         worst_numerical_error=quantity(
             max(o[1] for o in out), "dimensionless", Dimension.DIMENSIONLESS
