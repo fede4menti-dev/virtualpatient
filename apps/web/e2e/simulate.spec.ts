@@ -43,19 +43,25 @@ function fakeResponse() {
   };
 }
 
-async function runExample(page: Page) {
+/** The doctor screen is the default tab since 2026-12-11; these tests cover the simple model. */
+async function openSimple(page: Page) {
   await page.goto("/simulate");
+  await page.getByRole("tab", { name: /Simple model/ }).click();
+}
+
+async function runExample(page: Page) {
+  await openSimple(page);
   await page.getByRole("button", { name: "Fill in made-up example" }).click();
   await page.getByRole("button", { name: "Run simulation" }).click();
 }
 
 test("demo warning is always shown", async ({ page }) => {
-  await page.goto("/simulate");
+  await openSimple(page);
   await expect(page.getByTestId("demo-warning")).toContainText("grade D");
 });
 
 test("no values are pre-filled except run settings", async ({ page }) => {
-  await page.goto("/simulate");
+  await openSimple(page);
   await expect(page.getByLabel("Dose (mg)")).toHaveValue("");
   await expect(page.getByLabel("Clearance, median (L/h)")).toHaveValue("");
 });
@@ -86,7 +92,7 @@ test("oral route sends absorption rate and bioavailability as a fraction", async
     sent = route.request().postDataJSON() as Record<string, unknown>;
     await route.fulfill({ json: fakeResponse() });
   });
-  await page.goto("/simulate");
+  await openSimple(page);
   await page.getByLabel("Oral (first-order absorption)").check();
   await page.getByRole("button", { name: "Fill in made-up example" }).click();
   await page.getByRole("button", { name: "Run simulation" }).click();
@@ -132,7 +138,7 @@ test("missing input is named and nothing is sent", async ({ page }) => {
     calls++;
     return route.fulfill({ json: fakeResponse() });
   });
-  await page.goto("/simulate");
+  await openSimple(page);
   await page.getByRole("button", { name: "Fill in made-up example" }).click();
   await page.getByLabel("Dose (mg)").fill("");
   // The browser's own required-field check stops the submit before our code runs.

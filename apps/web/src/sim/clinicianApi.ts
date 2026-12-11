@@ -1,0 +1,130 @@
+import { errorDetail } from "./demoApi";
+import type { PbpkResponse } from "./pbpkApi";
+
+/** Wire types for /api/v1/demo/clinician (apps/api/src/vp_api/clinician.py). */
+
+type Q = { value: number; unit: string };
+
+export type Exclusion = "acutely_unwell" | "liver_disease" | "interacting_medicine" | "pregnant";
+
+export interface ClinicianRequest {
+  sex: "female" | "male";
+  age: Q;
+  creatinine: Q;
+  exclusions: Exclusion[];
+  confirmed_none: boolean;
+  drug: string;
+  route: "iv_bolus" | "oral";
+  dose: Q;
+  number_of_doses: number;
+  interval?: Q;
+}
+
+export interface DrugInfo {
+  id: string;
+  name: string;
+  routes: string[];
+  blocked_routes: Record<string, string>;
+}
+
+export interface Metric {
+  name: string;
+  unit: string;
+  p05: number;
+  p50: number;
+  p95: number;
+  explanation: string;
+}
+
+export interface ClinicianResponse {
+  drug: string;
+  route: string;
+  times_unit: "h";
+  times: number[];
+  plasma: { unit: "ug/L"; p05: number[]; p50: number[]; p95: number[] };
+  headline: Metric[];
+  clearance_check: {
+    unit: "L/h";
+    predicted_p05: number;
+    predicted_p50: number;
+    predicted_p95: number;
+    observed_mean: number;
+    observed_sd: number;
+    observed_population: Record<string, string>;
+    observed_source: string;
+    note: string;
+  };
+  kidney: {
+    egfr_ml_min_173: number;
+    body_surface_area_m2: number;
+    gfr_ml_min: number;
+    formula: string;
+    citation: string;
+    flags: string[];
+    note: string;
+  };
+  drug_values: {
+    key: string;
+    value: number;
+    unit: string;
+    source: string;
+    source_locator: string;
+    population: Record<string, string>;
+    note: string | null;
+    verified: boolean;
+  }[];
+  kp_used: { tissue: string; kp: number; from_source_tissues: string[] }[];
+  variability: string;
+  renal_note: string;
+  peak_note: string;
+  assumptions: string[];
+  body_note: string;
+  grade: string;
+  grade_reasons: { code: string; message: string }[];
+  samples: number;
+  seed: number;
+  detail: PbpkResponse;
+}
+
+/** Display form of a wire unit (the wire uses plain ASCII). */
+export function showUnit(u: string): string {
+  return u.replace("ug", "µg").replace("*", "·");
+}
+
+async function notRunning(): Promise<string> {
+  const serverUp = await fetch("/health").then((h) => h.ok, () => false);
+  return serverUp
+    ? "The demo server that is running is an older version without the doctor screen. Stop it (Ctrl+C in its window) and start it again with ./demo.sh"
+    : "The demo server is not running. Start it with ./demo.sh";
+}
+
+export type Outcome<T> = { ok: true; data: T } | { ok: false; message: string };
+
+/** Never throws: a failed call becomes a message the page shows as it is. */
+export async function listDrugs(): Promise<Outcome<DrugInfo[]>> {
+  try {
+    const r = await fetch("/api/v1/demo/clinician/drugs");
+    if (r.status === 404) return { ok: false, message: await notRunning() };
+    if (!r.ok) return { ok: false, message: `HTTP ${r.status}: ${await errorDetail(r)}` };
+    return { ok: true, data: (await r.json()) as DrugInfo[] };
+  } catch (e) {
+    return { ok: false, message: `Could not reach the demo server (${e instanceof Error ? e.message : String(e)}).` };
+  }
+}
+
+export async function runClinician(req: ClinicianRequest, signal?: AbortSignal): Promise<Outcome<ClinicianResponse>> {
+  let r: Response;
+  try {
+    r = await fetch("/api/v1/demo/clinician/simulate", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(req),
+      signal,
+    });
+  } catch (e) {
+    return { ok: false, message: `Could not reach the demo server (${e instanceof Error ? e.message : String(e)}).` };
+  }
+  if (r.status === 404) return { ok: false, message: await notRunning() };
+  if (!r.ok) return { ok: false, message: await errorDetail(r) };
+  return { ok: true, data: (await r.json()) as ClinicianResponse };
+}

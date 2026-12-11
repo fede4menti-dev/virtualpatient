@@ -445,7 +445,7 @@ function fmt(x: number): string {
   return Number(x.toPrecision(3)).toString();
 }
 
-function Num(props: {
+export function Num(props: {
   label: string;
   unit: string;
   value: string;
