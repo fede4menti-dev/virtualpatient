@@ -23,6 +23,13 @@ export interface BandChartProps {
   points?: { t: number; c: number }[];
   /** Force the top of the concentration axis, so two charts can share one scale. */
   yTopAtLeast?: number;
+  /**
+   * A curve with no spread on record (pass the same array as p05, p50 and p95): no band is
+   * drawn, the line is named ``name`` and ``note`` says why there is no band.
+   */
+  single?: { name: string; note: string };
+  /** Y-axis quantity name (default "Concentration"). */
+  quantity?: string;
 }
 
 const W = 720;
@@ -131,7 +138,9 @@ export function BandChart(props: BandChartProps) {
           data-testid="band-chart"
         >
           <desc id={`${titleId}-desc`}>
-            Median and 5th to 95th percentile of simulated concentration over time, with the target window shaded.
+            {props.single
+              ? `${props.single.name} over time. ${props.single.note}`
+              : "Median and 5th to 95th percentile of simulated concentration over time, with the target window shaded."}{" "}
             Use the left and right arrow keys to read values.
           </desc>
           {geom.yTicks.map((v) => (
@@ -155,7 +164,7 @@ export function BandChart(props: BandChartProps) {
             textAnchor="middle"
             className="viz-axis-label"
           >
-            Concentration ({props.unit})
+            {props.quantity ?? "Concentration"} ({props.unit})
           </text>
 
           {target && (
@@ -179,7 +188,7 @@ export function BandChart(props: BandChartProps) {
             <rect x={M.left} y={M.top} width={PW} height={PH} />
           </clipPath>
           <g clipPath={`url(#${clipId})`}>
-            <path d={geom.band} className="viz-band" data-testid="band-area" />
+            {!props.single && <path d={geom.band} className="viz-band" data-testid="band-area" />}
             <path d={geom.line} className="viz-line" data-testid="median-line" />
             {points.map((p) => (
               <circle
@@ -206,7 +215,7 @@ export function BandChart(props: BandChartProps) {
                   { key: "lower", y: geom.y(target.lower), text: `Target lower ${fmt(target.lower)}`, strong: false },
                 ]
               : []),
-            { key: "median", y: geom.y(p50[last]!), text: "Median", strong: true },
+            { key: "median", y: geom.y(p50[last]!), text: props.single?.name ?? "Median", strong: true },
             ...(points.length
               ? [{ key: "measured", y: geom.y(points[points.length - 1]!.c), text: "● Measured", strong: false }]
               : []),
@@ -248,14 +257,22 @@ export function BandChart(props: BandChartProps) {
             <div className="font-semibold">
               {fmt(times[h]!)} {props.timeUnit}
             </div>
-            <div>95th: {fmt(p95[h]!)} {props.unit}</div>
-            <div>Median: {fmt(p50[h]!)} {props.unit}</div>
-            <div>5th: {fmt(p05[h]!)} {props.unit}</div>
+            {props.single ? (
+              <div>
+                {props.single.name}: {fmt(p50[h]!)} {props.unit}
+              </div>
+            ) : (
+              <>
+                <div>95th: {fmt(p95[h]!)} {props.unit}</div>
+                <div>Median: {fmt(p50[h]!)} {props.unit}</div>
+                <div>5th: {fmt(p05[h]!)} {props.unit}</div>
+              </>
+            )}
           </div>
         )}
       </div>
       <p className="text-sm text-neutral-700 dark:text-neutral-300">
-        Shaded blue: 90% of simulated patients fall inside (5th to 95th percentile).
+        {props.single ? props.single.note : "Shaded blue: 90% of simulated patients fall inside (5th to 95th percentile)."}
         {target && " Grey: target window."}
         {points.length > 0 && " Dots: the patient's measured levels."}
         {log &&
@@ -267,18 +284,32 @@ export function BandChart(props: BandChartProps) {
           <thead>
             <tr>
               <th scope="col" className="pr-4 text-left">Time ({props.timeUnit})</th>
-              <th scope="col" className="pr-4 text-right">5th ({props.unit})</th>
-              <th scope="col" className="pr-4 text-right">Median ({props.unit})</th>
-              <th scope="col" className="text-right">95th ({props.unit})</th>
+              {props.single ? (
+                <th scope="col" className="text-right">
+                  {props.single.name} ({props.unit})
+                </th>
+              ) : (
+                <>
+                  <th scope="col" className="pr-4 text-right">5th ({props.unit})</th>
+                  <th scope="col" className="pr-4 text-right">Median ({props.unit})</th>
+                  <th scope="col" className="text-right">95th ({props.unit})</th>
+                </>
+              )}
             </tr>
           </thead>
           <tbody>
             {tableRows(times.length).map((i) => (
               <tr key={i}>
                 <td className="pr-4">{fmt(times[i]!)}</td>
-                <td className="pr-4 text-right">{fmt(p05[i]!)}</td>
-                <td className="pr-4 text-right">{fmt(p50[i]!)}</td>
-                <td className="text-right">{fmt(p95[i]!)}</td>
+                {props.single ? (
+                  <td className="text-right">{fmt(p50[i]!)}</td>
+                ) : (
+                  <>
+                    <td className="pr-4 text-right">{fmt(p05[i]!)}</td>
+                    <td className="pr-4 text-right">{fmt(p50[i]!)}</td>
+                    <td className="text-right">{fmt(p95[i]!)}</td>
+                  </>
+                )}
               </tr>
             ))}
           </tbody>

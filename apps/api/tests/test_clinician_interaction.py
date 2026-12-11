@@ -17,10 +17,12 @@ Covers: REQ-042, REQ-003, REQ-004
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
 from vp_api.app import create_app
+from vp_api.interaction import exposure_with_tail
 from vp_api.settings import Settings
 
 DRAFTS = Path(__file__).resolve().parents[3] / "kb" / "drafts"
@@ -202,3 +204,29 @@ def test_unsupported_cases_are_refused(body: dict[str, Any], fragment: str) -> N
     r = CLIENT.post(URL, json=body)
     assert r.status_code == 422
     assert fragment in r.text
+
+
+# --- Exposure after the window (deterministic; the live case depends on round-off sign) ---
+
+T = np.array([0.0, 1.0, 2.0, 3.0])
+NOISE = 1e-9
+
+
+def test_tail_at_the_noise_floor_counts_as_zero_whatever_its_sign() -> None:
+    # Found 2026-12-11: the end of a curve sat at +1e-12 mg/L, not falling, on one machine and
+    # at -1e-12 on another; the positive case was read as "tail unknown" and warned 0% held.
+    for last in (1e-12, -1e-12, 0.0, NOISE):
+        cum, total = exposure_with_tail(T, np.array([4.0, 2.0, 1e-12, last]), NOISE)
+        assert total == pytest.approx(cum[-1])
+
+
+def test_falling_tail_is_log_linear() -> None:
+    k = 0.5
+    c = 8 * np.exp(-k * T)
+    cum, total = exposure_with_tail(T, c, NOISE)
+    assert total - cum[-1] == pytest.approx(c[-1] / k, rel=1e-12)
+
+
+def test_flat_tail_above_noise_is_unknown() -> None:
+    _, total = exposure_with_tail(T, np.array([4.0, 2.0, 1.0, 1.0]), NOISE)
+    assert np.isinf(total)

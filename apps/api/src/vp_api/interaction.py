@@ -67,6 +67,8 @@ from vp_units.pydantic_types import (
     VolumetricFlow,
 )
 
+Vec = np.ndarray  # units-ok: engine-internal numeric array alias
+
 TURNOVER_SOLVER = SolverSettings(method=SolverMethod.LSODA, rtol=1e-8, atol=1e-10, solver_units="h")
 STEADY_SHARE = 0.02  # literal-ok: warning threshold (2% change in the last hour before the victim)
 MIN_OBSERVE_H = (
@@ -348,23 +350,36 @@ def _window(
     model, reg, mod = builder({"cl_int": slow})  # type: ignore[misc]
     res = simulate(model, reg, quantity_array(grid_h, "h"), DEMO_SOLVER, modulation=mod)
     c = res.concentrations[VENOUS].to("mg/L").magnitude
+    venous = next(x.volume for x in model.compartments if x.name == VENOUS)
+    # The solver's absolute tolerance (mg) spread over the venous pool: below this a
+    # concentration is round-off, whatever its sign (M-23, A-0033).
+    noise = DEMO_SOLVER.atol / float(venous.to("L").magnitude)
     keep = grid_h >= victim_h[0]
     t, c = grid_h[keep], c[keep]
-    cum = np.concatenate([[0.0], np.cumsum(np.diff(t) * (c[1:] + c[:-1]) / 2)])
-    # Exposure after the window: none when the curve has reached zero (solver round-off can sit
-    # just below it), a log-linear tail while it is still falling, unknown if it is not falling.
-    if c[-1] <= 0:
-        tail = 0.0
-    elif c[-2] > c[-1]:
-        tail = c[-1] * (t[-1] - t[-2]) / np.log(c[-2] / c[-1])
-    else:
-        tail = np.inf
-    total = cum[-1] + tail
+    cum, total = exposure_with_tail(t, c, noise)
     captured = float(cum[-1] / total) if np.isfinite(total) and total > 0 else 0.0
     reach = t[np.flatnonzero(cum >= AUC_CAPTURE * total)] if np.isfinite(total) else np.array([])
     end = float(np.ceil(reach[0])) if reach.size else longest
     end = min(max(end, last + MIN_OBSERVE_H, float(perp_h[-1])), longest)
     return end, captured
+
+
+def exposure_with_tail(t: Vec, c: Vec, noise: float) -> tuple[Vec, float]:  # units-ok: h, mg/L
+    """Cumulative trapezoid AUC of ``c`` (mg/L) on ``t`` (h), and the total with the tail.
+
+    After the window: nothing when the last value is at or below the solver's noise floor
+    (round-off sits on either side of zero, so its sign means nothing); a log-linear tail
+    C_last · Δt / ln(C_prev / C_last) while the curve is still falling; unknown (infinite)
+    if it is above the noise floor and not falling (A-0033).
+    """
+    cum = np.concatenate([[0.0], np.cumsum(np.diff(t) * (c[1:] + c[:-1]) / 2)])
+    if c[-1] <= noise:
+        tail = 0.0
+    elif c[-2] > c[-1]:
+        tail = float(c[-1] * (t[-1] - t[-2]) / np.log(c[-2] / c[-1]))
+    else:
+        tail = float(np.inf)
+    return cum, float(cum[-1] + tail)
 
 
 def run_interaction(setup: InteractionSetup) -> InteractionRun:

@@ -3,6 +3,7 @@ import { useRef, useState, type FormEvent } from "react";
 import { BandChart } from "../components/BandChart";
 import { SensitivityChart } from "../components/SensitivityChart";
 import { runDemo, type DemoRequest, type DemoResponse } from "../sim/demoApi";
+import { InteractionSim } from "./Interaction";
 import { DoctorSim } from "./Doctor";
 import { WholeBodySim } from "./WholeBody";
 
@@ -77,7 +78,7 @@ type Run =
   | { kind: "done"; data: DemoResponse; request: DemoRequest };
 
 export function Simulate() {
-  const [mode, setMode] = useState<"doctor" | "whole" | "simple">("doctor");
+  const [mode, setMode] = useState<"doctor" | "interaction" | "whole" | "simple">("doctor");
   return (
     <section aria-labelledby="page-title" className="max-w-5xl space-y-4">
       <h1 id="page-title" className="text-2xl font-semibold">
@@ -87,6 +88,7 @@ export function Simulate() {
         {(
           [
             ["doctor", "Doctor screen"],
+            ["interaction", "Interactions (expert)"],
             ["whole", "Whole body (expert: type every value)"],
             ["simple", "Simple model (1 or 2 compartments)"],
           ] as const
@@ -106,7 +108,15 @@ export function Simulate() {
         ))}
       </div>
       <div role="tabpanel" id={`panel-${mode}`} aria-labelledby={`tab-${mode}`}>
-        {mode === "doctor" ? <DoctorSim /> : mode === "simple" ? <SimpleSim /> : <WholeBodySim />}
+        {mode === "doctor" ? (
+          <DoctorSim />
+        ) : mode === "interaction" ? (
+          <InteractionSim />
+        ) : mode === "simple" ? (
+          <SimpleSim />
+        ) : (
+          <WholeBodySim />
+        )}
       </div>
     </section>
   );
