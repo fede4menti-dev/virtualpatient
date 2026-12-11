@@ -9,6 +9,9 @@ dependencies = [
     "vp-evidence",
     "vp-patient",
     "vp-drug",
+    "vp-audit",
+    "numpy>=2.1",
+    "scipy>=1.14",
 ]
 
 [build-system]
@@ -21,3 +24,4 @@ vp-core = { workspace = true }
 vp-evidence = { workspace = true }
 vp-patient = { workspace = true }
 vp-drug = { workspace = true }
+vp-audit = { workspace = true }

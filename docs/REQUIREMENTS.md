@@ -41,7 +41,7 @@ checked by review rather than by a test).
 | REQ-041 | PopPK / Bayesian TDM | §8.2 | 7 | Partial | MAP estimation with combined assay error, Laplace interval and SIR posterior sampling, checked against exact integration; doctor screen takes measured levels and shows before/after ranges and curves. Only liver intrinsic clearance is updated (A-0030); below-LLOQ levels, full MCMC and a TDM validation set are pending |
 | REQ-042 | DDI: reversible, time-dependent and induction mechanisms; static model as cross-check | §8.3 | 2 | Partial | Mechanisms, static model, enzyme turnover coupled to the whole-body model (time-varying CL_int), expert Interactions screen with paired Monte Carlo ratios; transporters, gut wall, PD interactions and clinical DDI validation pending |
 | REQ-043 | Transporter DDIs | §8.3 | 2 | Planned | |
-| REQ-044 | PD: Emax, effect compartment, indirect response | §8.4 | 5 | Planned | |
+| REQ-044 | PD: Emax, effect compartment, indirect response | §8.4 | 5 | Partial | Library (sigmoid Emax, exact effect compartment, indirect response I to IV) tested against closed forms; no sourced drug PD model, no screen yet |
 | REQ-045 | Immune and hypersensitivity risk | §8.5 | 5 | Planned | |
 | REQ-046 | Safety and toxicity engine | §8.6 | 5 | Planned | |
 | REQ-047 | Routes of administration, each validated separately | §7.3 | 4 | Planned | |

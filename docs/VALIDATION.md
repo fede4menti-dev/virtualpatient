@@ -299,3 +299,19 @@ Guest EJ, Aarons L, Houston JB, Rostami-Hodjegan A, Galetin A. Critique of the t
 | Q10 thresholds vs regulatory practice | Project choice; reviewer to confirm suitability |
 
 Sources: [ICH M12 (EMA)](https://www.ema.europa.eu/en/scientific-guidelines/ich-m12-drug-interaction-studies), [FDA M12 page](https://www.fda.gov/regulatory-information/search-fda-guidance-documents/m12-drug-interaction-studies), [EMA PBPK reporting guideline](https://www.ema.europa.eu/en/qualification-reporting-physiologically-based-pharmacokinetic-pbpk-modelling-simulation), [FDA CM&S credibility guidance](https://www.fda.gov/regulatory-information/search-fda-guidance-documents/assessing-credibility-computational-modeling-and-simulation-medical-device-submissions), [Federal Register notice](https://www.govinfo.gov/content/pkg/FR-2023-11-17/html/2023-25470.htm), [ASME V&V 40](https://www.asme.org/codes-standards/find-codes-standards/assessing-credibility-of-computational-modeling-through-verification-and-validation-application-to-medical-devices).
+
+### 2.4 PD library, numerical verification (2026-12-11, NOT a clinical validation)
+
+`packages/pd/tests/test_models.py`; arbitrary constants:
+
+| Check | Result |
+|---|---|
+| Sigmoid Emax vs textbook form, n = 0.5, 1, 3 | rel 1e-12; E(EC50) = E0 + Emax/2; monotone and bounded (property test) |
+| Effect compartment, step and linear-ramp input, vs closed form | rel 1e-12 (exact method) |
+| Effect compartment, very small ke0·Δ (series branch) | rel 1e-9 |
+| Effect compartment, exponential plasma curve | error falls about 4× when the step halves (2nd order) |
+| Indirect response I to IV at constant C vs closed form | rel 1e-7 |
+| No drug: response stays at R0 = kin/kout | rel 1e-9 |
+| Drug pulse: response peaks after the concentration and returns to baseline | yes |
+
+Not yet done: any drug-specific PD model and its comparison with clinical effect data.
