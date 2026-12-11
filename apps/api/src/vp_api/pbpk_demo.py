@@ -246,6 +246,11 @@ class _PbpkBuilder:
         return build_model(phys, drug, oral), Regimen(doses=tuple(doses))
 
 
+def pbpk_builder(req: PbpkRequest, body: ReferenceBody) -> _PbpkBuilder:
+    """The picklable model builder for ``req`` on ``body`` (also used by Bayesian TDM)."""
+    return _PbpkBuilder(req.model_dump_json(), _body_json(body))
+
+
 def _derived(req: PbpkRequest, phys: Physiology) -> list[Derived]:
     d = req.drug
     cl_int = d.hepatic_intrinsic_clearance.median

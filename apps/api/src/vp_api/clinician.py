@@ -34,6 +34,7 @@ from vp_api.pbpk_demo import (
     pbpk_response,
     run_pbpk,
 )
+from vp_api.tdm import TdmInput, TdmUpdate, bayes_update, plasma_clearance
 from vp_core import DomainStatus, Grade, GradeReason
 from vp_drug.small_molecule import DRUG_SPECS, DrugModel, load_drug_model
 from vp_evidence.drafts import load_bundle
@@ -43,7 +44,6 @@ from vp_patient.reference_body import ReferenceBody, reference_body
 from vp_pk.clearance import (
     intrinsic_clearance_cv,
     unbound_fraction_in_blood,
-    well_stirred_hepatic_clearance,
 )
 from vp_pk.nca import AucMethod, auc
 from vp_units import Dimension, check_quantity, quantity, quantity_array
@@ -87,6 +87,8 @@ class ClinicianRequest(BaseModel):
     dose: Mass
     number_of_doses: Annotated[int, Field(ge=1, le=MAX_DOSES)]
     interval: Time | None = None
+    tdm: TdmInput | None = None
+    """Optional measured levels: the result is then updated for this patient (SPEC §8.2)."""
 
 
 class DisplayBand(BaseModel):
@@ -162,6 +164,41 @@ class KpRow(BaseModel):
     from_source_tissues: list[str]
 
 
+class ClearanceRange(BaseModel):
+    unit: Literal["L/h"]
+    # units-ok: JSON wire boundary, L/h
+    p05: float
+    # units-ok: JSON wire boundary, L/h
+    p50: float
+    # units-ok: JSON wire boundary, L/h
+    p95: float
+    # units-ok: JSON wire boundary, L/h; the single most likely value (MAP), after update only
+    most_likely: float | None
+
+
+class TdmResult(BaseModel):
+    """Before/after a Bayesian update with the patient's measured levels."""
+
+    n_levels: int
+    # units-ok: JSON wire boundary, hours after the first dose
+    measured_times: list[float]
+    # units-ok: JSON wire boundary, ug/L
+    measured_levels: list[float]
+    # units-ok: JSON wire boundary, dimensionless (level - prediction) / assay SD
+    weighted_residuals: list[float]
+    clearance_before: ClearanceRange
+    clearance_after: ClearanceRange
+    plasma_after: DisplayBand
+    headline_after: list[Metric]
+    # units-ok: JSON wire boundary, a count (importance-sampling ESS)
+    effective_sample_size: float
+    proposals: int
+    method: str
+    citation: str
+    warnings: list[str]
+    assumptions: list[str]
+
+
 class ClinicianResponse(BaseModel):
     drug: str
     route: str
@@ -185,6 +222,7 @@ class ClinicianResponse(BaseModel):
     seed: int
     detail: PbpkResponse
     """The full whole-body result (tissues, derived values) for the 'show working' view."""
+    tdm: TdmResult | None = None
 
 
 class DrugInfo(BaseModel):
@@ -328,25 +366,7 @@ def _metrics(run: PbpkRun, last_dose_h: float) -> list[Metric]:
 
 
 def _clearance_check(drug: DrugModel, run: PbpkRun, body: ReferenceBody) -> ClearanceCheck:
-    q_h = run.phys.hepatic_blood_flow()
-    fu_b = unbound_fraction_in_blood(drug.fu, drug.blood_plasma_ratio)
-    bp = float(drug.blood_plasma_ratio.to("").magnitude)
-    k = run.phys.tissue("kidney").flow().to("L/h").magnitude
-    x = float((drug.fu * run.phys.gfr).to("L/h").magnitude) / bp
-    renal_blood = k * x / (k + x)
-    cl_ints = run.mc.parameters["cl_int"]
-    plasma_cl = np.array(
-        [
-            bp
-            * (
-                well_stirred_hepatic_clearance(q_h, fu_b, quantity(float(v), "L/h"))
-                .to("L/h")
-                .magnitude
-                + renal_blood
-            )
-            for v in cl_ints.to("L/h").magnitude
-        ]
-    )
+    plasma_cl = plasma_clearance(drug, run.phys, run.mc.parameters["cl_int"]).to("L/h").magnitude
     p = {q: float(np.percentile(plasma_cl, q)) for q in (P_LOW, P_MID, P_HIGH)}
     pop = drug.observed_population
     src = next(v.source for v in drug.values if v.key.endswith("iv_clearance_mean_healthy"))
@@ -364,6 +384,79 @@ def _clearance_check(drug: DrugModel, run: PbpkRun, body: ReferenceBody) -> Clea
             "study; only the spread (CV) comes from it. Plasma CL = (B:P) x (CL_H + CL_R), "
             f"for this {body.sex} reference body aged {body.age.to('year').magnitude:g} y."
         ),
+    )
+
+
+TDM_METHOD = (
+    "MAP estimate of liver intrinsic clearance (CL_int) from the measured levels and the "
+    "population prior: minimise "
+    "OBJ = sum_i [(y_i - f_i)^2 / s_i^2 + ln s_i^2] + eta^2 / omega^2, "
+    "with CL_int = median x exp(eta), omega^2 = ln(1 + CV^2) and "
+    "s_i^2 = SD^2 + (CV_assay x f_i)^2. "
+    "The 5th to 95th percentile comes from the full posterior (sampling importance resampling "
+    "around the estimate), and the updated curve simulates those posterior samples."
+)
+TDM_CITATION = (
+    "Sheiner LB, Beal SL. Bayesian individualization of pharmacokinetics: simple implementation "
+    "and comparison with non-Bayesian methods. J Pharm Sci 1982;71:1344-8. "
+    "doi:10.1002/jps.2600711209"
+)
+
+
+def _tdm_result(
+    tdm: TdmInput, upd: TdmUpdate, drug: DrugModel, run: PbpkRun, last_dose_h: float
+) -> TdmResult:
+    phys = run.phys
+    prior = upd.cl_int_before
+    q = np.array([P_LOW, P_MID, P_HIGH], dtype=np.float64) / 100  # literal-ok: percent to fraction
+    b = plasma_clearance(drug, phys, prior.from_uniform(q)).to("L/h").magnitude
+    post = upd.posterior_run.mc.parameters["cl_int"].to("L/h").magnitude
+    a = (
+        plasma_clearance(
+            drug, phys, quantity_array(np.percentile(post, [P_LOW, P_MID, P_HIGH]), "L/h")
+        )
+        .to("L/h")
+        .magnitude
+    )
+    most_likely = (
+        plasma_clearance(
+            drug,
+            phys,
+            quantity_array(np.array([upd.fit.estimates["cl_int"].to("L/h").magnitude]), "L/h"),
+        )
+        .to("L/h")
+        .magnitude
+    )
+    c = upd.posterior_run.plasma.to(DISPLAY_UNIT).magnitude
+    ordered = sorted(tdm.levels, key=lambda lv: lv.time_after_first_dose.to("h").magnitude)
+    return TdmResult(
+        n_levels=len(ordered),
+        measured_times=[float(lv.time_after_first_dose.to("h").magnitude) for lv in ordered],
+        measured_levels=[float(lv.level.to(DISPLAY_UNIT).magnitude) for lv in ordered],
+        weighted_residuals=[float(w) for w in upd.weighted_residuals.magnitude],
+        clearance_before=ClearanceRange(
+            unit="L/h", p05=float(b[0]), p50=float(b[1]), p95=float(b[2]), most_likely=None
+        ),
+        clearance_after=ClearanceRange(
+            unit="L/h",
+            p05=float(a[0]),
+            p50=float(a[1]),
+            p95=float(a[2]),
+            most_likely=float(most_likely[0]),
+        ),
+        plasma_after=DisplayBand(
+            unit="ug/L",
+            p05=[float(v) for v in np.percentile(c, P_LOW, axis=0)],
+            p50=[float(v) for v in np.percentile(c, P_MID, axis=0)],
+            p95=[float(v) for v in np.percentile(c, P_HIGH, axis=0)],
+        ),
+        headline_after=_metrics(upd.posterior_run, last_dose_h),
+        effective_sample_size=upd.effective_sample_size,
+        proposals=upd.n_proposals,
+        method=TDM_METHOD,
+        citation=TDM_CITATION,
+        warnings=upd.warnings,
+        assumptions=["A-0029", "A-0030"],
     )
 
 
@@ -422,6 +515,10 @@ def router(physiology_bundle: Path, equations_bundle: Path, drug_bundle: Path) -
         )
         ug = quantity(1, "mg/L").to(DISPLAY_UNIT).magnitude
         last_dose_h = float((pbpk_req.interval * (req.number_of_doses - 1)).to("h").magnitude)
+        tdm = None
+        if req.tdm is not None:
+            upd = bayes_update(req.tdm, pbpk_req, body, drug, run, samples=SAMPLES, seed=SEED)
+            tdm = _tdm_result(req.tdm, upd, drug, run, last_dose_h)
         kp = pbpk_req.drug.kp
         kp_map = DRUG_SPECS[drug.spec_id].kp_map
         return ClinicianResponse(
@@ -474,6 +571,7 @@ def router(physiology_bundle: Path, equations_bundle: Path, drug_bundle: Path) -
             samples=run.mc.n,
             seed=run.mc.seed,
             detail=detail,
+            tdm=tdm,
         )
 
     return r
