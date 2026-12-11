@@ -51,9 +51,10 @@ from vp_pk.pbpk import (
     TissuePhysiology,
     build_model,
     iv_bolus,
+    iv_infusion,
     oral_dose,
 )
-from vp_pk.regimen import Bolus, DepotDose
+from vp_pk.regimen import Bolus, DepotDose, Infusion
 from vp_uncertainty import LogNormal, MonteCarloResult, run_monte_carlo
 from vp_units import Dimension, quantity, quantity_array
 from vp_units.pydantic_types import Dimensionless, Mass, MassConcentration, Time, VolumetricFlow
@@ -91,8 +92,10 @@ class PbpkRequest(BaseModel):
     age: Time
     gfr: VolumetricFlow
     drug: Drug
-    route: Literal["iv_bolus", "oral"]
+    route: Literal["iv_bolus", "iv_infusion", "oral"]
     oral: Oral | None = None
+    infusion_duration: Time | None = None
+    """Length of each constant-rate infusion (iv_infusion only)."""
     dose: Mass
     interval: Time
     number_of_doses: Annotated[int, Field(ge=1, le=MAX_DOSES)]
@@ -239,10 +242,15 @@ class _PbpkBuilder:
         phys = _physiology(self.body_json, req.gfr)
         drug = _drug(req, p["cl_int"])
         oral = _oral(req, p["ka"]) if req.route == "oral" else None
-        doses: list[Bolus | DepotDose] = []
+        doses: list[Bolus | Infusion | DepotDose] = []
         for i in range(req.number_of_doses):
             t = req.interval * i
-            doses.append(iv_bolus(t, req.dose) if oral is None else oral_dose(t, req.dose, oral))
+            if oral is not None:
+                doses.append(oral_dose(t, req.dose, oral))
+            elif req.infusion_duration is not None:
+                doses.append(iv_infusion(t, req.infusion_duration, req.dose))
+            else:
+                doses.append(iv_bolus(t, req.dose))
         return build_model(phys, drug, oral), Regimen(doses=tuple(doses))
 
 
@@ -338,6 +346,13 @@ def _grid(req: PbpkRequest) -> tuple[np.ndarray, float, float]:
     # as a slope from the previous plot point (found 2026-12-11: 3 doses gave AUC 238 against
     # an upper bound of Dose/CL = 192 ug*h/L).
     pre = doses[1:] - EARLY_START_H
+    # An infusion's end is a kink in the curve: put the end times on the grid, with the same
+    # dense points after them, so neither the plot nor the AUC cuts the corner.
+    dur = 0.0 if req.infusion_duration is None else float(req.infusion_duration.to("h").magnitude)
+    if last + dur > end:
+        raise HTTPException(422, "the last infusion must end within the simulated period")
+    ends = doses + dur if dur > 0 else np.array([])
+    late = (ends[:, None] + np.geomspace(EARLY_START_H, step, EARLY_POINTS)[None, :]).ravel()
     grid = np.unique(
         np.concatenate(
             [
@@ -345,6 +360,8 @@ def _grid(req: PbpkRequest) -> tuple[np.ndarray, float, float]:
                 doses,
                 early[early <= end],
                 pre,
+                ends,
+                late[late <= end],
                 np.linspace(last, last + tau, WINDOW_POINTS),
             ]
         )
@@ -358,6 +375,14 @@ def _check(req: PbpkRequest, names: set[str]) -> None:
         raise HTTPException(422, f"Kp needed for every tissue; missing {missing}, unknown {extra}")
     if (req.route == "oral") != (req.oral is not None):
         raise HTTPException(422, "oral values go with the oral route only")
+    if (req.route == "iv_infusion") != (req.infusion_duration is not None):
+        raise HTTPException(422, "an infusion duration goes with the infusion route only")
+    if req.infusion_duration is not None:
+        dur = float(req.infusion_duration.to("h").magnitude)
+        if dur <= 0:
+            raise HTTPException(422, "the infusion duration must be greater than zero")
+        if req.number_of_doses > 1 and dur > float(req.interval.to("h").magnitude):
+            raise HTTPException(422, "each infusion must end before the next one starts")
     if (req.target_lower is None) != (req.target_upper is None):
         raise HTTPException(422, "give both target limits or neither")
     lo, hi = req.target_lower, req.target_upper

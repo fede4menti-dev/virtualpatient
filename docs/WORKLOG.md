@@ -151,6 +151,12 @@ The other 23 were checked and kept as they are; each has a test or a CI step beh
 - Fixed M-21 (interval 10 times too narrow on repeated doses) before commit.
 - Still to do: below-LLOQ levels, priors on more than clearance (needs sourced spread), full MCMC option, clinical TDM validation.
 
+## Phase 4 progress (2026-12-11): routes
+
+- **IV infusion** on the doctor screen and the expert tabs (A-0035). Same dose gives the same total exposure as a bolus (within 2%), and three infusions give three times one. A level drawn during an infusion is flagged.
+- **Route registry** (A-0036): all 24 SPEC §7.3 routes, each modelled or blocked with a reason. The doctor screen lists the blocked ones.
+- Nothing here is validated: the other 21 routes need their own models and sources.
+
 ## Blocked / waiting for you
 - Make the GitHub repo private (Q9; only you can change visibility).
 - Verifiers (Q3): until two qualified people check records, every result stays at grade C or below.

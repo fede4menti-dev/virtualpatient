@@ -1091,6 +1091,7 @@ dependencies = [
     { name = "vp-evidence" },
     { name = "vp-patient" },
     { name = "vp-pk" },
+    { name = "vp-routes" },
     { name = "vp-uncertainty" },
     { name = "vp-units" },
 ]
@@ -1110,6 +1111,7 @@ requires-dist = [
     { name = "vp-evidence", editable = "packages/evidence" },
     { name = "vp-patient", editable = "packages/patient" },
     { name = "vp-pk", editable = "packages/pk" },
+    { name = "vp-routes", editable = "packages/routes" },
     { name = "vp-uncertainty", editable = "packages/uncertainty" },
     { name = "vp-units", editable = "packages/units" },
 ]

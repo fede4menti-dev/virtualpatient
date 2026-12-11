@@ -7,9 +7,15 @@ const DRUGS = [
   {
     id: "midazolam",
     name: "Midazolam",
-    routes: ["iv_bolus"],
+    routes: ["iv_bolus", "iv_infusion"],
     blocked_routes: { oral: "Not available yet: ... so the oral route is blocked." },
   },
+];
+
+const ROUTES = [
+  { id: "iv_bolus", name: "Intravenous bolus", status: "modelled", detail: "x", assumptions: ["A-0028"] },
+  { id: "inhaled", name: "Inhaled", status: "not_modelled", detail: "x", assumptions: [] },
+  { id: "rectal", name: "Rectal", status: "not_modelled", detail: "x", assumptions: [] },
 ];
 
 function fakeResult() {
@@ -104,6 +110,7 @@ function fakeTdmResult() {
 
 async function open(page: Page, sent: unknown[] = [], result: object | null = fakeResult()) {
   await page.route("**/api/v1/demo/clinician/drugs", (route) => route.fulfill({ json: DRUGS }));
+  await page.route("**/api/v1/demo/clinician/routes", (route) => route.fulfill({ json: ROUTES }));
   await page.route("**/api/v1/demo/clinician/simulate", async (route) => {
     sent.push(route.request().postDataJSON());
     await route.fulfill(result === null ? { status: 422, json: { detail: "BLOCKED: x" } } : { json: result });
@@ -178,6 +185,49 @@ test("sends only patient and regimen values, with units", async ({ page }) => {
     dose: { value: 1, unit: "mg" },
     number_of_doses: 1,
   });
+});
+
+test("infusion asks for its duration and sends it in minutes", async ({ page }) => {
+  const sent: Record<string, unknown>[] = [];
+  await open(page, sent);
+  await fill(page);
+  await expect(page.getByLabel("Infusion duration (each dose) (minutes)")).toHaveCount(0);
+  await page.getByRole("radio", { name: "Intravenous infusion (constant rate)" }).check();
+  await page.getByLabel("Infusion duration (each dose) (minutes)").fill("30");
+  await page.getByRole("button", { name: "Simulate" }).click();
+  await expect(page.getByTestId("doctor-results")).toBeVisible();
+  expect(sent[0]).toMatchObject({ route: "iv_infusion", infusion_duration: { value: 30, unit: "min" } });
+});
+
+test("routes with no model are listed as blocked for every drug", async ({ page }) => {
+  await open(page);
+  await page.getByLabel("Drug", { exact: true }).selectOption("midazolam");
+  const box = page.getByTestId("unmodelled-routes");
+  await expect(box).toContainText("2 not modelled yet");
+  await box.locator("summary").click();
+  await expect(box).toContainText("Inhaled, Rectal");
+});
+
+test("an infusion without a duration is not sent", async ({ page }) => {
+  const sent: unknown[] = [];
+  await open(page, sent);
+  await fill(page);
+  await page.getByRole("radio", { name: "Intravenous infusion (constant rate)" }).check();
+  await page.getByRole("button", { name: "Simulate" }).click();
+  await expect(page.getByLabel("Infusion duration (each dose) (minutes)")).toHaveValue("");
+  expect(sent).toHaveLength(0);
+});
+
+test("a bolus never sends an infusion duration", async ({ page }) => {
+  const sent: Record<string, unknown>[] = [];
+  await open(page, sent);
+  await fill(page);
+  await page.getByRole("radio", { name: "Intravenous infusion (constant rate)" }).check();
+  await page.getByLabel("Infusion duration (each dose) (minutes)").fill("30");
+  await page.getByRole("radio", { name: "Intravenous bolus" }).check();
+  await page.getByRole("button", { name: "Simulate" }).click();
+  await expect(page.getByTestId("doctor-results")).toBeVisible();
+  expect(sent[0]).not.toHaveProperty("infusion_duration");
 });
 
 test("results lead with ranges, the real-patient check and the working", async ({ page }) => {

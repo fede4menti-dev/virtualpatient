@@ -50,6 +50,7 @@ from vp_pk import (
     Depot,
     DepotDose,
     Elimination,
+    Infusion,
     LinearPKModel,
     Regimen,
     simulate,
@@ -179,7 +180,12 @@ class _ModulatedBuilder:
     ) -> tuple[LinearPKModel, Regimen] | tuple[LinearPKModel, Regimen, ClearanceModulation]:
         model, reg = self.victim(p)
         shift = quantity(self.shift_h, "h")
-        doses = tuple(d.model_copy(update={"time": d.time + shift}) for d in reg.doses)  # type: ignore[union-attr]
+        doses = tuple(
+            d.model_copy(update={"start": d.start + shift})
+            if isinstance(d, Infusion)
+            else d.model_copy(update={"time": d.time + shift})
+            for d in reg.doses
+        )
         reg = Regimen(doses=doses)
         if self.factor is None:
             return model, reg

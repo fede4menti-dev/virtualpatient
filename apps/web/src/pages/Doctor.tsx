@@ -3,11 +3,13 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { BandChart } from "../components/BandChart";
 import {
   listDrugs,
+  listRoutes,
   runClinician,
   showUnit,
   type ClinicianRequest,
   type ClinicianResponse,
   type DrugInfo,
+  type RouteListing,
   type Exclusion,
   type Metric,
   type TdmResult,
@@ -41,13 +43,15 @@ const fmt = (x: number) => (Math.abs(x) >= 100 ? x.toFixed(0) : Math.abs(x) >= 1
 
 export function DoctorSim() {
   const [drugs, setDrugs] = useState<DrugInfo[] | string | null>(null);
+  const [allRoutes, setAllRoutes] = useState<RouteListing[]>([]);
   const [sex, setSex] = useState<"female" | "male" | null>(null);
   const [age, setAge] = useState("");
   const [creat, setCreat] = useState("");
   const [excl, setExcl] = useState<Exclusion[]>([]);
   const [none, setNone] = useState(false);
   const [drug, setDrug] = useState("");
-  const [route, setRoute] = useState<"iv_bolus" | null>(null);
+  const [route, setRoute] = useState<"iv_bolus" | "iv_infusion" | null>(null);
+  const [duration, setDuration] = useState("");
   const [dose, setDose] = useState("");
   const [doses, setDoses] = useState("1");
   const [interval, setInterval] = useState("");
@@ -59,6 +63,7 @@ export function DoctorSim() {
 
   useEffect(() => {
     void listDrugs().then((o) => setDrugs(o.ok ? o.data : o.message));
+    void listRoutes().then((o) => setAllRoutes(o.ok ? o.data : []));
   }, []);
 
   const chosen = Array.isArray(drugs) ? drugs.find((d) => d.id === drug) : undefined;
@@ -75,6 +80,7 @@ export function DoctorSim() {
     if (excl.length === 0 && !none) return 'Answer the checklist: tick what applies, or tick "None of these apply".';
     if (!chosen) return "Choose a medicine.";
     if (route === null) return "Choose a route.";
+    if (route === "iv_infusion" && duration === "") return "Enter how long each infusion runs.";
     if (dose === "" || doses === "") return "Enter the dose and the number of doses.";
     if (many && interval === "") return "Enter the time between doses.";
     if (levels.some((l) => l.t === "" || l.c === "")) return "Fill in or remove every measured level row.";
@@ -88,6 +94,7 @@ export function DoctorSim() {
       confirmed_none: none,
       drug: chosen.id,
       route,
+      ...(route === "iv_infusion" ? { infusion_duration: { value: Number(duration), unit: "min" } } : {}),
       dose: { value: Number(dose), unit: "mg" },
       number_of_doses: Number(doses),
       ...(many ? { interval: { value: Number(interval), unit: "h" } } : {}),
@@ -196,11 +203,37 @@ export function DoctorSim() {
                   />
                   Intravenous bolus
                 </label>
+                <label className="flex min-h-7 items-center gap-2">
+                  <input
+                    type="radio"
+                    name="doc-route"
+                    className="h-4 w-4"
+                    checked={route === "iv_infusion"}
+                    disabled={!chosen.routes.includes("iv_infusion")}
+                    onChange={() => setRoute("iv_infusion")}
+                  />
+                  Intravenous infusion (constant rate)
+                </label>
                 {Object.entries(chosen.blocked_routes).map(([r, why]) => (
                   <p key={r} className="text-sm text-neutral-700 dark:text-neutral-300" data-testid={`blocked-${r}`}>
                     <span className="font-semibold">{r === "oral" ? "Oral" : r}:</span> {why}
                   </p>
                 ))}
+                {allRoutes.some((x) => x.status === "not_modelled") && (
+                  <details className="text-sm" data-testid="unmodelled-routes">
+                    <summary className="cursor-pointer">
+                      Other routes ({allRoutes.filter((x) => x.status === "not_modelled").length} not modelled yet)
+                    </summary>
+                    <p className="mt-1 text-neutral-700 dark:text-neutral-300">
+                      No absorption model exists for these yet, so they are blocked for every drug:{" "}
+                      {allRoutes
+                        .filter((x) => x.status === "not_modelled")
+                        .map((x) => x.name)
+                        .join(", ")}
+                      .
+                    </p>
+                  </details>
+                )}
               </div>
             )}
           </fieldset>
@@ -208,6 +241,14 @@ export function DoctorSim() {
           <fieldset className="space-y-2">
             <legend className="font-semibold">Regimen</legend>
             <Num label="Dose" unit="mg" value={dose} onChange={(e) => setDose(e.target.value)} />
+            {route === "iv_infusion" && (
+              <Num
+                label="Infusion duration (each dose)"
+                unit="minutes"
+                value={duration}
+                onChange={(e) => setDuration(e.target.value)}
+              />
+            )}
             <Num label="Number of doses" unit="" step="1" value={doses} onChange={(e) => setDoses(e.target.value)} />
             {many && (
               <Num label="Time between doses" unit="hours" value={interval} onChange={(e) => setInterval(e.target.value)} />

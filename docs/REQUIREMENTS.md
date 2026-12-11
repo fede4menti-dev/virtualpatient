@@ -44,7 +44,7 @@ checked by review rather than by a test).
 | REQ-044 | PD: Emax, effect compartment, indirect response | §8.4 | 5 | Partial | Library (sigmoid Emax, exact effect compartment, indirect response I to IV) tested against closed forms; no sourced drug PD model, no screen yet |
 | REQ-045 | Immune and hypersensitivity risk | §8.5 | 5 | Planned | |
 | REQ-046 | Safety and toxicity engine | §8.6 | 5 | Planned | |
-| REQ-047 | Routes of administration, each validated separately | §7.3 | 4 | Planned | |
+| REQ-047 | Routes of administration, each validated separately | §7.3 | 4 | Partial | Registry of all 24 routes; IV bolus and IV infusion modelled; oral simplified and blocked per drug; 21 routes blocked; none validated (A-0035, A-0036) |
 | REQ-048 | Biologics (TMDD, FcRn) | §7.1 | 8 | Planned | |
 | REQ-050 | Monte Carlo (at least 1,000 runs by default) with 5th to 95th percentile bands | §9 | 2 | Done | |
 | REQ-051 | Global sensitivity (Sobol) showing what drives the uncertainty, in the UI | §9 | 2 | Done | |

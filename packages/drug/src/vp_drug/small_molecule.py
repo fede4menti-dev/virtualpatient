@@ -54,7 +54,7 @@ class DrugSpec:
 MIDAZOLAM = DrugSpec(
     drug_id="midazolam",
     name="Midazolam",
-    routes=("iv_bolus",),
+    routes=("iv_bolus", "iv_infusion"),
     blocked_routes={
         "oral": "Not available yet: the fraction absorbed, gut-wall metabolism and absorption "
         "rate of midazolam are not in the knowledge base, so the oral route is blocked.",

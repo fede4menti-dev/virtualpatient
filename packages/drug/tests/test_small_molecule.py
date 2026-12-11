@@ -102,7 +102,8 @@ def test_observed_clearance_cv() -> None:
 
 
 def test_only_iv_is_offered_and_oral_says_why() -> None:
-    assert MODEL.routes == ("iv_bolus",)
+    # Infusion added in Phase 4 (A-0035): same sourced disposition, IV input only.
+    assert MODEL.routes == ("iv_bolus", "iv_infusion")
     assert "oral" in MODEL.blocked_routes
     assert "blocked" in MODEL.blocked_routes["oral"]
 

@@ -58,6 +58,7 @@ from vp_pk.clearance import (
 )
 from vp_pk.nca import AucMethod, auc
 from vp_pk.pbpk import VENOUS
+from vp_routes import ROUTES, availability
 from vp_units import Dimension, check_quantity, quantity, quantity_array
 from vp_units.pydantic_types import Mass, MolarConcentration, Time
 
@@ -95,7 +96,9 @@ class ClinicianRequest(BaseModel):
     confirmed_none: bool
     """The clinician confirmed that nothing on the checklist applies."""
     drug: str = Field(min_length=1)
-    route: Literal["iv_bolus", "oral"]
+    route: Literal["iv_bolus", "iv_infusion", "oral"]
+    infusion_duration: Time | None = None
+    """Length of each constant-rate infusion (iv_infusion only)."""
     dose: Mass
     number_of_doses: Annotated[int, Field(ge=1, le=MAX_DOSES)]
     interval: Time | None = None
@@ -293,6 +296,16 @@ INTERACTION_BLOCK = (
 )
 
 
+class RouteListing(BaseModel):
+    """One SPEC §7.3 route and whether the engine models it (vp_routes registry)."""
+
+    id: str
+    name: str
+    status: str
+    detail: str
+    assumptions: list[str]
+
+
 class DrugInfo(BaseModel):
     id: str
     name: str
@@ -310,10 +323,13 @@ def _check_inputs(req: ClinicianRequest, drug: DrugModel) -> None:
         raise _blocked(f"this case is outside what the model covers: {reasons}.")
     if not req.confirmed_none:
         raise HTTPException(422, "confirm that none of the checklist items apply")
-    if req.route not in drug.routes:
-        raise _blocked(drug.blocked_routes.get(req.route, f"route {req.route} not covered"))
+    ok, why = availability(req.route, drug.routes, drug.blocked_routes)
+    if not ok:
+        raise _blocked(why)
     if req.number_of_doses > 1 and req.interval is None:
         raise HTTPException(422, "give the time between doses")
+    if (req.route == "iv_infusion") != (req.infusion_duration is not None):
+        raise HTTPException(422, "give the infusion duration with the infusion route only")
     if req.number_of_doses == 1 and req.interval is not None:
         raise HTTPException(422, "a single dose has no interval")
     if req.interval is not None and req.interval.to("h").magnitude <= 0:
@@ -358,6 +374,9 @@ def _pbpk_request(
     tau = req.interval if req.interval is not None else window
     tail = window if tau.to("h").magnitude < OBSERVATION_HOURS else tau
     horizon = tau * (req.number_of_doses - 1) + tail
+    if req.infusion_duration is not None:
+        # The observation window starts when the last infusion ends.
+        horizon = horizon + req.infusion_duration
     zero_flow = quantity(0, "L/h", Dimension.VOLUMETRIC_FLOW)
     no_reabsorption = quantity(0, "dimensionless", Dimension.DIMENSIONLESS)
     pbpk = PbpkRequest(
@@ -372,7 +391,8 @@ def _pbpk_request(
             renal_secretion=zero_flow,
             fraction_reabsorbed=no_reabsorption,
         ),
-        route="iv_bolus",
+        route=req.route,
+        infusion_duration=req.infusion_duration,
         dose=req.dose,
         interval=tau,
         number_of_doses=req.number_of_doses,
@@ -391,7 +411,7 @@ def _pbpk_request(
     return pbpk, variability
 
 
-def _metrics(run: PbpkRun, last_dose_h: float) -> list[Metric]:
+def _metrics(run: PbpkRun, last_dose_h: float, *, infusion_h: float = 0.0) -> list[Metric]:
     c = run.plasma.to(DISPLAY_UNIT).magnitude
     grid_h = run.grid.to("h").magnitude
     aucs = np.array(
@@ -410,16 +430,18 @@ def _metrics(run: PbpkRun, last_dose_h: float) -> list[Metric]:
             name=name, unit=unit, p05=p[P_LOW], p50=p[P_MID], p95=p[P_HIGH], explanation=explanation
         )
 
+    after = last_dose_h + infusion_h
+    what = "the end of the last infusion" if infusion_h > 0 else "the last dose"
     return [
         metric(
-            f"Plasma level {LEVEL_AFTER_H:g} h after the last dose",
+            f"Plasma level {LEVEL_AFTER_H:g} h after {what}",
             DISPLAY_UNIT,
-            np.array([np.interp(last_dose_h + LEVEL_AFTER_H, grid_h, row) for row in c]),
+            np.array([np.interp(after + LEVEL_AFTER_H, grid_h, row) for row in c]),
             "Total (bound + unbound) plasma concentration, linearly interpolated between the "
             "two nearest simulated times.",
         ),
         metric(
-            f"Plasma level {end_h - last_dose_h:g} h after the last dose",
+            f"Plasma level {end_h - after:g} h after {what}",
             DISPLAY_UNIT,
             c[:, -1],
             "Total plasma concentration at the end of the simulated period.",
@@ -471,8 +493,20 @@ TDM_CITATION = (
 )
 
 
-def _tdm_result(
-    tdm: TdmInput, upd: TdmUpdate, drug: DrugModel, run: PbpkRun, last_dose_h: float
+def _infusion_h(req: PbpkRequest) -> float:
+    """Length of each infusion in hours, 0 for a bolus."""
+    d = req.infusion_duration
+    return 0.0 if d is None else float(d.to("h").magnitude)
+
+
+def _tdm_result(  # noqa: PLR0913
+    tdm: TdmInput,
+    upd: TdmUpdate,
+    drug: DrugModel,
+    run: PbpkRun,
+    last_dose_h: float,
+    *,
+    infusion_h: float,
 ) -> TdmResult:
     phys = run.phys
     prior = upd.cl_int_before
@@ -518,7 +552,7 @@ def _tdm_result(
             p50=[float(v) for v in np.percentile(c, P_MID, axis=0)],
             p95=[float(v) for v in np.percentile(c, P_HIGH, axis=0)],
         ),
-        headline_after=_metrics(upd.posterior_run, last_dose_h),
+        headline_after=_metrics(upd.posterior_run, last_dose_h, infusion_h=infusion_h),
         effective_sample_size=upd.effective_sample_size,
         proposals=upd.n_proposals,
         method=TDM_METHOD,
@@ -585,6 +619,19 @@ def router(physiology_bundle: Path, equations_bundle: Path, drug_bundle: Path) -
             for d in drugs.values()
         ]
 
+    @r.get("/routes")
+    def list_routes() -> list[RouteListing]:
+        return [
+            RouteListing(
+                id=x.id,
+                name=x.name,
+                status=x.status.value,
+                detail=x.detail,
+                assumptions=list(x.assumptions),
+            )
+            for x in ROUTES
+        ]
+
     @r.post("/simulate")
     def simulate(req: ClinicianRequest) -> ClinicianResponse:
         prep = ctx.prepare(req)
@@ -618,7 +665,9 @@ def router(physiology_bundle: Path, equations_bundle: Path, drug_bundle: Path) -
         tdm = None
         if req.tdm is not None:
             upd = bayes_update(req.tdm, pbpk_req, body, drug, run, samples=SAMPLES, seed=SEED)
-            tdm = _tdm_result(req.tdm, upd, drug, run, last_dose_h)
+            tdm = _tdm_result(
+                req.tdm, upd, drug, run, last_dose_h, infusion_h=_infusion_h(pbpk_req)
+            )
         kp = pbpk_req.drug.kp
         kp_map = DRUG_SPECS[drug.spec_id].kp_map
         return ClinicianResponse(
@@ -632,7 +681,7 @@ def router(physiology_bundle: Path, equations_bundle: Path, drug_bundle: Path) -
                 p50=[v * ug for v in detail.plasma.p50],
                 p95=[v * ug for v in detail.plasma.p95],
             ),
-            headline=_metrics(run, last_dose_h),
+            headline=_metrics(run, last_dose_h, infusion_h=_infusion_h(pbpk_req)),
             clearance_check=_clearance_check(drug, run, body),
             kidney=kidney,
             drug_values=[

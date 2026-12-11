@@ -14,7 +14,8 @@ export interface ClinicianRequest {
   exclusions: Exclusion[];
   confirmed_none: boolean;
   drug: string;
-  route: "iv_bolus" | "oral";
+  route: "iv_bolus" | "iv_infusion" | "oral";
+  infusion_duration?: Q;
   dose: Q;
   number_of_doses: number;
   interval?: Q;
@@ -139,6 +140,24 @@ export async function listDrugs(): Promise<Outcome<DrugInfo[]>> {
     if (r.status === 404) return { ok: false, message: await notRunning() };
     if (!r.ok) return { ok: false, message: `HTTP ${r.status}: ${await errorDetail(r)}` };
     return { ok: true, data: (await r.json()) as DrugInfo[] };
+  } catch (e) {
+    return { ok: false, message: `Could not reach the demo server (${e instanceof Error ? e.message : String(e)}).` };
+  }
+}
+
+export interface RouteListing {
+  id: string;
+  name: string;
+  status: "modelled" | "not_modelled";
+  detail: string;
+  assumptions: string[];
+}
+
+export async function listRoutes(): Promise<Outcome<RouteListing[]>> {
+  try {
+    const r = await fetch("/api/v1/demo/clinician/routes");
+    if (!r.ok) return { ok: false, message: `HTTP ${r.status}: ${await errorDetail(r)}` };
+    return { ok: true, data: (await r.json()) as RouteListing[] };
   } catch (e) {
     return { ok: false, message: `Could not reach the demo server (${e instanceof Error ? e.message : String(e)}).` };
   }

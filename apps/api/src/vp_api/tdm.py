@@ -103,7 +103,10 @@ def plasma_clearance(drug: DrugModel, phys: Physiology, cl_int: pint.Quantity) -
 
 
 def _checks(
-    levels: Sequence[MeasuredLevel], dose_times_h: Sequence[float], end_h: float
+    levels: Sequence[MeasuredLevel],
+    dose_times_h: Sequence[float],
+    end_h: float,
+    infusion_h: float = 0.0,  # units-ok: hours, 0 for a bolus
 ) -> list[str]:
     times = [lv.time_after_first_dose.to("h").magnitude for lv in levels]
     if any(lv.level.magnitude <= 0 for lv in levels):
@@ -130,6 +133,14 @@ def _checks(
     warnings = []
     for t in times:
         since = min(t - d for d in dose_times_h if d < t)
+        if infusion_h > 0:
+            if since < infusion_h:
+                warnings.append(
+                    f"The level at {t:g} h was drawn while an infusion was running. Check it "
+                    "was taken from the other arm: a sample from the infusion line is not "
+                    "the patient's plasma level."
+                )
+            continue
         if since < EARLY_AFTER_DOSE_H:
             warnings.append(
                 f"The level at {t:g} h was drawn {quantity(since, 'h').to('min').magnitude:.0f} "
@@ -153,7 +164,8 @@ def bayes_update(  # noqa: PLR0913
     tau_h = float(pbpk_req.interval.to("h").magnitude)
     dose_times = [tau_h * i for i in range(pbpk_req.number_of_doses)]
     end_h = float(run.grid.to("h").magnitude[-1])
-    warnings = _checks(tdm.levels, dose_times, end_h)
+    dur = pbpk_req.infusion_duration
+    warnings = _checks(tdm.levels, dose_times, end_h, 0.0 if dur is None else dur.to("h").magnitude)
     ordered = sorted(tdm.levels, key=lambda lv: lv.time_after_first_dose.to("h").magnitude)
     data = Measurements(
         times=quantity_array(

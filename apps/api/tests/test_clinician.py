@@ -73,7 +73,7 @@ def test_off_without_the_drug_bundle() -> None:
 def test_lists_midazolam_with_oral_blocked() -> None:
     drugs = CLIENT.get("/api/v1/demo/clinician/drugs").json()
     assert [d["id"] for d in drugs] == ["midazolam"]
-    assert drugs[0]["routes"] == ["iv_bolus"]
+    assert drugs[0]["routes"] == ["iv_bolus", "iv_infusion"]  # IV only (A-0035)
     assert "blocked" in drugs[0]["blocked_routes"]["oral"]
 
 

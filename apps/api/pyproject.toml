@@ -19,6 +19,7 @@ dependencies = [
     "uvicorn>=0.32",
     "sqlalchemy>=2.0.36",
     "vp-db",
+    "vp-routes",
 ]
 
 [project.scripts]
@@ -39,3 +40,4 @@ vp-pk = { workspace = true }
 vp-ddi = { workspace = true }
 vp-uncertainty = { workspace = true }
 vp-db = { workspace = true }
+vp-routes = { workspace = true }
