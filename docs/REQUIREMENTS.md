@@ -37,7 +37,7 @@ checked by review rather than by a test).
 | REQ-032 | The patient becomes a distribution: unknowns sampled from population variability | §4.3 | 2 | Partial | Monte Carlo engine done; population records pending |
 | REQ-033 | Time-varying patient state | §4.4 | 3 | Planned | |
 | REQ-034 | Pharmacogenomic phenotypes from current CPIC tables | §4.1 | 2 | Partial | CYP2D6 only; other genes pending |
-| REQ-040 | Whole-body PBPK engine (perfusion-limited, eliminating organs, IV and oral) | §8.1 | 1 | Partial | Whole-body assembly with liver and kidney elimination, IV and first-order oral, runs on the sourced reference adult, demo tab in the UI (user-typed drug values, grade D); segmented GI, permeability-limited tissues and Kp prediction pending |
+| REQ-040 | Whole-body PBPK engine (perfusion-limited, eliminating organs, IV and oral) | §8.1 | 1 | Partial | Whole-body assembly with liver and kidney elimination, IV and first-order oral, runs on the sourced reference adult; first sourced drug model (midazolam IV, draft records) drives the doctor screen; expert tab keeps user-typed values (grade D); segmented GI, permeability-limited tissues and Kp prediction pending |
 | REQ-041 | PopPK / Bayesian TDM | §8.2 | 7 | Planned | |
 | REQ-042 | DDI: reversible, time-dependent and induction mechanisms; static model as cross-check | §8.3 | 2 | Partial | Mechanisms and static model; dynamic coupling pending |
 | REQ-043 | Transporter DDIs | §8.3 | 2 | Planned | |
@@ -51,7 +51,7 @@ checked by review rather than by a test).
 | REQ-052 | Confidence grade A to D computed by rules | §9 | 0 | Done | |
 | REQ-060 | Validation: fold error, GMFE, pass/fail against acceptance criteria | §1, §10 | 1 | Partial | Metrics done; clinical datasets pending |
 | REQ-061 | CI fails on GMFE regression beyond the threshold | §10, Q10 | 1 | Partial | Check implemented; no validated drugs yet |
-| REQ-062 | Probe-drug validation (midazolam, caffeine, ...) | §10 | 1 | Planned | Needs digitised clinical data |
+| REQ-062 | Probe-drug validation (midazolam, caffeine, ...) | §10 | 1 | Partial | Midazolam IV clearance consistency check (fold 1.02, VALIDATION.md 2.1), not a validation; digitised concentration-time data still needed |
 | REQ-070 | Document ingestion with clinician review | §5 | 6 | Planned | |
 | REQ-080 | Units on every number, confidence badge, uncertainty band on every chart | §11.1 | 1 | Partial | Demo pages |
 | REQ-081 | Patient safety banner on every screen | §11.1 | 0 | Partial | Placeholder until patients exist |
@@ -59,7 +59,7 @@ checked by review rather than by a test).
 | REQ-083 | Light and dark mode | §11.1 | 0 | Done | |
 | REQ-084 | Evidence Library with search, verification status and verify/dispute workflow | §11.3 | 0 | Done | |
 | REQ-085 | Regimen Builder with live interaction pre-check | §11.3 | 1 | Partial | Static DDI pre-check demo only |
-| REQ-086 | Simulation results workspace (concentration plots with bands, sensitivity) | §11.3 | 1 | Partial | Demo Simulate page |
+| REQ-086 | Simulation results workspace (concentration plots with bands, sensitivity) | §11.3 | 1 | Partial | Simulate page: doctor screen (headline ranges, check against real patients, full working with sources), whole-body expert tab, simple model tab |
 | REQ-090 | Roles and permissions (clinician, pharmacist, curator, verifier, admin) with SSO (OIDC) | §12 | 0 | Done | |
 | REQ-091 | Patient data can stay inside the hospital network | §2, §12 | 0 | Done | Internal network for database and API |
 | REQ-092 | Encryption in transit and at rest, retention, de-identified research mode | §12 | 9 | Planned | Deployment hardening |

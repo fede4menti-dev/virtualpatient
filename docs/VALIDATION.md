@@ -129,7 +129,7 @@ The linear trapezoid systematically overestimates AUC on sparse designs. This su
 
 ## 2. Clinical validation
 
-Not started (Phase 1, probe drugs). Acceptance criteria (Q10, decided 2026-12-10):
+Started 2026-12-11 with one consistency check (2.1). No drug is validated yet. Acceptance criteria (Q10, decided 2026-12-10):
 
 ```
 fold_error_i = predicted_i / observed_i
@@ -139,6 +139,39 @@ regression   = GMFE_new / GMFE_baseline                          CI fails if > 1
 ```
 
 Implemented in `vp_validation.metrics` and `vp_validation.acceptance`. A drug model is only labelled validated for the populations, routes and dose ranges in its study set.
+
+### 2.1 Midazolam IV clearance, first check (2026-12-11, NOT a validation)
+
+Drug values from Björkman 2005 (doi:10.1111/j.1365-2125.2004.02225.x); body from Schlender 2016;
+observed value from Kvitne 2023 (doi:10.1007/s40262-023-01257-z), Table 2, week 0: plasma CL
+31 ± 9.9 L/h, n = 33 healthy volunteers (26 F / 7 M, 28 ± 8 y, 69 ± 9 kg).
+
+```
+CL_plasma = B:P · Q_H · fu_b · CL_int / (Q_H + fu_b · CL_int) + fu · GFR,   fu_b = fu / B:P
+CL_int    = 19.3 L/min/kg · M_liver
+```
+
+| Reference body | Predicted CL (L/h) | Fold vs 31 L/h |
+|---|---|---|
+| Female 30 y | 31.5 | 1.02 |
+| Male 30 y | 35.9 | 1.16 |
+| Female 45 y | 31.0 | 1.00 |
+
+With the Monte Carlo (1,000 samples, CV(CL_int) from A-0027), the female 45 y band is 17.7 to 46.8 L/h
+(5th to 95th percentile), and the observed mean 31 lies inside it (test `test_clearance_within_two_fold_of_kvitne_2023`).
+
+Why this does not count as validation yet:
+1. **One summary number, not concentration-time data.** Q10 needs fold errors over many observed
+   points (AUC, Cmax, concentrations) and n ≥ several studies.
+2. **Not independent.** Björkman's CL_u,i values (16.9 to 21.7 L/min/kg) were most likely
+   back-calculated from adult in vivo clearance in his references, so agreement with another adult
+   IV clearance is expected. To confirm by reading refs [18], [38], [44].
+3. **The spread comes from the same study** (A-0027), so the band check is circular.
+4. **Population mismatch.** Kvitne's mean age is 28 y; the reference body starts at 30 y (younger is
+   blocked), and the body is not scaled to weight or height (A-0023).
+
+Next: digitise IV concentration-time profiles from at least two independent studies, compute fold
+errors and GMFE per Q10, and add the ketoconazole / itraconazole DDI studies (Phase 2).
 
 ## 3. Credibility assessment
 
