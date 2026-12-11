@@ -173,6 +173,31 @@ Why this does not count as validation yet:
 Next: digitise IV concentration-time profiles from at least two independent studies, compute fold
 errors and GMFE per Q10, and add the ketoconazole / itraconazole DDI studies (Phase 2).
 
+### 2.2 Bayesian TDM, numerical verification (2026-12-11, NOT a clinical validation)
+
+Checks that the MAP estimate and its posterior are computed correctly, against exact numerical
+integration of the same posterior (`packages/uncertainty/tests/test_bayes.py`, one-compartment
+closed form, arbitrary numbers):
+
+| Check | Result |
+|---|---|
+| MAP vs brute-force grid, 1-D (80,001 points) and 2-D (1001 × 801) | within 2 grid steps |
+| Additive-error objective vs the SPEC §8.2 formula + n · ln a² | equal to 1e-9 relative |
+| Rich, precise data recover the true CL and V | within 1% |
+| SIR posterior vs numerical integration | mean within 4 SE, SD within 10%, ESS > 50% |
+| Laplace SD vs exact posterior SD, with solver-level noise in the model (M-21) | within 15% (1-D), 20% (2-D) |
+
+Live case through the API (female 45 y, 3 × 2 mg q2h, levels 9 µg/L at 3 h and 3 µg/L at 7 h,
+assay CV 10%, SD 0.2 µg/L), posterior SD of η on the log scale:
+
+```
+Laplace (step 0.05·ω) = 0.1359      exact grid = 0.1377      old step 1e-4 = 0.0139
+ESS = 844 of 1000 (old: 12)
+```
+
+Not yet done: a clinical TDM validation (forecast error of the next level after updating on the
+earlier ones, in real patients), which needs digitised individual data.
+
 ## 3. Credibility assessment
 
 Not started (Phase 1). Framework: ASME V&V 40-2018 as used by the FDA credibility guidance (see 4.4).
