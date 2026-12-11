@@ -10,6 +10,7 @@ import {
   type DrugInfo,
   type Exclusion,
   type Metric,
+  type TdmResult,
 } from "../sim/clinicianApi";
 import { Num } from "./WholeBody";
 
@@ -50,6 +51,9 @@ export function DoctorSim() {
   const [dose, setDose] = useState("");
   const [doses, setDoses] = useState("1");
   const [interval, setInterval] = useState("");
+  const [levels, setLevels] = useState<{ t: string; c: string }[]>([]);
+  const [assayCv, setAssayCv] = useState("");
+  const [assaySd, setAssaySd] = useState("");
   const [run, setRun] = useState<Run>({ kind: "idle" });
   const abort = useRef<AbortController | null>(null);
 
@@ -73,6 +77,9 @@ export function DoctorSim() {
     if (route === null) return "Choose a route.";
     if (dose === "" || doses === "") return "Enter the dose and the number of doses.";
     if (many && interval === "") return "Enter the time between doses.";
+    if (levels.some((l) => l.t === "" || l.c === "")) return "Fill in or remove every measured level row.";
+    if (levels.length > 0 && (assayCv === "" || assaySd === ""))
+      return "Enter your laboratory's assay error (CV and SD) to use measured levels.";
     return {
       sex,
       age: { value: Number(age), unit: "year" },
@@ -84,6 +91,20 @@ export function DoctorSim() {
       dose: { value: Number(dose), unit: "mg" },
       number_of_doses: Number(doses),
       ...(many ? { interval: { value: Number(interval), unit: "h" } } : {}),
+      ...(levels.length > 0
+        ? {
+            tdm: {
+              levels: levels.map((l) => ({
+                time_after_first_dose: { value: Number(l.t), unit: "h" },
+                level: { value: Number(l.c), unit: "ug/L" },
+              })),
+              assay_error: {
+                cv: { value: Number(assayCv), unit: "percent" },
+                sd: { value: Number(assaySd), unit: "ug/L" },
+              },
+            },
+          }
+        : {}),
     };
   };
 
@@ -220,12 +241,64 @@ export function DoctorSim() {
           </label>
         </fieldset>
 
+        <fieldset className="space-y-2" data-testid="levels-fieldset">
+          <legend className="font-semibold">Measured drug levels (optional)</legend>
+          <p className="text-sm text-neutral-700 dark:text-neutral-300">
+            If the patient's plasma level has been measured, the result is updated for this patient (Bayesian
+            update). Enter when each sample was drawn, counted from the first dose.
+          </p>
+          {levels.map((l, i) => (
+            <div key={i} className="flex flex-wrap items-end gap-3" data-testid="level-row">
+              <Num
+                label={`Level ${i + 1}: time after first dose`}
+                unit="hours"
+                value={l.t}
+                onChange={(e) => setLevels((o) => o.map((x, j) => (j === i ? { ...x, t: e.target.value } : x)))}
+              />
+              <Num
+                label={`Level ${i + 1}: plasma concentration`}
+                unit="µg/L"
+                value={l.c}
+                onChange={(e) => setLevels((o) => o.map((x, j) => (j === i ? { ...x, c: e.target.value } : x)))}
+              />
+              <button
+                type="button"
+                className="min-h-7 rounded border border-neutral-500 px-2 py-1 text-sm"
+                onClick={() => setLevels((o) => o.filter((_, j) => j !== i))}
+              >
+                Remove level {i + 1}
+              </button>
+            </div>
+          ))}
+          <button
+            type="button"
+            className="min-h-7 rounded border border-neutral-500 px-3 py-1 text-sm"
+            onClick={() => setLevels((o) => [...o, { t: "", c: "" }])}
+          >
+            Add a measured level
+          </button>
+          {levels.length > 0 && (
+            <div className="flex flex-wrap gap-3">
+              <Num label="Assay CV (from your lab)" unit="%" value={assayCv} onChange={(e) => setAssayCv(e.target.value)} />
+              <Num label="Assay SD at low levels (from your lab)" unit="µg/L" value={assaySd} onChange={(e) => setAssaySd(e.target.value)} />
+              <p className="w-full text-sm text-neutral-700 dark:text-neutral-300">
+                No default is used: the assay error decides how much the measured levels count against the
+                population model.
+              </p>
+            </div>
+          )}
+        </fieldset>
+
         <button
           type="submit"
           disabled={run.kind === "running"}
           className="rounded bg-neutral-900 px-4 py-2 font-semibold text-white disabled:opacity-60 dark:bg-neutral-100 dark:text-neutral-900"
         >
-          {run.kind === "running" ? "Simulating 1,000 virtual patients…" : "Simulate"}
+          {run.kind === "running"
+            ? levels.length > 0
+              ? "Simulating and updating with the measured levels…"
+              : "Simulating 1,000 virtual patients…"
+            : "Simulate"}
         </button>
         {run.kind === "error" && (
           <p role="alert" className="rounded border border-danger p-3 text-danger dark:border-danger-dark dark:text-danger-dark">
@@ -250,6 +323,77 @@ function Headline({ m }: { m: Metric }) {
         90% of simulated patients: {fmt(m.p05)} to {fmt(m.p95)}
       </p>
     </div>
+  );
+}
+
+function TdmSection({ tdm, data }: { tdm: TdmResult; data: ClinicianResponse }) {
+  const b = tdm.clearance_before;
+  const a = tdm.clearance_after;
+  return (
+    <section className="space-y-3 rounded border-2 border-neutral-400 p-3 dark:border-neutral-600" data-testid="tdm-section">
+      <h3 className="text-lg font-semibold">
+        Updated with {tdm.n_levels} measured level{tdm.n_levels === 1 ? "" : "s"} (Bayesian update)
+      </h3>
+      <p data-testid="tdm-clearance">
+        Plasma clearance before: {fmt(b.p50)} L/h (90% range {fmt(b.p05)} to {fmt(b.p95)}). After: most likely{" "}
+        {fmt(a.most_likely ?? a.p50)} L/h (90% range {fmt(a.p05)} to {fmt(a.p95)}).
+      </p>
+      {tdm.warnings.length > 0 && (
+        <ul className="space-y-1 text-caution dark:text-caution-dark" data-testid="tdm-warnings">
+          {tdm.warnings.map((w) => (
+            <li key={w}>⚠ {w}</li>
+          ))}
+        </ul>
+      )}
+      <div className="grid gap-3 md:grid-cols-3" data-testid="tdm-headline">
+        {tdm.headline_after.map((m) => (
+          <Headline key={m.name} m={m} />
+        ))}
+      </div>
+      <BandChart
+        title={`${data.drug} plasma concentration, after using the measured levels (median and 5th to 95th percentile)`}
+        times={data.times}
+        timeUnit={data.times_unit}
+        p05={tdm.plasma_after.p05}
+        p50={tdm.plasma_after.p50}
+        p95={tdm.plasma_after.p95}
+        unit={showUnit(tdm.plasma_after.unit)}
+        initialLog
+        points={tdm.measured_times.map((t, i) => ({ t, c: tdm.measured_levels[i]! }))}
+        yTopAtLeast={Math.max(...data.plasma.p95)}
+      />
+      <table className="text-sm" data-testid="tdm-levels">
+        <caption className="text-left font-semibold">Measured levels and how well the updated model fits them</caption>
+        <thead>
+          <tr>
+            <th scope="col" className="pr-4 text-left">Time after first dose (h)</th>
+            <th scope="col" className="pr-4 text-right">Measured (µg/L)</th>
+            <th scope="col" className="text-right">Distance from the updated curve (assay SDs)</th>
+          </tr>
+        </thead>
+        <tbody>
+          {tdm.measured_times.map((t, i) => (
+            <tr key={t}>
+              <td className="pr-4">{fmt(t)}</td>
+              <td className="pr-4 text-right">{fmt(tdm.measured_levels[i]!)}</td>
+              <td className="text-right">{tdm.weighted_residuals[i]!.toFixed(1)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <details>
+        <summary className="cursor-pointer text-sm font-semibold">How the update works</summary>
+        <div className="mt-2 space-y-1 text-sm">
+          <p className="font-mono text-xs">{tdm.method}</p>
+          <p>
+            Full posterior: {tdm.proposals} proposals, effective sample size {tdm.effective_sample_size.toFixed(0)}.
+            Only liver clearance is updated; everything else stays as in the model. Assumptions:{" "}
+            {tdm.assumptions.join(", ")}.
+          </p>
+          <p>{tdm.citation}</p>
+        </div>
+      </details>
+    </section>
   );
 }
 
@@ -298,7 +442,7 @@ function DoctorResults({ data }: { data: ClinicianResponse }) {
       </div>
 
       <BandChart
-        title={`${data.drug} plasma concentration (median and 5th to 95th percentile)`}
+        title={`${data.drug} plasma concentration${data.tdm ? ", before using the measured levels" : ""} (median and 5th to 95th percentile)`}
         times={data.times}
         timeUnit={data.times_unit}
         p05={data.plasma.p05}
@@ -306,7 +450,11 @@ function DoctorResults({ data }: { data: ClinicianResponse }) {
         p95={data.plasma.p95}
         unit={showUnit(data.plasma.unit)}
         initialLog
+        points={data.tdm ? data.tdm.measured_times.map((t, i) => ({ t, c: data.tdm!.measured_levels[i]! })) : undefined}
+        yTopAtLeast={data.tdm ? Math.max(...data.tdm.plasma_after.p95) : undefined}
       />
+
+      {data.tdm && <TdmSection tdm={data.tdm} data={data} />}
 
       <details className="rounded border border-neutral-300 p-3 dark:border-neutral-700" data-testid="doctor-working">
         <summary className="cursor-pointer font-semibold">How this was worked out (every value and its source)</summary>

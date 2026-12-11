@@ -18,6 +18,37 @@ export interface ClinicianRequest {
   dose: Q;
   number_of_doses: number;
   interval?: Q;
+  tdm?: TdmInput;
+}
+
+export interface TdmInput {
+  levels: { time_after_first_dose: Q; level: Q }[];
+  assay_error: { cv: Q; sd: Q };
+}
+
+export interface ClearanceRange {
+  unit: "L/h";
+  p05: number;
+  p50: number;
+  p95: number;
+  most_likely: number | null;
+}
+
+export interface TdmResult {
+  n_levels: number;
+  measured_times: number[];
+  measured_levels: number[];
+  weighted_residuals: number[];
+  clearance_before: ClearanceRange;
+  clearance_after: ClearanceRange;
+  plasma_after: { unit: "ug/L"; p05: number[]; p50: number[]; p95: number[] };
+  headline_after: Metric[];
+  effective_sample_size: number;
+  proposals: number;
+  method: string;
+  citation: string;
+  warnings: string[];
+  assumptions: string[];
 }
 
 export interface DrugInfo {
@@ -84,6 +115,7 @@ export interface ClinicianResponse {
   samples: number;
   seed: number;
   detail: PbpkResponse;
+  tdm: TdmResult | null;
 }
 
 /** Display form of a wire unit (the wire uses plain ASCII). */

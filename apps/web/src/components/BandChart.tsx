@@ -19,6 +19,10 @@ export interface BandChartProps {
   targetUpper?: number | null;
   /** Start on a log10 concentration axis (the reader can switch). */
   initialLog?: boolean;
+  /** Measured values (for example a patient's drug levels), drawn as points on the curve. */
+  points?: { t: number; c: number }[];
+  /** Force the top of the concentration axis, so two charts can share one scale. */
+  yTopAtLeast?: number;
 }
 
 const W = 720;
@@ -32,6 +36,7 @@ const MAX_DECADES = 5;
 
 export function BandChart(props: BandChartProps) {
   const { times, p05, p50, p95 } = props;
+  const points = props.points ?? [];
   const target =
     props.targetLower != null && props.targetUpper != null
       ? { lower: props.targetLower, upper: props.targetUpper }
@@ -45,8 +50,8 @@ export function BandChart(props: BandChartProps) {
   const geom = useMemo(() => {
     const tMax = times[times.length - 1] ?? 1;
     const x = (t: number) => M.left + (t / tMax) * PW;
-    const top = Math.max(...p95, targetUpper);
-    const positive = [...p05, ...p50].filter((c) => c > 0);
+    const top = Math.max(...p95, targetUpper, ...points.map((p) => p.c), props.yTopAtLeast ?? 0);
+    const positive = [...p05, ...p50, ...points.map((p) => p.c)].filter((c) => c > 0);
     const logTop = 10 ** Math.ceil(Math.log10(top > 0 ? top : 1));
     const logBottom = Math.max(
       10 ** Math.floor(Math.log10(positive.length ? Math.min(...positive) : logTop / 10)),
@@ -75,7 +80,7 @@ export function BandChart(props: BandChartProps) {
       line,
       band: `${upper}${lower}Z`,
     };
-  }, [times, p05, p50, p95, targetUpper, log]);
+  }, [times, p05, p50, p95, targetUpper, log, points, props.yTopAtLeast]);
 
   const last = times.length - 1;
   const nearest = (px: number) => {
@@ -176,6 +181,20 @@ export function BandChart(props: BandChartProps) {
           <g clipPath={`url(#${clipId})`}>
             <path d={geom.band} className="viz-band" data-testid="band-area" />
             <path d={geom.line} className="viz-line" data-testid="median-line" />
+            {points.map((p) => (
+              <circle
+                key={`pt${p.t}`}
+                cx={geom.x(p.t)}
+                cy={geom.y(p.c)}
+                r={5}
+                className="viz-point"
+                data-testid="measured-point"
+              >
+                <title>
+                  Measured {fmt(p.c)} {props.unit} at {fmt(p.t)} {props.timeUnit}
+                </title>
+              </circle>
+            ))}
           </g>
           <line x1={M.left} x2={M.left} y1={M.top} y2={M.top + PH} className="viz-axis" />
           <line x1={M.left} x2={M.left + PW} y1={M.top + PH} y2={M.top + PH} className="viz-axis" />
@@ -188,6 +207,9 @@ export function BandChart(props: BandChartProps) {
                 ]
               : []),
             { key: "median", y: geom.y(p50[last]!), text: "Median", strong: true },
+            ...(points.length
+              ? [{ key: "measured", y: geom.y(points[points.length - 1]!.c), text: "● Measured", strong: false }]
+              : []),
           ]).map((l) => (
             <text
               key={l.key}
@@ -235,6 +257,7 @@ export function BandChart(props: BandChartProps) {
       <p className="text-sm text-neutral-700 dark:text-neutral-300">
         Shaded blue: 90% of simulated patients fall inside (5th to 95th percentile).
         {target && " Grey: target window."}
+        {points.length > 0 && " Dots: the patient's measured levels."}
         {log &&
           ` Log scale: values below ${fmt(geom.logBottom)} ${props.unit}, including zero, fall below the axis and are not drawn; the table shows them.`}
       </p>

@@ -1,4 +1,4 @@
-// Covers: REQ-001, REQ-003, REQ-004, REQ-005, REQ-080, REQ-082, REQ-086
+// Covers: REQ-001, REQ-003, REQ-004, REQ-005, REQ-041, REQ-080, REQ-082, REQ-086
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
@@ -76,7 +76,30 @@ function fakeResult() {
       solver: "LSODA rtol=1e-06 atol=1e-08",
       worst_numerical_error: 3.6e-7,
     },
+    tdm: null as object | null,
   };
+}
+
+function fakeTdmResult() {
+  const r = fakeResult();
+  const after = r.plasma.p50.map((c) => c * 0.7);
+  r.tdm = {
+    n_levels: 2,
+    measured_times: [2, 6],
+    measured_levels: [12, 4],
+    weighted_residuals: [0.3, -0.4],
+    clearance_before: { unit: "L/h", p05: 18, p50: 31.7, p95: 47.5, most_likely: null },
+    clearance_after: { unit: "L/h", p05: 38, p50: 41, p95: 45, most_likely: 41.2 },
+    plasma_after: { unit: "ug/L", p05: after.map((c) => c * 0.9), p50: after, p95: after.map((c) => c * 1.1) },
+    headline_after: r.headline,
+    effective_sample_size: 870,
+    proposals: 1000,
+    method: "MAP estimate of liver intrinsic clearance ...",
+    citation: "Sheiner LB, Beal SL. ... doi:10.1002/jps.2600711209",
+    warnings: ["The level at 2 h was drawn 30 min after a dose."],
+    assumptions: ["A-0029", "A-0030"],
+  };
+  return r;
 }
 
 async function open(page: Page, sent: unknown[] = [], result: object | null = fakeResult()) {
@@ -174,6 +197,60 @@ test("results lead with ranges, the real-patient check and the working", async (
   await expect(working).toContainText("gi: intestines");
 });
 
+test("measured levels need the lab's assay error and are sent with units", async ({ page }) => {
+  const sent: Record<string, unknown>[] = [];
+  await open(page, sent);
+  await fill(page);
+  await page.getByRole("button", { name: "Add a measured level" }).click();
+  await page.getByLabel("Level 1: time after first dose (hours)").fill("6");
+  await page.getByLabel("Level 1: plasma concentration (µg/L)").fill("4.5");
+  await page.getByRole("button", { name: "Simulate" }).click();
+  // Required fields: the browser refuses to submit, so nothing reaches the server.
+  await expect(page.getByLabel("Assay CV (from your lab) (%)")).toHaveJSProperty("validity.valueMissing", true);
+  expect(sent).toHaveLength(0);
+  await page.getByLabel("Assay CV (from your lab) (%)").fill("8");
+  await page.getByLabel("Assay SD at low levels (from your lab) (µg/L)").fill("0.2");
+  await page.getByRole("button", { name: "Simulate" }).click();
+  await expect(page.getByTestId("doctor-results")).toBeVisible();
+  expect(sent[0]!.tdm).toEqual({
+    levels: [{ time_after_first_dose: { value: 6, unit: "h" }, level: { value: 4.5, unit: "ug/L" } }],
+    assay_error: { cv: { value: 8, unit: "percent" }, sd: { value: 0.2, unit: "ug/L" } },
+  });
+});
+
+test("an empty level row must be filled or removed", async ({ page }) => {
+  const sent: unknown[] = [];
+  await open(page, sent);
+  await fill(page);
+  await page.getByRole("button", { name: "Add a measured level" }).click();
+  await page.getByRole("button", { name: "Simulate" }).click();
+  await expect(page.getByLabel("Level 1: time after first dose (hours)")).toHaveJSProperty(
+    "validity.valueMissing",
+    true,
+  );
+  expect(sent).toHaveLength(0);
+  await page.getByRole("button", { name: "Remove level 1" }).click();
+  await page.getByRole("button", { name: "Simulate" }).click();
+  await expect(page.getByTestId("doctor-results")).toBeVisible();
+  expect((sent[0] as Record<string, unknown>).tdm).toBeUndefined();
+});
+
+test("an update shows before and after, the levels and any warning", async ({ page }) => {
+  await open(page, [], fakeTdmResult());
+  await fill(page);
+  await page.getByRole("button", { name: "Simulate" }).click();
+  const tdm = page.getByTestId("tdm-section");
+  await expect(tdm).toContainText("Updated with 2 measured levels");
+  await expect(page.getByTestId("tdm-clearance")).toContainText("before: 31.7 L/h (90% range 18.0 to 47.5)");
+  await expect(page.getByTestId("tdm-clearance")).toContainText("most likely 41.2 L/h (90% range 38.0 to 45.0)");
+  await expect(page.getByTestId("tdm-warnings")).toContainText("30 min after a dose");
+  await expect(page.getByTestId("band-chart")).toHaveCount(2);
+  await expect(page.getByTestId("measured-point")).toHaveCount(4);
+  await expect(page.getByTestId("tdm-levels").locator("tbody tr")).toHaveCount(2);
+  for (const card of await page.getByTestId("tdm-headline").locator("> div").all())
+    await expect(card).toContainText("90% of simulated patients");
+});
+
 test("a blocked case shows the server's reason", async ({ page }) => {
   await open(page, [], null);
   await fill(page);
@@ -191,7 +268,7 @@ test("old demo server is named when the doctor endpoints are missing", async ({ 
 for (const scheme of ["light", "dark"] as const) {
   test(`doctor results pass axe (${scheme})`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: scheme });
-    await open(page);
+    await open(page, [], fakeTdmResult());
     await fill(page);
     await page.getByRole("button", { name: "Simulate" }).click();
     await expect(page.getByTestId("doctor-results")).toBeVisible();

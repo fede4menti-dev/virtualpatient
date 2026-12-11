@@ -50,6 +50,8 @@
 .viz-line { fill: none; stroke: var(--viz-series); stroke-width: 2; stroke-linejoin: round; }
 .viz-crosshair { stroke: var(--viz-axis); stroke-width: 1; }
 .viz-dot { fill: var(--viz-series); stroke: var(--viz-surface); stroke-width: 2; }
+/* Measured values: text ink, not the series colour, so they read as data, not model. */
+.viz-point { fill: var(--viz-text); stroke: var(--viz-surface); stroke-width: 2; }
 .viz-bar { fill: var(--viz-series); }
 .viz-whisker { stroke: var(--viz-text); stroke-width: 1.5; }
 .viz-row:focus-visible .viz-bar,
@@ -57,6 +59,7 @@
 @media (forced-colors: active) {
   .viz-band { fill: Highlight; fill-opacity: 0.3; }
   .viz-line, .viz-dot { stroke: CanvasText; }
+  .viz-point { fill: CanvasText; stroke: Canvas; }
 }
 
 /* Missing or imputed values are visibly hatched (SPEC §11.3 item 2). Light enough to keep text contrast. */
