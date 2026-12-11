@@ -64,6 +64,7 @@ class DraftRecord(BaseModel):
         "organ",
         "tissue",
         "population",
+        "drug",
     ]
     value: str
     unit: str

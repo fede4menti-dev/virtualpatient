@@ -33,3 +33,5 @@ class Dimension(StrEnum):
     """e.g. body-mass index in kg/m²."""
     FLOW_PER_AREA = "[length] / [time]"
     """e.g. cardiac index in L/min/m² (volumetric flow per body surface area)."""
+    FLOW_PER_MASS = "[length] ** 3 / [time] / [mass]"
+    """e.g. unbound intrinsic clearance per kg of liver, in L/min/kg."""

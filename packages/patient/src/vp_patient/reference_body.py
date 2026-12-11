@@ -66,6 +66,10 @@ class ReferenceTissue(BaseModel):
     volume: pint.Quantity
     blood_flow: pint.Quantity | None
     drains_to: Drain
+    part_volumes: dict[str, pint.Quantity]
+    """Volume of each source organ lumped into this tissue (e.g. gut: gi, pancreas, spleen)."""
+    part_masses: dict[str, pint.Quantity]
+    """Mass of each source organ (including its blood, as the source reports it)."""
 
 
 class ReferenceBody(BaseModel):
@@ -140,12 +144,20 @@ def reference_body(
     tissues = []
     for tissue, (parts, flow, drain) in _TISSUES.items():
         vol = quantity(0, "L", Dimension.VOLUME)
+        part_volumes: dict[str, pint.Quantity] = {}
+        part_masses: dict[str, pint.Quantity] = {}
         for mass_name, dens_name in parts:
-            vol = vol + (at(f"mass_{mass_name}", Dimension.MASS) / density(dens_name)).to("L")
+            mass = at(f"mass_{mass_name}", Dimension.MASS).to("g")
+            part = check_quantity((mass / density(dens_name)).to("L"), Dimension.VOLUME)
+            part_masses[mass_name] = mass
+            part_volumes[mass_name] = part
+            vol = vol + part
         tissues.append(
             ReferenceTissue(
                 name=tissue,
                 volume=check_quantity(vol, Dimension.VOLUME),
+                part_volumes=part_volumes,
+                part_masses=part_masses,
                 blood_flow=None
                 if flow is None
                 else at(f"flow_{flow}", Dimension.VOLUMETRIC_FLOW).to("L/h"),

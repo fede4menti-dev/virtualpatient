@@ -66,3 +66,24 @@ def unbound_fraction_in_blood(
     if bp <= 0:
         raise ValueError(f"blood:plasma ratio must be > 0, got {blood_plasma_ratio}")
     return quantity(f / bp, "dimensionless", Dimension.DIMENSIONLESS)
+
+
+def intrinsic_clearance_cv(
+    clearance_cv: pint.Quantity, q_h: pint.Quantity, fu_b: pint.Quantity, cl_int: pint.Quantity
+) -> pint.Quantity:
+    """Between-person CV of CL_int that gives an observed CV of hepatic clearance.
+
+    From the well-stirred model above (no extra source): the sensitivity of CL_H to CL_int is
+
+        d ln CL_H / d ln CL_int = Q_H / (Q_H + fu_b · CL_int) = 1 - E_H = F_H
+
+    so, to first order, CV(CL_H) = F_H · CV(CL_int), and CV(CL_int) = CV(CL_H) / F_H.
+    Assumption (MODEL_ASSUMPTIONS A-0027): all between-person spread in clearance is put on
+    CL_int; Q_H and fu are held at their reference values. First-order only: callers should
+    report the CV their samples actually reach. Validity: CV(CL_H) > 0; F_H > 0.
+    """
+    cv = float(check_quantity(clearance_cv, Dimension.DIMENSIONLESS).to("").magnitude)
+    if cv <= 0:
+        raise ValueError(f"clearance CV must be > 0, got {clearance_cv}")
+    f_h = float(hepatic_availability(q_h, fu_b, cl_int).to("").magnitude)
+    return quantity(cv / f_h, "dimensionless", Dimension.DIMENSIONLESS)
