@@ -141,7 +141,7 @@ test("CYP2D6: shows phenotype, score and the working", async ({ page }) => {
   await page.getByLabel(/CYP2D6 diplotype/).fill(" *1/*10 ");
   await expect(page.getByTestId("pgx-phenotype")).toHaveText("Normal metabolizer");
   await expect(page.getByTestId("pgx-score")).toHaveText("1.25");
-  await page.getByText("How calculated").last().click();
+  await page.getByTestId("pgx-result").getByText("How calculated").click();
   await expect(page.getByTestId("pgx-working")).toHaveText("AS = *1 (1) + *10 (0.25) = 1.25");
   expect(sent.at(-1)).toEqual({ diplotype: "*1/*10" });
 });
@@ -180,7 +180,10 @@ for (const mode of ["light", "dark"] as const) {
     await page.goto("/patients");
     if (mode === "dark") await page.evaluate(() => document.documentElement.classList.add("dark"));
     await page.getByLabel(/CYP2D6 diplotype/).fill("*1/*10");
-    await page.getByText("How calculated").last().click();
+    // Wait for the result before opening its own working: clicking "the last How calculated"
+    // before the result rendered opened another panel and failed intermittently in CI (M-22).
+    await expect(page.getByTestId("pgx-phenotype")).toBeVisible();
+    await page.getByTestId("pgx-result").getByText("How calculated").click();
     await expect(page.getByTestId("pgx-working")).toBeVisible();
     const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
     expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(", ")}`)).toEqual([]);
