@@ -198,6 +198,25 @@ ESS = 844 of 1000 (old: 12)
 Not yet done: a clinical TDM validation (forecast error of the next level after updating on the
 earlier ones, in real patients), which needs digitised individual data.
 
+### 2.3 Dynamic enzyme interactions, numerical verification (2026-12-11, NOT a clinical validation)
+
+`packages/pk/tests/test_modulation.py`, `packages/ddi/tests/test_dynamic.py`,
+`apps/api/tests/test_clinician_interaction.py`; arbitrary numbers:
+
+| Check | Result |
+|---|---|
+| Time-varying clearance, piecewise-linear factor, vs exact integral | rel 1e-6 |
+| Smooth factor vs closed form; halving the grid step | rel 1e-5; error falls about 4× (2nd order) |
+| Mass balance with time-varying clearance | holds to 1e-6 |
+| Enzyme turnover vs closed form (constant inhibitor) | rel 1e-6 |
+| Steady state of the dynamic model vs static A · B · C | rel 1.2e-6 |
+| Oral and IV (well-stirred) victim AUC ratio vs static at constant I | rel 1e-4 |
+| Negligible perpetrator: every paired patient's ratio | 1 ± 1e-6 |
+| Inhibitor only: median dynamic ratio vs static ratio at the peak | 5.70 ≤ 6.15 (made-up case) |
+
+Not yet done: comparison with clinical DDI studies (ketoconazole, itraconazole, rifampicin with
+midazolam; SPEC §10), which needs sourced perpetrator models.
+
 ## 3. Credibility assessment
 
 Not started (Phase 1). Framework: ASME V&V 40-2018 as used by the FDA credibility guidance (see 4.4).

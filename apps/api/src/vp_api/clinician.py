@@ -13,6 +13,7 @@ Safety rules (as for the other demo endpoints):
   model does not cover is BLOCKED (Q5: if in doubt, block).
 """
 
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated, Literal
 
@@ -22,6 +23,16 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
 from vp_api.demo import MAX_DOSES
+from vp_api.interaction import (
+    EnzymeCurve,
+    EnzymeInput,
+    InteractionRun,
+    InteractionSetup,
+    PerpetratorInput,
+    Ratio,
+    StaticCheck,
+    run_interaction,
+)
 from vp_api.pbpk_demo import (
     NOT_SCALED_REASON,
     Drug,
@@ -46,6 +57,7 @@ from vp_pk.clearance import (
     unbound_fraction_in_blood,
 )
 from vp_pk.nca import AucMethod, auc
+from vp_pk.pbpk import VENOUS
 from vp_units import Dimension, check_quantity, quantity, quantity_array
 from vp_units.pydantic_types import Mass, MolarConcentration, Time
 
@@ -223,6 +235,62 @@ class ClinicianResponse(BaseModel):
     detail: PbpkResponse
     """The full whole-body result (tissues, derived values) for the 'show working' view."""
     tdm: TdmResult | None = None
+
+
+class InteractionRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    victim: ClinicianRequest
+    victim_start: Time
+    """Time of the victim drug's first dose after the other medicine's first dose."""
+    perpetrator: PerpetratorInput
+    enzyme: EnzymeInput
+
+
+class InteractionResponse(BaseModel):
+    drug: str
+    perpetrator: str
+    enzyme: str
+    times_unit: Literal["h"]
+    times: list[float]  # units-ok: JSON wire, unit in times_unit
+    victim_start: float  # units-ok: JSON wire, unit in times_unit
+    without: DisplayBand
+    with_interaction: DisplayBand
+    perpetrator_unbound: list[float]  # units-ok: JSON wire, ug/L
+    perpetrator_note: str
+    enzyme_curve: EnzymeCurve
+    auc_ratio: Ratio
+    auc_window: str
+    static_check: StaticCheck
+    method: str
+    citations: list[str]
+    warnings: list[str]
+    assumptions: list[str]
+    grade: Grade
+    grade_reasons: list[GradeReason]
+    samples: int
+    seed: int
+
+
+INTERACTION_METHOD = (
+    "The other medicine's unbound plasma concentration (fu x C, one compartment with "
+    "first-order absorption from your CL/F, V/F and ka) drives one enzyme pool with "
+    "first-order turnover: dE/dt = kdeg x (1 + Emax x I / (EC50 + I)) - (kdeg + kinact x I / "
+    "(KI + I)) x E, and reversible inhibition A = 1 / (1 + I / Ki). The victim's liver "
+    "intrinsic clearance is multiplied by fm x A x E + (1 - fm) at every moment. Each of the "
+    "simulated patients is run with and without the other medicine (same sampled clearance), "
+    "and the AUC ratio is taken patient by patient."
+)
+INTERACTION_CITATIONS = [
+    "Fahmi OA et al. 2009, Drug Metab Dispos 37:1658-66, doi:10.1124/dmd.108.026252 "
+    "(mechanistic static model)",
+    "ICH M12 Step 5 (EMA/CHMP/ICH/652460/2022), section 7.5.1.2 and Table 3 (static model "
+    "equations; checked against the primary text 2026-12-10)",
+]
+INTERACTION_BLOCK = (
+    "another medicine besides the one entered here interacts with the victim drug: only one "
+    "other medicine is modelled at a time on this screen"
+)
 
 
 class DrugInfo(BaseModel):
@@ -460,14 +528,49 @@ def _tdm_result(
     )
 
 
+@dataclass(frozen=True)
+class _Prepared:
+    drug: DrugModel
+    body: ReferenceBody
+    kidney: Kidney
+    pbpk_req: PbpkRequest
+    variability: str
+
+
+@dataclass(frozen=True)
+class _Context:
+    drugs: dict[str, DrugModel]
+    phys_src: DraftBundleSource
+    phys_keys: list[str]
+    eq_src: DraftBundleSource
+
+    def prepare(self, req: ClinicianRequest) -> _Prepared:
+        """Checks, reference body, kidney and PBPK request shared by every doctor-screen run."""
+        if req.drug not in self.drugs:
+            raise HTTPException(422, f"no drug model for {req.drug!r}")
+        drug = self.drugs[req.drug]
+        _check_inputs(req, drug)
+        try:
+            body = reference_body(self.phys_src, self.phys_keys, req.sex, req.age)
+        except OutsideValidityError as e:
+            raise HTTPException(422, str(e)) from e
+        kidney = _kidney(req, body, self.eq_src)
+        gfr = quantity(kidney.gfr_ml_min, "mL/min", Dimension.VOLUMETRIC_FLOW)
+        pbpk_req, variability = _pbpk_request(req, drug, body, gfr)
+        return _Prepared(drug, body, kidney, pbpk_req, variability)
+
+
 def router(physiology_bundle: Path, equations_bundle: Path, drug_bundle: Path) -> APIRouter:
     phys_bundle = load_bundle(physiology_bundle)
-    phys_src = DraftBundleSource(phys_bundle)
-    phys_keys = [r.key for r in phys_bundle.records]
     phys_sources = [f"{s.key}: {s.identifier}" for s in phys_bundle.sources]
-    eq_src = DraftBundleSource(load_bundle(equations_bundle))
     dbundle = load_bundle(drug_bundle)
     drugs = {m.spec_id: m for m in [load_drug_model(dbundle, "midazolam")]}
+    ctx = _Context(
+        drugs=drugs,
+        phys_src=DraftBundleSource(phys_bundle),
+        phys_keys=[r.key for r in phys_bundle.records],
+        eq_src=DraftBundleSource(load_bundle(equations_bundle)),
+    )
     r = APIRouter(prefix="/api/v1/demo/clinician", tags=["demo"])
 
     @r.get("/drugs")
@@ -484,17 +587,14 @@ def router(physiology_bundle: Path, equations_bundle: Path, drug_bundle: Path) -
 
     @r.post("/simulate")
     def simulate(req: ClinicianRequest) -> ClinicianResponse:
-        if req.drug not in drugs:
-            raise HTTPException(422, f"no drug model for {req.drug!r}")
-        drug = drugs[req.drug]
-        _check_inputs(req, drug)
-        try:
-            body = reference_body(phys_src, phys_keys, req.sex, req.age)
-        except OutsideValidityError as e:
-            raise HTTPException(422, str(e)) from e
-        kidney = _kidney(req, body, eq_src)
-        gfr = quantity(kidney.gfr_ml_min, "mL/min", Dimension.VOLUMETRIC_FLOW)
-        pbpk_req, variability = _pbpk_request(req, drug, body, gfr)
+        prep = ctx.prepare(req)
+        drug, body, kidney, pbpk_req, variability = (
+            prep.drug,
+            prep.body,
+            prep.kidney,
+            prep.pbpk_req,
+            prep.variability,
+        )
         run = run_pbpk(pbpk_req, body)
         reasons = [
             GradeReason(
@@ -574,4 +674,115 @@ def router(physiology_bundle: Path, equations_bundle: Path, drug_bundle: Path) -
             tdm=tdm,
         )
 
+    @r.post("/interaction")
+    def interaction(req: InteractionRequest) -> InteractionResponse:
+        v = req.victim
+        if v.tdm is not None:
+            raise HTTPException(422, "measured levels are not used on the interactions screen")
+        if "interacting_medicine" in v.exclusions:
+            raise _blocked(INTERACTION_BLOCK + ".")
+        prep = ctx.prepare(v)
+        drug, body = prep.drug, prep.body
+        run = run_interaction(
+            InteractionSetup(
+                pbpk_req=prep.pbpk_req,
+                body=body,
+                drug=drug,
+                perpetrator=req.perpetrator,
+                enzyme=req.enzyme,
+                victim_start=req.victim_start,
+            )
+        )
+        reasons = _interaction_reasons(req, drug, body)
+        return _interaction_response(req, drug, run, reasons)
+
     return r
+
+
+def _band(conc: pint.Quantity) -> DisplayBand:
+    c = conc.to(DISPLAY_UNIT).magnitude
+    p = {q: np.percentile(c, q, axis=0) for q in (P_LOW, P_MID, P_HIGH)}
+    return DisplayBand(
+        unit="ug/L",
+        p05=[float(x) for x in p[P_LOW]],
+        p50=[float(x) for x in p[P_MID]],
+        p95=[float(x) for x in p[P_HIGH]],
+    )
+
+
+def _interaction_response(
+    req: InteractionRequest, drug: DrugModel, run: InteractionRun, reasons: list[GradeReason]
+) -> InteractionResponse:
+    bp = drug.blood_plasma_ratio
+    without = run.without.concentrations[VENOUS] / bp
+    with_ = run.with_.concentrations[VENOUS] / bp
+    r = run.auc_ratio.to("dimensionless").magnitude
+    act = run.activity
+    start = float(run.victim_start.to("h").magnitude)
+    end = float(run.end.to("h").magnitude)
+    return InteractionResponse(
+        drug=drug.name,
+        perpetrator=req.perpetrator.name,
+        enzyme=req.enzyme.name,
+        times_unit="h",
+        times=[float(t) for t in run.grid.to("h").magnitude],
+        victim_start=start,
+        without=_band(without),
+        with_interaction=_band(with_),
+        perpetrator_unbound=[float(x) for x in run.exposure.unbound.to(DISPLAY_UNIT).magnitude],
+        perpetrator_note=(
+            "Unbound plasma concentration of the other medicine, from the values you typed. "
+            "It has no spread: no between-person variability for it is on record (A-0032)."
+        ),
+        enzyme_curve=EnzymeCurve(
+            name=act.enzyme,
+            reversible=[float(x) for x in act.reversible.to("").magnitude],
+            amount=[float(x) for x in act.amount.to("").magnitude],
+            activity=[float(x) for x in act.activity.to("").magnitude],
+        ),
+        auc_ratio=Ratio(
+            p05=float(np.percentile(r, P_LOW)),
+            p50=float(np.percentile(r, P_MID)),
+            p95=float(np.percentile(r, P_HIGH)),
+        ),
+        auc_window=f"AUC of {drug.name} plasma from its first dose ({start:g} h) to {end:g} h, "
+        "with the other medicine divided by without, for each simulated patient",
+        static_check=run.static,
+        method=INTERACTION_METHOD,
+        citations=INTERACTION_CITATIONS,
+        warnings=run.warnings,
+        assumptions=["A-0031", "A-0032", "A-0033", *drug.mapping_assumptions, "A-0027"],
+        grade=Grade.D,
+        grade_reasons=reasons,
+        samples=run.without.n,
+        seed=run.without.seed,
+    )
+
+
+def _interaction_reasons(
+    req: InteractionRequest, drug: DrugModel, body: ReferenceBody
+) -> list[GradeReason]:
+    return [
+        GradeReason(
+            code="PERPETRATOR_TYPED",
+            message=f"{req.perpetrator.name}: pharmacokinetics and every interaction "
+            "constant were typed in, not taken from checked records",
+        ),
+        GradeReason(
+            code="FM_TYPED",
+            message=f"fraction of {drug.name} clearance through {req.enzyme.name} (fm) "
+            "was typed in: no sourced value is on record",
+        ),
+        GradeReason(
+            code="DRUG_MODEL_UNVERIFIED",
+            message=f"{drug.name} model built from {len(drug.records)} draft records "
+            "nobody has checked yet",
+        ),
+        body_reason(body),
+        NOT_SCALED_REASON,
+        GradeReason(
+            code="INTERACTION_NOT_VALIDATED",
+            message="the interaction engine is checked against exact mathematics only, "
+            "not against any clinical interaction study yet",
+        ),
+    ]

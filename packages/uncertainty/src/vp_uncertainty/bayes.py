@@ -200,8 +200,9 @@ class _Objective:
     def predict(self, eta: "np.ndarray") -> "np.ndarray":  # units-ok: mg/L internal
         if self.data.n == 0:
             return np.zeros(0)
-        model, regimen = self.build(self.theta(eta))
-        r = simulate(model, regimen, self.data.times, self.settings)
+        built = self.build(self.theta(eta))
+        mod = built[2] if len(built) == 3 else None  # noqa: PLR2004  # literal-ok: optional item
+        r = simulate(built[0], built[1], self.data.times, self.settings, modulation=mod)
         f = r.concentrations[self.obs.compartment] * self.obs.factor
         return np.asarray(f.to(CONC).magnitude, dtype=np.float64)
 

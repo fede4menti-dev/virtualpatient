@@ -29,13 +29,17 @@ from pydantic import BaseModel, ConfigDict, field_validator
 from scipy.stats import norm, qmc
 
 from vp_audit.sim_snapshot import SolverSettings
-from vp_pk import LinearPKModel, Regimen, simulate
+from vp_pk import ClearanceModulation, LinearPKModel, Regimen, simulate
 from vp_units import Dimension, quantity, quantity_array
 from vp_units.registry import check_quantity
 
-ModelBuilder = Callable[[Mapping[str, pint.Quantity]], tuple[LinearPKModel, Regimen]]
-"""Turns one set of sampled parameter values into a model and regimen. Must be a top-level
-function (picklable) when workers > 1."""
+ModelBuilder = Callable[
+    [Mapping[str, pint.Quantity]],
+    tuple[LinearPKModel, Regimen] | tuple[LinearPKModel, Regimen, ClearanceModulation],
+]
+"""Turns one set of sampled parameter values into a model and regimen, and optionally a
+time-varying clearance modulation (vp_pk.modulation, e.g. a drug interaction). Must be a
+top-level function (picklable) when workers > 1."""
 
 
 class LogNormal(BaseModel):
@@ -154,8 +158,15 @@ def _one(
 ) -> tuple[dict[str, "np.ndarray"], float]:
     # Quantities are rebuilt here: pickled pint objects land in a foreign unit registry in a
     # worker process, which vp_units rightly rejects.
-    model, regimen = build({k: quantity(m, u) for k, (m, u) in values.items()})
-    r = simulate(model, regimen, quantity_array(times[0], times[1], Dimension.TIME), settings)
+    built = build({k: quantity(m, u) for k, (m, u) in values.items()})
+    mod = built[2] if len(built) == 3 else None  # noqa: PLR2004  # literal-ok: optional third item
+    r = simulate(
+        built[0],
+        built[1],
+        quantity_array(times[0], times[1], Dimension.TIME),
+        settings,
+        modulation=mod,
+    )
     est = r.numerical_error_estimate
     return (
         {k: v.to("mg/L").magnitude for k, v in r.concentrations.items()},

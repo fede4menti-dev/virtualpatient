@@ -7,13 +7,13 @@ the tests. Do not edit by hand; CI checks that it is current.
 |---|---|---|---|
 | REQ-001 No invented numbers: every value used in a calculation comes from a knowledge-base record with source, units, population and variability | Done | 0 | `apps/api/tests/test_clinician.py`<br>`apps/web/e2e/doctor.spec.ts`<br>`packages/drug/tests/test_small_molecule.py`<br>`packages/evidence/tests/test_drafts.py`<br>`tools/tests/test_guards.py` |
 | REQ-002 A value that cannot be sourced is an `UNSOURCED_PLACEHOLDER` that fails CI | Done | 0 | `apps/api/tests/test_clinician_tdm.py`<br>`packages/uncertainty/tests/test_bayes.py`<br>`tools/tests/test_guards.py` |
-| REQ-003 Every output carries an interval and a confidence grade; a bare number is never shown | Done | 0 | `apps/api/tests/test_clinician.py`<br>`apps/api/tests/test_clinician_tdm.py`<br>`apps/api/tests/test_ddi_demo.py`<br>`apps/api/tests/test_demo.py`<br>`apps/api/tests/test_pbpk_demo.py`<br>`apps/web/e2e/doctor.spec.ts`<br>`packages/core/tests/test_core_types.py` |
-| REQ-004 Applicability domain: outside it the result is "Extrapolated: not validated" or blocked | Done | 0 | `apps/api/tests/test_clinician.py`<br>`apps/api/tests/test_derive.py`<br>`apps/web/e2e/doctor.spec.ts`<br>`packages/core/tests/test_core_types.py`<br>`packages/core/tests/test_domain_rules_and_grading.py`<br>`packages/patient/tests/test_equations.py`<br>`packages/patient/tests/test_reference_body.py` |
+| REQ-003 Every output carries an interval and a confidence grade; a bare number is never shown | Done | 0 | `apps/api/tests/test_clinician.py`<br>`apps/api/tests/test_clinician_interaction.py`<br>`apps/api/tests/test_clinician_tdm.py`<br>`apps/api/tests/test_ddi_demo.py`<br>`apps/api/tests/test_demo.py`<br>`apps/api/tests/test_pbpk_demo.py`<br>`apps/web/e2e/doctor.spec.ts`<br>`packages/core/tests/test_core_types.py` |
+| REQ-004 Applicability domain: outside it the result is "Extrapolated: not validated" or blocked | Done | 0 | `apps/api/tests/test_clinician.py`<br>`apps/api/tests/test_clinician_interaction.py`<br>`apps/api/tests/test_derive.py`<br>`apps/web/e2e/doctor.spec.ts`<br>`packages/core/tests/test_core_types.py`<br>`packages/core/tests/test_domain_rules_and_grading.py`<br>`packages/patient/tests/test_equations.py`<br>`packages/patient/tests/test_reference_body.py` |
 | REQ-005 "Decision support only. Not a prescription." always visible; the app never says "give this dose" | Done | 0 | `apps/web/e2e/doctor.spec.ts`<br>`apps/web/e2e/shell.spec.ts` |
 | REQ-006 "Research use only" watermark until certified | Done | 0 | `apps/web/e2e/shell.spec.ts` |
 | REQ-010 Units on every quantity; raw floats banned at module boundaries; no silent conversions | Done | 0 | `packages/units/tests/test_units.py`<br>`tools/tests/test_guards.py` |
-| REQ-011 Stiff solvers with explicit tolerances | Done | 1 | `packages/pk/tests/test_engine_verification.py` |
-| REQ-012 Mass balance holds at every output time (relative tolerance 1e-6), checked by a property test over random regimens | Partial | 1 | `packages/pk/tests/test_engine_verification.py`<br>`packages/pk/tests/test_pbpk.py`<br>`packages/pk/tests/test_pipeline.py`<br>`packages/pk/tests/test_reference_pbpk.py` |
+| REQ-011 Stiff solvers with explicit tolerances | Done | 1 | `packages/pk/tests/test_engine_verification.py`<br>`packages/pk/tests/test_modulation.py` |
+| REQ-012 Mass balance holds at every output time (relative tolerance 1e-6), checked by a property test over random regimens | Partial | 1 | `packages/pk/tests/test_engine_verification.py`<br>`packages/pk/tests/test_modulation.py`<br>`packages/pk/tests/test_pbpk.py`<br>`packages/pk/tests/test_pipeline.py`<br>`packages/pk/tests/test_reference_pbpk.py` |
 | REQ-013 Solver agrees with analytical one- and two-compartment solutions | Done | 1 | `packages/pk/tests/test_engine_verification.py`<br>`packages/pk/tests/test_pbpk.py`<br>`packages/pk/tests/test_pipeline.py`<br>`packages/pk/tests/test_reference_pbpk.py` |
 | REQ-014 Every simulation stores a reproducibility snapshot; a re-run gives identical output | Partial | 0 | `packages/audit/tests/test_snapshot.py` |
 | REQ-020 Knowledge-base parameter records with source, locator, population, distribution, versioning | Done | 0 | `packages/db/tests/test_db_integrity.py`<br>`packages/evidence/tests/test_resolver.py` |
@@ -27,11 +27,11 @@ the tests. Do not edit by hand; CI checks that it is current.
 | REQ-030 Patient inputs as in SPEC §4.1, missing values imputed only visibly | Planned | 1 | none |
 | REQ-031 Derived physiology with equation, source and validity range shown | Partial | 1 | `apps/api/tests/test_derive.py`<br>`apps/web/e2e/patients.spec.ts`<br>`packages/patient/tests/test_equations.py`<br>`packages/patient/tests/test_reference_body.py`<br>`packages/pk/tests/test_reference_pbpk.py` |
 | REQ-032 The patient becomes a distribution: unknowns sampled from population variability | Partial | 2 | `packages/uncertainty/tests/test_monte_carlo.py` |
-| REQ-033 Time-varying patient state | Planned | 3 | none |
+| REQ-033 Time-varying patient state | Planned | 3 | `packages/ddi/tests/test_dynamic.py`<br>`packages/pk/tests/test_modulation.py` |
 | REQ-034 Pharmacogenomic phenotypes from current CPIC tables | Partial | 2 | `apps/api/tests/test_pgx_endpoint.py`<br>`apps/web/e2e/patients.spec.ts`<br>`packages/patient/tests/test_pgx.py` |
 | REQ-040 Whole-body PBPK engine (perfusion-limited, eliminating organs, IV and oral) | Partial | 1 | `apps/api/tests/test_clinician.py`<br>`apps/api/tests/test_pbpk_demo.py`<br>`apps/web/e2e/wholebody.spec.ts`<br>`packages/drug/tests/test_small_molecule.py`<br>`packages/patient/tests/test_reference_body.py`<br>`packages/pk/tests/test_pbpk.py`<br>`packages/pk/tests/test_reference_pbpk.py` |
 | REQ-041 PopPK / Bayesian TDM | Partial | 7 | `apps/api/tests/test_clinician_tdm.py`<br>`apps/web/e2e/doctor.spec.ts`<br>`packages/uncertainty/tests/test_bayes.py` |
-| REQ-042 DDI: reversible, time-dependent and induction mechanisms; static model as cross-check | Partial | 2 | `apps/api/tests/test_ddi_demo.py`<br>`apps/web/e2e/regimens.spec.ts`<br>`packages/ddi/tests/test_mechanisms.py` |
+| REQ-042 DDI: reversible, time-dependent and induction mechanisms; static model as cross-check | Partial | 2 | `apps/api/tests/test_clinician_interaction.py`<br>`apps/api/tests/test_ddi_demo.py`<br>`apps/web/e2e/regimens.spec.ts`<br>`packages/ddi/tests/test_dynamic.py`<br>`packages/ddi/tests/test_mechanisms.py`<br>`packages/pk/tests/test_modulation.py` |
 | REQ-043 Transporter DDIs | Planned | 2 | none |
 | REQ-044 PD: Emax, effect compartment, indirect response | Planned | 5 | none |
 | REQ-045 Immune and hypersensitivity risk | Planned | 5 | none |
@@ -61,4 +61,4 @@ the tests. Do not edit by hand; CI checks that it is current.
 
 Done: 24, Partial: 16, Planned: 10, Process: 1. Total: 51.
 
-Requirements with no test yet (10): REQ-030, REQ-033, REQ-043, REQ-044, REQ-045, REQ-046, REQ-047, REQ-048, REQ-070, REQ-092.
+Requirements with no test yet (9): REQ-030, REQ-043, REQ-044, REQ-045, REQ-046, REQ-047, REQ-048, REQ-070, REQ-092.
