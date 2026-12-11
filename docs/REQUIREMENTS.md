@@ -42,7 +42,7 @@ checked by review rather than by a test).
 | REQ-042 | DDI: reversible, time-dependent and induction mechanisms; static model as cross-check | §8.3 | 2 | Partial | Mechanisms, static model, enzyme turnover coupled to the whole-body model (time-varying CL_int), expert Interactions screen with paired Monte Carlo ratios; transporters, gut wall, PD interactions and clinical DDI validation pending |
 | REQ-043 | Transporter DDIs | §8.3 | 2 | Planned | |
 | REQ-044 | PD: Emax, effect compartment, indirect response | §8.4 | 5 | Partial | Library (sigmoid Emax, exact effect compartment, indirect response I to IV) tested against closed forms; no sourced drug PD model, no screen yet |
-| REQ-045 | Immune and hypersensitivity risk | §8.5 | 5 | Planned | |
+| REQ-045 | Immune and hypersensitivity risk | §8.5 | 5 | Partial | HLA check for carbamazepine and oxcarbazepine from CPIC 2017 tables, word for word (A-0041); abacavir and allopurinol pending their tables; no cross-reactivity, immunogenicity or cytokine-release model |
 | REQ-046 | Safety and toxicity engine | §8.6 | 5 | Planned | |
 | REQ-047 | Routes of administration, each validated separately | §7.3 | 4 | Partial | Registry of all 24 routes; IV bolus and IV infusion modelled; oral simplified and blocked per drug; 21 routes blocked; none validated (A-0035, A-0036) |
 | REQ-048 | Biologics (TMDD, FcRn) | §7.1 | 8 | Partial | TMDD full and QSS structure with tests (A-0039); drug-class registry (A-0040); no FcRn, no biologic drug model, nothing runnable for a patient |

@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { HlaPanel } from "./HlaPanel";
 
 /**
  * Interaction pre-check demo (SPEC §8.3, §11.3 item 4 "live pre-check panel"). Runs the
@@ -235,6 +236,7 @@ export function Regimens() {
         )}
         {run.kind === "done" && <DdiResult data={run.data} />}
       </div>
+      <HlaPanel />
     </section>
   );
 }

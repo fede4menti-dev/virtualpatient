@@ -22,6 +22,7 @@ dependencies = [
     "vp-routes",
     "vp-reporting",
     "vp-ingest",
+    "vp-immune",
 ]
 
 [project.scripts]
@@ -45,3 +46,4 @@ vp-db = { workspace = true }
 vp-routes = { workspace = true }
 vp-reporting = { workspace = true }
 vp-ingest = { workspace = true }
+vp-immune = { workspace = true }

@@ -186,6 +186,12 @@ The other 23 were checked and kept as they are; each has a test or a CI step beh
 - **Drug-class registry** (A-0040): biologics are "structure only". No biologic has sourced values, so nothing runs for a patient.
 - **Not built:** FcRn, the SC route, immunogenicity.
 
+## Phase 5 progress (2026-12-11): HLA hypersensitivity check
+
+- **HLA check** on the Regimens page (A-0041): carbamazepine and oxcarbazepine rows from the CPIC 2017 guideline (doi:10.1002/cpt.1004), copied word for word with the table named.
+- **Pending:** abacavir and allopurinol. Their CPIC tables are not in PubMed Central, so no rule is shown rather than one from memory.
+- **Special populations (Phase 3) stay blocked:** renal and hepatic impairment, pregnancy and children need sourced effect sizes that aren't on record yet. Ages outside 30 to 100 are already refused.
+
 ## Blocked / waiting for you
 - Make the GitHub repo private (Q9; only you can change visibility).
 - Verifiers (Q3): until two qualified people check records, every result stays at grade C or below.
@@ -193,4 +199,5 @@ The other 23 were checked and kept as they are; each has a test or a CI step beh
 - Primary texts I could not read here: Guest et al. 2011 (DDI acceptance limits), EMA PBPK reporting guideline PDF. A PDF from your library login would unblock both.
 - **Kp prediction (Phase 1) is blocked on paywalled sources.** Rodgers & Rowland 2005 (J Pharm Sci 94:1259) and 2006 (J Pharm Sci 95:1238) give the method and the tissue composition data; neither is in PubMed Central. Tried open alternatives on 2026-12-10: Pearce et al. 2017 (PMC6186149) and a 2019 DMD microsomal-partitioning paper (PMC6750188); PMC holds front matter only for both. Until a PDF arrives, Kp stays a user-entered value in the expert tab. Midazolam gets round it with Kp published in Björkman 2005, so its validation can start once concentration-time data are digitised; the other probe drugs need either published Kp sets or the prediction method. Fitting Kp to the observed data would not be a validation.
 - Lawyer review of the proprietary LICENSE before any sale.
+- CPIC abacavir (doi:10.1038/clpt.2014.38) and allopurinol (doi:10.1002/cpt.161) guideline PDFs: needed to load those HLA rules.
 - Q11 to Q13 (stack deviations, web shell in Phase 0, coefficients as KB records) were built as proposed; say if you disagree.
