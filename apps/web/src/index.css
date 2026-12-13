@@ -58,11 +58,11 @@
   --vp-shadow-signal: 0 1px 2px oklch(0.35 0.09 218 / 0.3), 0 4px 14px oklch(0.45 0.1 218 / 0.25);
   /* Body map: one-hue sequential ramp for organ level, light (low) to dark (high); the body and
      organ outlines it sits on. Dark mode flips the anchor: low is dark, high is bright. */
-  --vp-seq-1: oklch(0.94 0.03 205);
-  --vp-seq-2: oklch(0.83 0.065 206);
-  --vp-seq-3: oklch(0.69 0.095 210);
-  --vp-seq-4: oklch(0.55 0.1 214);
-  --vp-seq-5: oklch(0.41 0.085 220);
+  --vp-seq-1: oklch(0.7 0.1 205);
+  --vp-seq-2: oklch(0.615 0.105 208);
+  --vp-seq-3: oklch(0.53 0.1 212);
+  --vp-seq-4: oklch(0.445 0.09 216);
+  --vp-seq-5: oklch(0.36 0.075 220);
   --vp-body: var(--color-neutral-200);
   --vp-organ-line: var(--color-neutral-600);
   color-scheme: light;
@@ -81,10 +81,10 @@
   --vp-signal-soft: oklch(0.3 0.05 218);
   --vp-shadow: 0 1px 2px oklch(0.1 0.03 218 / 0.5), 0 6px 16px oklch(0.1 0.03 218 / 0.35);
   --vp-shadow-signal: 0 1px 2px oklch(0.1 0.05 218 / 0.5), 0 4px 16px oklch(0.6 0.1 210 / 0.25);
-  --vp-seq-1: oklch(0.34 0.04 216);
-  --vp-seq-2: oklch(0.45 0.065 213);
-  --vp-seq-3: oklch(0.58 0.085 209);
-  --vp-seq-4: oklch(0.72 0.095 205);
+  --vp-seq-1: oklch(0.48 0.07 216);
+  --vp-seq-2: oklch(0.575 0.085 212);
+  --vp-seq-3: oklch(0.67 0.095 208);
+  --vp-seq-4: oklch(0.765 0.09 204);
   --vp-seq-5: oklch(0.86 0.075 200);
   --vp-body: var(--color-neutral-800);
   --vp-organ-line: var(--color-neutral-400);

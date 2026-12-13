@@ -99,3 +99,45 @@ for (const scheme of ["light", "dark"] as const) {
     expect(r.violations).toEqual([]);
   });
 }
+
+// The scale must stay readable on what the organs sit on: each step darker (light mode) or lighter
+// (dark mode) than the last, and the faintest step at least 2:1 against both the body fill and the
+// page (M-31: the first scale's lowest step was 1.18:1 and nearly vanished).
+for (const scheme of ["light", "dark"] as const) {
+  test(`organ scale stays ordered and visible on the body and the page (${scheme})`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.goto("/");
+    const lum = await page.evaluate(() => {
+      const ctx = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+      if (!ctx) throw new Error("no 2D canvas");
+      const probe = document.createElement("div");
+      document.body.append(probe);
+      const read = (v: string) => {
+        probe.style.color = `var(${v})`;
+        ctx.clearRect(0, 0, 1, 1);
+        ctx.fillStyle = getComputedStyle(probe).color;
+        ctx.fillRect(0, 0, 1, 1);
+        const [r, g, b] = [...ctx.getImageData(0, 0, 1, 1).data].map((x) => {
+          const c = x / 255;
+          return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+        }) as [number, number, number];
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      };
+      const out = {
+        steps: [1, 2, 3, 4, 5].map((i) => read(`--vp-seq-${i}`)),
+        body: read("--vp-body"),
+        page: read("--vp-surface"),
+      };
+      probe.remove();
+      return out;
+    });
+    const ratio = (a: number, b: number) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+    const s = lum.steps;
+    for (let i = 1; i < s.length; i++) {
+      if (scheme === "light") expect(s[i]!, `step ${i + 1} darker than step ${i}`).toBeLessThan(s[i - 1]!);
+      else expect(s[i]!, `step ${i + 1} lighter than step ${i}`).toBeGreaterThan(s[i - 1]!);
+    }
+    expect(ratio(s[0]!, lum.body), "faintest step vs body fill").toBeGreaterThanOrEqual(2);
+    expect(ratio(s[0]!, lum.page), "faintest step vs page").toBeGreaterThanOrEqual(2);
+  });
+}

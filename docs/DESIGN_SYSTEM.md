@@ -38,7 +38,7 @@ as decoration, monospace for small labels, arrows appended to button text.
 | Danger | `#b42318` | `#ff8a80` | With the word "Action needed" |
 | Caution | `#8a5a00` | `#ffcc66` | With the word "Caution" or "Check" |
 | Highlight (`<mark>`) | `oklch(0.88 0.14 95)` | same | Search matches (P9) |
-| Sequential 1 to 5 (`--vp-seq-*`) | `oklch(0.94 0.03 205)` to `oklch(0.41 0.085 220)` | `oklch(0.34 0.04 216)` to `oklch(0.86 0.075 200)` | Body map organ level, low to high. One hue, lightness falls monotonically in light mode and rises in dark (the anchor flips). Shade is never the only cue: every organ's value is in the list beside it and in its accessible name |
+| Sequential 1 to 5 (`--vp-seq-*`) | `oklch(0.7 0.1 205)` to `oklch(0.36 0.075 220)` | `oklch(0.48 0.07 216)` to `oklch(0.86 0.075 200)` | Body map organ level, low to high. One hue, lightness falls monotonically in light mode and rises in dark (the anchor flips). Checked with the dataviz palette validator (ordinal mode) against the page and the body fill in both themes: the faintest step is at least 2:1 against both (light 2.04:1 on the body fill, dark 2.37:1), steps at least 0.06 apart in lightness; an e2e test re-checks the rendered colours (M-31). Shade is never the only cue: every organ's value is in the list beside it and in its accessible name |
 | Body / organ line | neutral-200 / neutral-600 | neutral-800 / neutral-400 | Body map figure and organ outlines, so the lightest shade still has an edge |
 
 All neutrals are Tailwind's neutral ramp re-tinted to hue 218 (P4); lightness is unchanged, so
