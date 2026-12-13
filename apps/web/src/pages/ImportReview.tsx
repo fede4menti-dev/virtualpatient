@@ -94,8 +94,8 @@ export function ImportReview({ onBuilt }: { onBuilt: (p: ReviewedPatient) => voi
   };
 
   return (
-    <details className="rounded border border-neutral-400 p-3 dark:border-neutral-600" data-testid="import">
-      <summary className="cursor-pointer font-semibold">Import from a patient file (optional): FHIR R4 JSON or CSV labs</summary>
+    <details className="vp-fold vp-panel px-4 py-1" data-testid="import">
+      <summary className="font-semibold">Import from a patient file (optional): FHIR R4 JSON or CSV labs</summary>
       <div className="mt-2 space-y-3">
         <p className="text-sm">
           Nothing from the file is used until you review it. Demo only: use made-up files, never real patient data.
@@ -108,7 +108,7 @@ export function ImportReview({ onBuilt }: { onBuilt: (p: ReviewedPatient) => voi
           </label>
           <button
             type="button"
-            className="rounded border border-neutral-500 px-3 py-1"
+            className="vp-btn"
             onClick={() =>
               void fetch("/examples/made-up-patient.fhir.json")
                 .then((r) => r.text())
@@ -119,26 +119,26 @@ export function ImportReview({ onBuilt }: { onBuilt: (p: ReviewedPatient) => voi
           </button>
           <label className="block text-sm">
             Assessment date
-            <input type="date" required value={refDate} onChange={(e) => setRefDate(e.target.value)} className="mt-1 block rounded border border-neutral-500 bg-white px-2 py-1 dark:bg-neutral-900" />
+            <input type="date" required value={refDate} onChange={(e) => setRefDate(e.target.value)} className="mt-1 block vp-input" />
           </label>
           <label className="block text-sm">
             Flag values older than (days)
-            <input type="number" min="0" step="1" value={stale} onChange={(e) => setStale(e.target.value)} className="mt-1 block w-32 rounded border border-neutral-500 bg-white px-2 py-1 dark:bg-neutral-900" />
+            <input type="number" min="0" step="1" value={stale} onChange={(e) => setStale(e.target.value)} className="mt-1 block w-32 vp-input" />
           </label>
-          <button type="button" className="rounded bg-neutral-800 px-3 py-1 text-white dark:bg-neutral-200 dark:text-neutral-900" onClick={() => void onImport()}>
+          <button type="button" className="vp-btn vp-btn-primary" onClick={() => void onImport()}>
             Read file
           </button>
         </div>
         {file && <p className="text-sm">Loaded: {file.name}</p>}
         {message && (
-          <p role="alert" className="rounded border border-danger p-2 text-danger dark:border-danger-dark dark:text-danger-dark">
+          <p role="alert" className="vp-notice vp-tone-danger" data-urgency="Action needed">
             {message}
           </p>
         )}
         {result && (
           <div className="space-y-3" data-testid="import-review">
             {result.data.conflicts.length > 0 && (
-              <div className="rounded border-2 border-caution p-2 dark:border-caution-dark" data-testid="import-conflicts">
+              <div className="vp-notice vp-tone-caution" data-urgency="Check" data-testid="import-conflicts">
                 <p className="font-semibold">Conflicts: keep one value for each</p>
                 <ul className="text-sm">
                   {result.data.conflicts.map((x) => (
@@ -175,8 +175,8 @@ export function ImportReview({ onBuilt }: { onBuilt: (p: ReviewedPatient) => voi
                         {c.observed_on && <span className="block text-xs">dated {c.observed_on}</span>}
                       </td>
                       <td className="pr-2">
-                        <details>
-                          <summary className="cursor-pointer">{c.locator}</summary>
+                        <details className="vp-fold">
+                          <summary>{c.locator}</summary>
                           <code className="block break-all text-xs">{c.excerpt}</code>
                           <span className="text-xs">
                             {c.extraction}, confidence {c.confidence}
@@ -204,11 +204,11 @@ export function ImportReview({ onBuilt }: { onBuilt: (p: ReviewedPatient) => voi
                         </div>
                         {ch?.action === "edit" && (
                           <div className="mt-1 space-y-1">
-                            <input aria-label={`New value for ${c.id}`} value={ch.value} onChange={(e) => set(c, { value: e.target.value })} className="w-28 rounded border border-neutral-500 bg-white px-1 dark:bg-neutral-900" />
+                            <input aria-label={`New value for ${c.id}`} value={ch.value} onChange={(e) => set(c, { value: e.target.value })} className="vp-input w-28" />
                             {c.unit !== null && (
-                              <input aria-label={`New unit for ${c.id}`} value={ch.unit} onChange={(e) => set(c, { unit: e.target.value })} className="w-28 rounded border border-neutral-500 bg-white px-1 dark:bg-neutral-900" />
+                              <input aria-label={`New unit for ${c.id}`} value={ch.unit} onChange={(e) => set(c, { unit: e.target.value })} className="vp-input w-28" />
                             )}
-                            <input aria-label={`Reason for ${c.id}`} placeholder="reason" value={ch.reason} onChange={(e) => set(c, { reason: e.target.value })} className="w-28 rounded border border-neutral-500 bg-white px-1 dark:bg-neutral-900" />
+                            <input aria-label={`Reason for ${c.id}`} placeholder="reason" value={ch.reason} onChange={(e) => set(c, { reason: e.target.value })} className="vp-input w-28" />
                           </div>
                         )}
                       </td>
@@ -218,8 +218,8 @@ export function ImportReview({ onBuilt }: { onBuilt: (p: ReviewedPatient) => voi
               </tbody>
             </table>
             {result.data.unread.length > 0 && (
-              <details className="text-sm">
-                <summary className="cursor-pointer">Not used from this file ({result.data.unread.length})</summary>
+              <details className="vp-fold text-sm">
+                <summary>Not used from this file ({result.data.unread.length})</summary>
                 <ul>
                   {result.data.unread.map((u) => (
                     <li key={u}>{u}</li>
@@ -237,7 +237,7 @@ export function ImportReview({ onBuilt }: { onBuilt: (p: ReviewedPatient) => voi
             <button
               type="button"
               disabled={open.length > 0}
-              className="rounded bg-neutral-800 px-3 py-1 text-white disabled:opacity-50 dark:bg-neutral-200 dark:text-neutral-900"
+              className="vp-btn vp-btn-primary"
               onClick={() => void onBuild()}
             >
               Use reviewed values

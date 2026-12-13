@@ -2,8 +2,30 @@
 <html lang="en-GB">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>VirtualPatient (research use only)</title>
+    <meta
+      name="description"
+      content="Whole-body pharmacology simulator for research. Every prediction shows its uncertainty band, confidence grade and sources. Research use only, not for clinical decisions."
+    />
+    <!-- A research tool behind a login: keep it out of search engines. -->
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="theme-color" content="#eef4f6" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0f1f24" media="(prefers-color-scheme: dark)" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <!-- P2 link previews: title, description and a 1200x630 image that states research use only. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="VirtualPatient (research use only)" />
+    <meta
+      property="og:description"
+      content="Whole-body pharmacology simulator. Every prediction carries its uncertainty band, grade and sources. Not for clinical decisions."
+    />
+    <meta property="og:image" content="/og-preview.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="VirtualPatient logo, an illustrative concentration curve with its uncertainty band, and the words Research use only." />
+    <meta name="twitter:card" content="summary_large_image" />
   </head>
   <body>
     <div id="root"></div>

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Highlight } from "../components/Highlight";
 
 import { apiFetch, currentSession, loginAvailable } from "../auth/oidc";
 
@@ -79,9 +80,9 @@ const CHECK_LABEL: Record<string, string> = {
 export function StatusChip({ status }: { status: Status }) {
   const styles: Record<Status, string> = {
     unverified: "border-caution text-caution dark:border-caution-dark dark:text-caution-dark",
-    verified: "border-neutral-600 text-neutral-900 dark:border-neutral-300 dark:text-neutral-100",
+    verified: "border-[var(--vp-signal)] text-[var(--vp-ink)]",
     disputed: "border-danger text-danger dark:border-danger-dark dark:text-danger-dark",
-    deprecated: "border-neutral-500 text-neutral-700 line-through dark:text-neutral-300",
+    deprecated: "border-[var(--vp-line-strong)] text-[var(--vp-ink-2)] line-through",
   };
   const text: Record<Status, string> = {
     unverified: "Unverified",
@@ -148,7 +149,7 @@ export function Evidence() {
   return (
     <section aria-labelledby="page-title" className="space-y-4">
       <div className="max-w-3xl space-y-2">
-        <h1 id="page-title" className="text-2xl font-semibold">
+        <h1 id="page-title" className="text-3xl font-bold tracking-tight">
           Evidence Library
         </h1>
         <p>Every number the engine uses must come from a sourced record shown here, with the exact place in the source.</p>
@@ -157,7 +158,7 @@ export function Evidence() {
       {state.kind === "ready" && (
         <p
           data-testid="evidence-notice"
-          className={`max-w-3xl rounded border-2 p-3 text-sm ${
+          className={`max-w-3xl rounded-xl border-2 p-4 text-sm ${
             state.data.store === "draft" ? "vp-hatched border-caution dark:border-caution-dark" : "border-neutral-400"
           }`}
         >
@@ -175,7 +176,7 @@ export function Evidence() {
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder="name, entity or source"
-            className="mt-1 w-64 rounded border border-neutral-500 bg-white px-2 py-1 dark:bg-neutral-900"
+            className="mt-1 w-64 vp-input"
           />
         </label>
         <label className="block">
@@ -183,7 +184,7 @@ export function Evidence() {
           <select
             value={status}
             onChange={(e) => setStatus(e.target.value)}
-            className="mt-1 rounded border border-neutral-500 bg-white px-2 py-1 dark:bg-neutral-900"
+            className="mt-1 vp-input"
           >
             <option value="">Any</option>
             <option value="unverified">Unverified</option>
@@ -197,7 +198,7 @@ export function Evidence() {
           <select
             value={type}
             onChange={(e) => setType(e.target.value)}
-            className="mt-1 rounded border border-neutral-500 bg-white px-2 py-1 dark:bg-neutral-900"
+            className="mt-1 vp-input"
           >
             <option value="">Any</option>
             {TYPES.map((t) => (
@@ -207,7 +208,7 @@ export function Evidence() {
             ))}
           </select>
         </label>
-        <p role="status" className="text-sm text-neutral-700 dark:text-neutral-300" data-testid="evidence-count">
+        <p role="status" className="text-sm text-[var(--vp-ink-2)]" data-testid="evidence-count">
           {state.kind === "loading" && "Loading records..."}
           {state.kind === "ready" &&
             (state.data.items.length < state.data.total
@@ -217,7 +218,7 @@ export function Evidence() {
       </div>
 
       {state.kind === "unavailable" && (
-        <p role="alert" className="max-w-3xl rounded border border-danger p-3 text-danger dark:border-danger-dark dark:text-danger-dark">
+        <p role="alert" className="vp-notice vp-tone-danger" data-urgency="Action needed">
           Evidence service not available ({state.reason}).
         </p>
       )}
@@ -239,7 +240,7 @@ export function Evidence() {
                 {items.map((r) => (
                   <tr
                     key={r.id}
-                    className={`border-b border-neutral-200 dark:border-neutral-800 ${
+                    className={`border-b border-[var(--vp-line)] ${
                       r.id === selected ? "bg-neutral-100 dark:bg-neutral-800" : ""
                     }`}
                   >
@@ -250,16 +251,16 @@ export function Evidence() {
                         aria-pressed={r.id === selected}
                         className="text-left font-mono text-xs underline decoration-neutral-400 underline-offset-2"
                       >
-                        {r.entity_ref}.{r.name}
+                        <Highlight text={`${r.entity_ref}.${r.name}`} query={q} />
                       </button>
-                      <span className="block text-xs text-neutral-700 dark:text-neutral-300">
+                      <span className="block text-xs text-[var(--vp-ink-2)]">
                         {typeLabel(r.entity_type)}
                         {r.dosing_critical && " · dosing-critical"}
                         <span className="2xl:hidden">{r.source.year ? ` · source ${r.source.year}` : ""}</span>
                       </span>
                     </td>
                     <td className="py-1 pr-3 align-top font-mono text-xs whitespace-nowrap">
-                      {r.value ?? r.value_kind} <span className="text-neutral-700 dark:text-neutral-300">{unitLabel(r.unit)}</span>
+                      {r.value ?? r.value_kind} <span className="text-[var(--vp-ink-2)]">{unitLabel(r.unit)}</span>
                     </td>
                     <td className="py-1 pr-3 align-top">
                       <StatusChip status={r.status} />
@@ -267,7 +268,7 @@ export function Evidence() {
                     <td className="hidden py-1 pr-3 align-top text-xs 2xl:table-cell">
                       <span className="line-clamp-2 max-w-xs" title={r.source.title}>
                         {r.source.year ? `${r.source.year} · ` : ""}
-                        {r.source.title}
+                        <Highlight text={r.source.title} query={q} />
                       </span>
                     </td>
                   </tr>
@@ -284,7 +285,7 @@ export function Evidence() {
                 onChanged={() => setReload((n) => n + 1)}
               />
             ) : (
-              <p className="text-sm text-neutral-700 dark:text-neutral-300">Choose a record to see where it comes from.</p>
+              <p className="text-sm text-[var(--vp-ink-2)]">Choose a record to see where it comes from.</p>
             )}
           </div>
         </div>
@@ -306,7 +307,7 @@ function Detail({ r, canVerify, onChanged }: { r: EvidenceRecord; canVerify: boo
   const link = sourceLink(r.source);
   const pop = Object.entries(r.population);
   return (
-    <aside aria-labelledby="ev-detail-title" data-testid="evidence-detail" className="space-y-3 rounded border border-neutral-300 p-4 dark:border-neutral-700">
+    <aside aria-labelledby="ev-detail-title" data-testid="evidence-detail" className="space-y-3 vp-panel p-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <h2 id="ev-detail-title" className="font-mono text-sm font-semibold break-all">
           {r.entity_ref}.{r.name}
@@ -356,7 +357,7 @@ function Detail({ r, canVerify, onChanged }: { r: EvidenceRecord; canVerify: boo
           {r.bundle ? ` · bundle ${r.bundle}` : ""}
         </dd>
       </dl>
-      <div className="space-y-1 rounded bg-neutral-100 p-3 text-sm dark:bg-neutral-900" data-testid="evidence-source">
+      <div className="space-y-1 rounded-lg bg-[var(--vp-canvas)] p-3 text-sm" data-testid="evidence-source">
         <p className="font-semibold">Show evidence</p>
         <p>
           {r.source.title}
@@ -374,7 +375,7 @@ function Detail({ r, canVerify, onChanged }: { r: EvidenceRecord; canVerify: boo
           <span className="font-semibold">Where: </span>
           {r.source_locator}
         </p>
-        {r.source.access_note && <p className="text-xs text-neutral-700 dark:text-neutral-300">Text access: {r.source.access_note}</p>}
+        {r.source.access_note && <p className="text-xs text-[var(--vp-ink-2)]">Text access: {r.source.access_note}</p>}
       </div>
       {r.note && <p className="text-sm">Note: {r.note}</p>}
       {r.secondary.length > 0 && <p className="text-xs">Also checked against: {r.secondary.join(", ")}</p>}
@@ -454,7 +455,7 @@ function Actions({ r, onChanged }: { r: EvidenceRecord; onChanged: () => void })
           value={comment}
           onChange={(e) => setComment(e.target.value)}
           rows={2}
-          className="mt-1 w-full rounded border border-neutral-500 bg-white px-2 py-1 dark:bg-neutral-900"
+          className="mt-1 w-full vp-input"
         />
       </label>
       <div className="flex flex-wrap gap-2">
@@ -464,7 +465,7 @@ function Actions({ r, onChanged }: { r: EvidenceRecord; onChanged: () => void })
             type="button"
             disabled={busy}
             onClick={() => void run(a)}
-            className="rounded border border-neutral-600 px-2 py-1 text-sm hover:bg-neutral-200 disabled:opacity-50 dark:hover:bg-neutral-800"
+            className="vp-btn vp-btn-sm"
           >
             {label[a]}
           </button>

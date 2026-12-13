@@ -78,12 +78,12 @@ export function Cyp2d6Panel() {
   return (
     <section aria-labelledby="pgx-title" className="grid gap-6 lg:grid-cols-[minmax(0,22rem)_1fr]">
       <div className="space-y-2">
-        <h2 id="pgx-title" className="text-lg font-semibold">
+        <h2 id="pgx-title" className="text-xl font-bold">
           Pharmacogenomics
         </h2>
         <label className="block">
           <span className="block text-sm">
-            CYP2D6 diplotype <span className="text-neutral-700 dark:text-neutral-300">(star alleles, e.g. *1/*10 or *2/*2xN)</span>
+            CYP2D6 diplotype <span className="text-[var(--vp-ink-2)]">(star alleles, e.g. *1/*10 or *2/*2xN)</span>
           </span>
           <input
             type="text"
@@ -91,24 +91,24 @@ export function Cyp2d6Panel() {
             onChange={(e) => setText(e.target.value)}
             autoComplete="off"
             spellCheck={false}
-            className={`mt-1 w-full rounded border border-neutral-500 px-2 py-1 font-mono dark:bg-neutral-900 ${
-              text.trim() === "" ? "vp-hatched" : "bg-white"
+            className={`mt-1 w-full vp-input font-mono ${
+              text.trim() === "" ? "vp-hatched" : ""
             }`}
           />
         </label>
-        <p className="text-xs text-neutral-700 dark:text-neutral-300">
+        <p className="text-xs text-[var(--vp-ink-2)]">
           Alleles on record: *1, *2, *3, *4, *5, *6, *9, *10, *41. Others are refused until their values are sourced.
         </p>
       </div>
       <div aria-live="polite" data-testid="pgx-result">
         {state.kind === "idle" && (
-          <p className="vp-hatched rounded border border-neutral-400 p-3 text-sm dark:border-neutral-600">
+          <p className="vp-hatched vp-panel p-4 text-sm">
             Not given: no phenotype is assumed. Unknown CYP2D6 status widens every prediction for drugs it metabolises.
           </p>
         )}
         {state.kind === "loading" && <p role="status">Translating...</p>}
         {state.kind === "error" && (
-          <p role="alert" className="rounded border border-danger p-3 text-danger dark:border-danger-dark dark:text-danger-dark">
+          <p role="alert" className="vp-notice vp-tone-danger" data-urgency="Action needed">
             CYP2D6 translation unavailable: {state.message}
           </p>
         )}
@@ -123,7 +123,7 @@ function Result({ data }: { data: PgxResponse }) {
     return (
       <div
         data-testid="pgx-refused"
-        className="vp-hatched rounded border-2 border-caution p-3 dark:border-caution-dark"
+        className="vp-notice vp-tone-caution vp-hatched" data-urgency="Check"
       >
         <p className="font-semibold">{data.status === "unknown_allele" ? "No phenotype assigned" : "Not a diplotype I can read"}</p>
         <p className="text-sm">{data.message}</p>
@@ -131,12 +131,12 @@ function Result({ data }: { data: PgxResponse }) {
     );
   }
   return (
-    <div className="space-y-2 rounded border border-neutral-300 p-3 dark:border-neutral-700">
+    <div className="space-y-2 vp-panel p-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <p className="text-xl" data-testid="pgx-phenotype">
           {data.phenotype ? sentence(data.phenotype) : "Indeterminate"}
         </p>
-        <span className="rounded border-2 border-caution px-2 py-0.5 text-sm font-semibold text-caution dark:border-caution-dark dark:text-caution-dark">
+        <span className="vp-grade">
           Grade {data.grade}
         </span>
       </div>
@@ -149,8 +149,8 @@ function Result({ data }: { data: PgxResponse }) {
           Could be: {data.possible.join(", ")}. Confirm the copy number to decide.
         </p>
       )}
-      <details>
-        <summary className="cursor-pointer text-sm">How calculated</summary>
+      <details className="vp-fold">
+        <summary className="text-sm">How calculated</summary>
         <div className="mt-2 space-y-2 text-sm">
           <p className="font-mono" data-testid="pgx-working">
             {data.working}
@@ -181,7 +181,7 @@ function Result({ data }: { data: PgxResponse }) {
               ))}
             </tbody>
           </table>
-          <p className="text-xs text-neutral-700 dark:text-neutral-300">
+          <p className="text-xs text-[var(--vp-ink-2)]">
             Evidence bundle {data.bundle_id} #{data.bundle_hash.slice(0, 8)}.
           </p>
         </div>

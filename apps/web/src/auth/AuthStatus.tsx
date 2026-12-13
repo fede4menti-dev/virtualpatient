@@ -33,7 +33,7 @@ export function AuthStatus() {
   }, [token]);
 
   if (!loginAvailable()) return null;
-  const button = "mt-1 rounded border border-neutral-500 px-2 py-0.5 text-sm hover:bg-neutral-200 dark:hover:bg-neutral-800";
+  const button = "vp-btn vp-btn-sm mt-1 w-full justify-start font-medium";
   if (!token) {
     return (
       <div className="text-sm" data-testid="auth-status">
@@ -58,7 +58,7 @@ export function AuthStatus() {
       <p>
         Logged in as <strong>{me?.username ?? "..."}</strong>
       </p>
-      {me && <p className="text-xs text-neutral-700 dark:text-neutral-300">Roles: {me.roles.join(", ") || "none"}</p>}
+      {me && <p className="text-xs text-[var(--vp-ink-2)]">Roles: {me.roles.join(", ") || "none"}</p>}
       {error && <p role="alert" className="text-danger dark:text-danger-dark">{error}</p>}
       <button type="button" className={button} onClick={() => void logout()}>
         Log out

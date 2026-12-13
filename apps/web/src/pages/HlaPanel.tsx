@@ -61,7 +61,7 @@ export function HlaPanel() {
 
   return (
     <section aria-labelledby="hla-h" className="mt-10 space-y-4">
-      <h2 id="hla-h" className="text-xl font-semibold">
+      <h2 id="hla-h" className="text-xl font-bold">
         HLA hypersensitivity check
       </h2>
       <p className="text-sm" data-testid="hla-intro">
@@ -80,7 +80,7 @@ export function HlaPanel() {
           <select
             value={drug}
             onChange={(e) => setDrug(e.target.value)}
-            className="mt-1 w-full rounded border border-neutral-500 bg-white px-2 py-1 dark:bg-neutral-900"
+            className="mt-1 w-full vp-input"
           >
             <option value="">Choose...</option>
             {drugs.map((d) => (
@@ -108,14 +108,14 @@ export function HlaPanel() {
             ))}
           </fieldset>
         ))}
-        <button type="submit" className="rounded bg-neutral-900 px-3 py-1.5 text-white dark:bg-neutral-100 dark:text-neutral-900">
+        <button type="submit" className="vp-btn vp-btn-primary">
           Check HLA risk
         </button>
       </form>
       <div aria-live="polite">
         {run.kind === "running" && <p role="status">Checking...</p>}
         {run.kind === "error" && (
-          <p role="alert" className="rounded border border-danger p-3 text-danger dark:border-danger-dark dark:text-danger-dark">
+          <p role="alert" className="vp-notice vp-tone-danger" data-urgency="Action needed">
             {run.message}
           </p>
         )}
@@ -127,25 +127,36 @@ export function HlaPanel() {
 
 function HlaResult({ data }: { data: HlaResponse }) {
   return (
-    <div className="space-y-2 rounded border border-neutral-300 p-3 dark:border-neutral-700" data-testid="hla-result">
+    <div className="vp-panel space-y-3 p-4" data-testid="hla-result">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <p className="font-semibold" data-testid="hla-status">
           {STATUS_LABEL[data.status]}
           {data.genotype_row ? `: ${data.genotype_row}` : ""}
         </p>
-        <span className="rounded border-2 border-caution px-2 py-0.5 text-sm font-semibold text-caution dark:border-caution-dark dark:text-caution-dark">
+        <span className="vp-grade">
           Confidence grade {data.grade}
         </span>
       </div>
       {data.implication && <p>{data.implication}</p>}
       {data.recommendations.length > 0 && (
-        <ul className="list-disc pl-5" data-testid="hla-recs">
+        <div className="space-y-3" data-testid="hla-recs">
           {data.recommendations.map((r) => (
-            <li key={r.text}>
-              {r.text} <span className="text-sm">(classification: {r.classification})</span>
-            </li>
+            <figure key={r.text} className="space-y-1">
+              <blockquote className="vp-quote">
+                <p>
+                  <span className="vp-hang" aria-hidden="true">
+                    “
+                  </span>
+                  {r.text}
+                  <span aria-hidden="true">”</span>
+                </p>
+              </blockquote>
+              <figcaption className="text-sm text-[var(--vp-ink-2)]">
+                CPIC recommendation, word for word. Classification: {r.classification}
+              </figcaption>
+            </figure>
           ))}
-        </ul>
+        </div>
       )}
       {data.reactions.length > 0 && <p className="text-sm">Reactions named in the guideline: {data.reactions.join(", ")}</p>}
       {data.hypersensitivity_type && <p className="text-sm">{data.hypersensitivity_type}</p>}

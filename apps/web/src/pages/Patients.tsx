@@ -126,12 +126,12 @@ export function Patients() {
 
   return (
     <section aria-labelledby="page-title" className="space-y-4">
-      <h1 id="page-title" className="text-2xl font-semibold">
+      <h1 id="page-title" className="text-3xl font-bold tracking-tight">
         Patient Builder (preview)
       </h1>
       <div
         role="note"
-        className="rounded border-2 border-caution p-3 text-caution dark:border-caution-dark dark:text-caution-dark"
+        className="vp-notice vp-tone-caution" data-urgency="Caution"
       >
         <strong>Nothing is saved.</strong> Do not enter names or identifiers. Values are typed in for a preview of the
         derived physiology; equation coefficients are unverified drafts, so every value is at best grade C.
@@ -167,7 +167,7 @@ export function Patients() {
                 <select
                   value={f.creatinineUnit}
                   onChange={(e) => setF((o) => ({ ...o, creatinineUnit: e.target.value as Form["creatinineUnit"] }))}
-                  className="mt-1 rounded border border-neutral-500 bg-white px-2 py-1 dark:bg-neutral-900"
+                  className="mt-1 vp-input"
                 >
                   <option value="umol/L">µmol/L</option>
                   <option value="mg/dL">mg/dL</option>
@@ -196,18 +196,18 @@ export function Patients() {
             <Field label="QT interval" unit="ms" value={f.qt} onChange={set("qt")} />
             <Field label="RR interval" unit="ms" value={f.rr} onChange={set("rr")} />
           </fieldset>
-          <button type="button" onClick={() => setF(EMPTY)} className="rounded border border-neutral-500 px-4 py-2">
+          <button type="button" onClick={() => setF(EMPTY)} className="vp-btn">
             Clear
           </button>
         </form>
 
         <div aria-labelledby="derived-title" role="region" className="space-y-3">
-          <h2 id="derived-title" className="text-lg font-semibold">
+          <h2 id="derived-title" className="text-xl font-bold">
             Derived physiology
           </h2>
           {panel.kind === "loading" && <p role="status">Calculating...</p>}
           {panel.kind === "error" && (
-            <p role="alert" className="rounded border border-danger p-3 text-danger dark:border-danger-dark dark:text-danger-dark">
+            <p role="alert" className="vp-notice vp-tone-danger" data-urgency="Action needed">
               Derived values unavailable: {panel.message}
             </p>
           )}
@@ -218,7 +218,7 @@ export function Patients() {
                   <DerivedCard key={it.key} item={it} />
                 ))}
               </ul>
-              <p className="text-sm text-neutral-700 dark:text-neutral-300">
+              <p className="text-sm text-[var(--vp-ink-2)]">
                 Evidence bundle {panel.data.bundle_id} #{panel.data.bundle_hash.slice(0, 8)}. {panel.data.notice}
               </p>
             </>
@@ -235,14 +235,14 @@ function DerivedCard({ item }: { item: DerivedItem }) {
   return (
     <li
       data-testid={`derived-${item.key}`}
-      className={`rounded border p-3 ${
-        item.status === "ok" ? "border-neutral-300 dark:border-neutral-700" : "vp-hatched border-neutral-400 dark:border-neutral-600"
+      className={`rounded-xl border p-4 ${
+        item.status === "ok" ? "border-[var(--vp-line)] bg-[var(--vp-surface)]" : "vp-hatched border-neutral-400 dark:border-neutral-600"
       }`}
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <span className="font-semibold">{item.label}</span>
         {item.status === "ok" && item.grade && (
-          <span className="rounded border border-caution px-2 text-sm font-semibold text-caution dark:border-caution-dark dark:text-caution-dark">
+          <span className="vp-grade vp-grade-sm">
             Grade {item.grade}
           </span>
         )}
@@ -270,8 +270,8 @@ function DerivedCard({ item }: { item: DerivedItem }) {
         </p>
       )}
       {item.status === "ok" && item.formula && (
-        <details className="mt-1 text-sm">
-          <summary className="cursor-pointer">How calculated</summary>
+        <details className="vp-fold mt-1 text-sm">
+          <summary>How calculated</summary>
           <dl className="mt-1 grid grid-cols-[max-content_1fr] gap-x-3 gap-y-1">
             <dt>Formula</dt>
             <dd className="font-mono">{item.formula}</dd>
@@ -323,7 +323,7 @@ function Field(props: { label: string; unit: string; value: string; onChange: (e
   return (
     <label className="block">
       <span className="block text-sm">
-        {props.label} <span className="text-neutral-700 dark:text-neutral-300">({props.unit})</span>
+        {props.label} <span className="text-[var(--vp-ink-2)]">({props.unit})</span>
       </span>
       <input
         type="number"
@@ -332,8 +332,8 @@ function Field(props: { label: string; unit: string; value: string; onChange: (e
         min="0"
         value={props.value}
         onChange={props.onChange}
-        className={`mt-1 w-full rounded border border-neutral-500 px-2 py-1 dark:bg-neutral-900 ${
-          props.value.trim() === "" ? "vp-hatched" : "bg-white"
+        className={`mt-1 w-full vp-input ${
+          props.value.trim() === "" ? "vp-hatched" : ""
         }`}
       />
     </label>

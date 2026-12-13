@@ -197,7 +197,7 @@ export function InteractionSim() {
       <div
         role="note"
         data-testid="interaction-warning"
-        className="rounded border-2 border-caution p-3 text-caution dark:border-caution-dark dark:text-caution-dark"
+        className="vp-notice vp-tone-caution" data-urgency="Caution"
       >
         <strong>Expert test bench.</strong> No checked model of any interacting medicine is on record, so you type every
         value for it, including how much of the victim's clearance goes through the enzyme (fm). Results are grade D,
@@ -208,7 +208,7 @@ export function InteractionSim() {
         <button
           type="button"
           onClick={fillExample}
-          className="rounded border border-neutral-500 px-3 py-1"
+          className="vp-btn"
           data-testid="interaction-example"
         >
           Fill in made-up example
@@ -243,7 +243,7 @@ export function InteractionSim() {
                 <select
                   value={drug}
                   onChange={(e) => setDrug(e.target.value)}
-                  className="mt-1 w-full rounded border border-neutral-500 bg-transparent px-2 py-1"
+                  className="mt-1 w-full vp-input"
                   data-testid="int-drug"
                 >
                   <option value="">Choose…</option>
@@ -273,7 +273,7 @@ export function InteractionSim() {
               <input
                 value={v.pName}
                 onChange={set("pName")}
-                className="mt-1 w-full rounded border border-neutral-500 bg-white px-2 py-1 dark:bg-neutral-900"
+                className="mt-1 w-full vp-input"
               />
             </label>
             <Num label="Dose (by mouth)" unit="mg" value={v.pDose} onChange={set("pDose")} />
@@ -294,7 +294,7 @@ export function InteractionSim() {
               <input
                 value={v.enzyme}
                 onChange={set("enzyme")}
-                className="mt-1 w-full rounded border border-neutral-500 bg-white px-2 py-1 dark:bg-neutral-900"
+                className="mt-1 w-full vp-input"
               />
             </label>
             <Num label="Enzyme turnover kdeg" unit="1/h" value={v.kdeg} onChange={set("kdeg")} />
@@ -330,14 +330,14 @@ export function InteractionSim() {
         <button
           type="submit"
           disabled={run.kind === "running"}
-          className="rounded bg-neutral-900 px-4 py-2 text-white disabled:opacity-60 dark:bg-neutral-100 dark:text-neutral-900"
+          className="vp-btn vp-btn-primary"
         >
           {run.kind === "running" ? "Simulating 1,000 paired patients…" : "Run interaction"}
         </button>
       </form>
 
       {run.kind === "error" && (
-        <p role="alert" className="rounded border border-danger p-3 text-danger dark:border-danger-dark dark:text-danger-dark">
+        <p role="alert" className="vp-notice vp-tone-danger" data-urgency="Action needed">
           {run.message}
         </p>
       )}
@@ -356,7 +356,7 @@ function InteractionResults({ data }: { data: InteractionResponse }) {
       <div className="flex flex-wrap items-start gap-4">
         <span
           data-testid="interaction-grade"
-          className="rounded border-2 border-caution px-3 py-2 font-semibold text-caution dark:border-caution-dark dark:text-caution-dark"
+          className="vp-grade"
         >
           Confidence grade {data.grade}
         </span>
@@ -368,7 +368,7 @@ function InteractionResults({ data }: { data: InteractionResponse }) {
       </div>
 
       <div className="grid gap-3 md:grid-cols-2">
-        <div className="rounded border border-neutral-300 p-3 dark:border-neutral-700" data-testid="auc-ratio">
+        <div className="vp-panel p-4" data-testid="auc-ratio">
           <p className="text-sm">
             {data.drug} exposure with {data.perpetrator}, divided by without (AUC ratio)
           </p>
@@ -378,11 +378,11 @@ function InteractionResults({ data }: { data: InteractionResponse }) {
           <p>
             90% of simulated patients: {fmt(r.p05)}× to {fmt(r.p95)}×
           </p>
-          <p className="text-xs text-neutral-700 dark:text-neutral-300">
+          <p className="text-xs text-[var(--vp-ink-2)]">
             {data.auc_window}. {data.samples} patients, seed {data.seed}.
           </p>
         </div>
-        <div className="rounded border border-neutral-300 p-3 dark:border-neutral-700" data-testid="static-check">
+        <div className="vp-panel p-4" data-testid="static-check">
           <p className="text-sm">Static cross-check (worst case, median patient)</p>
           <p className="text-2xl font-semibold">{fmt(s.ratio_at_peak)}×</p>
           <p>
@@ -394,7 +394,7 @@ function InteractionResults({ data }: { data: InteractionResponse }) {
               The typed mechanisms push in opposite directions, so the static value is not a bound on the dynamic one.
             </p>
           )}
-          <p className="text-xs text-neutral-700 dark:text-neutral-300">{s.note}</p>
+          <p className="text-xs text-[var(--vp-ink-2)]">{s.note}</p>
           <p className="font-mono text-xs">{s.formula}</p>
         </div>
       </div>
@@ -454,8 +454,8 @@ function InteractionResults({ data }: { data: InteractionResponse }) {
         }}
       />
 
-      <details className="rounded border border-neutral-300 p-3 dark:border-neutral-700" data-testid="interaction-working">
-        <summary className="cursor-pointer font-semibold">How this was worked out</summary>
+      <details className="vp-fold vp-panel px-4 py-1" data-testid="interaction-working">
+        <summary className="font-semibold">How this was worked out</summary>
         <div className="mt-3 space-y-2 text-sm">
           <p>{data.method}</p>
           <ul className="list-disc pl-5">

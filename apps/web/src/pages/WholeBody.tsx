@@ -150,7 +150,7 @@ export function WholeBodySim() {
       <div
         role="note"
         data-testid="pbpk-warning"
-        className="rounded border-2 border-caution p-3 text-caution dark:border-caution-dark dark:text-caution-dark"
+        className="vp-notice vp-tone-caution" data-urgency="Caution"
       >
         <strong>Whole-body demo.</strong> The body is the reference adult for the sex and age you pick, built from
         published organ sizes and blood flows that nobody has checked yet. It is not scaled to any person. Every drug
@@ -212,7 +212,7 @@ export function WholeBodySim() {
 
         <fieldset className="space-y-2">
           <legend className="font-semibold">Tissue:plasma partition coefficients (Kp)</legend>
-          <p className="text-sm text-neutral-700 dark:text-neutral-300">
+          <p className="text-sm text-[var(--vp-ink-2)]">
             One value per tissue. Kp prediction from drug properties is not built yet, so these are yours to enter.
           </p>
           <div className="flex flex-wrap items-end gap-2">
@@ -222,7 +222,7 @@ export function WholeBodySim() {
               onClick={() =>
                 setV((o) => ({ ...o, kp: Object.fromEntries(TISSUES.map((t) => [t, allKp])) as Record<Tissue, string> }))
               }
-              className="rounded border border-neutral-500 px-3 py-1"
+              className="vp-btn"
             >
               Apply to all tissues
             </button>
@@ -246,11 +246,11 @@ export function WholeBodySim() {
           <button
             type="submit"
             disabled={run.kind === "running"}
-            className="rounded bg-neutral-900 px-4 py-2 font-semibold text-white disabled:opacity-60 dark:bg-neutral-100 dark:text-neutral-900"
+            className="vp-btn vp-btn-primary"
           >
             {run.kind === "running" ? "Running..." : "Run whole-body simulation"}
           </button>
-          <button type="button" onClick={() => setV(EXAMPLE)} className="rounded border border-neutral-500 px-4 py-2">
+          <button type="button" onClick={() => setV(EXAMPLE)} className="vp-btn">
             Fill in made-up example
           </button>
           <button
@@ -259,7 +259,7 @@ export function WholeBodySim() {
               setV(EMPTY);
               setAllKp("");
             }}
-            className="rounded border border-neutral-500 px-4 py-2"
+            className="vp-btn"
           >
             Clear
           </button>
@@ -269,7 +269,7 @@ export function WholeBodySim() {
       <div aria-live="polite">
         {run.kind === "running" && <p>Running {v.samples} simulated patients through the whole body...</p>}
         {run.kind === "error" && (
-          <p role="alert" className="rounded border border-danger p-3 text-danger dark:border-danger-dark dark:text-danger-dark">
+          <p role="alert" className="vp-notice vp-tone-danger" data-urgency="Action needed">
             {run.message}
           </p>
         )}
@@ -290,7 +290,7 @@ function PbpkResults({ data, req }: { data: PbpkResponse; req: PbpkRequest }) {
       <div className="flex flex-wrap items-start gap-4">
         <div
           data-testid="pbpk-grade"
-          className="rounded border-2 border-caution px-3 py-2 font-semibold text-caution dark:border-caution-dark dark:text-caution-dark"
+          className="vp-grade"
         >
           Confidence grade {data.grade}
         </div>
@@ -303,7 +303,7 @@ function PbpkResults({ data, req }: { data: PbpkResponse; req: PbpkRequest }) {
         </ul>
       </div>
 
-      <div className="rounded border border-neutral-300 p-3 text-sm dark:border-neutral-700" data-testid="pbpk-body">
+      <div className="vp-panel p-4 text-sm" data-testid="pbpk-body">
         <p className="font-semibold">
           Reference {b.sex}, {fmt(b.age_years)} years: {fmt(b.body_weight_kg)} kg, {fmt(b.height_cm)} cm
         </p>
@@ -312,15 +312,15 @@ function PbpkResults({ data, req }: { data: PbpkResponse; req: PbpkRequest }) {
           Blood outside organs: arterial {fmt(b.arterial_volume_l)} L, venous {fmt(b.venous_volume_l)} L.{" "}
           {b.record_count} evidence records, {b.all_verified ? "all verified" : "none verified yet"}.
         </p>
-        <p className="text-neutral-700 dark:text-neutral-300">Sources: {b.sources.join("; ")}</p>
+        <p className="text-[var(--vp-ink-2)]">Sources: {b.sources.join("; ")}</p>
       </div>
 
       {data.probability_in_window && (
-        <div className="rounded border border-neutral-300 p-3 dark:border-neutral-700">
+        <div className="vp-panel p-4">
           <p className="text-lg">
             Probability of staying in the target window: <strong data-testid="pbpk-probability">{data.probability_in_window}</strong>
           </p>
-          <p className="text-sm text-neutral-700 dark:text-neutral-300">Measured as the {data.window_definition}.</p>
+          <p className="text-sm text-[var(--vp-ink-2)]">Measured as the {data.window_definition}.</p>
         </div>
       )}
 
@@ -363,7 +363,7 @@ function PbpkResults({ data, req }: { data: PbpkResponse; req: PbpkRequest }) {
 
       <div>
         <h3 className="font-semibold">Tissues</h3>
-        <p className="text-sm text-neutral-700 dark:text-neutral-300">
+        <p className="text-sm text-[var(--vp-ink-2)]">
           Peak is the highest point of the median curve in that tissue. Choose a tissue to see its curve below.
         </p>
         <div className="overflow-x-auto">
@@ -457,7 +457,7 @@ export function Num(props: {
     <label className="block">
       <span className="block text-sm">
         {props.label}
-        {props.unit && <span className="text-neutral-700 dark:text-neutral-300"> ({props.unit})</span>}
+        {props.unit && <span className="text-[var(--vp-ink-2)]"> ({props.unit})</span>}
       </span>
       <input
         type="number"
@@ -467,7 +467,7 @@ export function Num(props: {
         required={props.required ?? true}
         value={props.value}
         onChange={props.onChange}
-        className="mt-1 w-full rounded border border-neutral-500 bg-white px-2 py-1 dark:bg-neutral-900"
+        className="mt-1 w-full vp-input"
       />
     </label>
   );

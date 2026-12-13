@@ -50,10 +50,10 @@ export function CompareView({ a, b, onClear }: { a: Scenario; b: Scenario; onCle
   const top = Math.max(...a.data.plasma.p95, ...b.data.plasma.p95);
   const names = a.data.headline.map((m) => m.name);
   return (
-    <section className="space-y-3 rounded border border-neutral-400 p-3 dark:border-neutral-600" data-testid="compare">
+    <section className="space-y-3 vp-panel p-4" data-testid="compare">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-lg font-semibold">What-if: scenario A against scenario B (latest run)</h2>
-        <button type="button" className="rounded border border-neutral-500 px-3 py-1" onClick={onClear}>
+        <h2 className="text-xl font-bold">What-if: scenario A against scenario B (latest run)</h2>
+        <button type="button" className="vp-btn" onClick={onClear}>
           Clear scenario A
         </button>
       </div>

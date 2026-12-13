@@ -81,16 +81,16 @@ export function Simulate() {
   const [mode, setMode] = useState<"doctor" | "interaction" | "whole" | "simple">("doctor");
   return (
     <section aria-labelledby="page-title" className="max-w-5xl space-y-4">
-      <h1 id="page-title" className="text-2xl font-semibold">
+      <h1 id="page-title" className="text-3xl font-bold tracking-tight">
         Simulate (demo)
       </h1>
-      <div role="tablist" aria-label="Model" className="flex gap-2 border-b border-neutral-300 dark:border-neutral-700">
+      <div role="tablist" aria-label="Model" className="flex flex-wrap gap-x-1 border-b border-[var(--vp-line)]">
         {(
           [
             ["doctor", "Doctor screen"],
             ["interaction", "Interactions (expert)"],
-            ["whole", "Whole body (expert: type every value)"],
-            ["simple", "Simple model (1 or 2 compartments)"],
+            ["whole", "Whole body (expert)"],
+            ["simple", "Simple model"],
           ] as const
         ).map(([id, label]) => (
           <button
@@ -101,7 +101,7 @@ export function Simulate() {
             aria-selected={mode === id}
             aria-controls={`panel-${id}`}
             onClick={() => setMode(id)}
-            className={`-mb-px border-b-2 px-3 py-2 ${mode === id ? "border-neutral-900 font-semibold dark:border-neutral-100" : "border-transparent"}`}
+            className={`-mb-px min-h-11 whitespace-nowrap border-b-[3px] px-3 py-2 ${mode === id ? "border-[var(--vp-signal)] font-bold" : "border-transparent text-[var(--vp-ink-2)] hover:text-[var(--vp-ink)]"}`}
           >
             {label}
           </button>
@@ -151,7 +151,7 @@ function SimpleSim() {
       <div
         role="note"
         data-testid="demo-warning"
-        className="rounded border-2 border-caution p-3 text-caution dark:border-caution-dark dark:text-caution-dark"
+        className="vp-notice vp-tone-caution" data-urgency="Caution"
       >
         <strong>Demo with numbers you type in.</strong> No drug, no patient and no evidence record is behind these
         results, so every result is grade D and must not inform any treatment.
@@ -207,18 +207,18 @@ function SimpleSim() {
           <button
             type="submit"
             disabled={run.kind === "running"}
-            className="rounded bg-neutral-900 px-4 py-2 font-semibold text-white disabled:opacity-60 dark:bg-neutral-100 dark:text-neutral-900"
+            className="vp-btn vp-btn-primary"
           >
             {run.kind === "running" ? "Running..." : "Run simulation"}
           </button>
           <button
             type="button"
             onClick={() => setV(EXAMPLE)}
-            className="rounded border border-neutral-500 px-4 py-2"
+            className="vp-btn"
           >
             Fill in made-up example
           </button>
-          <button type="button" onClick={() => setV(EMPTY)} className="rounded border border-neutral-500 px-4 py-2">
+          <button type="button" onClick={() => setV(EMPTY)} className="vp-btn">
             Clear
           </button>
         </div>
@@ -227,7 +227,7 @@ function SimpleSim() {
       <div aria-live="polite">
         {run.kind === "running" && <p>Running {v.samples} simulated patients...</p>}
         {run.kind === "error" && (
-          <p role="alert" className="rounded border border-danger p-3 text-danger dark:border-danger-dark dark:text-danger-dark">
+          <p role="alert" className="vp-notice vp-tone-danger" data-urgency="Action needed">
             {run.message}
           </p>
         )}
@@ -244,7 +244,7 @@ function Results({ data, req }: { data: DemoResponse; req: DemoRequest }) {
       <div className="flex flex-wrap items-start gap-4">
         <div
           data-testid="grade-badge"
-          className="rounded border-2 border-caution px-3 py-2 font-semibold text-caution dark:border-caution-dark dark:text-caution-dark"
+          className="vp-grade"
         >
           Confidence grade {data.grade}
         </div>
@@ -256,12 +256,12 @@ function Results({ data, req }: { data: DemoResponse; req: DemoRequest }) {
           ))}
         </ul>
       </div>
-      <div className="rounded border border-neutral-300 p-3 dark:border-neutral-700">
+      <div className="vp-panel p-4">
         <p className="text-lg">
           Probability of staying in the target window:{" "}
           <strong data-testid="probability">{data.probability_in_window}</strong>
         </p>
-        <p className="text-sm text-neutral-700 dark:text-neutral-300">Measured as the {data.window_definition}.</p>
+        <p className="text-sm text-[var(--vp-ink-2)]">Measured as the {data.window_definition}.</p>
       </div>
       <BandChart
         title={`Simulated concentration, ${req.route === "oral" ? "oral" : "IV bolus"}, ${data.samples} simulated patients`}
@@ -318,7 +318,7 @@ function Num(props: {
     <label className="block">
       <span className="block text-sm">
         {props.label}
-        {props.unit && <span className="text-neutral-700 dark:text-neutral-300"> ({props.unit})</span>}
+        {props.unit && <span className="text-[var(--vp-ink-2)]"> ({props.unit})</span>}
       </span>
       <input
         type="number"
@@ -328,7 +328,7 @@ function Num(props: {
         required
         value={props.value}
         onChange={props.onChange}
-        className="mt-1 w-full rounded border border-neutral-500 bg-white px-2 py-1 dark:bg-neutral-900"
+        className="mt-1 w-full vp-input"
       />
     </label>
   );

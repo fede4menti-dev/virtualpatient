@@ -152,13 +152,13 @@ export function Regimens() {
 
   return (
     <section aria-labelledby="page-title" className="max-w-5xl space-y-4">
-      <h1 id="page-title" className="text-2xl font-semibold">
+      <h1 id="page-title" className="text-3xl font-bold tracking-tight">
         Interaction pre-check (demo)
       </h1>
       <div
         role="note"
         data-testid="ddi-warning"
-        className="rounded border-2 border-caution p-3 text-caution dark:border-caution-dark dark:text-caution-dark"
+        className="vp-notice vp-tone-caution" data-urgency="Caution"
       >
         <strong>Demo: numbers you type, not drug data.</strong> Every result is grade D. This is the static model that will
         cross-check the full simulation; it assumes the inhibitor level stays constant.
@@ -201,7 +201,7 @@ export function Regimens() {
           </div>
         </fieldset>
         <div className="flex flex-wrap gap-3 md:col-span-2">
-          <button type="submit" className="rounded bg-neutral-900 px-4 py-2 text-white dark:bg-neutral-100 dark:text-neutral-900">
+          <button type="submit" className="vp-btn vp-btn-primary">
             Calculate
           </button>
           <button
@@ -210,7 +210,7 @@ export function Regimens() {
               setV(EXAMPLE);
               setM({ reversible: true, tdi: false, induction: false });
             }}
-            className="rounded border border-neutral-500 px-4 py-2"
+            className="vp-btn"
           >
             Fill in made-up example
           </button>
@@ -221,7 +221,7 @@ export function Regimens() {
               setM({ reversible: false, tdi: false, induction: false });
               setRun({ kind: "idle" });
             }}
-            className="rounded border border-neutral-500 px-4 py-2"
+            className="vp-btn"
           >
             Clear
           </button>
@@ -230,7 +230,7 @@ export function Regimens() {
       <div aria-live="polite">
         {run.kind === "running" && <p role="status">Calculating...</p>}
         {run.kind === "error" && (
-          <p role="alert" className="rounded border border-danger p-3 text-danger dark:border-danger-dark dark:text-danger-dark">
+          <p role="alert" className="vp-notice vp-tone-danger" data-urgency="Action needed">
             {run.message}
           </p>
         )}
@@ -244,12 +244,12 @@ export function Regimens() {
 function DdiResult({ data }: { data: DdiResponse }) {
   const fmt = (x: number) => (Math.abs(x) >= 0.01 ? x.toPrecision(3) : x.toExponential(2));
   return (
-    <div className="space-y-3 rounded border border-neutral-300 p-3 dark:border-neutral-700" data-testid="ddi-result">
+    <div className="space-y-3 vp-panel p-4" data-testid="ddi-result">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <p className="text-lg">
           AUC ratio <strong data-testid="ddi-aucr">{fmt(data.auc_ratio)}</strong>
         </p>
-        <span className="rounded border-2 border-caution px-2 py-0.5 text-sm font-semibold text-caution dark:border-caution-dark dark:text-caution-dark">
+        <span className="vp-grade">
           Confidence grade {data.grade}
         </span>
       </div>
@@ -282,15 +282,15 @@ function DdiResult({ data }: { data: DdiResponse }) {
               </tr>
             );
           })}
-          <tr className="border-t border-neutral-300 dark:border-neutral-700">
+          <tr className="border-t border-[var(--vp-line)]">
             <td className="pr-4 font-semibold">Combined A·B·C</td>
             <td className="pr-4">{fmt(data.liver_product)}</td>
             <td>{fmt(data.gut_product)}</td>
           </tr>
         </tbody>
       </table>
-      <details>
-        <summary className="cursor-pointer text-sm">How calculated</summary>
+      <details className="vp-fold">
+        <summary className="text-sm">How calculated</summary>
         <div className="mt-2 space-y-1 text-sm">
           <p className="font-mono">{data.formula}</p>
           <p>A = 1 / (1 + [I]u / Ki); B = kdeg / (kdeg + kinact·[I]u / (KI + [I]u)); C = 1 + d·Emax·[I]u / (EC50 + [I]u)</p>
@@ -305,7 +305,7 @@ function Num(props: { label: string; unit: string; value: string; onChange: (e: 
   return (
     <label className="block">
       <span className="block text-sm">
-        {props.label} <span className="text-neutral-700 dark:text-neutral-300">({props.unit})</span>
+        {props.label} <span className="text-[var(--vp-ink-2)]">({props.unit})</span>
       </span>
       <input
         type="number"
@@ -314,8 +314,8 @@ function Num(props: { label: string; unit: string; value: string; onChange: (e: 
         min="0"
         value={props.value}
         onChange={props.onChange}
-        className={`mt-1 w-full rounded border border-neutral-500 px-2 py-1 dark:bg-neutral-900 ${
-          props.value.trim() === "" ? "vp-hatched" : "bg-white"
+        className={`mt-1 w-full vp-input ${
+          props.value.trim() === "" ? "vp-hatched" : ""
         }`}
       />
     </label>

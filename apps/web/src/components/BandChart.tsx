@@ -1,5 +1,7 @@
 import { useId, useMemo, useState, type KeyboardEvent, type PointerEvent } from "react";
 
+import { useChartWidth } from "../hooks/useChartWidth";
+
 /**
  * Concentration-time chart with a 5th-95th percentile band, the median line and the target
  * window (SPEC §11.3 item 5). One series, so no legend: the median and band are named
@@ -32,14 +34,24 @@ export interface BandChartProps {
   quantity?: string;
 }
 
-const W = 720;
-const H = 360;
-const M = { top: 16, right: 132, bottom: 44, left: 64 };
-const PW = W - M.left - M.right;
-const PH = H - M.top - M.bottom;
+/** Below this container width the chart uses its compact layout (phones). */
+const NARROW = 560;
+const MIN_WIDTH = 300;
+
+type Frame = { W: number; H: number; M: { top: number; right: number; bottom: number; left: number }; PW: number; PH: number };
+
+/** Plot frame for a container width: the SVG is drawn at real pixel size. */
+function frame(width: number): Frame {
+  const narrow = width < NARROW;
+  const M = narrow ? { top: 16, right: 88, bottom: 44, left: 56 } : { top: 16, right: 132, bottom: 44, left: 64 };
+  const H = narrow ? 300 : 360;
+  return { W: width, H, M, PW: width - M.left - M.right, PH: H - M.top - M.bottom };
+}
 const TABLE_ROWS = 25;
 /** Log axis spans at most this many decades below its top; lower values fall off the plot. */
 const MAX_DECADES = 5;
+/** U4 rubber band: how far (viewBox units) the crosshair can be pulled past a plot edge. */
+const PULL = 14;
 
 export function BandChart(props: BandChartProps) {
   const { times, p05, p50, p95 } = props;
@@ -52,7 +64,12 @@ export function BandChart(props: BandChartProps) {
   const titleId = useId();
   const clipId = useId();
   const [hover, setHover] = useState<number | null>(null);
+  const [pull, setPull] = useState(0);
   const [log, setLog] = useState(props.initialLog ?? false);
+  const [box, width] = useChartWidth<HTMLDivElement>(720, MIN_WIDTH);
+  const F = useMemo(() => frame(width), [width]);
+  const { W, H, M, PW, PH } = F;
+  const narrow = width < NARROW;
 
   const geom = useMemo(() => {
     const tMax = times[times.length - 1] ?? 1;
@@ -87,7 +104,7 @@ export function BandChart(props: BandChartProps) {
       line,
       band: `${upper}${lower}Z`,
     };
-  }, [times, p05, p50, p95, targetUpper, log, points, props.yTopAtLeast]);
+  }, [times, p05, p50, p95, targetUpper, log, points, props.yTopAtLeast, M, PW, PH]);
 
   const last = times.length - 1;
   const nearest = (px: number) => {
@@ -99,10 +116,16 @@ export function BandChart(props: BandChartProps) {
   const onMove = (e: PointerEvent<SVGRectElement>) => {
     const svg = e.currentTarget.ownerSVGElement!;
     const box = svg.getBoundingClientRect();
-    setHover(nearest(((e.clientX - box.left) / box.width) * W));
+    const sx = ((e.clientX - box.left) / box.width) * W;
+    const right = M.left + PW;
+    // Past an edge the crosshair stretches with a damped pull, then springs back (U4).
+    const past = sx > right ? sx - right : sx < M.left ? sx - M.left : 0;
+    setPull(Math.sign(past) * PULL * (1 - Math.exp(-Math.abs(past) / PULL)));
+    setHover(nearest(Math.min(right, Math.max(M.left, sx))));
   };
   const onKey = (e: KeyboardEvent<SVGSVGElement>) => {
     const step = e.shiftKey ? 10 : 1;
+    setPull(0);
     if (e.key === "ArrowRight") setHover((h) => Math.min(last, (h ?? -1) + step));
     else if (e.key === "ArrowLeft") setHover((h) => Math.max(0, (h ?? 1) - step));
     else if (e.key === "Escape") setHover(null);
@@ -112,6 +135,10 @@ export function BandChart(props: BandChartProps) {
 
   const fmt = (v: number) => formatSig(v);
   const h = hover;
+  const inPlot = (y: number) => y >= M.top && y <= M.top + PH;
+  let lastVisible = last;
+  while (lastVisible > 0 && !inPlot(geom.y(p50[lastVisible]!))) lastVisible--;
+  const medianInline = lastVisible < last && inPlot(geom.y(p50[lastVisible]!));
   const tipLeft = h === null ? 0 : (geom.x(times[h]!) / W) * 100;
 
   return (
@@ -125,10 +152,12 @@ export function BandChart(props: BandChartProps) {
           Log scale
         </label>
       </div>
-      <div className="relative">
+      <div className="relative" ref={box}>
         <svg
           viewBox={`0 0 ${W} ${H}`}
-          className="w-full"
+          width={W}
+          height={H}
+          className="block max-w-full"
           role="img"
           aria-labelledby={titleId}
           aria-describedby={`${titleId}-desc`}
@@ -147,13 +176,13 @@ export function BandChart(props: BandChartProps) {
             <g key={`y${v}`}>
               <line x1={M.left} x2={M.left + PW} y1={geom.y(v)} y2={geom.y(v)} className="viz-grid" />
               <text x={M.left - 8} y={geom.y(v)} dy="0.32em" textAnchor="end" className="viz-tick">
-                {fmt(v)}
+                {tickLabel(v)}
               </text>
             </g>
           ))}
           {geom.xTicks.map((t) => (
             <text key={`x${t}`} x={geom.x(t)} y={M.top + PH + 18} textAnchor="middle" className="viz-tick">
-              {fmt(t)}
+              {tickLabel(t)}
             </text>
           ))}
           <text x={M.left + PW / 2} y={H - 6} textAnchor="middle" className="viz-axis-label">
@@ -187,6 +216,7 @@ export function BandChart(props: BandChartProps) {
           <clipPath id={clipId}>
             <rect x={M.left} y={M.top} width={PW} height={PH} />
           </clipPath>
+          <g className="vp-sweep">
           <g clipPath={`url(#${clipId})`}>
             {!props.single && <path d={geom.band} className="viz-band" data-testid="band-area" />}
             <path d={geom.line} className="viz-line" data-testid="median-line" />
@@ -205,17 +235,20 @@ export function BandChart(props: BandChartProps) {
               </circle>
             ))}
           </g>
+          </g>
           <line x1={M.left} x2={M.left} y1={M.top} y2={M.top + PH} className="viz-axis" />
           <line x1={M.left} x2={M.left + PW} y1={M.top + PH} y2={M.top + PH} className="viz-axis" />
 
-          {spreadLabels([
+          {spreadLabels(F, [
             ...(target
               ? [
-                  { key: "upper", y: geom.y(target.upper), text: `Target upper ${fmt(target.upper)}`, strong: false },
-                  { key: "lower", y: geom.y(target.lower), text: `Target lower ${fmt(target.lower)}`, strong: false },
+                  { key: "upper", y: geom.y(target.upper), text: `${narrow ? "Upper" : "Target upper"} ${fmt(target.upper)}`, strong: false },
+                  { key: "lower", y: geom.y(target.lower), text: `${narrow ? "Lower" : "Target lower"} ${fmt(target.lower)}`, strong: false },
                 ]
               : []),
-            { key: "median", y: geom.y(p50[last]!), text: props.single?.name ?? "Median", strong: true },
+            ...(medianInline
+              ? []
+              : [{ key: "median", y: geom.y(p50[last]!), text: props.single?.name ?? "Median", strong: true }]),
             ...(points.length
               ? [{ key: "measured", y: geom.y(points[points.length - 1]!.c), text: "● Measured", strong: false }]
               : []),
@@ -231,27 +264,41 @@ export function BandChart(props: BandChartProps) {
             </text>
           ))}
 
+          {medianInline && (
+            <text
+              x={geom.x(times[lastVisible]!) - 6}
+              y={geom.y(p50[lastVisible]!) - 10}
+              textAnchor="end"
+              className="viz-label viz-label-strong"
+            >
+              {props.single?.name ?? "Median"}
+            </text>
+          )}
+
           {h !== null && (
-            <g pointerEvents="none">
+            <g pointerEvents="none" className="viz-pull" style={{ transform: `translateX(${pull.toFixed(2)}px)` }}>
               <line x1={geom.x(times[h]!)} x2={geom.x(times[h]!)} y1={M.top} y2={M.top + PH} className="viz-crosshair" />
               <circle cx={geom.x(times[h]!)} cy={geom.y(p50[h]!)} r={4} className="viz-dot" />
             </g>
           )}
           <rect
-            x={M.left}
+            x={0}
             y={M.top}
-            width={PW}
+            width={W}
             height={PH}
             fill="transparent"
             onPointerMove={onMove}
-            onPointerLeave={() => setHover(null)}
+            onPointerLeave={() => {
+              setHover(null);
+              setPull(0);
+            }}
           />
         </svg>
         {h !== null && (
           <div
             role="status"
             data-testid="chart-tooltip"
-            className="pointer-events-none absolute top-2 rounded border border-neutral-300 bg-white px-2 py-1 text-sm shadow-sm dark:border-neutral-700 dark:bg-neutral-900"
+            className="pointer-events-none absolute rounded-md border border-[var(--vp-line)] bg-[var(--vp-surface)] shadow-[var(--vp-shadow)] top-2 px-2.5 py-1.5 text-sm"
             style={{ left: `${tipLeft}%`, transform: tipLeft > 60 ? "translateX(-105%)" : "translateX(5%)" }}
           >
             <div className="font-semibold">
@@ -271,15 +318,15 @@ export function BandChart(props: BandChartProps) {
           </div>
         )}
       </div>
-      <p className="text-sm text-neutral-700 dark:text-neutral-300">
-        {props.single ? props.single.note : "Shaded blue: 90% of simulated patients fall inside (5th to 95th percentile)."}
+      <p className="text-sm text-[var(--vp-ink-2)]">
+        {props.single ? props.single.note : "Shaded band: 90% of simulated patients fall inside (5th to 95th percentile)."}
         {target && " Grey: target window."}
         {points.length > 0 && " Dots: the patient's measured levels."}
         {log &&
           ` Log scale: values below ${fmt(geom.logBottom)} ${props.unit}, including zero, fall below the axis and are not drawn; the table shows them.`}
       </p>
-      <details>
-        <summary className="cursor-pointer text-sm">Show the numbers as a table</summary>
+      <details className="vp-fold">
+        <summary className="text-sm">Show the numbers as a table</summary>
         <table className="mt-2 text-sm" data-testid="band-table">
           <thead>
             <tr>
@@ -322,7 +369,7 @@ export function BandChart(props: BandChartProps) {
 const LABEL_GAP = 16;
 
 /** Right-edge labels sorted by height and pushed apart so none overlap, kept inside the plot. */
-function spreadLabels<T extends { y: number }>(labels: T[]): T[] {
+function spreadLabels<T extends { y: number }>({ M, PH }: Frame, labels: T[]): T[] {
   const out = [...labels].sort((a, b) => a.y - b.y).map((l) => ({ ...l }));
   for (let i = 1; i < out.length; i++) out[i]!.y = Math.max(out[i]!.y, out[i - 1]!.y + LABEL_GAP);
   const bottom = M.top + PH + LABEL_GAP / 2;
@@ -359,6 +406,13 @@ function decades(bottom: number, top: number): number[] {
 function ticks(top: number): number[] {
   const step = top / 5;
   return Array.from({ length: 6 }, (_, i) => +(i * step).toPrecision(12));
+}
+
+/** Axis ticks: whole numbers with thousands separators (10,000 not 1.00e+4), small ones as
+ * plain decimals (0.001). */
+function tickLabel(v: number): string {
+  if (Number.isInteger(v) && Math.abs(v) >= 1) return v.toLocaleString("en-GB");
+  return (+v.toPrecision(3)).toString();
 }
 
 function formatSig(v: number): string {

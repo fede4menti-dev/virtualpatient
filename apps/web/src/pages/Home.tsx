@@ -2,39 +2,67 @@ import { Link } from "react-router";
 
 import { NAV } from "../routes";
 
+/** The steps of one run, in order (a real sequence, so they are numbered). */
+const STEPS = [
+  { n: 1, to: "/patients", title: "Describe the patient", text: "Sex, age and kidney function, typed in or imported from a FHIR record." },
+  { n: 2, to: "/regimens", title: "Check the regimen", text: "Interaction and HLA pre-checks before anything is simulated." },
+  { n: 3, to: "/simulate", title: "Simulate", text: "300 virtual patients like this one; every number comes with its 90% range." },
+  { n: 4, to: "/simulate", title: "Compare and report", text: "Change one thing and compare, or download a report with its sources." },
+];
+
 export function Home() {
   return (
-    <section aria-labelledby="home-title" className="max-w-3xl space-y-4">
-      <h1 id="home-title" className="text-2xl font-semibold">
-        VirtualPatient
-      </h1>
-      <p>
-        A pharmacology simulator under construction. No screen produces a clinical result yet. This page lists
-        what each section will do and when it is planned.
-      </p>
-      <table className="w-full border-collapse text-sm">
-        <caption className="sr-only">Planned sections</caption>
-        <thead>
-          <tr className="border-b border-neutral-300 text-left dark:border-neutral-700">
-            <th scope="col" className="py-1 pr-4">Section</th>
-            <th scope="col" className="py-1 pr-4">Purpose</th>
-            <th scope="col" className="py-1">Planned</th>
-          </tr>
-        </thead>
-        <tbody>
-          {NAV.map((n) => (
-            <tr key={n.path} className="border-b border-neutral-200 dark:border-neutral-800">
-              <td className="py-1 pr-4">
-                <Link to={n.path} className="underline">
-                  {n.label}
-                </Link>
-              </td>
-              <td className="py-1 pr-4">{n.purpose}</td>
-              <td className="py-1">{n.phase}</td>
+    <section aria-labelledby="home-title" className="space-y-10">
+      <div className="max-w-3xl space-y-3">
+        <h1 id="home-title" className="text-4xl font-bold tracking-tight md:text-5xl">
+          VirtualPatient
+        </h1>
+        <p className="text-lg text-[var(--vp-ink-2)]">
+          Predicts what a drug regimen does in one patient's body, with the uncertainty and the evidence behind every
+          number. A research prototype: results are grade D and are not for clinical decisions.
+        </p>
+      </div>
+
+      <ol className="grid gap-px overflow-hidden rounded-xl border border-[var(--vp-line)] bg-[var(--vp-line)] sm:grid-cols-2 lg:grid-cols-4">
+        {STEPS.map((s) => (
+          <li key={s.n} className="bg-[var(--vp-surface)]">
+            <Link to={s.to} className="block h-full space-y-1.5 p-5 hover:bg-[var(--vp-signal-soft)]">
+              <span className="block text-3xl font-bold text-[var(--vp-signal)]">{s.n}</span>
+              <span className="block text-lg font-bold">{s.title}</span>
+              <span className="block text-[var(--vp-ink-2)]">{s.text}</span>
+            </Link>
+          </li>
+        ))}
+      </ol>
+
+      <div className="max-w-4xl space-y-3">
+        <h2 className="text-xl font-bold">What each section does today</h2>
+        <table className="w-full border-collapse">
+          <caption className="sr-only">Sections and their status</caption>
+          <thead>
+            <tr className="border-b border-[var(--vp-line-strong)] text-left">
+              <th scope="col" className="py-2 pr-4">Section</th>
+              <th scope="col" className="py-2 pr-4">Purpose</th>
+              <th scope="col" className="py-2">Status</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {NAV.map((n) => (
+              <tr key={n.path} className="border-b border-[var(--vp-line)] align-top">
+                <td className="py-2 pr-4">
+                  <Link to={n.path} className="font-semibold underline decoration-[var(--vp-line-strong)] underline-offset-4">
+                    {n.label}
+                  </Link>
+                </td>
+                <td className="py-2 pr-4">{n.purpose}</td>
+                <td className="py-2 text-[var(--vp-ink-2)]">
+                  {n.status === "ready" ? "Working (demo)" : n.status === "elsewhere" ? "Inside Simulate" : `Planned, ${n.phase}`}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </section>
   );
 }

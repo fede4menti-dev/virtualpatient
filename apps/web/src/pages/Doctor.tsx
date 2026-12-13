@@ -39,7 +39,7 @@ const CHECKLIST: [Exclusion, string][] = [
 
 type Run =
   | { kind: "idle" }
-  | { kind: "running" }
+  | { kind: "running"; started: number; prev?: { data: ClinicianResponse; req: ClinicianRequest } }
   | { kind: "error"; message: string }
   | { kind: "done"; data: ClinicianResponse; req: ClinicianRequest };
 
@@ -138,7 +138,7 @@ export function DoctorSim() {
     abort.current?.abort();
     const ctl = new AbortController();
     abort.current = ctl;
-    setRun({ kind: "running" });
+    setRun((r) => ({ kind: "running", started: performance.now(), prev: r.kind === "done" ? { data: r.data, req: r.req } : undefined }));
     const out = await runClinician(req, ctl.signal);
     if (ctl.signal.aborted) return;
     setRun(out.ok ? { kind: "done", data: out.data, req } : { kind: "error", message: out.message });
@@ -149,7 +149,7 @@ export function DoctorSim() {
       <div
         role="note"
         data-testid="doctor-warning"
-        className="rounded border-2 border-caution p-3 text-caution dark:border-caution-dark dark:text-caution-dark"
+        className="vp-notice vp-tone-caution" data-urgency="Caution"
       >
         <strong>Research demo.</strong> Drug values come from published studies, but nobody has checked them yet, and
         the body is a reference adult, not this patient. Results are grade D and must not inform any treatment.
@@ -157,7 +157,7 @@ export function DoctorSim() {
 
       <ImportReview onBuilt={onBuilt} />
       {imported && (
-        <div role="status" className="rounded border border-neutral-400 p-3 text-sm dark:border-neutral-600" data-testid="import-applied">
+        <div role="status" className="vp-panel p-4 text-sm" data-testid="import-applied">
           <p className="font-semibold">Filled in from the reviewed file. Check each value below before simulating.</p>
           {imported.missing.length > 0 && <p>Not in the file, enter by hand: {imported.missing.join(", ")}.</p>}
           {imported.allergies.length > 0 && <p>Allergies: {imported.allergies.join(", ")}.</p>}
@@ -171,7 +171,7 @@ export function DoctorSim() {
               not scaled to the patient, A-0023).
             </p>
           )}
-          <p className="text-xs">{imported.audit_note}</p>
+          <p className="text-[var(--vp-ink-2)]">{imported.audit_note}</p>
         </div>
       )}
       <form onSubmit={onSubmit} className="space-y-4" aria-label="Doctor screen inputs">
@@ -211,7 +211,7 @@ export function DoctorSim() {
                     setRoute(null);
                   }}
                   required
-                  className="w-full rounded border border-neutral-500 bg-transparent px-2 py-1"
+                  className="w-full vp-input"
                 >
                   <option value="">Choose…</option>
                   {drugs.map((d) => (
@@ -247,16 +247,16 @@ export function DoctorSim() {
                   Intravenous infusion (constant rate)
                 </label>
                 {Object.entries(chosen.blocked_routes).map(([r, why]) => (
-                  <p key={r} className="text-sm text-neutral-700 dark:text-neutral-300" data-testid={`blocked-${r}`}>
+                  <p key={r} className="text-sm text-[var(--vp-ink-2)]" data-testid={`blocked-${r}`}>
                     <span className="font-semibold">{r === "oral" ? "Oral" : r}:</span> {why}
                   </p>
                 ))}
                 {allRoutes.some((x) => x.status === "not_modelled") && (
-                  <details className="text-sm" data-testid="unmodelled-routes">
-                    <summary className="cursor-pointer">
+                  <details className="vp-fold text-sm" data-testid="unmodelled-routes">
+                    <summary>
                       Other routes ({allRoutes.filter((x) => x.status === "not_modelled").length} not modelled yet)
                     </summary>
-                    <p className="mt-1 text-neutral-700 dark:text-neutral-300">
+                    <p className="mt-1 text-[var(--vp-ink-2)]">
                       No absorption model exists for these yet, so they are blocked for every drug:{" "}
                       {allRoutes
                         .filter((x) => x.status === "not_modelled")
@@ -290,7 +290,7 @@ export function DoctorSim() {
 
         <fieldset className="space-y-1">
           <legend className="font-semibold">Does any of these apply?</legend>
-          <p className="text-sm text-neutral-700 dark:text-neutral-300">
+          <p className="text-sm text-[var(--vp-ink-2)]">
             The model only covers adults like the people it was built from. Anything ticked here stops the run and says
             why.
           </p>
@@ -316,7 +316,7 @@ export function DoctorSim() {
 
         <fieldset className="space-y-2" data-testid="levels-fieldset">
           <legend className="font-semibold">Measured drug levels (optional)</legend>
-          <p className="text-sm text-neutral-700 dark:text-neutral-300">
+          <p className="text-sm text-[var(--vp-ink-2)]">
             If the patient's plasma level has been measured, the result is updated for this patient (Bayesian
             update). Enter when each sample was drawn, counted from the first dose.
           </p>
@@ -336,7 +336,7 @@ export function DoctorSim() {
               />
               <button
                 type="button"
-                className="min-h-7 rounded border border-neutral-500 px-2 py-1 text-sm"
+                className="vp-btn vp-btn-sm"
                 onClick={() => setLevels((o) => o.filter((_, j) => j !== i))}
               >
                 Remove level {i + 1}
@@ -345,7 +345,7 @@ export function DoctorSim() {
           ))}
           <button
             type="button"
-            className="min-h-7 rounded border border-neutral-500 px-3 py-1 text-sm"
+            className="vp-btn vp-btn-sm"
             onClick={() => setLevels((o) => [...o, { t: "", c: "" }])}
           >
             Add a measured level
@@ -354,7 +354,7 @@ export function DoctorSim() {
             <div className="flex flex-wrap gap-3">
               <Num label="Assay CV (from your lab)" unit="%" value={assayCv} onChange={(e) => setAssayCv(e.target.value)} />
               <Num label="Assay SD at low levels (from your lab)" unit="µg/L" value={assaySd} onChange={(e) => setAssaySd(e.target.value)} />
-              <p className="w-full text-sm text-neutral-700 dark:text-neutral-300">
+              <p className="w-full text-sm text-[var(--vp-ink-2)]">
                 No default is used: the assay error decides how much the measured levels count against the
                 population model.
               </p>
@@ -362,19 +362,23 @@ export function DoctorSim() {
           )}
         </fieldset>
 
-        <button
-          type="submit"
-          disabled={run.kind === "running"}
-          className="rounded bg-neutral-900 px-4 py-2 font-semibold text-white disabled:opacity-60 dark:bg-neutral-100 dark:text-neutral-900"
-        >
-          {run.kind === "running"
-            ? levels.length > 0
-              ? "Simulating and updating with the measured levels…"
-              : "Simulating 1,000 virtual patients…"
-            : "Simulate"}
-        </button>
+        <div className="vp-actionbar">
+          <button
+            type="submit"
+            disabled={run.kind === "running"}
+            className="vp-btn vp-btn-primary w-full md:w-auto"
+          >
+            {run.kind === "running" ? "Simulating…" : "Simulate"}
+          </button>
+          {run.kind === "running" && (
+            <RunProgress
+              started={run.started}
+              what={levels.length > 0 ? "Simulating and updating with the measured levels" : "Simulating 1,000 virtual patients"}
+            />
+          )}
+        </div>
         {run.kind === "error" && (
-          <p role="alert" className="rounded border border-danger p-3 text-danger dark:border-danger-dark dark:text-danger-dark">
+          <p role="alert" className="vp-notice vp-tone-danger" data-urgency="Action needed">
             {run.message}
           </p>
         )}
@@ -384,7 +388,7 @@ export function DoctorSim() {
         <div className="flex flex-wrap items-center gap-3" data-testid="doctor-actions">
           <button
             type="button"
-            className="rounded border border-neutral-500 px-3 py-1"
+            className="vp-btn"
             onClick={() => {
               const req = run.req;
               setReport("Preparing the report…");
@@ -404,7 +408,7 @@ export function DoctorSim() {
           </button>
           <button
             type="button"
-            className="rounded border border-neutral-500 px-3 py-1"
+            className="vp-btn"
             onClick={() => setScenarioA({ req: run.req, data: run.data })}
           >
             Keep as scenario A for comparison
@@ -424,20 +428,62 @@ export function DoctorSim() {
           Scenario A kept. Change one thing above and press Simulate to compare.
         </p>
       )}
-      {run.kind === "done" && <DoctorResults data={run.data} />}
+      {run.kind === "done" && <DoctorResults key={run.data.snapshot.snapshot_id} data={run.data} />}
+      {run.kind === "running" && run.prev && (
+        <div className="vp-busy" aria-busy="true" data-testid="doctor-results-stale">
+          <p className="mb-2 text-sm font-semibold">Showing the previous result until the new one is ready.</p>
+          <DoctorResults data={run.prev.data} still />
+        </div>
+      )}
     </div>
   );
 }
 
 function Headline({ m }: { m: Metric }) {
   return (
-    <div className="rounded border border-neutral-300 p-3 dark:border-neutral-700">
-      <p className="text-sm">{m.name}</p>
-      <p className="text-xl font-semibold">
-        {fmt(m.p50)} {showUnit(m.unit)}
+    <div className="vp-readout">
+      <p className="text-sm font-semibold text-[var(--vp-ink-2)]">{m.name}</p>
+      <p className="mt-1">
+        <span className="vp-readout-value">{fmt(m.p50)}</span>{" "}
+        <span className="vp-readout-unit">{showUnit(m.unit)} median</span>
       </p>
-      <p className="text-sm text-neutral-700 dark:text-neutral-300">
+      <RangeBar m={m} />
+      <p className="text-sm text-[var(--vp-ink-2)]">
         90% of simulated patients: {fmt(m.p05)} to {fmt(m.p95)}
+      </p>
+    </div>
+  );
+}
+
+/** The 5th to 95th percentile as a bar with the median marked, on a log scale so a
+ * skewed range reads honestly. Decorative: the same numbers are in the text below it. */
+function RangeBar({ m }: { m: Metric }) {
+  if (!(m.p05 > 0 && m.p95 > m.p05)) return null;
+  const lo = Math.log(m.p05);
+  const span = Math.log(m.p95) - lo;
+  const mid = ((Math.log(Math.min(Math.max(m.p50, m.p05), m.p95)) - lo) / span) * 100;
+  return (
+    <div className="vp-range" aria-hidden="true">
+      <span className="vp-range-track" />
+      <span className="vp-range-mid" style={{ left: `${mid}%` }} />
+    </div>
+  );
+}
+
+/** U9 Doherty threshold: the run shows movement within the first frame and counts seconds. */
+function RunProgress({ started, what }: { started: number; what: string }) {
+  const [now, setNow] = useState(started);
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(performance.now()), 250);
+    return () => window.clearInterval(id);
+  }, []);
+  return (
+    <div className="mt-2 space-y-1" data-testid="run-progress">
+      <div className="vp-progress" aria-hidden="true">
+        <span />
+      </div>
+      <p className="text-sm text-[var(--vp-ink-2)]" role="status">
+        {what}: {((now - started) / 1000).toFixed(0)} s so far, usually a few seconds.
       </p>
     </div>
   );
@@ -447,7 +493,7 @@ function TdmSection({ tdm, data }: { tdm: TdmResult; data: ClinicianResponse }) 
   const b = tdm.clearance_before;
   const a = tdm.clearance_after;
   return (
-    <section className="space-y-3 rounded border-2 border-neutral-400 p-3 dark:border-neutral-600" data-testid="tdm-section">
+    <section className="vp-panel space-y-3 p-4" data-testid="tdm-section">
       <h3 className="text-lg font-semibold">
         Updated with {tdm.n_levels} measured level{tdm.n_levels === 1 ? "" : "s"} (Bayesian update)
       </h3>
@@ -498,8 +544,8 @@ function TdmSection({ tdm, data }: { tdm: TdmResult; data: ClinicianResponse }) 
           ))}
         </tbody>
       </table>
-      <details>
-        <summary className="cursor-pointer text-sm font-semibold">How the update works</summary>
+      <details className="vp-fold">
+        <summary className="text-sm">How the update works</summary>
         <div className="mt-2 space-y-1 text-sm">
           <p className="font-mono text-xs">{tdm.method}</p>
           <p>
@@ -514,40 +560,48 @@ function TdmSection({ tdm, data }: { tdm: TdmResult; data: ClinicianResponse }) 
   );
 }
 
-function DoctorResults({ data }: { data: ClinicianResponse }) {
+function DoctorResults({ data, still = false }: { data: ClinicianResponse; still?: boolean }) {
   const c = data.clearance_check;
   const k = data.kidney;
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (!still) heading.current?.focus({ preventScroll: false });
+  }, [still]);
   return (
-    <div className="space-y-4" data-testid="doctor-results">
+    <div className={still ? "space-y-4" : "vp-stage space-y-4"} data-testid={still ? undefined : "doctor-results"}>
+      <h2 ref={heading} tabIndex={-1} className="text-2xl font-bold">
+        {data.drug}, intravenous: what to expect in a patient like this
+      </h2>
+      <div className={`rounded-xl ${still ? "" : "vp-pulse"}`}>
+        <div
+          className="vp-panel vp-readout-grid grid gap-px overflow-hidden md:grid-cols-3"
+          data-testid={still ? undefined : "doctor-headline"}
+        >
+          {data.headline.map((m) => (
+            <Headline key={m.name} m={m} />
+          ))}
+        </div>
+      </div>
+      <p className="text-sm text-[var(--vp-ink-2)]">{data.peak_note}</p>
       <div className="flex flex-wrap items-start gap-4">
         <span
-          data-testid="doctor-grade"
-          className="rounded border-2 border-caution px-3 py-2 font-semibold text-caution dark:border-caution-dark dark:text-caution-dark"
+          data-testid={still ? undefined : "doctor-grade"}
+          className="vp-grade"
         >
           Confidence grade {data.grade}
         </span>
-        <ul className="text-sm">
+        <ul className="list-disc pl-5 text-sm">
           {data.grade_reasons.map((r) => (
             <li key={r.code}>{r.message}</li>
           ))}
         </ul>
       </div>
-      <p className="text-xs text-neutral-700 dark:text-neutral-300" data-testid="doctor-snapshot">
+      <p className="text-sm text-[var(--vp-ink-2)]" data-testid={still ? undefined : "doctor-snapshot"}>
         Reproducibility snapshot {data.snapshot.snapshot_id.slice(0, 12)} (seed {data.snapshot.seed},{" "}
         {data.snapshot.samples} simulated patients, code {data.snapshot.code_commit.slice(0, 12)})
       </p>
 
-      <h2 className="text-lg font-semibold">
-        {data.drug}, intravenous: what to expect in a patient like this
-      </h2>
-      <div className="grid gap-3 md:grid-cols-3" data-testid="doctor-headline">
-        {data.headline.map((m) => (
-          <Headline key={m.name} m={m} />
-        ))}
-      </div>
-      <p className="text-sm text-neutral-700 dark:text-neutral-300">{data.peak_note}</p>
-
-      <div className="rounded border border-neutral-300 p-3 dark:border-neutral-700" data-testid="doctor-check">
+      <div className="vp-panel space-y-1 p-4" data-testid={still ? undefined : "doctor-check"}>
         <p className="font-semibold">Check against real patients</p>
         <p>
           Predicted plasma clearance for this patient: {fmt(c.predicted_p50)} L/h (90% of simulated patients{" "}
@@ -557,7 +611,7 @@ function DoctorResults({ data }: { data: ClinicianResponse }) {
           Measured in {c.observed_population.n} healthy volunteers ({c.observed_population.sex},{" "}
           {c.observed_population.age}): {c.observed_mean} ± {c.observed_sd} L/h (mean ± SD, as published).
         </p>
-        <p className="text-sm text-neutral-700 dark:text-neutral-300">
+        <p className="text-sm text-[var(--vp-ink-2)]">
           {c.note} Source: {c.observed_source}.
         </p>
       </div>
@@ -577,8 +631,8 @@ function DoctorResults({ data }: { data: ClinicianResponse }) {
 
       {data.tdm && <TdmSection tdm={data.tdm} data={data} />}
 
-      <details className="rounded border border-neutral-300 p-3 dark:border-neutral-700" data-testid="doctor-working">
-        <summary className="cursor-pointer font-semibold">How this was worked out (every value and its source)</summary>
+      <details className="vp-fold vp-panel px-4 py-1" data-testid={still ? undefined : "doctor-working"}>
+        <summary>How this was worked out (every value and its source)</summary>
         <div className="mt-3 space-y-3 text-sm">
           <p>{data.body_note}</p>
           <div>
@@ -602,7 +656,7 @@ function DoctorResults({ data }: { data: ClinicianResponse }) {
             <table className="min-w-full border-collapse text-left">
               <caption className="text-left font-semibold">Drug values (all unverified drafts)</caption>
               <thead>
-                <tr className="border-b border-neutral-300 dark:border-neutral-700">
+                <tr className="border-b border-[var(--vp-line)]">
                   <th scope="col" className="py-1 pr-3">Record</th>
                   <th scope="col" className="py-1 pr-3">Value</th>
                   <th scope="col" className="py-1 pr-3">Where it comes from</th>
@@ -618,7 +672,7 @@ function DoctorResults({ data }: { data: ClinicianResponse }) {
                     </td>
                     <td className="py-1 pr-3">
                       {v.source}. {v.source_locator}
-                      {v.note && <span className="block text-neutral-700 dark:text-neutral-300">{v.note}</span>}
+                      {v.note && <span className="block text-[var(--vp-ink-2)]">{v.note}</span>}
                     </td>
                     <td className="py-1 pr-3">{v.verified ? "Yes" : "No"}</td>
                   </tr>
@@ -632,7 +686,7 @@ function DoctorResults({ data }: { data: ClinicianResponse }) {
                 Tissue:plasma partition used for each body tissue (body part: source tissue, volume-weighted)
               </caption>
               <thead>
-                <tr className="border-b border-neutral-300 dark:border-neutral-700">
+                <tr className="border-b border-[var(--vp-line)]">
                   <th scope="col" className="py-1 pr-3">Tissue</th>
                   <th scope="col" className="py-1 pr-3">Kp</th>
                   <th scope="col" className="py-1 pr-3">From</th>
@@ -640,7 +694,7 @@ function DoctorResults({ data }: { data: ClinicianResponse }) {
               </thead>
               <tbody>
                 {data.kp_used.map((r) => (
-                  <tr key={r.tissue} className="border-b border-neutral-200 dark:border-neutral-800">
+                  <tr key={r.tissue} className="border-b border-[var(--vp-line)]">
                     <td className="py-1 pr-3">{r.tissue}</td>
                     <td className="py-1 pr-3">{r.kp.toFixed(3)}</td>
                     <td className="py-1 pr-3">{r.from_source_tissues.join("; ")}</td>
