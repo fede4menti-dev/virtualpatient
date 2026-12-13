@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { BandChart } from "../components/BandChart";
+import { BodyMap } from "../components/BodyMap";
 import { CompareView, type Scenario } from "./Compare";
 import { SaveRun } from "../components/SaveRun";
 import { ImportReview } from "./ImportReview";
@@ -630,6 +631,7 @@ function DoctorResults({ data, still = false }: { data: ClinicianResponse; still
         points={data.tdm ? data.tdm.measured_times.map((t, i) => ({ t, c: data.tdm!.measured_levels[i]! })) : undefined}
         yTopAtLeast={data.tdm ? Math.max(...data.tdm.plasma_after.p95) : undefined}
       />
+      {!still && <BodyMap data={data} />}
 
       {data.tdm && <TdmSection tdm={data.tdm} data={data} />}
 

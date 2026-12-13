@@ -88,6 +88,21 @@ export function fakeResult(id = "a".repeat(64)) {
     ],
     samples: 1000,
     seed: 1,
+    tissues: {
+      // Made-up levels: each organ is the plasma curve times a ratio; first hour after the dose marked.
+      levels: (
+        [
+          ["lung", 1.5], ["liver", 3], ["gut", 2.5], ["kidney", 3], ["brain", 0.8], ["heart", 2],
+          ["muscle", 1.2], ["adipose", 6], ["skin", 1.5], ["bone", 1], ["gonads", 1],
+        ] as const
+      ).map(([tissue, kp]) => ({
+        tissue,
+        kp,
+        band: { unit: "ug/L", p05: p50.map((c) => c * kp * 0.5), p50: p50.map((c) => c * kp), p95: p50.map((c) => c * kp * 1.8) },
+      })),
+      early: times.map((t) => t < 1),
+      note: "Each organ's level is the average over the whole organ (A-0016). It is not the level at the drug's site of action.",
+    },
     detail: {
       derived: [{ name: "Hepatic blood flow", value: 97.3, unit: "L/h", formula: "Q_H = ..." }],
       solver: "LSODA rtol=1e-06 atol=1e-08",

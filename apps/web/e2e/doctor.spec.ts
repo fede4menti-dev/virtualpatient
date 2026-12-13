@@ -94,7 +94,7 @@ test("report download posts the same request and saves an HTML file", async ({ p
   await page.getByRole("button", { name: "Download report (HTML)" }).click();
   expect((await download).suggestedFilename()).toBe("virtualpatient-report-abc.html");
   expect(reported[0]).toEqual(sent[0]);
-  await expect(page.getByRole("status")).toContainText("Report saved");
+  await expect(page.getByTestId("doctor-actions").getByRole("status")).toContainText("Report saved");
 });
 
 test("what-if: keep A, change the dose, see both side by side", async ({ page }) => {
@@ -229,7 +229,8 @@ test("an update shows before and after, the levels and any warning", async ({ pa
   await expect(page.getByTestId("tdm-clearance")).toContainText("before: 31.7 L/h (90% range 18.0 to 47.5)");
   await expect(page.getByTestId("tdm-clearance")).toContainText("most likely 41.2 L/h (90% range 38.0 to 45.0)");
   await expect(page.getByTestId("tdm-warnings")).toContainText("30 min after a dose");
-  await expect(page.getByTestId("band-chart")).toHaveCount(2);
+  // Plasma before and after the update (the body map adds an organ chart of its own).
+  await expect(page.getByRole("img", { name: /plasma concentration/ })).toHaveCount(2);
   await expect(page.getByTestId("measured-point")).toHaveCount(4);
   await expect(page.getByTestId("tdm-levels").locator("tbody tr")).toHaveCount(2);
   for (const card of await page.getByTestId("tdm-headline").locator("> div").all())

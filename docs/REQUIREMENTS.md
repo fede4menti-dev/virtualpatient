@@ -61,7 +61,7 @@ checked by review rather than by a test).
 | REQ-083 | Light and dark mode | §11.1 | 0 | Done | |
 | REQ-084 | Evidence Library with search, verification status and verify/dispute workflow | §11.3 | 0 | Done | |
 | REQ-085 | Regimen Builder with live interaction pre-check | §11.3 | 1 | Partial | Static DDI pre-check demo only |
-| REQ-086 | Simulation results workspace (concentration plots with bands, sensitivity) | §11.3 | 1 | Partial | Simulate page: doctor screen (headline ranges, check against real patients, full working with sources), whole-body expert tab, simple model tab |
+| REQ-086 | Simulation results workspace (concentration plots with bands, sensitivity) | §11.3 | 1 | Partial | Simulate page: doctor screen (headline ranges, check against real patients, full working with sources, body map of organ levels with a time slider and each organ's curve), whole-body expert tab, simple model tab. Effect, safety, interaction matrix and sensitivity panels on the doctor screen still to come |
 | REQ-090 | Roles and permissions (clinician, pharmacist, curator, verifier, admin) with SSO (OIDC) | §12 | 0 | Done | |
 | REQ-091 | Patient data can stay inside the hospital network | §2, §12 | 0 | Done | Internal network for database and API |
 | REQ-092 | Encryption in transit and at rest, retention, de-identified research mode | §12 | 9 | Planned | Deployment hardening |

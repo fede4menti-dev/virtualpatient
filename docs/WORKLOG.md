@@ -69,6 +69,7 @@ Branch: `claude/phase0-foundations`. `main` is untouched, so nothing here is mer
 | W-52 | Enzyme half-life (k_deg) is typed, with no default | Published k_deg for hepatic CYP3A vary several-fold between sources; picking one would be an invented number until a sourced record exists | Yes |
 | W-56 | Design direction "clinical instrument": hue-218 tinted neutrals, one teal signal colour, red and amber only for meaning, Atkinson Hyperlegible fonts (OFL), the result arriving like a monitor reading (pulse, trace sweep, staged arrival) | Your brief ("futuristic clinical feel" plus the 27 UI rules); legibility of doses and record keys (slashed zero, distinct I/l/1); colour-for-meaning rule in SPEC §11.1. Full mapping in docs/DESIGN_SYSTEM.md | Yes |
 | W-57 | Saved patients use a local reference label, not a name or NHS number; clinical inputs are versioned and immutable; nothing is deleted through the app | Data minimisation (UK GDPR Art. 5(1)(c)): the simulator needs the clinical inputs, not who the person is, and the hospital record already holds identity. Immutability keeps every saved run traceable to the inputs it used (SPEC §3). Erasure and retention will need an audited owner-level purge (REQ-092) | Yes |
+| W-58 | Body map: a schematic body (not an anatomical drawing), organs shaded in 5 log steps of one hue; by default the shade compares organs at the chosen time, with "the whole run" as the other choice; the first hour after each dose is flagged | With one scale for the whole run every organ fell in the same step at most times (levels fall about 1000-fold over a day; organs differ a few-fold), so the map told you nothing about where the drug is. The list and the per-organ curve give the actual values | Yes |
 
 ## Review of W-1 to W-27 (2026-12-10, at your request)
 
@@ -91,6 +92,13 @@ The other 23 were checked and kept as they are; each has a test or a CI step beh
 * A saved run is re-simulated on the server from the stored version, so the stored result is tied to exactly those inputs. The screen then says whether it matches the result on screen.
 * Web: Saved patients on Patients (versions, runs, "Check it re-runs the same"), Recent patients on Home, "Save this run" under each doctor-screen result. In the demos each place says saving is off and why.
 * Tests: 18 database and API tests (`packages/db/tests/test_patient_store.py`, `apps/api/tests/test_patients_api.py`), 8 browser tests (`apps/web/e2e/saved-patients.spec.ts`). Decision W-57, hazard H-024, requirement REQ-096.
+
+## Body map (2026-12-13)
+
+* Server: the doctor-screen result now carries `tissues`: every organ's 90% band in µg/L (converted on the server, the screen does no unit maths), the organ-to-plasma ratio used, a per-time flag for the first hour after each dose (after the end of an infusion), and a note on what an organ level is. Saved runs now return their stored result as stored, so older runs stay readable as the format grows.
+* Screen: "Levels in the organs" under the plasma chart: schematic body, time slider with play, organ list with median and 90% range, legend, and the chosen organ's curve. Keyboard: every organ shape and list row is a button.
+* Tests: 5 API tests (`test_clinician_tissues.py`), 1 stored-result test, 9 browser tests (`body-map.spec.ts`) including axe in light and dark. Two older doctor tests were scoped to what they check (the report message, the two plasma charts), because the body map adds a third chart and a readout.
+* W-58, H-025.
 
 ## Mistakes I made (and fixed)
 | # | Mistake | Fix | Lesson |

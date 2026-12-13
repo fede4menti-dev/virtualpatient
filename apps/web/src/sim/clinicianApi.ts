@@ -52,6 +52,14 @@ export interface TdmResult {
   assumptions: string[];
 }
 
+/** Every organ's level over time, same unit and times as the plasma (clinician.py TissueLevels). */
+export interface TissueLevels {
+  levels: { tissue: string; band: { unit: "ug/L"; p05: number[]; p50: number[]; p95: number[] }; kp: number }[];
+  /** One per time: true in the hour after each dose (or infusion end), when levels are not representative. */
+  early: boolean[];
+  note: string;
+}
+
 export interface DrugInfo {
   id: string;
   name: string;
@@ -136,6 +144,7 @@ export interface ClinicianResponse {
   grade_reasons: { code: string; message: string }[];
   samples: number;
   seed: number;
+  tissues: TissueLevels;
   detail: PbpkResponse;
   tdm: TdmResult | null;
 }
