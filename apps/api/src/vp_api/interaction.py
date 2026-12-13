@@ -1,26 +1,33 @@
-"""Interactions screen (Phase 2): a second medicine changes the victim's clearance over time.
+"""Interactions screen (Phase 2): other medicines change the victim's clearance over time.
 
 The victim is a sourced drug model (midazolam IV, draft records) on the sourced reference body,
-exactly as on the doctor screen. The perpetrator and every interaction constant are TYPED by
-the user: no perpetrator, Ki, kinact, KI, Emax, EC50, kdeg or fm is in the knowledge base yet,
-so every result is grade D and says so.
+exactly as on the doctor screen. The other medicines and every interaction constant are TYPED
+by the user: no perpetrator, Ki, kinact, KI, Emax, EC50, kdeg or fm is in the knowledge base
+yet, so every result is grade D and says so.
 
-Perpetrator: one compartment with first-order absorption, described by apparent oral clearance
-CL/F, apparent volume V/F and ka (the usual published PopPK summary). The concentration at the
-enzyme is its unbound PLASMA concentration fu · C (A-0032): a stand-in for the unbound liver
-concentration, which a one-compartment summary cannot give.
+Up to MAX_OTHER other medicines act on up to MAX_ENZYMES enzymes. Each medicine is one
+compartment with first-order absorption, described by apparent oral clearance CL/F, apparent
+volume V/F and ka (the usual published PopPK summary), with its own first-dose time on the
+shared clock. The concentration at the enzyme is its unbound PLASMA concentration fu · C
+(A-0032): a stand-in for the unbound liver concentration, which a one-compartment summary
+cannot give. The other medicines do not change each other's levels, and the victim does not
+change theirs (A-0042).
 
-The victim's hepatic CL_int is scaled over time by fm · a(t) + (1 - fm), with a(t) from the
-enzyme turnover of vp_ddi.dynamic. Each simulated patient is run with and without the
-perpetrator using the same sampled CL_int, so the AUC ratio is paired per patient.
+For each enzyme e, every medicine acting on it enters the turnover of vp_ddi.dynamic (their
+reversible terms, inactivation rates and induction effects add, A-0031), giving a_e(t). The
+victim's hepatic CL_int is scaled by f(t) = Σ_e fm_e · a_e(t) + (1 - Σ_e fm_e). Each simulated
+patient is run without the other medicines, with all of them together, and (when there are
+several) with each one alone, using the same sampled CL_int, so every AUC ratio is paired per
+patient. With one medicine and one enzyme this is exactly the earlier single-pair run (tested
+against stored results).
 
-Static cross-check (SPEC §8.3): the same mechanisms at the perpetrator's highest unbound
-concentration, held constant with the enzyme at steady state, and the well-stirred liver for
-an IV victim: ratio = CL(CL_int) / CL(CL_int · (fm · a + 1 - fm)). When all mechanisms act
-the same way, the dynamic ratio lies between 1 and this value (tested).
+Static cross-check (SPEC §8.3): the same mechanisms with every medicine held at its highest
+unbound concentration at once, the enzymes at steady state, and the well-stirred liver for an
+IV victim: ratio = CL(CL_int) / CL(CL_int · f). When all mechanisms act the same way, the
+dynamic ratio lies between 1 and this value (tested).
 """
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Annotated, Self
 
@@ -40,8 +47,14 @@ from vp_api.pbpk_demo import (
 )
 from vp_api.tdm import plasma_clearance
 from vp_audit import SolverMethod, SolverSettings
-from vp_ddi import Enzyme, EnzymeActivity, Exposure, Perpetration, enzyme_activity
-from vp_ddi.mechanisms import induction_fold, reversible_fraction, tdi_fraction
+from vp_ddi import (
+    Enzyme,
+    EnzymeActivity,
+    Exposure,
+    Perpetration,
+    enzyme_activity,
+    hepatic_modulation,
+)
 from vp_drug.small_molecule import DrugModel
 from vp_patient.reference_body import ReferenceBody
 from vp_pk import (
@@ -79,14 +92,41 @@ MAX_OBSERVE_H = 336  # literal-ok: longest window searched after the victim's la
 AUC_CAPTURE = 0.99  # literal-ok: share of the slowest patients' exposure the window must hold
 SLOW_QUANTILE = 0.05  # literal-ok: size the window on the 5th-percentile (slowest) clearance
 _UG = "ug/L"
+MAX_OTHER = 4  # literal-ok: other medicines per run (each adds one paired Monte Carlo run)
+MAX_ENZYMES = 4  # literal-ok: enzymes per run (CYP3A, 2C9, 2C19, 2D6 is the usual screening set)
 
 
-class PerpetratorInput(BaseModel):
-    """The other medicine, as a one-compartment oral PopPK summary plus its mechanisms."""
+class EffectInput(BaseModel):
+    """What one other medicine does to one enzyme. Give at least one mechanism."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    enzyme: str = Field(min_length=1, max_length=40)
+    ki: MassConcentration | None = None
+    kinact: Rate | None = None
+    ki_inact: MassConcentration | None = None
+    emax: Dimensionless | None = None
+    ec50: MassConcentration | None = None
+
+    def perpetration(self) -> Perpetration:
+        return Perpetration(
+            enzyme=self.enzyme,
+            ki=self.ki,
+            kinact=self.kinact,
+            ki_inact=self.ki_inact,
+            emax=self.emax,
+            ec50=self.ec50,
+        )
+
+
+class OtherMedicine(BaseModel):
+    """Another medicine: a one-compartment oral PopPK summary, its schedule and its effects."""
 
     model_config = ConfigDict(extra="forbid")
 
     name: str = Field(min_length=1, max_length=80)
+    start: Time
+    """First dose, on the shared clock (time 0 is the earliest first dose of any medicine)."""
     dose: Mass
     number_of_doses: Annotated[int, Field(ge=1, le=MAX_DOSES)]
     interval: Time | None = None
@@ -94,18 +134,15 @@ class PerpetratorInput(BaseModel):
     volume_over_f: Volume
     absorption_rate: Rate
     fu: Dimensionless
-    ki: MassConcentration | None = None
-    kinact: Rate | None = None
-    ki_inact: MassConcentration | None = None
-    emax: Dimensionless | None = None
-    ec50: MassConcentration | None = None
+    effects: Annotated[list[EffectInput], Field(min_length=1, max_length=MAX_ENZYMES)]
 
     @model_validator(mode="after")
     def _check(self) -> Self:
+        who = f"{self.name}:"
         if self.number_of_doses > 1 and self.interval is None:
-            raise ValueError("give the time between doses of the other medicine")
+            raise ValueError(f"{who} give the time between doses")
         if self.number_of_doses == 1 and self.interval is not None:
-            raise ValueError("a single dose of the other medicine has no interval")
+            raise ValueError(f"{who} a single dose has no interval")
         for name, v in (
             ("dose", self.dose),
             ("CL/F", self.clearance_over_f),
@@ -113,22 +150,25 @@ class PerpetratorInput(BaseModel):
             ("ka", self.absorption_rate),
         ):
             if v.magnitude <= 0:
-                raise ValueError(f"{name} of the other medicine must be greater than zero")
+                raise ValueError(f"{who} {name} must be greater than zero")
         if self.interval is not None and self.interval.magnitude <= 0:
-            raise ValueError("the other medicine's dosing interval must be positive")
+            raise ValueError(f"{who} the dosing interval must be positive")
+        if self.start.magnitude < 0:
+            raise ValueError(f"{who} the first dose cannot be before time 0")
         fu = float(self.fu.to("").magnitude)
         if not 0 < fu <= 1:
-            raise ValueError("fu of the other medicine must be above 0 and at most 1")
+            raise ValueError(f"{who} fu must be above 0 and at most 1")
+        names = [e.enzyme.casefold() for e in self.effects]
+        if len(set(names)) != len(names):
+            raise ValueError(
+                f"{who} each enzyme can be listed once; put all its mechanisms together"
+            )
         return self
 
-    def perpetration(self, enzyme: str) -> Perpetration:
-        return Perpetration(
-            enzyme=enzyme,
-            ki=self.ki,
-            kinact=self.kinact,
-            ki_inact=self.ki_inact,
-            emax=self.emax,
-            ec50=self.ec50,
+    def dose_times_h(self) -> np.ndarray:  # units-ok: hours, named in the method
+        """Dose times on the shared clock, in hours."""
+        return float(self.start.to("h").magnitude) + _dose_times(
+            self.number_of_doses, self.interval
         )
 
 
@@ -150,8 +190,7 @@ class Ratio(BaseModel):
 
 
 class StaticCheck(BaseModel):
-    peak_unbound_ug_l: float  # units-ok: JSON wire, unit in the name
-    activity_at_peak: float  # units-ok: dimensionless on the JSON wire
+    activity_at_peak: dict[str, float]  # units-ok: dimensionless per enzyme on the JSON wire
     ratio_at_peak: float  # units-ok: dimensionless on the JSON wire
     same_direction: bool
     """All typed mechanisms push the same way (inhibition only, or induction only)."""
@@ -202,12 +241,19 @@ class InteractionRun:
     victim_start: pint.Quantity
     end: pint.Quantity
     without: MonteCarloResult
-    with_: MonteCarloResult
-    exposure: Exposure
-    activity: EnzymeActivity
+    together: MonteCarloResult
+    exposures: list[Exposure]
+    """One per other medicine, in request order."""
+    activities: list[EnzymeActivity]
+    """One per enzyme, with every medicine acting at once."""
     auc_ratio: pint.Quantity
-    """One paired ratio per simulated patient (dimensionless)."""
+    """All medicines together: one paired ratio per simulated patient (dimensionless)."""
+    alone: list[pint.Quantity]
+    """Each medicine on its own: one paired ratio per simulated patient, in request order."""
     static: StaticCheck
+    static_alone: list[float]  # units-ok: dimensionless static ratio per medicine
+    peaks: list[pint.Quantity]
+    """Highest unbound concentration of each medicine over the run."""
     warnings: list[str]
 
 
@@ -216,38 +262,38 @@ def _dose_times(n: int, interval: pint.Quantity | None) -> np.ndarray:
     return tau * np.arange(n)
 
 
-def _grid(perp_h: np.ndarray, victim_h: np.ndarray, end: float) -> np.ndarray:
+def _grid(others_h: np.ndarray, victim_h: np.ndarray, end: float) -> np.ndarray:
     step = end / (OUTPUT_POINTS - 1)
-    doses = np.concatenate([perp_h, victim_h])
+    doses = np.concatenate([others_h, victim_h])
     early = (doses[:, None] + np.geomspace(EARLY_START_H, step, EARLY_POINTS)[None, :]).ravel()
     pre = victim_h[victim_h > 0] - EARLY_START_H
     pts = np.concatenate([np.linspace(0.0, end, OUTPUT_POINTS), doses, early, pre])
     return np.unique(pts[(pts >= 0) & (pts <= end)])
 
 
-def perpetrator_exposure(p: PerpetratorInput, grid: pint.Quantity) -> Exposure:
-    """Unbound plasma concentration of the perpetrator, fu · C(t), on ``grid`` (A-0032)."""
+def medicine_exposure(m: OtherMedicine, grid: pint.Quantity) -> Exposure:
+    """Unbound plasma concentration of an other medicine, fu · C(t), on ``grid`` (A-0032)."""
     model = LinearPKModel(
-        compartments=(Compartment(name="central", volume=p.volume_over_f),),
-        eliminations=(Elimination(compartment="central", clearance=p.clearance_over_f),),
-        depots=(Depot(name="gut", target="central", ka=p.absorption_rate),),
+        compartments=(Compartment(name="central", volume=m.volume_over_f),),
+        eliminations=(Elimination(compartment="central", clearance=m.clearance_over_f),),
+        depots=(Depot(name="gut", target="central", ka=m.absorption_rate),),
     )
     one = quantity(1, "dimensionless")
     reg = Regimen(
         doses=tuple(
-            DepotDose(time=quantity(float(t), "h"), amount=p.dose, depot="gut", bioavailability=one)
-            for t in _dose_times(p.number_of_doses, p.interval)
+            DepotDose(time=quantity(float(t), "h"), amount=m.dose, depot="gut", bioavailability=one)
+            for t in m.dose_times_h()
         )
     )
     res = simulate(model, reg, grid, DEMO_SOLVER)
-    amount = (res.concentrations["central"] * p.volume_over_f).to("mg").magnitude
+    amount = (res.concentrations["central"] * m.volume_over_f).to("mg").magnitude
     noise = DEMO_SOLVER.atol  # the solver's absolute tolerance, in mg (A-0032)
     if np.any(amount < -noise):
-        raise HTTPException(422, "perpetrator concentration went below zero beyond solver noise")
+        raise HTTPException(422, f"{m.name}: concentration went below zero beyond solver noise")
     # Round-off at or below the solver's own tolerance is reported as zero, not hidden: the
     # tolerance is stated in A-0032 and a larger negative value is refused above.
     amount = np.where(amount < 0, 0.0, amount)
-    c = quantity_array(amount, "mg", Dimension.MASS) / p.volume_over_f * p.fu
+    c = quantity_array(amount, "mg", Dimension.MASS) / m.volume_over_f * m.fu
     return Exposure(times=res.times, unbound=c.to("mg/L"))
 
 
@@ -261,14 +307,122 @@ class InteractionSetup:
     pbpk_req: PbpkRequest
     body: ReferenceBody
     drug: DrugModel
-    perpetrator: PerpetratorInput
-    enzyme: EnzymeInput
+    medicines: tuple[OtherMedicine, ...]
+    enzymes: tuple[EnzymeInput, ...]
     victim_start: pint.Quantity
 
 
-def _simulate_pair(
-    setup: InteractionSetup, grid_h: np.ndarray, factor: np.ndarray
-) -> tuple[MonteCarloResult, MonteCarloResult]:
+@dataclass(frozen=True)
+class _Plan:
+    """Checked inputs: engine objects per enzyme and what each medicine does to it."""
+
+    enzymes: tuple[Enzyme, ...]
+    fm: dict[str, pint.Quantity]
+    acting: tuple[tuple[tuple[int, Perpetration], ...], ...]
+    """Per enzyme (request order): (medicine index, its perpetration) for each medicine on it."""
+
+
+def _plan(setup: InteractionSetup) -> _Plan:
+    """Refuse what the run cannot represent, with a reason the user can act on (422)."""
+    names = [e.name.casefold() for e in setup.enzymes]
+    if len(set(names)) != len(names):
+        raise HTTPException(422, "each enzyme can be listed once")
+    fms = [float(e.fm.to("").magnitude) for e in setup.enzymes]
+    if any(not 0 < f <= 1 for f in fms):
+        raise HTTPException(422, "fm must be above 0 and at most 1 for every enzyme")
+    if sum(fms) > 1:
+        raise HTTPException(
+            422,
+            f"the fractions through the enzymes add up to {sum(fms):.3g}: they cannot "
+            "be more than 1 (all of the victim's liver clearance)",
+        )
+    meds = [m.name.casefold() for m in setup.medicines]
+    if len(set(meds)) != len(meds):
+        raise HTTPException(422, "give each other medicine a different name")
+    if setup.drug.name.casefold() in meds:
+        raise HTTPException(422, f"{setup.drug.name} is the victim drug, not another medicine")
+    start = float(setup.victim_start.to("h").magnitude)
+    if start < 0:
+        raise HTTPException(422, "the first dose of the victim drug cannot be before time 0")
+    first = min([start, *(float(m.start.to("h").magnitude) for m in setup.medicines)])
+    if first != 0:
+        raise HTTPException(
+            422,
+            "time 0 is the first dose of the regimen: the earliest first dose (of any "
+            f"medicine) must be at 0 h, not {first:g} h",
+        )
+    by_name = {e.name.casefold(): e for e in setup.enzymes}
+    for m in setup.medicines:
+        unknown = [x.enzyme for x in m.effects if x.enzyme.casefold() not in by_name]
+        if unknown:
+            raise HTTPException(
+                422, f"{m.name} acts on {', '.join(unknown)}, which is not in the enzyme list"
+            )
+    try:
+        enzymes = tuple(Enzyme(name=e.name, kdeg=e.kdeg) for e in setup.enzymes)
+        acting = tuple(
+            tuple(
+                (j, x.perpetration().model_copy(update={"enzyme": e.name}))
+                for j, m in enumerate(setup.medicines)
+                for x in m.effects
+                if x.enzyme.casefold() == e.name.casefold()
+            )
+            for e in setup.enzymes
+        )
+    except ValueError as err:
+        raise HTTPException(422, str(err)) from err
+    idle = [e.name for e, a in zip(setup.enzymes, acting, strict=True) if not a]
+    if idle:
+        raise HTTPException(
+            422, f"no other medicine acts on {', '.join(idle)}: remove it or add an effect"
+        )
+    return _Plan(
+        enzymes=enzymes,
+        fm={e.name: e.fm for e in setup.enzymes},
+        acting=acting,
+    )
+
+
+def _exposures(setup: InteractionSetup, grid_h: np.ndarray) -> list[Exposure]:
+    grid = quantity_array(grid_h, "h", Dimension.TIME)
+    return [medicine_exposure(m, grid) for m in setup.medicines]
+
+
+def _activities(
+    plan: _Plan, exposures: Sequence[Exposure], include: frozenset[int], grid_h: np.ndarray
+) -> list[EnzymeActivity]:
+    """Each enzyme's activity with only the medicines in ``include`` acting (A-0031)."""
+    grid = quantity_array(grid_h, "h", Dimension.TIME)
+    try:
+        return [
+            enzyme_activity(
+                enz,
+                [(exposures[j], perp) for j, perp in acting if j in include],
+                grid,
+                TURNOVER_SOLVER,
+            )
+            for enz, acting in zip(plan.enzymes, plan.acting, strict=True)
+        ]
+    except (ValueError, ArithmeticError) as e:
+        raise HTTPException(422, f"enzyme turnover: {e}") from e
+
+
+def _factor(plan: _Plan, activities: Sequence[EnzymeActivity]) -> np.ndarray:
+    """f(t) = Σ fm_e · a_e(t) + (1 - Σ fm_e), the victim's liver clearance factor."""
+    mod = hepatic_modulation(activities, plan.fm)
+    return np.asarray(mod.factors[LIVER].to("").magnitude, dtype=np.float64)
+
+
+def _subsets(n: int) -> list[frozenset[int]]:
+    """All medicines together first, then each one alone (only when there are several)."""
+    together = frozenset(range(n))
+    return [together] if n == 1 else [together, *(frozenset({j}) for j in range(n))]
+
+
+def _simulate(
+    setup: InteractionSetup, grid_h: np.ndarray, factors: Sequence[np.ndarray]
+) -> tuple[MonteCarloResult, list[MonteCarloResult]]:
+    """Without any other medicine, then once per factor, all on the same sampled patients."""
     req = setup.pbpk_req
     start = float(setup.victim_start.to("h").magnitude)
     base = _PbpkBuilder(req.model_dump_json(), _body_json(setup.body))
@@ -285,51 +439,60 @@ def _simulate_pair(
             seed=req.seed,
             workers=DEMO_WORKERS,
         )
-        with_ = simulate_samples(
-            _ModulatedBuilder(base, start, gt, tuple(float(x) for x in factor)),
-            without.parameters,
-            grid,
-            DEMO_SOLVER,
-            seed=req.seed,
-            workers=DEMO_WORKERS,
-        )
+        with_ = [
+            simulate_samples(
+                _ModulatedBuilder(base, start, gt, tuple(float(x) for x in f)),
+                without.parameters,
+                grid,
+                DEMO_SOLVER,
+                seed=req.seed,
+                workers=DEMO_WORKERS,
+            )
+            for f in factors
+        ]
     except (ArithmeticError, ValueError) as e:
         raise HTTPException(422, f"simulation failed: {e}") from e
     return without, with_
 
 
-def _warnings(grid_h: np.ndarray, a: np.ndarray, factor: np.ndarray, start: float) -> list[str]:
+def _warnings(
+    grid_h: np.ndarray,
+    activities: Sequence[EnzymeActivity],
+    factor: np.ndarray,
+    start: float,
+) -> list[str]:
     out: list[str] = []
     if start > 0:
         i0 = int(np.flatnonzero(grid_h <= start)[-1])
         j = int(np.flatnonzero(grid_h <= max(start - 1, 0))[-1])
-        if abs(a[i0] - a[j]) > STEADY_SHARE * a[i0]:
-            out.append(
-                "The enzyme was still changing when the victim drug started (more than 2% in "
-                "the last hour): the result depends strongly on the timing you entered."
-            )
+        for act in activities:
+            a = np.asarray(act.activity.to("").magnitude, dtype=np.float64)
+            if abs(a[i0] - a[j]) > STEADY_SHARE * a[i0]:
+                which = "The enzyme" if len(activities) == 1 else f"{act.enzyme}"
+                out.append(
+                    f"{which} was still changing when the victim drug started (more than 2% "
+                    "in the last hour): the result depends strongly on the timing you entered."
+                )
     if np.any(factor <= 0):
-        out.append("Clearance through the enzyme reached zero at some point.")
+        out.append("Clearance through the enzymes reached zero at some point.")
     return out
 
 
-def _turnover(
-    setup: InteractionSetup, enz: Enzyme, perp: Perpetration, grid_h: np.ndarray
-) -> tuple[pint.Quantity, Exposure, EnzymeActivity]:
-    grid = quantity_array(grid_h, "h", Dimension.TIME)
-    exposure = perpetrator_exposure(setup.perpetrator, grid)
-    try:
-        act = enzyme_activity(enz, [(exposure, perp)], grid, TURNOVER_SOLVER)
-    except (ValueError, ArithmeticError) as e:
-        raise HTTPException(422, f"enzyme turnover: {e}") from e
-    return grid, exposure, act
+@dataclass(frozen=True)
+class _LongRun:
+    """The longest window searched, with every medicine's exposure on it (computed once)."""
+
+    grid_h: np.ndarray
+    exposures: list[Exposure]
+    others_h: np.ndarray
+    """Every dose time of every other medicine, in hours."""
 
 
 def _window(
     setup: InteractionSetup,
-    enz: Enzyme,
-    perp: Perpetration,
-    perp_h: np.ndarray,
+    plan: _Plan,
+    include: frozenset[int],
+    long_run: _LongRun,
     victim_h: np.ndarray,
 ) -> tuple[float, float]:
     """End of the run (h) and the share of exposure it captures for a slow patient.
@@ -342,11 +505,9 @@ def _window(
     """
     req = setup.pbpk_req
     last = float(victim_h[-1])
-    longest = max(last + MAX_OBSERVE_H, float(perp_h[-1]))
-    grid_h = _grid(perp_h, victim_h, longest)
-    _, _, act = _turnover(setup, enz, perp, grid_h)
-    fm = float(setup.enzyme.fm.to("").magnitude)
-    factor = fm * np.asarray(act.activity.to("").magnitude) + (1 - fm)
+    grid_h, exposures, others_h = long_run.grid_h, long_run.exposures, long_run.others_h
+    longest = float(grid_h[-1])
+    factor = _factor(plan, _activities(plan, exposures, include, grid_h))
     hic = req.drug.hepatic_intrinsic_clearance
     slow = LogNormal(median=hic.median, cv=hic.cv).from_uniform(np.array([SLOW_QUANTILE]))[0]
     base = _PbpkBuilder(req.model_dump_json(), _body_json(setup.body))
@@ -366,7 +527,7 @@ def _window(
     captured = float(cum[-1] / total) if np.isfinite(total) and total > 0 else 0.0
     reach = t[np.flatnonzero(cum >= AUC_CAPTURE * total)] if np.isfinite(total) else np.array([])
     end = float(np.ceil(reach[0])) if reach.size else longest
-    end = min(max(end, last + MIN_OBSERVE_H, float(perp_h[-1])), longest)
+    end = min(max(end, last + MIN_OBSERVE_H, float(others_h.max())), longest)
     return end, captured
 
 
@@ -389,43 +550,55 @@ def exposure_with_tail(t: Vec, c: Vec, noise: float) -> tuple[Vec, float]:  # un
 
 
 def run_interaction(setup: InteractionSetup) -> InteractionRun:
-    """Simulate the victim with and without the perpetrator. Raises HTTPException on bad input."""
-    fm = float(setup.enzyme.fm.to("").magnitude)
-    if not 0 < fm <= 1:
-        raise HTTPException(422, "fm must be above 0 and at most 1")
-    start = float(setup.victim_start.to("h").magnitude)
-    if start < 0:
-        raise HTTPException(422, "the first dose of the victim drug cannot be before time 0")
-    try:
-        enz = Enzyme(name=setup.enzyme.name, kdeg=setup.enzyme.kdeg)
-        perp = setup.perpetrator.perpetration(enz.name)
-    except ValueError as e:
-        raise HTTPException(422, str(e)) from e
+    """Simulate the victim without, with all, and with each other medicine. 422 on bad input."""
+    plan = _plan(setup)
     req = setup.pbpk_req
-    perp_h = _dose_times(setup.perpetrator.number_of_doses, setup.perpetrator.interval)
+    start = float(setup.victim_start.to("h").magnitude)
+    others_h = np.concatenate([m.dose_times_h() for m in setup.medicines])
     victim_h = start + _dose_times(req.number_of_doses, req.interval)
-    end, captured = _window(setup, enz, perp, perp_h, victim_h)
-    grid_h = _grid(perp_h, victim_h, end)
-    grid, exposure, act = _turnover(setup, enz, perp, grid_h)
-    a = np.asarray(act.activity.to("").magnitude, dtype=np.float64)
-    factor = fm * a + (1 - fm)
-    without, with_ = _simulate_pair(setup, grid_h, factor)
+    subsets = _subsets(len(setup.medicines))
+    long_h = _grid(others_h, victim_h, max(float(victim_h[-1]) + MAX_OBSERVE_H, others_h.max()))
+    long_run = _LongRun(long_h, _exposures(setup, long_h), others_h)
+    windows = [_window(setup, plan, inc, long_run, victim_h) for inc in subsets]
+    end = max(w[0] for w in windows)
+    captured = min(w[1] for w in windows)
+    grid_h = _grid(others_h, victim_h, end)
+    exposures = _exposures(setup, grid_h)
+    acts = [_activities(plan, exposures, inc, grid_h) for inc in subsets]
+    factors = [_factor(plan, a) for a in acts]
+    without, with_ = _simulate(setup, grid_h, factors)
     bp = float(req.drug.blood_plasma_ratio.to("").magnitude)
     c0 = without.concentrations[VENOUS].to("mg/L").magnitude / bp
-    c1 = with_.concentrations[VENOUS].to("mg/L").magnitude / bp
-    ratio = _auc_from(c1, grid_h, start) / _auc_from(c0, grid_h, start)
-    peak = quantity(float(exposure.on(grid_h).max()), "mg/L", Dimension.MASS_CONCENTRATION)
+    auc0 = _auc_from(c0, grid_h, start)
+    ratios = [
+        _auc_from(w.concentrations[VENOUS].to("mg/L").magnitude / bp, grid_h, start) / auc0
+        for w in with_
+    ]
+    peaks = [
+        quantity(float(e.on(grid_h).max()), "mg/L", Dimension.MASS_CONCENTRATION) for e in exposures
+    ]
+    dl = "dimensionless"
+    static = _static_check(setup, plan, peaks, subsets[0])
+    alone = ratios if len(subsets) == 1 else ratios[1:]
+    static_alone = (
+        [static.ratio_at_peak]
+        if len(subsets) == 1
+        else [_static_check(setup, plan, peaks, inc).ratio_at_peak for inc in subsets[1:]]
+    )
     return InteractionRun(
-        grid=grid,
+        grid=quantity_array(grid_h, "h", Dimension.TIME),
         victim_start=quantity(start, "h", Dimension.TIME),
         end=quantity(end, "h", Dimension.TIME),
         without=without,
-        with_=with_,
-        exposure=exposure,
-        activity=act,
-        auc_ratio=quantity_array(ratio, "dimensionless", Dimension.DIMENSIONLESS),
-        static=_static_check(setup, enz=enz, perp=perp, peak=peak),
-        warnings=_warnings(grid_h, a, factor, start)
+        together=with_[0],
+        exposures=exposures,
+        activities=acts[0],
+        auc_ratio=quantity_array(ratios[0], dl, Dimension.DIMENSIONLESS),
+        alone=[quantity_array(r, dl, Dimension.DIMENSIONLESS) for r in alone],
+        static=static,
+        static_alone=static_alone,
+        peaks=peaks,
+        warnings=_warnings(grid_h, acts[0], factors[0], start)
         + (
             []
             if captured >= AUC_CAPTURE
@@ -438,50 +611,69 @@ def run_interaction(setup: InteractionSetup) -> InteractionRun:
     )
 
 
-def static_activity(enz: Enzyme, perp: Perpetration, i_u: pint.Quantity) -> pint.Quantity:
-    """a = A · B · C at constant [I]u, from the closed forms of vp_ddi.mechanisms (d = 1)."""
+def static_activity(
+    enz: Enzyme, acting: Sequence[tuple[Perpetration, pint.Quantity]]
+) -> pint.Quantity:
+    """a = A · B · C with every medicine held at its unbound peak at once (d = 1).
+
+    The sums are those of the dynamic model (A-0031):
+        A = 1 / (1 + Σ [I]j / Ki,j)
+        B = kdeg / (kdeg + Σ kinact,j · [I]j / (KI,j + [I]j))
+        C = 1 + Σ Emax,j · [I]j / (EC50,j + [I]j)
+    With one medicine these are the closed forms of vp_ddi.mechanisms (tested).
+    """
     one = quantity(1, "dimensionless", Dimension.DIMENSIONLESS)
-    a = reversible_fraction(i_u, perp.ki) if perp.ki is not None else one
-    b = (
-        tdi_fraction(i_u, perp.kinact, perp.ki_inact, enz.kdeg)
-        if perp.kinact is not None and perp.ki_inact is not None
-        else one
-    )
-    c = (
-        induction_fold(i_u, perp.emax, perp.ec50, one)
-        if perp.emax is not None and perp.ec50 is not None
-        else one
-    )
-    return (a * b * c).to("dimensionless")
+    inv = quantity(0, "dimensionless", Dimension.DIMENSIONLESS)
+    lam = enz.kdeg * 0
+    ind = quantity(0, "dimensionless", Dimension.DIMENSIONLESS)
+    for perp, i_u in acting:
+        if perp.ki is not None:
+            inv = inv + (i_u / perp.ki).to("dimensionless")
+        if perp.kinact is not None and perp.ki_inact is not None:
+            lam = lam + perp.kinact * (i_u / (perp.ki_inact + i_u)).to("dimensionless")
+        if perp.emax is not None and perp.ec50 is not None:
+            ind = ind + perp.emax * (i_u / (perp.ec50 + i_u)).to("dimensionless")
+    a = one / (one + inv) * (enz.kdeg / (enz.kdeg + lam)) * (one + ind)
+    return a.to("dimensionless")
 
 
 def _static_check(
-    setup: InteractionSetup, *, enz: Enzyme, perp: Perpetration, peak: pint.Quantity
+    setup: InteractionSetup,
+    plan: _Plan,
+    peaks: Sequence[pint.Quantity],
+    include: frozenset[int],
 ) -> StaticCheck:
     phys = _physiology(_body_json(setup.body), setup.pbpk_req.gfr)
     cl_int = setup.pbpk_req.drug.hepatic_intrinsic_clearance.median
-    fm = setup.enzyme.fm.to("dimensionless")
     cl0 = plasma_clearance(setup.drug, phys, cl_int).to("L/h").magnitude[0]
-    a_ss = static_activity(enz, perp, peak)
-    cl1 = plasma_clearance(setup.drug, phys, cl_int * (fm * a_ss + 1 - fm)).to("L/h").magnitude[0]
-    inhibits = perp.ki is not None or perp.kinact is not None
-    induces = perp.emax is not None
+    f = quantity(1, "dimensionless", Dimension.DIMENSIONLESS)
+    activity: dict[str, float] = {}
+    for enz, acting in zip(plan.enzymes, plan.acting, strict=True):
+        a_ss = static_activity(enz, [(p, peaks[j]) for j, p in acting if j in include])
+        activity[enz.name] = float(a_ss.magnitude)
+        fm = plan.fm[enz.name].to("dimensionless")
+        f = f - fm + fm * a_ss
+    cl1 = plasma_clearance(setup.drug, phys, cl_int * f).to("L/h").magnitude[0]
+    used = [p for acting in plan.acting for j, p in acting if j in include]
+    inhibits = any(p.ki is not None or p.kinact is not None for p in used)
+    induces = any(p.emax is not None for p in used)
     return StaticCheck(
-        peak_unbound_ug_l=float(peak.to(_UG).magnitude),
-        activity_at_peak=float(a_ss.magnitude),
+        activity_at_peak=activity,
         ratio_at_peak=float(cl0 / cl1),
         same_direction=not (inhibits and induces),
         formula=(
-            "a = A x B x C at constant [I]u: A = 1 / (1 + [I]u / Ki), B = kdeg / (kdeg + "
-            "kinact x [I]u / (KI + [I]u)), C = 1 + Emax x [I]u / (EC50 + [I]u). Ratio = "
-            "CL(CL_int) / CL(CL_int x (fm x a + 1 - fm)), well-stirred liver, median CL_int"
+            "Per enzyme, a = A x B x C with every medicine at its highest unbound level at "
+            "once: A = 1 / (1 + sum of [I]u / Ki), B = kdeg / (kdeg + sum of kinact x [I]u / "
+            "(KI + [I]u)), C = 1 + sum of Emax x [I]u / (EC50 + [I]u). Ratio = CL(CL_int) / "
+            "CL(CL_int x (sum of fm x a + 1 - sum of fm)), well-stirred liver, median CL_int"
         ),
         note=(
-            "Static model with the other medicine held at its highest unbound concentration "
-            "and the enzyme at steady state: the screening worst case (ICH M12 notes the static "
-            "model can overpredict). When every mechanism pushes the same way, the dynamic "
-            "answer should lie between 1 (no interaction) and this value. With an inhibitor "
-            "that also induces, it can fall outside. For an IV victim the ratio uses the "
-            "well-stirred liver, not the oral AUC formula of ICH M12."
+            "Static model with each medicine held at its highest unbound concentration, all "
+            "at the same time, and the enzymes at steady state: the screening worst case (ICH "
+            "M12 notes the static model can overpredict). When every mechanism pushes the "
+            "same way, the dynamic answer should lie between 1 (no interaction) and this "
+            "value. With an inhibitor and an inducer together, it can fall outside. For an "
+            "IV victim the ratio uses the well-stirred liver, not the oral AUC formula of "
+            "ICH M12."
         ),
     )

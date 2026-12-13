@@ -1,17 +1,23 @@
 """Interactions (expert) screen: dynamic enzyme interaction on the doctor-screen victim.
 
+Covers: REQ-042, REQ-097, REQ-003, REQ-004
+
 SPEC §8.3, Phase 2. The other medicine's numbers are arbitrary test inputs, not clinical. What is
 checked is what the mathematics guarantees whatever the inputs:
 
+* with one medicine and one enzyme, the run gives the same AUC ratios as the single-pair engine
+  it replaced (values stored 2026-12-13 before the change; bit-identical then);
 * with an inhibitor only, every patient's AUC ratio is above 1 and the median is at most the
   static ratio at the inhibitor's peak (the concentration never exceeds its peak, and the
   enzyme never falls below its steady state at that peak);
+* several medicines: reversible inhibitors add as [I]/Ki, so two medicines with the same
+  pharmacokinetics at half the dose give the same answer as one at the full dose (linear
+  pharmacokinetics); with inhibitors only, all together is at least each one alone at every
+  percentile; a medicine with no effect gives 1 on its own;
 * an inducer gives a ratio below 1;
 * a perpetrator with a negligible effect gives a ratio of 1 for EVERY simulated patient, which
   only holds if the two runs are paired (same patient with and without);
 * every result is grade D and every unsupported case is refused.
-
-Covers: REQ-042, REQ-003, REQ-004
 """
 
 from pathlib import Path
@@ -63,9 +69,17 @@ def victim(**over: Any) -> dict[str, Any]:
     return body
 
 
-def perpetrator(**over: Any) -> dict[str, Any]:
+MECHANISMS = ("ki", "kinact", "ki_inact", "emax", "ec50")
+
+
+def perpetrator(enzyme: str = "CYP3A", **over: Any) -> dict[str, Any]:
+    """An other medicine. Mechanism keywords (ki, kinact, ...) go into its one effect."""
+    effect: dict[str, Any] = {"enzyme": enzyme}
+    effect.update({k: over.pop(k) for k in MECHANISMS if k in over})
     body: dict[str, Any] = {
         "name": "Example medicine",
+        "start": q(0, "h"),
+        "effects": [effect],
         "dose": q(200, "mg"),
         "number_of_doses": 10,
         "interval": q(12, "h"),
@@ -78,13 +92,20 @@ def perpetrator(**over: Any) -> dict[str, Any]:
     return body
 
 
+def enzyme(name: str = "CYP3A", fm: float = 0.9) -> dict[str, Any]:
+    return {"name": name, "kdeg": q(0.03, "1/h"), "fm": q(fm, "dimensionless")}
+
+
 def request(perp: dict[str, Any], **over: Any) -> dict[str, Any]:
+    """One other medicine; ``enzyme=`` replaces the one enzyme, ``medicines=`` the list."""
     body: dict[str, Any] = {
         "victim": victim(),
         "victim_start": q(96, "h"),
-        "perpetrator": perp,
-        "enzyme": {"name": "CYP3A", "kdeg": q(0.03, "1/h"), "fm": q(0.9, "dimensionless")},
+        "medicines": [perp],
+        "enzymes": [enzyme()],
     }
+    if "enzyme" in over:
+        body["enzymes"] = [over.pop("enzyme")]
     body.update(over)
     return body
 
@@ -104,7 +125,27 @@ def test_inhibitor_raises_exposure_up_to_the_static_peak_value(inhibited: dict[s
     assert 1 < ratio["p05"] <= ratio["p50"] <= ratio["p95"]
     assert ratio["p50"] <= static["ratio_at_peak"]
     assert static["same_direction"] is True
-    assert 0 < static["activity_at_peak"] < 1
+    assert 0 < static["activity_at_peak"]["CYP3A"] < 1
+
+
+# AUC ratio quantiles from the single-pair engine before it was generalised (stored 2026-12-13,
+# and reproduced bit for bit by the new engine on that day). Seeded Monte Carlo, so a change
+# beyond solver round-off means the single-medicine answer moved.
+STORED = {
+    "inhibitor": (4.337989619175986, 5.698986189235116, 6.045882709560964),
+    "inducer": (0.9117042136070869, 0.9269018022910354, 0.9505294446728877),
+}
+
+
+def test_one_medicine_gives_the_answer_of_the_single_pair_engine(
+    inhibited: dict[str, Any],
+) -> None:
+    got = tuple(inhibited["auc_ratio"][k] for k in ("p05", "p50", "p95"))
+    assert got == pytest.approx(STORED["inhibitor"], rel=1e-6)
+    alone = inhibited["medicines"][0]["alone"]
+    assert tuple(alone[k] for k in ("p05", "p50", "p95")) == got
+    assert inhibited["medicines"][0]["static_alone"] == inhibited["static_check"]["ratio_at_peak"]
+    assert inhibited["combination_note"] is None
 
 
 def test_the_window_holds_the_exposure_of_a_slow_patient(inhibited: dict[str, Any]) -> None:
@@ -124,8 +165,8 @@ def test_curves_line_up_and_activity_stays_in_range(inhibited: dict[str, Any]) -
     n = len(inhibited["times"])
     for key in ("without", "with_interaction"):
         assert len(inhibited[key]["p50"]) == n
-    assert len(inhibited["perpetrator_unbound"]) == n
-    curve = inhibited["enzyme_curve"]
+    assert len(inhibited["medicines"][0]["unbound"]) == n
+    (curve,) = inhibited["enzymes"]
     assert all(0 < a <= 1 + 1e-9 for a in curve["activity"])
     assert curve["activity"][0] == pytest.approx(1)
 
@@ -135,7 +176,7 @@ def test_result_is_grade_d_with_every_reason(inhibited: dict[str, Any]) -> None:
     codes = {r["code"] for r in inhibited["grade_reasons"]}
     assert {"PERPETRATOR_TYPED", "FM_TYPED", "DRUG_MODEL_UNVERIFIED"} <= codes
     assert "INTERACTION_NOT_VALIDATED" in codes
-    assert {"A-0031", "A-0032", "A-0033"} <= set(inhibited["assumptions"])
+    assert {"A-0031", "A-0032", "A-0033", "A-0042"} <= set(inhibited["assumptions"])
     assert inhibited["samples"] >= 1000  # literal-ok: SPEC §9 minimum runs
 
 
@@ -158,6 +199,8 @@ def test_inducer_lowers_exposure() -> None:
     r = CLIENT.post(URL, json=request(inducer, victim_start=q(240, "h")))
     assert r.status_code == 200, r.text
     j = r.json()
+    got = tuple(j["auc_ratio"][k] for k in ("p05", "p50", "p95"))
+    assert got == pytest.approx(STORED["inducer"], rel=1e-6)
     assert j["auc_ratio"]["p95"] < 1
     assert j["static_check"]["ratio_at_peak"] < 1
     assert j["static_check"]["same_direction"] is True
@@ -184,7 +227,7 @@ def test_inducer_lowers_exposure() -> None:
         (request(perpetrator()), "at least one mechanism"),
         (request(INHIBITOR, victim_start=q(-1, "h")), "before time 0"),
         (request(perpetrator(ki=q(1, "umol/L"))), ""),
-        (request(perpetrator(fu=q(0, "dimensionless"), ki=q(1, "mg/L"))), "fu of the other"),
+        (request(perpetrator(fu=q(0, "dimensionless"), ki=q(1, "mg/L"))), "fu must be above 0"),
         (request(perpetrator(number_of_doses=2, interval=None, ki=q(1, "mg/L"))), "time between"),
         (
             request(
@@ -201,6 +244,153 @@ def test_inducer_lowers_exposure() -> None:
     ],
 )
 def test_unsupported_cases_are_refused(body: dict[str, Any], fragment: str) -> None:
+    r = CLIENT.post(URL, json=body)
+    assert r.status_code == 422
+    assert fragment in r.text
+
+
+# --- Several medicines and enzymes ---
+
+REVERSIBLE = q(0.01, "mg/L")
+
+
+def post(body: dict[str, Any]) -> dict[str, Any]:
+    r = CLIENT.post(URL, json=body)
+    assert r.status_code == 200, r.text
+    return dict(r.json())
+
+
+def quantiles(ratio: dict[str, float]) -> tuple[float, float, float]:
+    return ratio["p05"], ratio["p50"], ratio["p95"]
+
+
+def test_two_half_doses_act_like_one_full_dose() -> None:
+    """Reversible inhibitors add as [I]/Ki and these pharmacokinetics are linear, so splitting
+    one medicine into two with the same pharmacokinetics and Ki changes nothing."""
+    whole = post(request(perpetrator(ki=REVERSIBLE)))
+    half = {"dose": q(100, "mg"), "ki": REVERSIBLE}
+    split = post(
+        request(
+            perpetrator(),
+            medicines=[perpetrator(name="Half A", **half), perpetrator(name="Half B", **half)],
+        )
+    )
+    assert quantiles(split["auc_ratio"]) == pytest.approx(quantiles(whole["auc_ratio"]), rel=1e-6)
+    assert split["static_check"]["ratio_at_peak"] == pytest.approx(
+        whole["static_check"]["ratio_at_peak"], rel=1e-9
+    )
+    for m in split["medicines"]:
+        assert 1 < m["alone"]["p50"] < split["auc_ratio"]["p50"]
+    assert split["combination_note"] is not None
+
+
+@pytest.fixture(scope="module")
+def three() -> dict[str, Any]:
+    """A on CYP3A from time 0, B on CYP2C from 24 h, C with no real effect, on CYP3A."""
+    return post(
+        request(
+            perpetrator(),
+            medicines=[
+                perpetrator(name="A", ki=REVERSIBLE),
+                perpetrator(
+                    name="B",
+                    enzyme="CYP2C",
+                    start=q(24, "h"),
+                    number_of_doses=6,
+                    ki=REVERSIBLE,
+                ),
+                perpetrator(name="C", ki=q(1e9, "mg/L")),
+            ],
+            enzymes=[enzyme("CYP3A", 0.6), enzyme("CYP2C", 0.3)],
+        )
+    )
+
+
+def test_all_together_is_at_least_each_alone_and_at_most_the_static_value(
+    three: dict[str, Any],
+) -> None:
+    together = quantiles(three["auc_ratio"])
+    a, b, c = (quantiles(m["alone"]) for m in three["medicines"])
+    # Inhibitors only: the clearance factor with all of them is at most that with any one, at
+    # every moment, for every patient, so every percentile is at least as high.
+    for alone in (a, b):
+        assert all(t >= x * (1 - 1e-9) for t, x in zip(together, alone, strict=True))
+        assert alone[1] > 1
+    assert together[1] > max(a[1], b[1])
+    assert c == pytest.approx((1, 1, 1), abs=1e-6)
+    assert together[1] <= three["static_check"]["ratio_at_peak"]
+    assert three["static_check"]["same_direction"] is True
+    assert set(three["static_check"]["activity_at_peak"]) == {"CYP3A", "CYP2C"}
+
+
+def test_schedule_curves_and_text_follow_every_medicine(three: dict[str, Any]) -> None:
+    sched = three["schedule"]
+    assert [(d["name"], d["role"]) for d in sched] == [
+        ("Midazolam", "victim"),
+        ("A", "other"),
+        ("B", "other"),
+        ("C", "other"),
+    ]
+    assert sched[0]["times"] == [96.0]
+    assert sched[2]["times"] == [24.0 + 12 * k for k in range(6)]
+    times = three["times"]
+    b = three["medicines"][1]
+    assert all(c == 0 for t, c in zip(times, b["unbound"], strict=True) if t <= 24)
+    assert max(b["unbound"]) == pytest.approx(b["peak_unbound_ug_l"])
+    assert [e["name"] for e in three["enzymes"]] == ["CYP3A", "CYP2C"]
+    assert b["effects"] == ["CYP2C: reversible inhibition (Ki 10 µg/L)"]
+    assert "A, B, C" in next(
+        r["message"] for r in three["grade_reasons"] if r["code"] == "PERPETRATOR_TYPED"
+    )
+
+
+def _two(**over: Any) -> dict[str, Any]:
+    return request(
+        perpetrator(),
+        medicines=[perpetrator(name="A", ki=REVERSIBLE), perpetrator(name="B", ki=REVERSIBLE)],
+        **over,
+    )
+
+
+@pytest.mark.parametrize(
+    ("body", "fragment"),
+    [
+        (_two(enzymes=[enzyme(), enzyme("cyp3a", 0.05)]), "listed once"),
+        (
+            _two(enzymes=[enzyme("CYP3A", 0.7), enzyme("CYP2C", 0.5)]),
+            "cannot be more than 1",
+        ),
+        (_two(enzymes=[enzyme("CYP2D6")]), "not in the enzyme list"),
+        (_two(enzymes=[enzyme("CYP3A", 0.6), enzyme("CYP2C", 0.3)]), "no other medicine acts"),
+        (
+            request(perpetrator(), medicines=[perpetrator(ki=REVERSIBLE)] * 2),
+            "different name",
+        ),
+        (request(perpetrator(name="Midazolam", ki=REVERSIBLE)), "is the victim drug"),
+        (request(perpetrator(start=q(10, "h"), ki=REVERSIBLE)), "must be at 0 h"),
+        (request(perpetrator(start=q(-2, "h"), ki=REVERSIBLE)), "before time 0"),
+        (
+            request(
+                perpetrator(),
+                medicines=[perpetrator(name=f"M{i}", ki=REVERSIBLE) for i in range(5)],
+            ),
+            "",
+        ),
+        (
+            request(
+                {
+                    **perpetrator(ki=REVERSIBLE),
+                    "effects": [
+                        {"enzyme": "CYP3A", "ki": REVERSIBLE},
+                        {"enzyme": "CYP3A", "emax": q(2, "dimensionless"), "ec50": REVERSIBLE},
+                    ],
+                }
+            ),
+            "listed once",
+        ),
+    ],
+)
+def test_unsupported_combinations_are_refused(body: dict[str, Any], fragment: str) -> None:
     r = CLIENT.post(URL, json=body)
     assert r.status_code == 422
     assert fragment in r.text

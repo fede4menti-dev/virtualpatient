@@ -61,9 +61,10 @@ the tests. Do not edit by hand; CI checks that it is current.
 | REQ-094 Hosted review demo: one opt-in container (VP_HOSTED_DEMO=1) on a private host, made-up and draft data only, with an on-screen "no real patient data" banner; never a clinical deployment | Partial | 0 | `apps/api/tests/test_hosted_demo.py`<br>`apps/web/e2e/mobile.spec.ts` |
 | REQ-095 Design system: the user's UI rules (17 polish, 9 UX) applied to every page, with an automated check wherever a rule is checkable | Done | 0 | `apps/web/e2e/ui-rules.spec.ts`<br>`tools/tests/test_web_colours.py` |
 | REQ-096 Saved patients and runs: a local reference label (no direct identifiers), versioned immutable inputs with a change note, saved runs with replay, every write audited with ids and hashes only; database deployments behind login only, never in the hosted demo | Done | 1 | `apps/api/tests/test_patients_api.py`<br>`apps/web/e2e/saved-patients.spec.ts`<br>`packages/db/tests/test_patient_store.py` |
+| REQ-097 Multi-drug regimens: up to 4 other medicines and up to 4 enzymes simulated together with the victim drug, each medicine also alone, with an interaction matrix and a timeline of every dose | Partial | 2 | `apps/api/tests/test_clinician_interaction.py` |
 
 ## Summary
 
-Done: 26, Partial: 24, Planned: 5, Process: 1. Total: 56.
+Done: 26, Partial: 25, Planned: 5, Process: 1. Total: 57.
 
 Requirements with no test yet (4): REQ-030, REQ-043, REQ-046, REQ-092.

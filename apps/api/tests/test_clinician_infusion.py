@@ -153,17 +153,20 @@ def test_interaction_shifts_infusions_with_the_victim_start() -> None:
     body = {
         "victim": request(),
         "victim_start": q(24, "h"),
-        "perpetrator": {
-            "name": "Negligible",
-            "dose": q(1, "mg"),
-            "number_of_doses": 1,
-            "clearance_over_f": q(10, "L/h"),
-            "volume_over_f": q(100, "L"),
-            "absorption_rate": q(1, "1/h"),
-            "fu": q(0.1, "dimensionless"),
-            "ki": q(1e9, "mg/L"),
-        },
-        "enzyme": {"name": "CYP3A", "kdeg": q(0.03, "1/h"), "fm": q(0.9, "dimensionless")},
+        "medicines": [
+            {
+                "name": "Negligible",
+                "start": q(0, "h"),
+                "dose": q(1, "mg"),
+                "number_of_doses": 1,
+                "clearance_over_f": q(10, "L/h"),
+                "volume_over_f": q(100, "L"),
+                "absorption_rate": q(1, "1/h"),
+                "fu": q(0.1, "dimensionless"),
+                "effects": [{"enzyme": "CYP3A", "ki": q(1e9, "mg/L")}],
+            }
+        ],
+        "enzymes": [{"name": "CYP3A", "kdeg": q(0.03, "1/h"), "fm": q(0.9, "dimensionless")}],
     }
     r = CLIENT.post(INTERACTION, json=body)
     assert r.status_code == 200, r.text

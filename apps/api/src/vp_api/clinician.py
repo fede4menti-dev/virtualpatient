@@ -29,11 +29,13 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from vp_api.demo import MAX_DOSES
 from vp_api.interaction import (
+    MAX_ENZYMES,
+    MAX_OTHER,
     EnzymeCurve,
     EnzymeInput,
     InteractionRun,
     InteractionSetup,
-    PerpetratorInput,
+    OtherMedicine,
     Ratio,
     StaticCheck,
     run_interaction,
@@ -313,23 +315,49 @@ class InteractionRequest(BaseModel):
     victim: ClinicianRequest
     victim_start: Time
     """Time of the victim drug's first dose after the other medicine's first dose."""
-    perpetrator: PerpetratorInput
-    enzyme: EnzymeInput
+    medicines: Annotated[list[OtherMedicine], Field(min_length=1, max_length=MAX_OTHER)]
+    enzymes: Annotated[list[EnzymeInput], Field(min_length=1, max_length=MAX_ENZYMES)]
+
+
+class MedicineResult(BaseModel):
+    """One other medicine: its level, and the victim's AUC ratio with it alone."""
+
+    name: str
+    start: float  # units-ok: JSON wire, hours on the shared clock
+    unbound: list[float]  # units-ok: JSON wire, ug/L
+    peak_unbound_ug_l: float  # units-ok: JSON wire, unit in the name
+    alone: Ratio
+    static_alone: float  # units-ok: dimensionless static ratio on the JSON wire
+    effects: list[str]
+    """Each enzyme it acts on and how, in words."""
+
+
+class DoseLine(BaseModel):
+    """Every dose of one medicine on the shared clock, as simulated (the timeline)."""
+
+    name: str
+    role: Literal["victim", "other"]
+    dose: str
+    route: str
+    times: list[float]  # units-ok: JSON wire, hours on the shared clock
+    infusion_hours: float | None  # units-ok: JSON wire, hours
 
 
 class InteractionResponse(BaseModel):
     drug: str
-    perpetrator: str
-    enzyme: str
     times_unit: Literal["h"]
     times: list[float]  # units-ok: JSON wire, unit in times_unit
     victim_start: float  # units-ok: JSON wire, unit in times_unit
+    schedule: list[DoseLine]
     without: DisplayBand
     with_interaction: DisplayBand
-    perpetrator_unbound: list[float]  # units-ok: JSON wire, ug/L
-    perpetrator_note: str
-    enzyme_curve: EnzymeCurve
+    """With every other medicine at once."""
+    medicines: list[MedicineResult]
+    medicines_note: str
+    enzymes: list[EnzymeCurve]
     auc_ratio: Ratio
+    """All other medicines together."""
+    combination_note: str | None
     auc_window: str
     static_check: StaticCheck
     method: str
@@ -343,13 +371,15 @@ class InteractionResponse(BaseModel):
 
 
 INTERACTION_METHOD = (
-    "The other medicine's unbound plasma concentration (fu x C, one compartment with "
-    "first-order absorption from your CL/F, V/F and ka) drives one enzyme pool with "
-    "first-order turnover: dE/dt = kdeg x (1 + Emax x I / (EC50 + I)) - (kdeg + kinact x I / "
-    "(KI + I)) x E, and reversible inhibition A = 1 / (1 + I / Ki). The victim's liver "
-    "intrinsic clearance is multiplied by fm x A x E + (1 - fm) at every moment. Each of the "
-    "simulated patients is run with and without the other medicine (same sampled clearance), "
-    "and the AUC ratio is taken patient by patient."
+    "Each other medicine's unbound plasma concentration (fu x C, one compartment with "
+    "first-order absorption from your CL/F, V/F and ka) acts on the enzymes you listed. Each "
+    "enzyme is one pool with first-order turnover: dE/dt = kdeg x (1 + sum of Emax x I / "
+    "(EC50 + I)) - (kdeg + sum of kinact x I / (KI + I)) x E, and reversible inhibition A = "
+    "1 / (1 + sum of I / Ki), summing over the medicines acting on it. The victim's liver "
+    "intrinsic clearance is multiplied by sum of fm x A x E + (1 - sum of fm) at every "
+    "moment. Each simulated patient is run without the other medicines, with all of them, "
+    "and with each one alone (same sampled clearance), and every AUC ratio is taken patient "
+    "by patient."
 )
 INTERACTION_CITATIONS = [
     "Fahmi OA et al. 2009, Drug Metab Dispos 37:1658-66, doi:10.1124/dmd.108.026252 "
@@ -894,8 +924,8 @@ def build_engine(
                 pbpk_req=prep.pbpk_req,
                 body=body,
                 drug=drug,
-                perpetrator=req.perpetrator,
-                enzyme=req.enzyme,
+                medicines=tuple(req.medicines),
+                enzymes=tuple(req.enzymes),
                 victim_start=req.victim_start,
             )
         )
@@ -965,48 +995,139 @@ def _band(conc: pint.Quantity) -> DisplayBand:
     )
 
 
+def _ratio(r: np.ndarray) -> Ratio:
+    return Ratio(
+        p05=float(np.percentile(r, P_LOW)),
+        p50=float(np.percentile(r, P_MID)),
+        p95=float(np.percentile(r, P_HIGH)),
+    )
+
+
+def _effects_in_words(m: OtherMedicine) -> list[str]:
+    out: list[str] = []
+    for e in m.effects:
+        how: list[str] = []
+        if e.ki is not None:
+            how.append(f"reversible inhibition (Ki {e.ki.to(DISPLAY_UNIT).magnitude:.3g} µg/L)")
+        if e.kinact is not None and e.ki_inact is not None:
+            how.append(
+                f"inactivation (kinact {e.kinact.to('1/h').magnitude:.3g} /h, KI "
+                f"{e.ki_inact.to(DISPLAY_UNIT).magnitude:.3g} µg/L)"
+            )
+        if e.emax is not None and e.ec50 is not None:
+            how.append(
+                f"induction (Emax {e.emax.to('').magnitude:.3g}, EC50 "
+                f"{e.ec50.to(DISPLAY_UNIT).magnitude:.3g} µg/L)"
+            )
+        out.append(f"{e.enzyme}: " + ", ".join(how))
+    return out
+
+
+def _amount(q: pint.Quantity) -> str:
+    return f"{q.to('mg').magnitude:g} mg"
+
+
+def _schedule(req: InteractionRequest, drug: DrugModel) -> list[DoseLine]:
+    v = req.victim
+    start = float(req.victim_start.to("h").magnitude)
+    tau = 0.0 if v.interval is None else float(v.interval.to("h").magnitude)
+    infusion = (
+        float(v.infusion_duration.to("h").magnitude)
+        if v.route == "iv_infusion" and v.infusion_duration is not None
+        else None
+    )
+    victim = DoseLine(
+        name=drug.name,
+        role="victim",
+        dose=_amount(v.dose),
+        route={"iv_bolus": "IV bolus", "iv_infusion": "IV infusion", "oral": "by mouth"}[v.route],
+        times=[start + tau * k for k in range(v.number_of_doses)],
+        infusion_hours=infusion,
+    )
+    others = [
+        DoseLine(
+            name=m.name,
+            role="other",
+            dose=_amount(m.dose),
+            route="by mouth",
+            times=[float(t) for t in m.dose_times_h()],
+            infusion_hours=None,
+        )
+        for m in req.medicines
+    ]
+    return [victim, *others]
+
+
+COMBINATION_NOTE = (
+    "Together is not the product of the single ratios: the medicines act on the same liver "
+    "clearance, so their effects on it add (and reversible inhibitors of one enzyme compete), "
+    "and the victim's clearance through the liver is limited by blood flow. Compare the "
+    "'together' ratio with each medicine alone."
+)
+
+
 def _interaction_response(
     req: InteractionRequest, drug: DrugModel, run: InteractionRun, reasons: list[GradeReason]
 ) -> InteractionResponse:
     bp = drug.blood_plasma_ratio
     without = run.without.concentrations[VENOUS] / bp
-    with_ = run.with_.concentrations[VENOUS] / bp
-    r = run.auc_ratio.to("dimensionless").magnitude
-    act = run.activity
+    with_ = run.together.concentrations[VENOUS] / bp
     start = float(run.victim_start.to("h").magnitude)
     end = float(run.end.to("h").magnitude)
+    several = len(req.medicines) > 1
     return InteractionResponse(
         drug=drug.name,
-        perpetrator=req.perpetrator.name,
-        enzyme=req.enzyme.name,
         times_unit="h",
         times=[float(t) for t in run.grid.to("h").magnitude],
         victim_start=start,
+        schedule=_schedule(req, drug),
         without=_band(without),
         with_interaction=_band(with_),
-        perpetrator_unbound=[float(x) for x in run.exposure.unbound.to(DISPLAY_UNIT).magnitude],
-        perpetrator_note=(
-            "Unbound plasma concentration of the other medicine, from the values you typed. "
-            "It has no spread: no between-person variability for it is on record (A-0032)."
+        medicines=[
+            MedicineResult(
+                name=m.name,
+                start=float(m.start.to("h").magnitude),
+                unbound=[float(x) for x in exp.unbound.to(DISPLAY_UNIT).magnitude],
+                peak_unbound_ug_l=float(peak.to(DISPLAY_UNIT).magnitude),
+                alone=_ratio(alone.to("dimensionless").magnitude),
+                static_alone=static,
+                effects=_effects_in_words(m),
+            )
+            for m, exp, peak, alone, static in zip(
+                req.medicines, run.exposures, run.peaks, run.alone, run.static_alone, strict=True
+            )
+        ],
+        medicines_note=(
+            "Unbound plasma concentration of each other medicine, from the values you typed. "
+            "It has no spread: no between-person variability for it is on record (A-0032). The "
+            "other medicines do not change each other's levels in this model (A-0042)."
         ),
-        enzyme_curve=EnzymeCurve(
-            name=act.enzyme,
-            reversible=[float(x) for x in act.reversible.to("").magnitude],
-            amount=[float(x) for x in act.amount.to("").magnitude],
-            activity=[float(x) for x in act.activity.to("").magnitude],
-        ),
-        auc_ratio=Ratio(
-            p05=float(np.percentile(r, P_LOW)),
-            p50=float(np.percentile(r, P_MID)),
-            p95=float(np.percentile(r, P_HIGH)),
-        ),
+        enzymes=[
+            EnzymeCurve(
+                name=act.enzyme,
+                reversible=[float(x) for x in act.reversible.to("").magnitude],
+                amount=[float(x) for x in act.amount.to("").magnitude],
+                activity=[float(x) for x in act.activity.to("").magnitude],
+            )
+            for act in run.activities
+        ],
+        auc_ratio=_ratio(run.auc_ratio.to("dimensionless").magnitude),
+        combination_note=COMBINATION_NOTE if several else None,
         auc_window=f"AUC of {drug.name} plasma from its first dose ({start:g} h) to {end:g} h, "
-        "with the other medicine divided by without, for each simulated patient",
+        f"with the other {'medicines' if several else 'medicine'} divided by without, for "
+        "each simulated patient",
         static_check=run.static,
         method=INTERACTION_METHOD,
         citations=INTERACTION_CITATIONS,
         warnings=run.warnings,
-        assumptions=["A-0031", "A-0032", "A-0033", *drug.mapping_assumptions, "A-0027"],
+        assumptions=[
+            "A-0031",
+            "A-0032",
+            "A-0033",
+            "A-0042",
+            *drug.mapping_assumptions,
+            "A-0027",
+        ],
         grade=Grade.D,
         grade_reasons=reasons,
         samples=run.without.n,
@@ -1020,13 +1141,14 @@ def _interaction_reasons(
     return [
         GradeReason(
             code="PERPETRATOR_TYPED",
-            message=f"{req.perpetrator.name}: pharmacokinetics and every interaction "
-            "constant were typed in, not taken from checked records",
+            message=f"{', '.join(m.name for m in req.medicines)}: pharmacokinetics and every "
+            "interaction constant were typed in, not taken from checked records",
         ),
         GradeReason(
             code="FM_TYPED",
-            message=f"fraction of {drug.name} clearance through {req.enzyme.name} (fm) "
-            "was typed in: no sourced value is on record",
+            message=f"fraction of {drug.name} clearance through "
+            f"{', '.join(e.name for e in req.enzymes)} (fm) was typed in: no sourced value "
+            "is on record",
         ),
         GradeReason(
             code="DRUG_MODEL_UNVERIFIED",
