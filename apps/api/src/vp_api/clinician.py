@@ -15,6 +15,7 @@ Safety rules (as for the other demo endpoints):
 
 import os
 import subprocess
+from collections.abc import Callable
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
@@ -673,7 +674,19 @@ def _citations(bundles: list[tuple[DraftBundle, tuple[str, ...] | None]]) -> lis
     return out
 
 
-def router(physiology_bundle: Path, equations_bundle: Path, drug_bundle: Path) -> APIRouter:
+@dataclass(frozen=True)
+class ClinicianEngine:
+    """The doctor-screen simulation, loaded once from the three draft bundles."""
+
+    run: Callable[[ClinicianRequest], ClinicianResponse]
+    interaction: Callable[[InteractionRequest], InteractionResponse]
+    drugs: dict[str, DrugModel]
+
+
+def build_engine(
+    physiology_bundle: Path, equations_bundle: Path, drug_bundle: Path
+) -> ClinicianEngine:
+    """Load the bundles once; the demo router and saved runs both call the returned engine."""
     phys_bundle = load_bundle(physiology_bundle)
     phys_sources = [f"{s.key}: {s.identifier}" for s in phys_bundle.sources]
     dbundle = load_bundle(drug_bundle)
@@ -704,46 +717,6 @@ def router(physiology_bundle: Path, equations_bundle: Path, drug_bundle: Path) -
         )
         sid = canonical_hash(snap.model_dump(mode="json", exclude={"snapshot_id"}))
         return snap.model_copy(update={"snapshot_id": sid})
-
-    r = APIRouter(prefix="/api/v1/demo/clinician", tags=["demo"])
-
-    @r.get("/drugs")
-    def list_drugs() -> list[DrugInfo]:
-        return [
-            DrugInfo(
-                id=d.spec_id,
-                name=d.name,
-                routes=list(d.routes),
-                blocked_routes=d.blocked_routes,
-            )
-            for d in drugs.values()
-        ]
-
-    @r.get("/routes")
-    def list_routes() -> list[RouteListing]:
-        return [
-            RouteListing(
-                id=x.id,
-                name=x.name,
-                status=x.status.value,
-                detail=x.detail,
-                assumptions=list(x.assumptions),
-            )
-            for x in ROUTES
-        ]
-
-    @r.post("/simulate")
-    def simulate(req: ClinicianRequest) -> ClinicianResponse:
-        return run_clinician(req)
-
-    @r.post("/report", response_class=HTMLResponse)
-    def report(req: ClinicianRequest) -> HTMLResponse:
-        res = run_clinician(req)
-        name = f"virtualpatient-report-{res.snapshot.snapshot_id[:12]}.html"
-        return HTMLResponse(
-            render_report(to_report(req, res)),
-            headers={"Content-Disposition": f'attachment; filename="{name}"'},
-        )
 
     def run_clinician(req: ClinicianRequest) -> ClinicianResponse:
         prep = ctx.prepare(req)
@@ -844,7 +817,6 @@ def router(physiology_bundle: Path, equations_bundle: Path, drug_bundle: Path) -
             tdm=tdm,
         )
 
-    @r.post("/interaction")
     def interaction(req: InteractionRequest) -> InteractionResponse:
         v = req.victim
         if v.tdm is not None:
@@ -865,6 +837,55 @@ def router(physiology_bundle: Path, equations_bundle: Path, drug_bundle: Path) -
         )
         reasons = _interaction_reasons(req, drug, body)
         return _interaction_response(req, drug, run, reasons)
+
+    return ClinicianEngine(run=run_clinician, interaction=interaction, drugs=drugs)
+
+
+def router(engine: ClinicianEngine) -> APIRouter:
+    """Doctor-screen endpoints (demo mode): typed-in values only, nothing stored."""
+    r = APIRouter(prefix="/api/v1/demo/clinician", tags=["demo"])
+
+    @r.get("/drugs")
+    def list_drugs() -> list[DrugInfo]:
+        return [
+            DrugInfo(
+                id=d.spec_id,
+                name=d.name,
+                routes=list(d.routes),
+                blocked_routes=d.blocked_routes,
+            )
+            for d in engine.drugs.values()
+        ]
+
+    @r.get("/routes")
+    def list_routes() -> list[RouteListing]:
+        return [
+            RouteListing(
+                id=x.id,
+                name=x.name,
+                status=x.status.value,
+                detail=x.detail,
+                assumptions=list(x.assumptions),
+            )
+            for x in ROUTES
+        ]
+
+    @r.post("/simulate")
+    def simulate(req: ClinicianRequest) -> ClinicianResponse:
+        return engine.run(req)
+
+    @r.post("/report", response_class=HTMLResponse)
+    def report(req: ClinicianRequest) -> HTMLResponse:
+        res = engine.run(req)
+        name = f"virtualpatient-report-{res.snapshot.snapshot_id[:12]}.html"
+        return HTMLResponse(
+            render_report(to_report(req, res)),
+            headers={"Content-Disposition": f'attachment; filename="{name}"'},
+        )
+
+    @r.post("/interaction")
+    def interaction(req: InteractionRequest) -> InteractionResponse:
+        return engine.interaction(req)
 
     return r
 

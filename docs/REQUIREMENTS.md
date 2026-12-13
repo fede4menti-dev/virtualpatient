@@ -23,7 +23,7 @@ checked by review rather than by a test).
 | REQ-011 | Stiff solvers with explicit tolerances | §2 | 1 | Done | |
 | REQ-012 | Mass balance holds at every output time (relative tolerance 1e-6), checked by a property test over random regimens | §8.1 | 1 | Partial | Compartment engine done; whole-body PBPK not yet |
 | REQ-013 | Solver agrees with analytical one- and two-compartment solutions | §10 | 1 | Done | |
-| REQ-014 | Every simulation stores a reproducibility snapshot; a re-run gives identical output | §3 | 0 | Partial | Snapshot schema and hashing done; doctor-screen results carry a snapshot and re-run identically (A-0037); not yet stored per run |
+| REQ-014 | Every simulation stores a reproducibility snapshot; a re-run gives identical output | §3 | 0 | Partial | Doctor-screen results carry a snapshot and re-run identically (A-0037); saved runs store request, result and snapshot, and a replay endpoint re-runs and compares (REQ-096). Other result types not yet stored |
 | REQ-020 | Knowledge-base parameter records with source, locator, population, distribution, versioning | §6 | 0 | Done | |
 | REQ-021 | Two-person verification for dosing-critical records; AI cannot be one of the two | §6 | 0 | Done | Enforced in the database (M-14) |
 | REQ-022 | Engine parameters resolve to verified records, otherwise the run is downgraded or blocked | §6 | 0 | Done | Unverified caps the grade at C |
@@ -68,4 +68,5 @@ checked by review rather than by a test).
 | REQ-093 | Risk register kept up to date with each feature | §12 | 0 | Process | Checked by review, not by a test |
 | REQ-094 | Hosted review demo: one opt-in container (VP_HOSTED_DEMO=1) on a private host, made-up and draft data only, with an on-screen "no real patient data" banner; never a clinical deployment | §12 (W-55) | 0 | Partial | Private Hugging Face Space (W-55, H-022); access control is the host's |
 | REQ-095 | Design system: the user's UI rules (17 polish, 9 UX) applied to every page, with an automated check wherever a rule is checkable | User request 2026-12-13 (W-56) | 0 | Done | docs/DESIGN_SYSTEM.md section 4; judgement rules reviewed by eye |
+| REQ-096 | Saved patients and runs: a local reference label (no direct identifiers), versioned immutable inputs with a change note, saved runs with replay, every write audited with ids and hashes only; database deployments behind login only, never in the hosted demo | §3, §11.3, §12 (W-57) | 1 | Done | Saved patients on Patients and Home, "Save this run" on the doctor screen, re-run check per saved run. Encryption at rest and retention are REQ-092 |
 <!-- vp-trace:requirements:end -->

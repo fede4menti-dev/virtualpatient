@@ -68,6 +68,7 @@ Branch: `claude/phase0-foundations`. `main` is untouched, so nothing here is mer
 | W-51 | Interaction result shows the AUC ratio band (5th to 95th percentile of paired ratios), the static check at the inhibitor's peak, and both curves; no Cmax ratio, because the IV bolus peak is a model artefact (A-0028) | Same rule as the doctor screen | Yes |
 | W-52 | Enzyme half-life (k_deg) is typed, with no default | Published k_deg for hepatic CYP3A vary several-fold between sources; picking one would be an invented number until a sourced record exists | Yes |
 | W-56 | Design direction "clinical instrument": hue-218 tinted neutrals, one teal signal colour, red and amber only for meaning, Atkinson Hyperlegible fonts (OFL), the result arriving like a monitor reading (pulse, trace sweep, staged arrival) | Your brief ("futuristic clinical feel" plus the 27 UI rules); legibility of doses and record keys (slashed zero, distinct I/l/1); colour-for-meaning rule in SPEC §11.1. Full mapping in docs/DESIGN_SYSTEM.md | Yes |
+| W-57 | Saved patients use a local reference label, not a name or NHS number; clinical inputs are versioned and immutable; nothing is deleted through the app | Data minimisation (UK GDPR Art. 5(1)(c)): the simulator needs the clinical inputs, not who the person is, and the hospital record already holds identity. Immutability keeps every saved run traceable to the inputs it used (SPEC §3). Erasure and retention will need an audited owner-level purge (REQ-092) | Yes |
 
 ## Review of W-1 to W-27 (2026-12-10, at your request)
 
@@ -82,6 +83,14 @@ Each decision was checked against the code and tests. All 27 were already implem
 
 Also: canonical hashing moved to `vp_core` so every layer hashes the same way (one implementation, `vp_audit` re-exports it).
 The other 23 were checked and kept as they are; each has a test or a CI step behind it (e.g. W-9/W-10/W-11 in `test_db_integrity.py`, W-15/W-16 in `test_resolver.py`, W-18/W-19 in `test_auth.py`).
+
+## Saved patients and runs (2026-12-13)
+
+* Database migration 0006: `patient.patient` (local reference label), `patient.version` (inputs, one immutable row per change, change note required), `sim.run` (request, result, snapshot, grade). UPDATE, DELETE and TRUNCATE rejected by triggers; app role SELECT and INSERT only.
+* API `/api/v1/patients`: list, create, read, new version, inputs hash, save run, read run, replay. Login and the patient permissions required; served only with a database, so neither demo can store anything (H-022, H-024).
+* A saved run is re-simulated on the server from the stored version, so the stored result is tied to exactly those inputs. The screen then says whether it matches the result on screen.
+* Web: Saved patients on Patients (versions, runs, "Check it re-runs the same"), Recent patients on Home, "Save this run" under each doctor-screen result. In the demos each place says saving is off and why.
+* Tests: 18 database and API tests (`packages/db/tests/test_patient_store.py`, `apps/api/tests/test_patients_api.py`), 8 browser tests (`apps/web/e2e/saved-patients.spec.ts`). Decision W-57, hazard H-024, requirement REQ-096.
 
 ## Mistakes I made (and fixed)
 | # | Mistake | Fix | Lesson |
@@ -115,6 +124,7 @@ The other 23 were checked and kept as they are; each has a test or a CI step beh
 | M-26 | First TMDD build recorded the output at a dose time before adding that dose (the segment before the dose wrote its end point), breaking the rule used everywhere else that output at a dose time includes the dose. It also silently ignored doses after the last output time | Caught by a test written first (level at the dose time must equal Dose/V); outputs at segment ends are now taken only at the start of the next segment, and a dose after the last output time is refused. I also first set the QSS-vs-full tolerance at a binding speed where the true approximation error is about 5%; I checked that the error falls tenfold per tenfold faster binding (so it is the approximation, not a bug) and turned that into the test | Write the dose-time and limit-case tests first for every new engine, as for the linear one |
 | M-27 | I recommended a free Hugging Face Docker Space from memory. Hugging Face has since made Docker Spaces paid (free accounts have a cpu-basic quota of 0); you found it when creating the Space | Checked current docs and forum posts on 2026-12-13; the container work still serves any container host. Hosting choice re-opened (W-55) | Check current pricing and terms online before recommending any paid or free service |
 | M-28 | First publish failed: push.sh sent the Hugging Face token as a Bearer header, but Hugging Face git asks for basic auth (token as password) | Found in the Action log; now sends basic auth. The settings and "Space is private" checks had passed | Test an external push path end to end before calling it ready |
+| M-29 | I told you the doctor screen "doesn't return" tissue levels yet. It did: every tissue's 90% band was already in the response under `detail.tissues`; only the screen did not show them | I answered from memory of the screen, not from the API code | Read the response model before describing what an endpoint returns. Task #20 became "show them", with the server giving them in the screen's unit |
 
 ## Phase 0 status (updated 2026-12-10)
 | Task | State |

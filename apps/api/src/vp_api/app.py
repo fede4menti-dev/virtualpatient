@@ -1,7 +1,8 @@
 """FastAPI application factory (P0-18)."""
 
+from functools import lru_cache
 from pathlib import Path
-from typing import Annotated
+from typing import TYPE_CHECKING, Annotated
 
 from fastapi import Depends, FastAPI
 from pydantic import BaseModel
@@ -15,6 +16,9 @@ from vp_api.auth import (
     require,
 )
 from vp_api.settings import Settings
+
+if TYPE_CHECKING:
+    from vp_api.clinician import ClinicianEngine
 
 DISCLAIMER = (
     "Decision support only. Not a prescription. Research use only: not validated for clinical use."
@@ -31,6 +35,22 @@ class Me(BaseModel):
     username: str
     roles: list[str]
     permissions: list[str]
+
+
+def _clinician_engine(settings: Settings) -> "ClinicianEngine | None":
+    """The doctor-screen engine when all three bundles are configured (loaded once)."""
+    if settings.physiology_bundle is None or settings.drug_bundle is None:
+        return None
+    if settings.draft_bundle is None:
+        return None
+    return _cached_engine(settings.physiology_bundle, settings.draft_bundle, settings.drug_bundle)
+
+
+@lru_cache(maxsize=4)
+def _cached_engine(physiology: str, equations: str, drug: str) -> "ClinicianEngine":
+    from vp_api.clinician import build_engine  # noqa: PLC0415
+
+    return build_engine(Path(physiology), Path(equations), Path(drug))
 
 
 def create_app(
@@ -71,25 +91,24 @@ def create_app(
             from vp_api.pbpk_demo import router as pbpk_router  # noqa: PLC0415
 
             app.include_router(pbpk_router(Path(settings.physiology_bundle)))
-            if settings.drug_bundle is not None and settings.draft_bundle is not None:
+            sim_engine = _clinician_engine(settings)
+            if sim_engine is not None:
                 from vp_api.clinician import router as clinician_router  # noqa: PLC0415
 
-                app.include_router(
-                    clinician_router(
-                        Path(settings.physiology_bundle),
-                        Path(settings.draft_bundle),
-                        Path(settings.drug_bundle),
-                    )
-                )
+                app.include_router(clinician_router(sim_engine))
 
     if settings.database_url is not None:
         from sqlalchemy import create_engine  # noqa: PLC0415
 
         from vp_api.evidence import database_router  # noqa: PLC0415
+        from vp_api.patients import router as patients_router  # noqa: PLC0415
 
         engine = create_engine(settings.database_url, pool_pre_ping=True)
         app.state.engine = engine
         app.include_router(database_router(engine, include_fixtures=evidence_include_fixtures))
+        # Saved patients and runs: database deployments only, behind login. Never in demo mode
+        # without a database, so the hosted demo cannot store patient data (H-022).
+        app.include_router(patients_router(engine, _clinician_engine(settings)))
     elif settings.demo_mode and settings.evidence_bundles:
         from vp_api.evidence import draft_router  # noqa: PLC0415
 
