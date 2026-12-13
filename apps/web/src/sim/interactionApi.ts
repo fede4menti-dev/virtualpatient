@@ -5,15 +5,9 @@ import type { ClinicianRequest, Outcome } from "./clinicianApi";
 
 type Q = { value: number; unit: string };
 
-export interface PerpetratorInput {
-  name: string;
-  dose: Q;
-  number_of_doses: number;
-  interval?: Q;
-  clearance_over_f: Q;
-  volume_over_f: Q;
-  absorption_rate: Q;
-  fu: Q;
+/** What one other medicine does to one enzyme. At least one mechanism. */
+export interface EffectInput {
+  enzyme: string;
   ki?: Q;
   kinact?: Q;
   ki_inact?: Q;
@@ -21,32 +15,86 @@ export interface PerpetratorInput {
   ec50?: Q;
 }
 
+export interface OtherMedicineInput {
+  name: string;
+  /** First dose on the regimen clock (0 h is the earliest first dose of any medicine). */
+  start: Q;
+  dose: Q;
+  number_of_doses: number;
+  interval?: Q;
+  clearance_over_f: Q;
+  volume_over_f: Q;
+  absorption_rate: Q;
+  fu: Q;
+  effects: EffectInput[];
+}
+
+export interface EnzymeInput {
+  name: string;
+  kdeg: Q;
+  fm: Q;
+}
+
+/** Up to 4 other medicines and 4 enzymes (the server's MAX_OTHER and MAX_ENZYMES). */
+export const MAX_OTHER = 4;
+export const MAX_ENZYMES = 4;
+
 export interface InteractionRequest {
   victim: ClinicianRequest;
   victim_start: Q;
-  perpetrator: PerpetratorInput;
-  enzyme: { name: string; kdeg: Q; fm: Q };
+  medicines: OtherMedicineInput[];
+  enzymes: EnzymeInput[];
 }
 
 type Band = { unit: "ug/L"; p05: number[]; p50: number[]; p95: number[] };
+export type Ratio = { p05: number; p50: number; p95: number };
+
+/** Every dose of one medicine on the regimen clock, as simulated. */
+export interface DoseLine {
+  name: string;
+  role: "victim" | "other";
+  dose: string;
+  route: string;
+  times: number[];
+  infusion_hours: number | null;
+}
+
+export interface MedicineResult {
+  name: string;
+  start: number;
+  unbound: number[];
+  peak_unbound_ug_l: number;
+  /** The victim's AUC ratio with this medicine alone. */
+  alone: Ratio;
+  static_alone: number;
+  effects: string[];
+}
+
+export interface EnzymeCurve {
+  name: string;
+  reversible: number[];
+  amount: number[];
+  activity: number[];
+}
 
 export interface InteractionResponse {
   drug: string;
-  perpetrator: string;
-  enzyme: string;
   times_unit: "h";
   times: number[];
   victim_start: number;
+  schedule: DoseLine[];
   without: Band;
+  /** With every other medicine at once. */
   with_interaction: Band;
-  perpetrator_unbound: number[];
-  perpetrator_note: string;
-  enzyme_curve: { name: string; reversible: number[]; amount: number[]; activity: number[] };
-  auc_ratio: { p05: number; p50: number; p95: number };
+  medicines: MedicineResult[];
+  medicines_note: string;
+  enzymes: EnzymeCurve[];
+  /** All other medicines together. */
+  auc_ratio: Ratio;
+  combination_note: string | null;
   auc_window: string;
   static_check: {
-    peak_unbound_ug_l: number;
-    activity_at_peak: number;
+    activity_at_peak: Record<string, number>;
     ratio_at_peak: number;
     same_direction: boolean;
     formula: string;

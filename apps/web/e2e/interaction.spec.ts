@@ -1,4 +1,4 @@
-// Covers: REQ-003, REQ-004, REQ-042, REQ-080, REQ-082
+// Covers: REQ-003, REQ-004, REQ-042, REQ-097, REQ-080, REQ-082
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
@@ -10,28 +10,51 @@ function fakeResult(sameDirection = true) {
   const without = times.map((t) => (t < 96 ? 0 : 30 * Math.exp(-0.3 * (t - 96))));
   const withI = times.map((t) => (t < 96 ? 0 : 30 * Math.exp(-0.05 * (t - 96))));
   const band = (p: number[]) => ({ unit: "ug/L", p05: p.map((c) => c * 0.6), p50: p, p95: p.map((c) => c * 1.6) });
+  const curve = (name: string, k: number) => ({
+    name,
+    reversible: times.map(() => 0.5),
+    amount: times.map(() => 0.5),
+    activity: times.map((t) => Math.max(0.01, Math.exp(-k * t))),
+  });
   return {
     drug: "Midazolam",
-    perpetrator: "Made-up inhibitor",
-    enzyme: "CYP3A",
     times_unit: "h",
     times,
     victim_start: 96,
+    schedule: [
+      { name: "Midazolam", role: "victim", dose: "2 mg", route: "IV bolus", times: [96], infusion_hours: null },
+      { name: "Made-up inhibitor", role: "other", dose: "200 mg", route: "by mouth", times: times.slice(0, 10).map((t) => t * 2), infusion_hours: null },
+      { name: "Made-up second inhibitor", role: "other", dose: "100 mg", route: "by mouth", times: [24, 36, 48, 60, 72, 84], infusion_hours: null },
+    ],
     without: band(without),
     with_interaction: band(withI),
-    perpetrator_unbound: times.map((t) => (t < 120 ? 50 : 50 * Math.exp(-0.1 * (t - 120)))),
-    perpetrator_note: "Unbound plasma concentration of the other medicine. It has no spread.",
-    enzyme_curve: {
-      name: "CYP3A",
-      reversible: times.map(() => 0.5),
-      amount: times.map(() => 0.5),
-      activity: times.map((t) => Math.max(0.01, Math.exp(-0.05 * t))),
-    },
+    medicines: [
+      {
+        name: "Made-up inhibitor",
+        start: 0,
+        unbound: times.map((t) => (t < 120 ? 50 : 50 * Math.exp(-0.1 * (t - 120)))),
+        peak_unbound_ug_l: 52,
+        alone: { p05: 3.1, p50: 4.2, p95: 4.9 },
+        static_alone: 5.5,
+        effects: ["CYP3A: reversible inhibition (Ki 10 µg/L), inactivation (kinact 1 /h, KI 50 µg/L)"],
+      },
+      {
+        name: "Made-up second inhibitor",
+        start: 24,
+        unbound: times.map((t) => (t < 24 ? 0 : 20)),
+        peak_unbound_ug_l: 20,
+        alone: { p05: 1.1, p50: 1.2, p95: 1.3 },
+        static_alone: 1.25,
+        effects: ["CYP2C: reversible inhibition (Ki 20 µg/L)"],
+      },
+    ],
+    medicines_note: "Unbound plasma concentration of each other medicine. It has no spread.",
+    enzymes: [curve("CYP3A", 0.05), curve("CYP2C", 0.01)],
     auc_ratio: { p05: 4.3, p50: 5.7, p95: 6.05 },
+    combination_note: "Together is not the product of the single ratios.",
     auc_window: "AUC of Midazolam plasma from its first dose (96 h) to 240 h",
     static_check: {
-      peak_unbound_ug_l: 52,
-      activity_at_peak: 0.0015,
+      activity_at_peak: { CYP3A: 0.0015, CYP2C: 0.5 },
       ratio_at_peak: 6.15,
       same_direction: sameDirection,
       formula: "a = A x B x C",
@@ -39,11 +62,11 @@ function fakeResult(sameDirection = true) {
     },
     method: "Enzyme turnover coupled to the whole-body model.",
     citations: ["Fahmi 2009"],
-    warnings: ["The enzyme was still changing when the victim drug started."],
-    assumptions: ["A-0031", "A-0032", "A-0033"],
+    warnings: ["CYP3A was still changing when the victim drug started."],
+    assumptions: ["A-0031", "A-0032", "A-0033", "A-0042"],
     grade: "D",
     grade_reasons: [
-      { code: "PERPETRATOR_TYPED", message: "Made-up inhibitor: every value was typed in" },
+      { code: "PERPETRATOR_TYPED", message: "Made-up inhibitor, Made-up second inhibitor: every value was typed in" },
       { code: "FM_TYPED", message: "fm was typed in" },
     ],
     samples: 1000,
@@ -87,13 +110,26 @@ test("made-up example is labelled and sends units with every value", async ({ pa
   await expect(page.getByTestId("interaction-results")).toBeVisible();
   const body = seen[0] as {
     victim: { exclusions: string[]; confirmed_none: boolean };
-    perpetrator: { ki: { unit: string }; fu: { unit: string }; emax?: unknown };
-    enzyme: { fm: { unit: string } };
+    medicines: {
+      name: string;
+      start: { value: number; unit: string };
+      fu: { unit: string };
+      effects: { enzyme: string; ki?: { unit: string }; kinact?: { unit: string }; emax?: unknown }[];
+    }[];
+    enzymes: { name: string; fm: { unit: string } }[];
   };
-  expect(body.perpetrator.ki.unit).toBe("mg/L");
-  expect(body.perpetrator.fu.unit).toBe("percent");
-  expect(body.enzyme.fm.unit).toBe("percent");
-  expect(body.perpetrator.emax).toBeUndefined();
+  expect(body.medicines).toHaveLength(2);
+  expect(body.enzymes).toHaveLength(2);
+  const [first, second] = body.medicines;
+  expect(first!.effects[0]!.ki!.unit).toBe("mg/L");
+  expect(first!.effects[0]!.kinact!.unit).toBe("1/h");
+  expect(first!.effects[0]!.emax).toBeUndefined();
+  expect(first!.fu.unit).toBe("percent");
+  expect(second!.start).toEqual({ value: 24, unit: "h" });
+  // Each effect names an enzyme from the list, and only enzymes it acts on are sent.
+  expect(first!.effects.map((e) => e.enzyme)).toEqual([body.enzymes[0]!.name]);
+  expect(second!.effects.map((e) => e.enzyme)).toEqual([body.enzymes[1]!.name]);
+  for (const e of body.enzymes) expect(e.fm.unit).toBe("percent");
   expect(body.victim.exclusions).toEqual([]);
 });
 
@@ -106,9 +142,100 @@ test("results lead with the ratio band, the static check and grade D", async ({ 
   await expect(page.getByTestId("static-check")).toContainText("6.15×");
   await expect(page.getByTestId("interaction-warnings")).toContainText("still changing");
   await expect(page.getByTestId("mixed-direction")).toHaveCount(0);
-  await expect(page.getByTestId("band-chart")).toHaveCount(4);
-  // The two curves with no spread on record draw no band.
+  // Victim without and with, then one curve per other medicine and per enzyme.
+  await expect(page.getByTestId("band-chart")).toHaveCount(6);
+  // Only the victim's curves have a spread on record; the typed ones draw no band.
   await expect(page.getByTestId("band-area")).toHaveCount(2);
+});
+
+test("the matrix shows each medicine alone, all together, and says what is not modelled", async ({ page }) => {
+  await open(page, fakeResult());
+  await page.getByTestId("interaction-example").click();
+  await page.getByRole("button", { name: "Run interaction" }).click();
+  const matrix = page.getByTestId("interaction-matrix");
+  await expect(matrix.getByRole("columnheader")).toHaveText([
+    "Exposure of ↓, changed by →",
+    "Midazolam",
+    "Made-up inhibitor",
+    "Made-up second inhibitor",
+    "All together",
+  ]);
+  await expect(matrix.getByTestId("matrix-cell-1")).toContainText("4.20×");
+  await expect(matrix.getByTestId("matrix-cell-1")).toContainText("3.10× to 4.90×");
+  await expect(matrix.getByTestId("matrix-cell-1")).toContainText("static 5.50×");
+  await expect(matrix.getByTestId("matrix-cell-2")).toContainText("CYP2C: reversible inhibition");
+  await expect(matrix.getByTestId("matrix-together")).toContainText("5.70×");
+  // 3 rows × 4 cells = 12: 3 same-medicine cells and 3 modelled (the victim's row), so 6 say
+  // "Not modelled".
+  await expect(matrix.getByRole("cell", { name: "Same medicine" })).toHaveCount(3);
+  await expect(matrix.getByRole("cell", { name: "Not modelled" })).toHaveCount(6);
+  await expect(matrix.getByTestId("combination-note")).toBeVisible();
+});
+
+test("the timeline shows every planned dose, then every simulated dose", async ({ page }) => {
+  await open(page, fakeResult());
+  await expect(page.getByTestId("planned-timeline")).toHaveCount(0);
+  await page.getByTestId("interaction-example").click();
+  const planned = page.getByTestId("planned-timeline");
+  await expect(planned.getByTestId("timeline-row")).toHaveCount(3);
+  await expect(planned.getByRole("img", { name: /^Midazolam: 2 mg IV bolus, at 96 h$/ })).toBeVisible();
+  await expect(
+    planned.getByRole("img", { name: /^Made-up second inhibitor: 100 mg by mouth, at 24, 36, 48, 60, 72 and 84 h$/ }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Run interaction" }).click();
+  const done = page.getByTestId("interaction-results").getByTestId("dose-timeline");
+  await expect(done.getByTestId("timeline-row")).toHaveCount(3);
+  await done.getByText("Show the doses as a table").click();
+  await expect(done.getByTestId("timeline-table")).toContainText("24, 36, 48, 60, 72, 84");
+});
+
+test("medicines and enzymes can be added and removed, within the limits", async ({ page }) => {
+  await open(page, fakeResult());
+  const addMed = page.getByRole("button", { name: "Add another medicine" });
+  const addEnz = page.getByRole("button", { name: "Add an enzyme" });
+  for (let i = 0; i < 3; i++) await addMed.click();
+  await expect(page.getByTestId("medicine-row")).toHaveCount(4);
+  await expect(addMed).toBeDisabled();
+  for (let i = 0; i < 3; i++) await addEnz.click();
+  await expect(page.getByTestId("enzyme-row")).toHaveCount(4);
+  await expect(addEnz).toBeDisabled();
+  // Every medicine has one effect section per enzyme; removing an enzyme removes its sections.
+  await expect(page.getByTestId("effect")).toHaveCount(16);
+  await page.getByRole("button", { name: "Remove enzyme 2" }).click();
+  await expect(page.getByTestId("effect")).toHaveCount(12);
+  await page.getByRole("button", { name: "Remove other medicine 3" }).click();
+  await expect(page.getByTestId("medicine-row")).toHaveCount(3);
+  await expect(addMed).toBeEnabled();
+});
+
+test("a missing value is caught on its medicine, and nothing is sent", async ({ page }) => {
+  const seen: object[] = [];
+  await open(page, fakeResult(), seen);
+  await page.getByTestId("interaction-example").click();
+  const second = page.getByRole("group", { name: "Other medicine 2" });
+  // An empty number is stopped by the browser on the field itself.
+  const cl = second.getByLabel("Apparent clearance CL/F");
+  await cl.fill("");
+  await page.getByRole("button", { name: "Run interaction" }).click();
+  expect(await cl.evaluate((el) => (el as HTMLInputElement).validity.valueMissing)).toBe(true);
+  await cl.fill("5");
+  // A medicine with no mechanism ticked is named in the message.
+  await second.getByRole("group", { name: /^Effect on CYP2C/ }).getByLabel("Reversible inhibition").uncheck();
+  await page.getByRole("button", { name: "Run interaction" }).click();
+  await expect(page.getByRole("alert")).toHaveText("Other medicine 2: tick at least one mechanism on an enzyme.");
+  expect(seen).toHaveLength(0);
+});
+
+test("results fit a phone: only the matrix scrolls sideways, inside its own box", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, fakeResult());
+  await page.getByTestId("interaction-example").click();
+  await page.getByRole("button", { name: "Run interaction" }).click();
+  await expect(page.getByTestId("interaction-results")).toBeVisible();
+  const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(wide).toBeLessThanOrEqual(0);
+  const box = page.getByTestId("interaction-matrix").getByRole("region");
+  await expect(box).toHaveAttribute("tabindex", "0");
 });
 
 test("mixed mechanisms say the static value is not a bound", async ({ page }) => {
