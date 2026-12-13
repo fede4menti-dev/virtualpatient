@@ -174,6 +174,7 @@ The other 23 were checked and kept as they are; each has a test or a CI step beh
 - **The doctor screen fills sex, age and creatinine** from the reviewed file and lists medicines, so the clinician can check the checklist against them.
 - **Not built:** PDF, OCR, DOCX and CDA. In demo mode the review log isn't stored.
 - **W-53:** the assessment date is pre-filled with today's date, visible and editable. The staleness threshold has no default.
+- **W-55:** a hosted review demo on a **private Hugging Face Space** (you chose the free option A, 2026-12-13). One container serves the web app and the API (`deploy/space/`, `vp-hosted-demo`); it only starts with `VP_HOSTED_DEMO=1`, shows a red "never enter real patient details" banner, and is published from committed code only by `deploy/space/push.sh`. Risk H-022.
 - **W-54:** LOINC codes are used as identifiers. I haven't checked the LOINC licence yet; it needs confirming before any release (DATA_SOURCES).
 
 ## Phase 8 progress (2026-12-11): biologics structure
@@ -191,6 +192,12 @@ The other 23 were checked and kept as they are; each has a test or a CI step beh
 - **HLA check** on the Regimens page (A-0041): carbamazepine and oxcarbazepine rows from the CPIC 2017 guideline (doi:10.1002/cpt.1004), copied word for word with the table named.
 - **Pending:** abacavir and allopurinol. Their CPIC tables are not in PubMed Central, so no rule is shown rather than one from memory.
 - **Special populations (Phase 3) stay blocked:** renal and hepatic impairment, pregnancy and children need sourced effect sizes that aren't on record yet. Ages outside 30 to 100 are already refused.
+
+## Hosting (2026-12-13): private Hugging Face Space
+
+- One container for the web app plus the API (`deploy/space/Dockerfile`), started by `vp-hosted-demo` only when `VP_HOSTED_DEMO=1` is set (W-55, H-022).
+- **Phone layout:** the menu now sits above the page on narrow screens; before, it took half a phone screen and pages spilled off the edge. Tests check that every page fits a 390 px wide screen.
+- Checked here by rebuilding the container's steps in a clean copy and running a full midazolam simulation at phone size: 4.3 s, no console errors. Docker itself is not available in this container, so the first real build happens on Hugging Face.
 
 ## Blocked / waiting for you
 - Make the GitHub repo private (Q9; only you can change visibility).

@@ -27,6 +27,7 @@ dependencies = [
 
 [project.scripts]
 vp-api-demo = "vp_api.demo_server:main"
+vp-hosted-demo = "vp_api.hosted_demo:main"
 vp-kb = "vp_api.kb_cli:main"
 
 [build-system]

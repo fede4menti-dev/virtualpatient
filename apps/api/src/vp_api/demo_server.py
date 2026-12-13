@@ -16,18 +16,21 @@ LOCAL_ONLY = "127.0.0.1"
 PORT = 8000  # literal-ok: matches the web dev proxy
 
 
-def main() -> None:
-    settings = Settings(
+def demo_settings(kb_drafts: Path) -> Settings:
+    """Demo-mode settings reading the draft KB bundles in ``kb_drafts``. No login."""
+    return Settings(
         oidc_issuer="demo-no-login",
         oidc_audience="demo-no-login",
         oidc_jwks_url="http://127.0.0.1:9/demo-no-login",
         demo_mode=True,
-        draft_bundle=str(REPO_ROOT / "kb" / "drafts" / "patient_equations.json"),
-        pgx_bundle=str(REPO_ROOT / "kb" / "drafts" / "pgx_cyp2d6.json"),
-        physiology_bundle=str(REPO_ROOT / "kb" / "drafts" / "physiology_adult_reference.json"),
-        drug_bundle=str(REPO_ROOT / "kb" / "drafts" / "drug_midazolam.json"),
-        evidence_bundles=tuple(
-            str(p) for p in sorted((REPO_ROOT / "kb" / "drafts").glob("*.json"))
-        ),
+        draft_bundle=str(kb_drafts / "patient_equations.json"),
+        pgx_bundle=str(kb_drafts / "pgx_cyp2d6.json"),
+        physiology_bundle=str(kb_drafts / "physiology_adult_reference.json"),
+        drug_bundle=str(kb_drafts / "drug_midazolam.json"),
+        evidence_bundles=tuple(str(p) for p in sorted(kb_drafts.glob("*.json"))),
     )
+
+
+def main() -> None:
+    settings = demo_settings(REPO_ROOT / "kb" / "drafts")
     uvicorn.run(create_app(settings), host=LOCAL_ONLY, port=PORT)

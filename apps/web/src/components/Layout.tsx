@@ -7,7 +7,10 @@ import { SafetyFooter } from "./SafetyFooter";
 import { ThemeToggle } from "./ThemeToggle";
 import { Watermark } from "./Watermark";
 
-/** Screen layout from SPEC §11.2: banner, nav, workspace, footer, on every route. */
+/**
+ * Screen layout from SPEC §11.2: banner, nav, workspace, footer, on every route. On narrow
+ * screens (phones) the nav sits above the workspace as a wrapping row instead of a side column.
+ */
 export function Layout() {
   return (
     <div className="flex min-h-screen flex-col bg-white text-neutral-900 dark:bg-neutral-950 dark:text-neutral-100">
@@ -16,9 +19,12 @@ export function Layout() {
       </a>
       <Watermark />
       <PatientBanner />
-      <div className="flex flex-1">
-        <nav aria-label="Main" className="w-44 shrink-0 border-r border-neutral-300 p-3 dark:border-neutral-700">
-          <ul className="space-y-1">
+      <div className="flex flex-1 flex-col md:flex-row">
+        <nav
+          aria-label="Main"
+          className="shrink-0 border-b border-neutral-300 p-2 md:w-44 md:border-r md:border-b-0 md:p-3 dark:border-neutral-700"
+        >
+          <ul className="flex flex-wrap gap-1 md:block md:space-y-1">
             <li>
               <NavLink to="/" end className={navClass}>
                 Home
@@ -32,12 +38,12 @@ export function Layout() {
               </li>
             ))}
           </ul>
-          <div className="mt-6 space-y-4">
+          <div className="mt-2 flex flex-wrap items-center gap-3 md:mt-6 md:block md:space-y-4">
             <ThemeToggle />
             <AuthStatus />
           </div>
         </nav>
-        <main id="main" className="flex-1 p-6">
+        <main id="main" className="min-w-0 flex-1 overflow-x-auto p-3 md:p-6">
           <Outlet />
         </main>
       </div>

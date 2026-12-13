@@ -8,9 +8,21 @@ const WATERMARK_SVG = `url("data:image/svg+xml,${encodeURIComponent(
     'font-family="sans-serif" font-size="40" font-weight="700" fill="#737373">RESEARCH USE ONLY</text></svg>',
 )}")`;
 
+/** Set at build time for the hosted review demo (deploy/space): warns against real data. */
+const HOSTED_DEMO = (import.meta.env.VITE_HOSTED_DEMO as string | undefined) === "1";
+
 export function Watermark() {
   return (
     <>
+      {HOSTED_DEMO && (
+        <p
+          role="note"
+          data-testid="hosted-demo-label"
+          className="bg-danger px-4 py-1 text-center text-sm font-semibold text-white dark:bg-danger-dark dark:text-black"
+        >
+          Online demo with made-up data. Never enter real patient details.
+        </p>
+      )}
       <p
         role="note"
         data-testid="research-use-label"

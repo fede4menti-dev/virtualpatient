@@ -66,4 +66,5 @@ checked by review rather than by a test).
 | REQ-091 | Patient data can stay inside the hospital network | §2, §12 | 0 | Done | Internal network for database and API |
 | REQ-092 | Encryption in transit and at rest, retention, de-identified research mode | §12 | 9 | Planned | Deployment hardening |
 | REQ-093 | Risk register kept up to date with each feature | §12 | 0 | Process | Checked by review, not by a test |
+| REQ-094 | Hosted review demo: one opt-in container (VP_HOSTED_DEMO=1) on a private host, made-up and draft data only, with an on-screen "no real patient data" banner; never a clinical deployment | §12 (W-55) | 0 | Partial | Private Hugging Face Space (W-55, H-022); access control is the host's |
 <!-- vp-trace:requirements:end -->
