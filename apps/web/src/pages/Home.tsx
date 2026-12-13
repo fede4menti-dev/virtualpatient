@@ -1,5 +1,6 @@
 import { Link } from "react-router";
 
+import { SavedPatients } from "../components/SavedPatients";
 import { NAV } from "../routes";
 
 /** The steps of one run, in order (a real sequence, so they are numbered). */
@@ -34,6 +35,10 @@ export function Home() {
           </li>
         ))}
       </ol>
+
+      <div className="max-w-4xl">
+        <SavedPatients compact />
+      </div>
 
       <div className="max-w-4xl space-y-3">
         <h2 className="text-xl font-bold">What each section does today</h2>

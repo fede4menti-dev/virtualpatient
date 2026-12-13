@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Cyp2d6Panel } from "../components/Cyp2d6Panel";
+import { SavedPatients } from "../components/SavedPatients";
 
 /**
  * Patient Builder preview (SPEC §11.3 item 2): body measurements and labs on the left, derived
@@ -133,8 +134,8 @@ export function Patients() {
         role="note"
         className="vp-notice vp-tone-caution" data-urgency="Caution"
       >
-        <strong>Nothing is saved.</strong> Do not enter names or identifiers. Values are typed in for a preview of the
-        derived physiology; equation coefficients are unverified drafts, so every value is at best grade C.
+        <strong>The builder saves nothing.</strong> Do not enter names or identifiers. Values are typed in for a preview of
+        the derived physiology; equation coefficients are unverified drafts, so every value is at best grade C.
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,22rem)_1fr]">
@@ -226,6 +227,8 @@ export function Patients() {
         </div>
       </div>
       <Cyp2d6Panel />
+
+      <SavedPatients />
     </section>
   );
 }

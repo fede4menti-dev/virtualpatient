@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { BandChart } from "../components/BandChart";
 import { CompareView, type Scenario } from "./Compare";
+import { SaveRun } from "../components/SaveRun";
 import { ImportReview } from "./ImportReview";
 import type { ReviewedPatient } from "../sim/ingestApi";
 import {
@@ -429,6 +430,7 @@ export function DoctorSim() {
         </p>
       )}
       {run.kind === "done" && <DoctorResults key={run.data.snapshot.snapshot_id} data={run.data} />}
+      {run.kind === "done" && <SaveRun key={`save-${run.data.snapshot.snapshot_id}`} req={run.req} data={run.data} />}
       {run.kind === "running" && run.prev && (
         <div className="vp-busy" aria-busy="true" data-testid="doctor-results-stale">
           <p className="mb-2 text-sm font-semibold">Showing the previous result until the new one is ready.</p>
