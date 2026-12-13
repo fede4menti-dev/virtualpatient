@@ -294,6 +294,26 @@ def test_save_read_and_replay_a_run(migrated: str, engine: Engine) -> None:
     assert rows[1]["actor"] == "ph_b"
 
 
+def test_an_older_stored_result_stays_readable(migrated: str, engine: Engine) -> None:
+    """Stored results are returned as stored, even when today's format has new fields."""
+    c = client(migrated, engine_bundles=False)
+    pid = create(c)["patient_id"]
+    old = {"snapshot": {"snapshot_id": "b" * 64}, "a_field_removed_since": 1}
+    rid = "33333333-3333-4333-8333-333333333333"
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO sim.run (run_id, patient_id, patient_version, kind, request,"
+                " request_hash, snapshot_id, grade, result, created_by) VALUES (:r, :p, 1,"
+                " 'clinician', '{}'::jsonb, :h, :h, 'D', CAST(:res AS jsonb), 'dr_a')"
+            ),
+            {"r": rid, "p": pid, "h": "b" * 64, "res": json.dumps(old)},
+        )
+    r = c.get(f"{URL}/runs/{rid}", headers=DOC)
+    assert r.status_code == 200, r.text
+    assert r.json()["result"] == old
+
+
 def test_unknown_run_is_404(migrated: str) -> None:
     c = client(migrated)
     missing = "00000000-0000-4000-8000-000000000000"

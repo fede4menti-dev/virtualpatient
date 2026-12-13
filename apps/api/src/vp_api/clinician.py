@@ -80,6 +80,15 @@ NO_PEAK_NOTE = (
     "instantly into venous blood, so the chart shows a brief spike at each dose that is not a "
     "real peak (A-0028)."
 )
+TISSUE_NOTE = (
+    "Each organ's level is the average over the whole organ, with the drug mixing instantly "
+    "within it (A-0016), from the organ-to-plasma ratios under Show working (A-0024). It is not "
+    "the level at the drug's site of action, and no organ level has been checked against "
+    "measurements. 'Gut' is the gut wall, pancreas and spleen together (A-0020)."
+)
+TISSUE_TDM_NOTE = (
+    " Organ levels come from the population model, before the update from the measured levels."
+)
 INFUSION_PEAK_NOTE = (
     "No peak level is shown: the level is highest at the end of each infusion, but the model "
     "has only one study of healthy volunteers behind it and its distribution phase is not "
@@ -128,6 +137,25 @@ class DisplayBand(BaseModel):
     p50: list[float]
     # units-ok: JSON wire boundary, unit given in ``unit``
     p95: list[float]
+
+
+class TissueLevel(BaseModel):
+    tissue: str
+    """Model tissue name. 'gut' is the gut wall, pancreas and spleen together (A-0020)."""
+    band: DisplayBand
+    # units-ok: JSON wire boundary, dimensionless tissue:plasma ratio used in the run
+    kp: float
+
+
+class TissueLevels(BaseModel):
+    """Every organ's level over time, in the same unit and at the same times as the plasma."""
+
+    levels: list[TissueLevel]
+    early: list[bool]
+    """One flag per time point: True from each dose until LEVEL_AFTER_H after it (after the end
+    of an infusion). The model mixes each dose instantly, so levels in that hour are not
+    representative (A-0028, A-0035); the screen marks them."""
+    note: str
 
 
 class Metric(BaseModel):
@@ -271,6 +299,7 @@ class ClinicianResponse(BaseModel):
     grade_reasons: list[GradeReason]
     samples: int
     seed: int
+    tissues: TissueLevels
     detail: PbpkResponse
     """The full whole-body result (tissues, derived values) for the 'show working' view."""
     citations: list[Citation]
@@ -536,6 +565,40 @@ TDM_SOURCE = Citation(
     "with non-Bayesian methods",
     year=1982,  # literal-ok: publication year of the cited paper
 )
+
+
+def _early_mask(times_h: list[float], req: PbpkRequest, number_of_doses: int) -> list[bool]:
+    """True from each dose start until LEVEL_AFTER_H after the dose (or infusion) ends."""
+    tau = float(req.interval.to("h").magnitude)
+    span = _infusion_h(req) + LEVEL_AFTER_H
+    starts = [i * tau for i in range(number_of_doses)]
+    return [any(d <= t < d + span for d in starts) for t in times_h]
+
+
+def _tissue_levels(
+    detail: PbpkResponse, req: PbpkRequest, number_of_doses: int, *, tdm: bool
+) -> TissueLevels:
+    ug = quantity(1, "mg/L").to(DISPLAY_UNIT).magnitude
+    for t in detail.tissues:
+        if t.curve.unit != "mg/L":
+            raise ValueError(f"tissue {t.name} curve in {t.curve.unit}, expected mg/L")
+    return TissueLevels(
+        levels=[
+            TissueLevel(
+                tissue=t.name,
+                band=DisplayBand(
+                    unit="ug/L",
+                    p05=[v * ug for v in t.curve.p05],
+                    p50=[v * ug for v in t.curve.p50],
+                    p95=[v * ug for v in t.curve.p95],
+                ),
+                kp=t.kp,
+            )
+            for t in detail.tissues
+        ],
+        early=_early_mask(detail.times, req, number_of_doses),
+        note=TISSUE_NOTE + (TISSUE_TDM_NOTE if tdm else ""),
+    )
 
 
 def _infusion_h(req: PbpkRequest) -> float:
@@ -808,6 +871,7 @@ def build_engine(
             grade_reasons=reasons,
             samples=run.mc.n,
             seed=run.mc.seed,
+            tissues=_tissue_levels(detail, pbpk_req, req.number_of_doses, tdm=tdm is not None),
             detail=detail,
             citations=[
                 *citations,

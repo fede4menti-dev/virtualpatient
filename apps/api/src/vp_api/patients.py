@@ -30,7 +30,6 @@ from vp_api.auth import Permission, Principal, require
 from vp_api.clinician import (
     ClinicianEngine,
     ClinicianRequest,
-    ClinicianResponse,
     Exclusion,
 )
 from vp_api.demo import MAX_DOSES
@@ -158,7 +157,9 @@ class SavedRun(BaseModel):
     created_at: datetime
     created_by: str
     request: dict[str, Any]
-    result: ClinicianResponse
+    result: dict[str, Any]
+    """Exactly as stored, in the result format of the version that saved it. Not re-validated
+    against today's format, so older runs stay readable as the format grows."""
 
 
 class InputsHash(BaseModel):
