@@ -27,7 +27,9 @@ sed "s/VP_CODE_COMMIT=unknown/VP_CODE_COMMIT=$COMMIT/" deploy/space/Dockerfile >
 
 AUTH=()
 if [ -n "${HF_TOKEN:-}" ]; then
-  AUTH=(-c "http.extraHeader=Authorization: Bearer $HF_TOKEN")
+  # Hugging Face git accepts the token as the password of HTTP basic auth (any user name).
+  BASIC="$(printf 'hf:%s' "$HF_TOKEN" | base64 | tr -d '\n')"
+  AUTH=(-c "http.extraHeader=Authorization: Basic $BASIC")
 fi
 cd "$WORK"
 git init -q -b main
