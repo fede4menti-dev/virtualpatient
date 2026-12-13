@@ -67,4 +67,5 @@ checked by review rather than by a test).
 | REQ-092 | Encryption in transit and at rest, retention, de-identified research mode | §12 | 9 | Planned | Deployment hardening |
 | REQ-093 | Risk register kept up to date with each feature | §12 | 0 | Process | Checked by review, not by a test |
 | REQ-094 | Hosted review demo: one opt-in container (VP_HOSTED_DEMO=1) on a private host, made-up and draft data only, with an on-screen "no real patient data" banner; never a clinical deployment | §12 (W-55) | 0 | Partial | Private Hugging Face Space (W-55, H-022); access control is the host's |
+| REQ-095 | Design system: the user's UI rules (17 polish, 9 UX) applied to every page, with an automated check wherever a rule is checkable | User request 2026-12-13 (W-56) | 0 | Done | docs/DESIGN_SYSTEM.md section 4; judgement rules reviewed by eye |
 <!-- vp-trace:requirements:end -->

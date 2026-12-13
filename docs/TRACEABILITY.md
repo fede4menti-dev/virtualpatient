@@ -49,7 +49,7 @@ the tests. Do not edit by hand; CI checks that it is current.
 | REQ-072 What-if: clone a scenario, change one thing, compare side by side or overlaid | Partial | 7 | `apps/web/e2e/doctor.spec.ts` |
 | REQ-080 Units on every number, confidence badge, uncertainty band on every chart | Partial | 1 | `apps/web/e2e/doctor.spec.ts`<br>`apps/web/e2e/interaction.spec.ts`<br>`apps/web/e2e/patients.spec.ts`<br>`apps/web/e2e/simulate.spec.ts`<br>`apps/web/e2e/wholebody.spec.ts` |
 | REQ-081 Patient safety banner on every screen | Partial | 0 | `apps/web/e2e/shell.spec.ts` |
-| REQ-082 WCAG 2.2 AA; colour only for meaning | Done | 0 | `apps/web/e2e/doctor.spec.ts`<br>`apps/web/e2e/evidence.spec.ts`<br>`apps/web/e2e/import.spec.ts`<br>`apps/web/e2e/interaction.spec.ts`<br>`apps/web/e2e/mobile.spec.ts`<br>`apps/web/e2e/patients.spec.ts`<br>`apps/web/e2e/shell.spec.ts` |
+| REQ-082 WCAG 2.2 AA; colour only for meaning | Done | 0 | `apps/web/e2e/doctor.spec.ts`<br>`apps/web/e2e/evidence.spec.ts`<br>`apps/web/e2e/import.spec.ts`<br>`apps/web/e2e/interaction.spec.ts`<br>`apps/web/e2e/mobile.spec.ts`<br>`apps/web/e2e/patients.spec.ts`<br>`apps/web/e2e/shell.spec.ts`<br>`apps/web/e2e/ui-rules.spec.ts` |
 | REQ-083 Light and dark mode | Done | 0 | `apps/web/e2e/shell.spec.ts` |
 | REQ-084 Evidence Library with search, verification status and verify/dispute workflow | Done | 0 | `apps/api/tests/test_evidence_api.py`<br>`apps/web/e2e/evidence.spec.ts`<br>`packages/evidence/tests/test_catalog.py` |
 | REQ-085 Regimen Builder with live interaction pre-check | Partial | 1 | `apps/web/e2e/regimens.spec.ts` |
@@ -59,9 +59,10 @@ the tests. Do not edit by hand; CI checks that it is current.
 | REQ-092 Encryption in transit and at rest, retention, de-identified research mode | Planned | 9 | none |
 | REQ-093 Risk register kept up to date with each feature | Process | 0 | `tools/tests/test_traceability.py` |
 | REQ-094 Hosted review demo: one opt-in container (VP_HOSTED_DEMO=1) on a private host, made-up and draft data only, with an on-screen "no real patient data" banner; never a clinical deployment | Partial | 0 | `apps/api/tests/test_hosted_demo.py`<br>`apps/web/e2e/mobile.spec.ts` |
+| REQ-095 Design system: the user's UI rules (17 polish, 9 UX) applied to every page, with an automated check wherever a rule is checkable | Done | 0 | `apps/web/e2e/ui-rules.spec.ts`<br>`tools/tests/test_web_colours.py` |
 
 ## Summary
 
-Done: 24, Partial: 24, Planned: 5, Process: 1. Total: 54.
+Done: 25, Partial: 24, Planned: 5, Process: 1. Total: 55.
 
 Requirements with no test yet (4): REQ-030, REQ-043, REQ-046, REQ-092.

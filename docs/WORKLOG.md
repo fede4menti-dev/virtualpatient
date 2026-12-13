@@ -67,6 +67,7 @@ Branch: `claude/phase0-foundations`. `main` is untouched, so nothing here is mer
 | W-50 | The interaction screen is a separate expert tab, not part of the doctor screen: every perpetrator value and fm is typed, which a doctor cannot be expected to know | Keeps the doctor screen free of values nobody at the bedside knows (your "simplify without losing accuracy" decision); the doctor checklist still blocks interacting medicines | Yes |
 | W-51 | Interaction result shows the AUC ratio band (5th to 95th percentile of paired ratios), the static check at the inhibitor's peak, and both curves; no Cmax ratio, because the IV bolus peak is a model artefact (A-0028) | Same rule as the doctor screen | Yes |
 | W-52 | Enzyme half-life (k_deg) is typed, with no default | Published k_deg for hepatic CYP3A vary several-fold between sources; picking one would be an invented number until a sourced record exists | Yes |
+| W-56 | Design direction "clinical instrument": hue-218 tinted neutrals, one teal signal colour, red and amber only for meaning, Atkinson Hyperlegible fonts (OFL), the result arriving like a monitor reading (pulse, trace sweep, staged arrival) | Your brief ("futuristic clinical feel" plus the 27 UI rules); legibility of doses and record keys (slashed zero, distinct I/l/1); colour-for-meaning rule in SPEC §11.1. Full mapping in docs/DESIGN_SYSTEM.md | Yes |
 
 ## Review of W-1 to W-27 (2026-12-10, at your request)
 
@@ -201,6 +202,26 @@ The other 23 were checked and kept as they are; each has a test or a CI step beh
 - **Phone layout:** the menu now sits above the page on narrow screens; before, it took half a phone screen and pages spilled off the edge. Tests check that every page fits a 390 px wide screen.
 - **Publishing:** the GitHub Action `deploy-space` runs only when the `space-deploy` branch is pushed. It reads the Hugging Face token from a GitHub secret (never seen by me) and refuses to publish unless the Space exists and is private.
 - Checked here by rebuilding the container's steps in a clean copy and running a full midazolam simulation at phone size: 4.3 s, no console errors. Docker itself is not available in this container, so the first real build happens on Hugging Face.
+
+## Design pass (2026-12-13): the 27 UI rules
+
+- New design system, documented rule by rule in `docs/DESIGN_SYSTEM.md` (W-56): tinted
+  neutrals, teal signal colour, Atkinson Hyperlegible fonts, instrument-style readouts with a
+  range bar, staged result arrival, trace sweep, rubber-band crosshair, sticky action bar on
+  phones, progress bar with a seconds counter, link-preview image and icons.
+- Charts now draw at their real pixel width, so chart text stays at least 13 px on a phone
+  (before, a 720-wide drawing was shrunk to about half size on a phone). Axis ticks read
+  10,000 instead of 1.00e+4. The "Median" label follows the line when it leaves the plot.
+- While a new run is going, the previous result stays visible but dimmed and labelled as the
+  previous result (H-023), instead of disappearing.
+- Automated checks: 34 browser tests in `e2e/ui-rules.spec.ts` (sideways scroll, text size
+  including chart text, one-line buttons, focus ring, svh, motion properties, reduced motion,
+  colour hues, urgency words, meta tags, axe after motion) and a gate check that colour values
+  live only in the token file (`vp-lint-web-colours`).
+- Found by the new checks and fixed: Tailwind was generating a `transition` utility from words
+  in a test file (test files are now excluded from the class scan); button and fold
+  transitions ran under reduced motion; axe saw low contrast mid-animation (tests now run with
+  reduced motion and check axe again after motion settles).
 
 ## Blocked / waiting for you
 - Make the GitHub repo private (Q9; only you can change visibility).

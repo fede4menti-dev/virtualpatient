@@ -5,7 +5,9 @@ export default defineConfig({
   timeout: 30_000,
   retries: 0,
   reporter: [["list"]],
-  use: { baseURL: "http://localhost:4173", trace: "off" },
+  // Reduced motion by default so axe and screenshots see the settled page; the motion rules
+  // are tested in their own context with motion on (e2e/ui-rules.spec.ts).
+  use: { baseURL: "http://localhost:4173", trace: "off", reducedMotion: "reduce" },
   webServer: {
     command: "pnpm run build && pnpm run preview",
     url: "http://localhost:4173",
