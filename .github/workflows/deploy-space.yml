@@ -1,0 +1,38 @@
+# Publish the hosted review demo to a PRIVATE Hugging Face Space (REQ-094, W-55, H-022).
+# Runs only when the space-deploy branch is pushed, so nothing is published by ordinary work.
+# Needs, in the GitHub repo settings (Secrets and variables > Actions):
+#   secret   HF_TOKEN  a Hugging Face token with write access to the Space
+#   variable HF_SPACE  the Space, as <hf-user>/<space-name>
+name: deploy-space
+on:
+  push:
+    branches: [space-deploy]
+permissions:
+  contents: read
+concurrency:
+  group: deploy-space
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check settings
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_SPACE: ${{ vars.HF_SPACE }}
+        run: |
+          [ -n "$HF_TOKEN" ] || { echo "Secret HF_TOKEN is not set"; exit 1; }
+          [[ "$HF_SPACE" =~ ^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$ ]] || { echo "Variable HF_SPACE must be <user>/<space>"; exit 1; }
+      - name: Refuse to publish to a public Space
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_SPACE: ${{ vars.HF_SPACE }}
+        run: |
+          private=$(curl -fsS -H "Authorization: Bearer $HF_TOKEN" "https://huggingface.co/api/spaces/$HF_SPACE" | python3 -c "import json,sys; print(json.load(sys.stdin).get('private'))")
+          [ "$private" = "True" ] || { echo "The Space must exist and be private (got: $private)"; exit 1; }
+      - name: Push snapshot
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_SPACE: ${{ vars.HF_SPACE }}
+        run: deploy/space/push.sh "$HF_SPACE"

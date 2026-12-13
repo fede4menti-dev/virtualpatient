@@ -197,6 +197,7 @@ The other 23 were checked and kept as they are; each has a test or a CI step beh
 
 - One container for the web app plus the API (`deploy/space/Dockerfile`), started by `vp-hosted-demo` only when `VP_HOSTED_DEMO=1` is set (W-55, H-022).
 - **Phone layout:** the menu now sits above the page on narrow screens; before, it took half a phone screen and pages spilled off the edge. Tests check that every page fits a 390 px wide screen.
+- **Publishing:** the GitHub Action `deploy-space` runs only when the `space-deploy` branch is pushed. It reads the Hugging Face token from a GitHub secret (never seen by me) and refuses to publish unless the Space exists and is private.
 - Checked here by rebuilding the container's steps in a clean copy and running a full midazolam simulation at phone size: 4.3 s, no console errors. Docker itself is not available in this container, so the first real build happens on Hugging Face.
 
 ## Blocked / waiting for you
