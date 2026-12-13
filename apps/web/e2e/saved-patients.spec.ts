@@ -48,6 +48,28 @@ async function store(page: Page, list: object[] = [SUMMARY]) {
   );
 }
 
+for (const [why, answer] of [
+  ["the network fails", { abort: true }],
+  ["the proxy in front of the API fails", { status: 502 }],
+] as const) {
+  test(`when ${why}, the list says so quietly and adds no alert`, async ({ page }) => {
+    await page.route("**/api/v1/patients**", (r) =>
+      "abort" in answer ? r.abort() : r.fulfill({ status: answer.status, body: "Bad Gateway" }),
+    );
+    for (const path of ["/", "/patients"]) {
+      await page.goto(path);
+      await expect(page.getByTestId("saving-unreachable")).toContainText("could not be reached");
+      await expect(page.getByTestId("saved-patients").getByRole("alert")).toHaveCount(0);
+    }
+  });
+}
+
+test("any other failure is still an alert", async ({ page }) => {
+  await page.route("**/api/v1/patients**", (r) => r.fulfill({ status: 500, json: { detail: "database is down" } }));
+  await page.goto("/patients");
+  await expect(page.getByTestId("saved-patients").getByRole("alert")).toContainText("database is down");
+});
+
 test.describe("where saving is off (the demos)", () => {
   test.beforeEach(async ({ page }) => {
     await page.route("**/api/v1/patients**", (r) => r.fulfill({ status: 404, json: { detail: "Not Found" } }));

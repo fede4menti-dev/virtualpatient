@@ -74,14 +74,26 @@ for (const viewport of [DESKTOP, PHONE]) {
       for (const path of ["/", "/simulate", "/regimens", "/patients"]) {
         if (path === "/simulate") await simulate(page);
         else await page.goto(path);
+        // Measure the final rendering: web fonts change text widths.
+        await page.evaluate(() => document.fonts.ready);
+        // Only the text is measured. An icon's box can end half a pixel away from the text's, which
+        // rounding once turned into a second "line" on some machines (M-30). A real wrap moves the
+        // text down by a whole line, so lines are told apart by more than half a line height.
         const wrapped = await page.evaluate(() =>
           [...document.querySelectorAll<HTMLElement>(".vp-btn, [role=tab]")]
             .filter((b) => b.checkVisibility())
             .filter((b) => {
-              const range = document.createRange();
-              range.selectNodeContents(b);
-              const lines = new Set([...range.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.bottom)));
-              return lines.size > 1 || b.scrollWidth > b.clientWidth + 1;
+              const half = parseFloat(getComputedStyle(b).fontSize) / 2;
+              const tops: number[] = [];
+              const walk = document.createTreeWalker(b, NodeFilter.SHOW_TEXT);
+              for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+                if (!n.textContent?.trim()) continue;
+                const range = document.createRange();
+                range.selectNodeContents(n);
+                for (const r of range.getClientRects()) if (r.width > 0) tops.push(r.top);
+              }
+              const lines = tops.length === 0 ? 0 : 1 + tops.filter((t) => t - Math.min(...tops) > half).length;
+              return lines > 1 || b.scrollWidth > b.clientWidth + 1;
             })
             .map((b) => b.textContent?.trim()),
         );

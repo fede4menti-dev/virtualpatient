@@ -66,8 +66,10 @@ export function SavingUnavailable({ a }: { a: Exclude<Availability, { state: "re
         Saved patients could not be loaded: {a.message}
       </p>
     );
+  // "off" and "unreachable" are facts about this setup, not something to act on now: a quiet
+  // line, so the page's own alerts (such as "the demo server is not running") stay the only ones.
   return (
-    <p data-testid="saving-off" className="text-[var(--vp-ink-2)]">
+    <p data-testid={a.state === "unreachable" ? "saving-unreachable" : "saving-off"} className="text-[var(--vp-ink-2)]">
       {a.message}
     </p>
   );

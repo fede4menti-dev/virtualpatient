@@ -74,10 +74,17 @@ export type Availability =
   | { state: "off"; message: string }
   | { state: "login"; message: string }
   | { state: "forbidden"; message: string }
+  | { state: "unreachable"; message: string }
   | { state: "error"; message: string };
 
 export const SAVING_OFF =
   "Saving patients is off here. It needs the hospital database and a login, so the demo never stores what you type.";
+
+export const SAVING_UNREACHABLE =
+  "Saved patients are not available right now: the server could not be reached. Nothing you type here is stored.";
+
+/** No answer from the API itself: the network failed (0) or the proxy in front of it did. */
+const UNREACHABLE_STATUS = new Set([0, 502, 504]);
 
 export type Outcome<T> = { ok: true; data: T } | { ok: false; status: number; message: string };
 
@@ -102,6 +109,7 @@ export async function savedPatients(): Promise<Availability> {
   const r = await call<PatientSummary[]>(BASE);
   if (r.ok) return { state: "ready", patients: r.data };
   if (r.status === 404) return { state: "off", message: SAVING_OFF };
+  if (UNREACHABLE_STATUS.has(r.status)) return { state: "unreachable", message: SAVING_UNREACHABLE };
   if (r.status === 401)
     return loginAvailable()
       ? { state: "login", message: "Log in to see and save patients." }
