@@ -507,6 +507,30 @@ The other 23 were checked and kept as they are; each has a test or a CI step beh
 - Rule for next time: every number on screen goes through `ui/format.ts`; no `toPrecision` or
   `toFixed` for display.
 
+## UI overhaul step 5i (2026-12-14): Patient list
+
+- The Saved patients list on the Patients page is now the shared table: sortable columns
+  (natural order, so "Bed 4" comes before "Bed 12"), newest first by default, sticky header,
+  CSV download. Search by reference or by who saved it, with matches highlighted, and an
+  "Only patients with saved runs (N)" filter; when nothing matches it says so and offers one
+  button to clear both.
+- Opening a patient shows the record beside the list instead of below it: focus moves to its
+  heading, Escape or Close shuts it. Runs in the record show the grade badge (icon and words)
+  and plain route names ("intravenous bolus", not "iv bolus").
+- Home's "Recent patients" is unchanged (five newest, links into the list).
+- One route-name list now serves Validation, Reports and the patient record (`ui/routeNames.ts`).
+- Not done, needs the backend (UB-15): last simulation and risk flags per patient in the list.
+- Tests: 7 new in `e2e/saved-patients.spec.ts` (search and filter, sort and CSV, open and close
+  with focus, axe light/dark x comfortable/compact with a record open), 18 in all. After:
+  `docs/ui-audit/after/11-patient-list-record-open__*` (made-up patients, mocked list: the demo
+  has no patient database).
+
+## UI overhaul: brief §10 screen order done
+All nine screens in the brief's order have had their pass: Results, Regimen Builder, Patient
+Builder, Import Review, Compare, Evidence, Validation, Reports, Patient list. What is still open
+needs the backend (UB-1 to UB-15 in `docs/UI_BACKEND_REQUESTS.md`, waiting for approval) or
+data (validation studies, more drug models).
+
 ## Blocked / waiting for you
 - Make the GitHub repo private (Q9; only you can change visibility).
 - Verifiers (Q3): until two qualified people check records, every result stays at grade C or below.

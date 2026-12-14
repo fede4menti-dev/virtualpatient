@@ -5,6 +5,7 @@ import { Link } from "react-router";
 import { listDrugs, type DrugInfo } from "../sim/clinicianApi";
 import { EmptyState } from "../ui/EmptyState";
 import { formatNumber } from "../ui/format";
+import { routeName } from "../ui/routeNames";
 import { Loading, Skeleton } from "../ui/Skeleton";
 
 /**
@@ -25,13 +26,6 @@ export const ACCEPTANCE = {
   gmfeRegressionTolerance: 0.1,
   reportedBands: [1.25, 1.5, 2],
 } as const;
-
-const ROUTE_NAME: Record<string, string> = {
-  iv_bolus: "Intravenous bolus",
-  iv_infusion: "Intravenous infusion",
-  oral: "By mouth",
-};
-const routeName = (id: string) => ROUTE_NAME[id] ?? id.replaceAll("_", " ");
 
 type Load =
   | { kind: "loading" }

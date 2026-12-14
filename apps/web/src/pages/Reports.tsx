@@ -11,6 +11,7 @@ import {
 import { useScenarios, type Scenario } from "../state/scenarios";
 import { ConfidenceBadge, isGrade } from "../ui/ConfidenceBadge";
 import { EmptyState } from "../ui/EmptyState";
+import { routeName } from "../ui/routeNames";
 import {
   formatCount,
   formatNumber,
@@ -41,16 +42,10 @@ type Paper = keyof typeof PAPER;
 /** The printed page's size and margin (the margin is paper layout, not a screen spacing). */
 const pageRule = (size: string) => `@page { size: ${size}; margin: 12mm; }`; // tokens-ok: print page margin
 
-const ROUTE_NAME: Record<string, string> = {
-  iv_bolus: "Intravenous bolus",
-  iv_infusion: "Intravenous infusion (constant rate)",
-  oral: "By mouth",
-};
-
 function regimenRows(req: ClinicianRequest, drug: string): [string, string][] {
   const rows: [string, string][] = [
     ["Drug", tallMan(drug)],
-    ["Route", ROUTE_NAME[req.route] ?? req.route],
+    ["Route", routeName(req.route)],
     ["Dose", formatQuantity(req.dose.value, req.dose.unit)],
     ["Number of doses", formatCount(req.number_of_doses)],
   ];
