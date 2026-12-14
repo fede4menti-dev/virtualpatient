@@ -6,13 +6,13 @@ export function PatientBanner() {
   return (
     <header
       aria-label="Patient safety banner"
-      className="flex flex-wrap items-center gap-x-6 gap-y-1 border-b border-[var(--vp-line)] bg-[var(--vp-surface)] px-4 py-2.5 md:px-6"
+      className="flex flex-wrap items-center gap-x-6 gap-y-1 border-b border-line bg-surface px-4 py-3 md:px-6"
     >
-      <span className="flex items-center gap-2 text-lg font-bold tracking-tight">
+      <span className="flex items-center gap-2 text-lg font-semibold tracking-tight">
         <TraceMark />
         VirtualPatient
       </span>
-      <span data-testid="patient-banner-status" className="text-[var(--vp-ink-2)]">
+      <span data-testid="patient-banner-status" className="text-ink-2">
         No patient loaded
       </span>
     </header>
@@ -23,11 +23,11 @@ export function PatientBanner() {
 export function TraceMark() {
   return (
     <svg aria-hidden="true" width="26" height="26" viewBox="0 0 26 26" className="shrink-0">
-      <rect x="0.5" y="0.5" width="25" height="25" rx="7" fill="var(--vp-signal)" />
+      <rect x="0.5" y="0.5" width="25" height="25" rx="7" fill="var(--vp-accent)" />
       <path
         d="M4 14h4.5l2-5 3.5 10 2.5-7 1.5 2H22"
         fill="none"
-        stroke="var(--vp-on-signal)"
+        stroke="var(--vp-on-accent)"
         strokeWidth="2"
         strokeLinecap="round"
         strokeLinejoin="round"

@@ -10,7 +10,8 @@ vp-lint-literals = "vp_tools.lint_no_literals:main"
 vp-lint-units = "vp_tools.lint_units_boundary:main"
 vp-placeholders = "vp_tools.check_placeholders:main"
 vp-trace = "vp_tools.traceability:main"
-vp-lint-web-colours = "vp_tools.lint_web_colours:main"
+vp-lint-web-tokens = "vp_tools.lint_web_tokens:main"
+vp-tokens = "vp_tools.design_tokens:main"
 
 [build-system]
 requires = ["uv_build>=0.11,<0.12"]

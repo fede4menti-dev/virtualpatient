@@ -298,17 +298,17 @@ export function InteractionSim() {
         not validated against any clinical interaction study, and must not inform any treatment.
       </div>
 
-      <form onSubmit={onSubmit} className="space-y-5" aria-label="Interaction inputs">
+      <form onSubmit={onSubmit} className="space-y-4" aria-label="Interaction inputs">
         <button type="button" onClick={fillExample} className="vp-btn" data-testid="interaction-example">
           Fill in made-up example
         </button>
         {isExample && (
-          <p className="text-sm text-caution dark:text-caution-dark" data-testid="interaction-example-note">
+          <p className="text-sm text-warning" data-testid="interaction-example-note">
             Made-up numbers for invented medicines, to show how the engine behaves. They describe no real drug.
           </p>
         )}
 
-        <div className="grid gap-5 md:grid-cols-2">
+        <div className="grid gap-4 md:grid-cols-2">
           <fieldset className="space-y-2">
             <legend className="font-semibold">Patient and victim medicine</legend>
             <div className="flex gap-4" role="radiogroup" aria-label="Sex">
@@ -322,7 +322,7 @@ export function InteractionSim() {
             <Num label="Age (30 to 100)" unit="years" value={victim.age} onChange={setV("age")} />
             <Num label="Serum creatinine" unit="µmol/L" value={victim.creat} onChange={setV("creat")} />
             {typeof drugs === "string" && (
-              <p role="alert" className="text-sm text-danger dark:text-danger-dark">
+              <p role="alert" className="text-sm text-critical">
                 {drugs}
               </p>
             )}
@@ -345,7 +345,7 @@ export function InteractionSim() {
               <Num label="Time between doses" unit="h" value={victim.interval} onChange={setV("interval")} />
             )}
             <Num label="First dose of the victim drug, on the regimen clock" unit="h" value={victim.start} onChange={setV("start")} />
-            <p className="text-sm text-[var(--vp-ink-2)]">0 h is the first dose of any medicine in the regimen.</p>
+            <p className="text-sm text-ink-2">0 h is the first dose of any medicine in the regimen.</p>
           </fieldset>
 
           <fieldset className="space-y-3" data-testid="enzymes">
@@ -522,7 +522,7 @@ function MedicineFields({
         const f = effect(e.id);
         const on = e.name.trim() || `enzyme ${k + 1}`;
         return (
-          <fieldset key={e.id} className="space-y-1 border-t border-[var(--vp-line)] pt-2" data-testid="effect">
+          <fieldset key={e.id} className="space-y-1 border-t border-line pt-2" data-testid="effect">
             <legend className="text-sm font-semibold">Effect on {on}</legend>
             <div className="flex flex-wrap gap-x-4">
               {(
@@ -596,7 +596,7 @@ function InteractionResults({ data }: { data: InteractionResponse }) {
             {fmt(r.p50)}× <span className="text-base font-normal">median</span>
           </p>
           <p>90% of simulated patients: {range(r)}</p>
-          <p className="text-sm text-[var(--vp-ink-2)]">
+          <p className="text-sm text-ink-2">
             {data.auc_window}. {data.samples} patients, seed {data.seed}.
           </p>
         </div>
@@ -612,11 +612,11 @@ function InteractionResults({ data }: { data: InteractionResponse }) {
             ))}
           </ul>
           {!s.same_direction && (
-            <p className="text-caution dark:text-caution-dark" data-testid="mixed-direction">
+            <p className="text-warning" data-testid="mixed-direction">
               The typed mechanisms push in opposite directions, so the static value is not a bound on the dynamic one.
             </p>
           )}
-          <p className="text-sm text-[var(--vp-ink-2)]">{s.note}</p>
+          <p className="text-sm text-ink-2">{s.note}</p>
           <p className="font-mono text-sm">{s.formula}</p>
         </div>
       </div>
@@ -624,7 +624,7 @@ function InteractionResults({ data }: { data: InteractionResponse }) {
       <InteractionMatrix data={data} />
 
       {data.warnings.length > 0 && (
-        <ul className="space-y-1 text-caution dark:text-caution-dark" data-testid="interaction-warnings">
+        <ul className="space-y-1 text-warning" data-testid="interaction-warnings">
           {data.warnings.map((w) => (
             <li key={w}>⚠ {w}</li>
           ))}
@@ -696,7 +696,7 @@ function InteractionResults({ data }: { data: InteractionResponse }) {
         <summary className="font-semibold">How this was worked out</summary>
         <div className="mt-3 space-y-2 text-sm">
           <p>{data.method}</p>
-          <ul className="list-disc pl-5">
+          <ul className="list-disc pl-4">
             {data.citations.map((c) => (
               <li key={c}>{c}</li>
             ))}
@@ -715,7 +715,7 @@ function InteractionResults({ data }: { data: InteractionResponse }) {
  */
 function InteractionMatrix({ data }: { data: InteractionResponse }) {
   const names = [data.drug, ...data.medicines.map((m) => m.name)];
-  const notModelled = <span className="text-[var(--vp-ink-2)]">Not modelled</span>;
+  const notModelled = <span className="text-ink-2">Not modelled</span>;
   return (
     <section aria-labelledby="matrix-title" className="vp-panel space-y-2 p-4" data-testid="interaction-matrix">
       <h3 id="matrix-title" className="font-semibold">
@@ -746,15 +746,15 @@ function InteractionMatrix({ data }: { data: InteractionResponse }) {
           </thead>
           <tbody>
             {names.map((row, i) => (
-              <tr key={row} className="border-t border-[var(--vp-line)] align-top">
+              <tr key={row} className="border-t border-line align-top">
                 <th scope="row" className="py-2 pr-3 text-left font-semibold">
                   {row}
-                  {i === 0 && <span className="block font-normal text-[var(--vp-ink-2)]">victim drug</span>}
+                  {i === 0 && <span className="block font-normal text-ink-2">victim drug</span>}
                 </th>
                 {names.map((col, j) => {
                   if (i === j)
                     return (
-                      <td key={col} className="py-2 pr-3 text-[var(--vp-ink-2)]">
+                      <td key={col} className="py-2 pr-3 text-ink-2">
                         Same medicine
                       </td>
                     );
@@ -769,9 +769,9 @@ function InteractionMatrix({ data }: { data: InteractionResponse }) {
                     <td key={col} className="py-2 pr-3" data-testid={`matrix-cell-${j}`}>
                       <span className="font-semibold tabular-nums">{fmt(m.alone.p50)}×</span>
                       <span className="block tabular-nums">{range(m.alone)}</span>
-                      <span className="block text-[var(--vp-ink-2)]">static {fmt(m.static_alone)}×</span>
+                      <span className="block text-ink-2">static {fmt(m.static_alone)}×</span>
                       {m.effects.map((e) => (
-                        <span key={e} className="block text-[var(--vp-ink-2)]">
+                        <span key={e} className="block text-ink-2">
                           {e}
                         </span>
                       ))}
@@ -795,7 +795,7 @@ function InteractionMatrix({ data }: { data: InteractionResponse }) {
           </tbody>
         </table>
       </div>
-      <p className="text-sm text-[var(--vp-ink-2)]">
+      <p className="text-sm text-ink-2">
         Not modelled: the other medicines' levels come from the values you typed, and nothing in this model changes them,
         including {data.drug} (A-0042).
       </p>

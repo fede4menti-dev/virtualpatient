@@ -69,7 +69,7 @@ export function SavingUnavailable({ a }: { a: Exclude<Availability, { state: "re
   // "off" and "unreachable" are facts about this setup, not something to act on now: a quiet
   // line, so the page's own alerts (such as "the demo server is not running") stay the only ones.
   return (
-    <p data-testid={a.state === "unreachable" ? "saving-unreachable" : "saving-off"} className="text-[var(--vp-ink-2)]">
+    <p data-testid={a.state === "unreachable" ? "saving-unreachable" : "saving-off"} className="text-ink-2">
       {a.message}
     </p>
   );
@@ -81,7 +81,7 @@ export function SavedPatients({ compact = false }: { compact?: boolean }) {
 
   return (
     <section aria-labelledby="saved-title" className="space-y-3" data-testid="saved-patients">
-      <h2 id="saved-title" className="text-xl font-bold">
+      <h2 id="saved-title" className="text-xl font-semibold">
         {compact ? "Recent patients" : "Saved patients"}
       </h2>
       {a === null && <p role="status">Loading saved patients…</p>}
@@ -100,7 +100,7 @@ export function SavedPatients({ compact = false }: { compact?: boolean }) {
           <table className="w-full border-collapse">
             <caption className="sr-only">Saved patients, newest first</caption>
             <thead>
-              <tr className="border-b border-[var(--vp-line-strong)] text-left">
+              <tr className="border-b border-line-strong text-left">
                 <th scope="col" className="py-2 pr-4">Reference</th>
                 <th scope="col" className="py-2 pr-4 text-right">Version</th>
                 <th scope="col" className="py-2 pr-4 text-right">Runs</th>
@@ -110,12 +110,12 @@ export function SavedPatients({ compact = false }: { compact?: boolean }) {
             </thead>
             <tbody>
               {(compact ? a.patients.slice(0, COMPACT_ROWS) : a.patients).map((p) => (
-                <tr key={p.patient_id} className="border-b border-[var(--vp-line)]">
+                <tr key={p.patient_id} className="border-b border-line">
                   <td className="py-2 pr-4">
                     {compact ? (
                       <Link
                         to={`/patients?open=${p.patient_id}`}
-                        className="font-semibold underline decoration-[var(--vp-line-strong)] underline-offset-4"
+                        className="font-semibold underline decoration-line-strong underline-offset-4"
                       >
                         {p.label}
                       </Link>
@@ -124,7 +124,7 @@ export function SavedPatients({ compact = false }: { compact?: boolean }) {
                         type="button"
                         aria-expanded={open === p.patient_id}
                         onClick={() => setOpen((o) => (o === p.patient_id ? null : p.patient_id))}
-                        className="min-h-11 text-left font-semibold underline decoration-[var(--vp-line-strong)] underline-offset-4"
+                        className="min-h-11 text-left font-semibold underline decoration-line-strong underline-offset-4"
                       >
                         {p.label}
                       </button>
@@ -133,7 +133,7 @@ export function SavedPatients({ compact = false }: { compact?: boolean }) {
                   <td className="py-2 pr-4 text-right tabular-nums">{p.latest_version}</td>
                   <td className="py-2 pr-4 text-right tabular-nums">{p.runs}</td>
                   <td className="hidden py-2 pr-4 sm:table-cell">{p.created_by}</td>
-                  <td className="py-2 text-[var(--vp-ink-2)]">{shortDate(p.created_at)}</td>
+                  <td className="py-2 text-ink-2">{shortDate(p.created_at)}</td>
                 </tr>
               ))}
             </tbody>
@@ -183,16 +183,16 @@ function PatientRecord({ id }: { id: string }) {
     );
   const p = load.p;
   return (
-    <div className="vp-panel space-y-4 p-4 md:p-5" data-testid="patient-record">
-      <h3 className="text-lg font-bold">{p.label}</h3>
+    <div className="vp-panel space-y-4 p-4 md:p-4" data-testid="patient-record">
+      <h3 className="text-lg font-semibold">{p.label}</h3>
       <div className="space-y-2">
         <h4 className="font-semibold">Versions</h4>
-        <p className="text-[var(--vp-ink-2)]">Each change makes a new version. Nothing is overwritten.</p>
+        <p className="text-ink-2">Each change makes a new version. Nothing is overwritten.</p>
         <ol className="space-y-2">
           {[...p.versions].reverse().map((v) => (
-            <li key={v.version} className="border-l-2 border-[var(--vp-line-strong)] pl-3">
+            <li key={v.version} className="border-l-2 border-line-strong pl-3">
               <span className="font-semibold">Version {v.version}</span>: {inputsSummary(v.inputs)}
-              <span className="block text-[var(--vp-ink-2)]">
+              <span className="block text-ink-2">
                 {v.change_note ? `${v.change_note}. ` : "First saved. "}
                 {v.created_by}, {shortDate(v.created_at)}
               </span>
@@ -227,7 +227,7 @@ function RunRow({ run }: { run: PatientDetail["runs"][number] }) {
     );
   };
   return (
-    <li className="space-y-1.5 border-b border-[var(--vp-line)] pb-3" data-testid="saved-run">
+    <li className="space-y-2 border-b border-line pb-3" data-testid="saved-run">
       <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
         <span className="font-semibold">
           {run.drug}, {run.route.replace("_", " ")}
@@ -236,10 +236,10 @@ function RunRow({ run }: { run: PatientDetail["runs"][number] }) {
           Grade {run.grade}
         </span>
         <span>Version {run.patient_version}</span>
-        <span className="text-[var(--vp-ink-2)]">
+        <span className="text-ink-2">
           {run.created_by}, {shortDate(run.created_at)}
         </span>
-        <span className="font-mono text-sm text-[var(--vp-ink-2)]" title={run.snapshot_id}>
+        <span className="font-mono text-sm text-ink-2" title={run.snapshot_id}>
           Snapshot {run.snapshot_id.slice(0, 12)}
         </span>
       </div>

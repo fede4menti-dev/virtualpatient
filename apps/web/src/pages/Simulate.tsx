@@ -81,10 +81,10 @@ export function Simulate() {
   const [mode, setMode] = useState<"doctor" | "interaction" | "whole" | "simple">("doctor");
   return (
     <section aria-labelledby="page-title" className="max-w-5xl space-y-4">
-      <h1 id="page-title" className="text-3xl font-bold tracking-tight">
+      <h1 id="page-title" className="text-2xl font-semibold tracking-tight">
         Simulate (demo)
       </h1>
-      <div role="tablist" aria-label="Model" className="flex flex-wrap gap-x-1 border-b border-[var(--vp-line)]">
+      <div role="tablist" aria-label="Model" className="flex flex-wrap gap-x-1 border-b border-line">
         {(
           [
             ["doctor", "Doctor screen"],
@@ -101,7 +101,7 @@ export function Simulate() {
             aria-selected={mode === id}
             aria-controls={`panel-${id}`}
             onClick={() => setMode(id)}
-            className={`-mb-px min-h-11 whitespace-nowrap border-b-[3px] px-3 py-2 ${mode === id ? "border-[var(--vp-signal)] font-bold" : "border-transparent text-[var(--vp-ink-2)] hover:text-[var(--vp-ink)]"}`}
+            className={`-mb-px min-h-11 whitespace-nowrap border-b-2 px-3 py-2 ${mode === id ? "border-accent font-semibold" : "border-transparent text-ink-2 hover:text-ink"}`}
           >
             {label}
           </button>
@@ -261,7 +261,7 @@ function Results({ data, req }: { data: DemoResponse; req: DemoRequest }) {
           Probability of staying in the target window:{" "}
           <strong data-testid="probability">{data.probability_in_window}</strong>
         </p>
-        <p className="text-sm text-[var(--vp-ink-2)]">Measured as the {data.window_definition}.</p>
+        <p className="text-sm text-ink-2">Measured as the {data.window_definition}.</p>
       </div>
       <BandChart
         title={`Simulated concentration, ${req.route === "oral" ? "oral" : "IV bolus"}, ${data.samples} simulated patients`}
@@ -318,7 +318,7 @@ function Num(props: {
     <label className="block">
       <span className="block text-sm">
         {props.label}
-        {props.unit && <span className="text-[var(--vp-ink-2)]"> ({props.unit})</span>}
+        {props.unit && <span className="text-ink-2"> ({props.unit})</span>}
       </span>
       <input
         type="number"

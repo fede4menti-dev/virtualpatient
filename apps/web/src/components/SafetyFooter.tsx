@@ -22,20 +22,20 @@ export function SafetyFooter() {
   return (
     <footer
       aria-label="Decision support notice"
-      className="flex flex-wrap items-center gap-x-6 gap-y-1 border-t border-[var(--vp-line)] bg-[var(--vp-surface)] px-4 py-2.5 text-sm md:px-6"
+      className="flex flex-wrap items-center gap-x-6 gap-y-1 border-t border-line bg-surface px-4 py-3 text-sm md:px-6"
     >
       <strong data-testid="decision-support-notice">Decision support only. Not a prescription.</strong>
-      <span className="text-[var(--vp-ink-2)]">KB snapshot: none</span>
-      <span className="text-[var(--vp-ink-2)]">Model: none</span>
-      <span className="flex items-center gap-1.5 text-[var(--vp-ink-2)]">
+      <span className="text-ink-2">KB snapshot: none</span>
+      <span className="text-ink-2">Model: none</span>
+      <span className="flex items-center gap-2 text-ink-2">
         <span
           aria-hidden="true"
           className={`inline-block h-2 w-2 rounded-full ${
-            api === "up" ? "bg-[var(--vp-signal)]" : api === "down" ? "bg-caution dark:bg-caution-dark" : "bg-neutral-400"
+            api === "up" ? "bg-accent" : api === "down" ? "bg-warning" : "bg-line-strong"
           }`}
         />
         API:{" "}
-        <span data-testid="api-status" className={api === "down" ? "font-semibold text-caution dark:text-caution-dark" : ""}>
+        <span data-testid="api-status" className={api === "down" ? "font-semibold text-warning" : ""}>
           {api === "checking" ? "checking" : api === "up" ? "connected" : "not reachable"}
         </span>
       </span>

@@ -50,8 +50,6 @@ function frame(width: number): Frame {
 const TABLE_ROWS = 25;
 /** Log axis spans at most this many decades below its top; lower values fall off the plot. */
 const MAX_DECADES = 5;
-/** U4 rubber band: how far (viewBox units) the crosshair can be pulled past a plot edge. */
-const PULL = 14;
 
 export function BandChart(props: BandChartProps) {
   const { times, p05, p50, p95 } = props;
@@ -64,7 +62,6 @@ export function BandChart(props: BandChartProps) {
   const titleId = useId();
   const clipId = useId();
   const [hover, setHover] = useState<number | null>(null);
-  const [pull, setPull] = useState(0);
   const [log, setLog] = useState(props.initialLog ?? false);
   const [box, width] = useChartWidth<HTMLDivElement>(720, MIN_WIDTH);
   const F = useMemo(() => frame(width), [width]);
@@ -118,14 +115,11 @@ export function BandChart(props: BandChartProps) {
     const box = svg.getBoundingClientRect();
     const sx = ((e.clientX - box.left) / box.width) * W;
     const right = M.left + PW;
-    // Past an edge the crosshair stretches with a damped pull, then springs back (U4).
-    const past = sx > right ? sx - right : sx < M.left ? sx - M.left : 0;
-    setPull(Math.sign(past) * PULL * (1 - Math.exp(-Math.abs(past) / PULL)));
+    // Past a plot edge the crosshair stays on the edge (no overshoot, brief §3.4).
     setHover(nearest(Math.min(right, Math.max(M.left, sx))));
   };
   const onKey = (e: KeyboardEvent<SVGSVGElement>) => {
     const step = e.shiftKey ? 10 : 1;
-    setPull(0);
     if (e.key === "ArrowRight") setHover((h) => Math.min(last, (h ?? -1) + step));
     else if (e.key === "ArrowLeft") setHover((h) => Math.max(0, (h ?? 1) - step));
     else if (e.key === "Escape") setHover(null);
@@ -216,7 +210,7 @@ export function BandChart(props: BandChartProps) {
           <clipPath id={clipId}>
             <rect x={M.left} y={M.top} width={PW} height={PH} />
           </clipPath>
-          <g className="vp-sweep">
+          <g>
           <g clipPath={`url(#${clipId})`}>
             {!props.single && <path d={geom.band} className="viz-band" data-testid="band-area" />}
             <path d={geom.line} className="viz-line" data-testid="median-line" />
@@ -276,7 +270,7 @@ export function BandChart(props: BandChartProps) {
           )}
 
           {h !== null && (
-            <g pointerEvents="none" className="viz-pull" style={{ transform: `translateX(${pull.toFixed(2)}px)` }}>
+            <g pointerEvents="none">
               <line x1={geom.x(times[h]!)} x2={geom.x(times[h]!)} y1={M.top} y2={M.top + PH} className="viz-crosshair" />
               <circle cx={geom.x(times[h]!)} cy={geom.y(p50[h]!)} r={4} className="viz-dot" />
             </g>
@@ -290,15 +284,14 @@ export function BandChart(props: BandChartProps) {
             onPointerMove={onMove}
             onPointerLeave={() => {
               setHover(null);
-              setPull(0);
-            }}
+                      }}
           />
         </svg>
         {h !== null && (
           <div
             role="status"
             data-testid="chart-tooltip"
-            className="pointer-events-none absolute rounded-md border border-[var(--vp-line)] bg-[var(--vp-surface)] shadow-[var(--vp-shadow)] top-2 px-2.5 py-1.5 text-sm"
+            className="pointer-events-none absolute rounded-md border border-line bg-surface top-2 px-3 py-2 text-sm"
             style={{ left: `${tipLeft}%`, transform: tipLeft > 60 ? "translateX(-105%)" : "translateX(5%)" }}
           >
             <div className="font-semibold">
@@ -318,7 +311,7 @@ export function BandChart(props: BandChartProps) {
           </div>
         )}
       </div>
-      <p className="text-sm text-[var(--vp-ink-2)]">
+      <p className="text-sm text-ink-2">
         {props.single ? props.single.note : "Shaded band: 90% of simulated patients fall inside (5th to 95th percentile)."}
         {target && " Grey: target window."}
         {points.length > 0 && " Dots: the patient's measured levels."}

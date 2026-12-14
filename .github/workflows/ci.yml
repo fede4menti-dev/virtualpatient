@@ -47,6 +47,10 @@ jobs:
         run: uv run vp-placeholders --check
       - name: "Traceability: every Done/Partial requirement has a test; matrix up to date"
         run: uv run vp-trace --check
+      - name: "Design tokens: tokens.css generated from tokens.json; every listed pair passes WCAG AA"
+        run: uv run vp-tokens --check
+      - name: "Design tokens: no literal colours, sizes, spacing or radii in web components"
+        run: uv run vp-lint-web-tokens
       - name: Tests
         run: uv run pytest -q
 

@@ -1,5 +1,7 @@
 export type Theme = "light" | "dark";
+export type Density = "comfortable" | "compact";
 const KEY = "vp-theme";
+const DENSITY_KEY = "vp-density";
 
 export function currentTheme(): Theme {
   return document.documentElement.classList.contains("dark") ? "dark" : "light";
@@ -10,9 +12,21 @@ export function setTheme(theme: Theme): void {
   localStorage.setItem(KEY, theme);
 }
 
+/** Brief §3.2: Comfortable (default) or Compact (about 25% tighter spacing). */
+export function currentDensity(): Density {
+  return document.documentElement.dataset.density === "compact" ? "compact" : "comfortable";
+}
+
+export function setDensity(density: Density): void {
+  if (density === "compact") document.documentElement.dataset.density = "compact";
+  else delete document.documentElement.dataset.density;
+  localStorage.setItem(DENSITY_KEY, density);
+}
+
 export function initTheme(): void {
   const saved = localStorage.getItem(KEY);
   const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
   const theme: Theme = saved === "dark" || saved === "light" ? saved : prefersDark ? "dark" : "light";
   document.documentElement.classList.toggle("dark", theme === "dark");
+  if (localStorage.getItem(DENSITY_KEY) === "compact") document.documentElement.dataset.density = "compact";
 }

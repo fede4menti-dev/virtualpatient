@@ -115,7 +115,7 @@ export function SaveRun({ req, data }: { req: ClinicianRequest; data: ClinicianR
 
   if (saving.kind === "saved")
     return (
-      <div className="vp-panel space-y-2 p-4 md:p-5" data-testid="save-run">
+      <div className="vp-panel space-y-2 p-4 md:p-4" data-testid="save-run">
         <p role="status" className="font-semibold">
           Saved to {saving.label}, version {saving.version}.
         </p>
@@ -135,7 +135,7 @@ export function SaveRun({ req, data }: { req: ClinicianRequest; data: ClinicianR
 
   return (
     <form
-      className="vp-panel space-y-3 p-4 md:p-5"
+      className="vp-panel space-y-3 p-4 md:p-4"
       aria-labelledby={`${ids.label}-title`}
       data-testid="save-run"
       onSubmit={(e) => {
@@ -143,7 +143,7 @@ export function SaveRun({ req, data }: { req: ClinicianRequest; data: ClinicianR
         void submit();
       }}
     >
-      <h2 id={`${ids.label}-title`} className="text-xl font-bold">
+      <h2 id={`${ids.label}-title`} className="text-xl font-semibold">
         Save this run
       </h2>
       <fieldset className="flex flex-wrap gap-x-6 gap-y-2">
@@ -179,12 +179,12 @@ export function SaveRun({ req, data }: { req: ClinicianRequest; data: ClinicianR
             onChange={(e) => setLabel(e.target.value)}
             onBlur={() => setTouched(true)}
           />
-          <p id={ids.labelHelp} className="text-sm text-[var(--vp-ink-2)]">
+          <p id={ids.labelHelp} className="text-sm text-ink-2">
             For example "Bed 4 test". No names, NHS or hospital numbers, dates or e-mail addresses: identity stays in
             the hospital record.
           </p>
           {touched && labelError && (
-            <p role="alert" className="text-sm font-semibold text-danger dark:text-danger-dark">
+            <p role="alert" className="text-sm font-semibold text-critical">
               {labelError}
             </p>
           )}
@@ -229,7 +229,7 @@ export function SaveRun({ req, data }: { req: ClinicianRequest; data: ClinicianR
                 onChange={(e) => setNote(e.target.value)}
               />
               {touched && !note.trim() && (
-                <p role="alert" className="text-sm font-semibold text-danger dark:text-danger-dark">
+                <p role="alert" className="text-sm font-semibold text-critical">
                   Say what changed, for example "repeat creatinine".
                 </p>
               )}
@@ -238,7 +238,7 @@ export function SaveRun({ req, data }: { req: ClinicianRequest; data: ClinicianR
         </div>
       )}
 
-      <p className="text-sm text-[var(--vp-ink-2)]">Saves: {inputsSummary(inputs)}, with this regimen and its result.</p>
+      <p className="text-sm text-ink-2">Saves: {inputsSummary(inputs)}, with this regimen and its result.</p>
       <div className="flex flex-wrap items-center gap-3">
         <button type="submit" className="vp-btn" disabled={saving.kind === "saving" || match.kind === "loading"}>
           {saving.kind === "saving" ? "Saving…" : "Save this run"}

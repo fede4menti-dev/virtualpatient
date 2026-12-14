@@ -127,7 +127,7 @@ export function Patients() {
 
   return (
     <section aria-labelledby="page-title" className="space-y-4">
-      <h1 id="page-title" className="text-3xl font-bold tracking-tight">
+      <h1 id="page-title" className="text-2xl font-semibold tracking-tight">
         Patient Builder (preview)
       </h1>
       <div
@@ -203,7 +203,7 @@ export function Patients() {
         </form>
 
         <div aria-labelledby="derived-title" role="region" className="space-y-3">
-          <h2 id="derived-title" className="text-xl font-bold">
+          <h2 id="derived-title" className="text-xl font-semibold">
             Derived physiology
           </h2>
           {panel.kind === "loading" && <p role="status">Calculating...</p>}
@@ -219,7 +219,7 @@ export function Patients() {
                   <DerivedCard key={it.key} item={it} />
                 ))}
               </ul>
-              <p className="text-sm text-[var(--vp-ink-2)]">
+              <p className="text-sm text-ink-2">
                 Evidence bundle {panel.data.bundle_id} #{panel.data.bundle_hash.slice(0, 8)}. {panel.data.notice}
               </p>
             </>
@@ -238,8 +238,8 @@ function DerivedCard({ item }: { item: DerivedItem }) {
   return (
     <li
       data-testid={`derived-${item.key}`}
-      className={`rounded-xl border p-4 ${
-        item.status === "ok" ? "border-[var(--vp-line)] bg-[var(--vp-surface)]" : "vp-hatched border-neutral-400 dark:border-neutral-600"
+      className={`rounded-md border p-4 ${
+        item.status === "ok" ? "border-line bg-surface" : "vp-hatched border-line-strong"
       }`}
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -258,9 +258,9 @@ function DerivedCard({ item }: { item: DerivedItem }) {
       )}
       {item.status === "missing" && <p>Needs: {item.missing.join(", ")}. Nothing is filled in for you.</p>}
       {item.status === "blocked" && (
-        <div role="alert" className="text-danger dark:text-danger-dark">
+        <div role="alert" className="text-critical">
           <p className="font-semibold">Blocked: outside the equation's validated range. No value is shown.</p>
-          <ul className="list-disc pl-5 text-sm">
+          <ul className="list-disc pl-4 text-sm">
             {item.domain_reasons.map((r) => (
               <li key={r}>{r}</li>
             ))}
@@ -268,7 +268,7 @@ function DerivedCard({ item }: { item: DerivedItem }) {
         </div>
       )}
       {extrapolated && (
-        <p className="text-sm text-caution dark:text-caution-dark">
+        <p className="text-sm text-warning">
           Extrapolated, not validated: {item.domain_reasons.join("; ")}
         </p>
       )}
@@ -326,7 +326,7 @@ function Field(props: { label: string; unit: string; value: string; onChange: (e
   return (
     <label className="block">
       <span className="block text-sm">
-        {props.label} <span className="text-[var(--vp-ink-2)]">({props.unit})</span>
+        {props.label} <span className="text-ink-2">({props.unit})</span>
       </span>
       <input
         type="number"

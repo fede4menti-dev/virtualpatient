@@ -78,7 +78,7 @@ export function DoseTimeline({
             >
               <p className="min-w-0 break-words leading-tight">
                 <span className="font-semibold">{l.name}</span>
-                <span className="block text-sm text-[var(--vp-ink-2)]">
+                <span className="block text-sm text-ink-2">
                   {victim ? "Victim drug, " : ""}
                   {l.dose} {l.route}
                 </span>
@@ -137,7 +137,7 @@ export function DoseTimeline({
                 </g>
               ))}
             </svg>
-            <p className="text-sm text-[var(--vp-ink-2)]">Hours on the regimen clock (0 h is the first dose of any medicine)</p>
+            <p className="text-sm text-ink-2">Hours on the regimen clock (0 h is the first dose of any medicine)</p>
           </div>
         </div>
       </div>
@@ -153,7 +153,7 @@ export function DoseTimeline({
           </thead>
           <tbody>
             {lines.map((l) => (
-              <tr key={`${l.role}-${l.name}`} className="border-t border-[var(--vp-line)] align-top">
+              <tr key={`${l.role}-${l.name}`} className="border-t border-line align-top">
                 <th scope="row" className="py-1 pr-3 text-left font-semibold">
                   {l.name}
                 </th>

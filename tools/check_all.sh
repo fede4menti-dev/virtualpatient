@@ -11,5 +11,6 @@ uv run vp-lint-literals
 uv run vp-lint-units
 uv run vp-placeholders --check
 uv run vp-trace --check
-uv run vp-lint-web-colours
+uv run vp-lint-web-tokens
+uv run vp-tokens --check
 uv run pytest -q

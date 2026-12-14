@@ -72,6 +72,8 @@ Branch: `claude/phase0-foundations`. `main` is untouched, so nothing here is mer
 | W-58 | Body map: a schematic body (not an anatomical drawing), organs shaded in 5 log steps of one hue; by default the shade compares organs at the chosen time, with "the whole run" as the other choice; the first hour after each dose is flagged | With one scale for the whole run every organ fell in the same step at most times (levels fall about 1000-fold over a day; organs differ a few-fold), so the map told you nothing about where the drug is. The list and the per-organ curve give the actual values | Yes |
 | W-59 | Multi-drug regimens: limits of 4 other medicines and 4 enzymes; each medicine is also run alone (paired with "together") instead of every combination; the matrix shows only what the model computes, with the rest as "Not modelled"; the earliest first dose of any medicine sets time 0 | 4 and 4 keep a run near a minute (each extra medicine adds one full Monte Carlo run). Alone and together answer "which medicine causes most of it" without 2^N runs. Writing "Not modelled" instead of a blank or 1.0× avoids an empty cell reading as "no interaction" (H-026). One clock for every medicine keeps the timeline and the curves on the same axis | Raise the limits once runs move to the job queue; add pairwise runs if a clinician asks for them |
 | W-60 | The private review demo republishes itself after every push to `claude/phase0-foundations` where all CI checks pass (your decision, 2026-12-14). Pull requests, other branches and failed runs never publish; the publish step still refuses a public Space | You asked for automatic publishing so a refresh shows the latest work. Tying it to a green CI run keeps broken builds off the Space; the private-Space check keeps H-022 in place | Remove the `publish-demo` job from `ci.yml` to go back to publishing only on request |
+| W-61 | UI overhaul brief, three open points settled by the brief's own words: IBM Plex Sans and Plex Mono replace Atkinson Hyperlegible; doses show "mcg", never "µg" (display only, the engine and API keep their units); the overhaul stays frontend-only, and nothing in UI_BACKEND_REQUESTS.md is started without your yes. Where the brief and the v1 design rules differ, the brief wins and the matching v1 tests were rewritten, not loosened: text floor 12 px (was 13), colours checked against the token file (was one hue), motion at most 200 ms with no overshoot (was pulse, sweep and rubber band) | Brief §3, §6.3, §0; "the safety rules win" | Yes |
+| W-62 | Body map shades now use viridis (brief §3.3) instead of one teal hue. Viridis cannot keep its faintest step 2:1 against the body at both ends, so the M-31 test now requires every organ outline at 3:1 against the body (WCAG 1.4.11) and the value in text, instead of a 2:1 fill | Brief asks for a perceptually uniform viridis/cividis scale | Yes |
 
 ## Review of W-1 to W-27 (2026-12-10, at your request)
 
@@ -147,6 +149,7 @@ The other 23 were checked and kept as they are; each has a test or a CI step beh
 | M-30 | Two CI web runs (cf17ce8, 977674e) failed and I pushed the next commit without reading why. (1) My P5 check said "Switch to dark mode" wraps. It does not: the check rounded the bottoms of the icon and the text, which sit 0.5 px apart (661.5 vs 662), and on CI they rounded to two different "lines". (2) With no API behind the proxy, Saved patients showed a second red alert ("Bad Gateway") next to the page's own "demo server is not running" alert | (1) A measurement that rounded at a boundary. (2) I tested the saved-patients screens only with the API answering 404, never with no API at all | (1) P5 now waits for fonts, measures only the text and calls it a new line only when the text moves more than half a line; a probe with buttons forced to 90 px confirmed it still catches a real wrap. (2) No answer from the API (network failure, 502, 504) is a quiet line, "could not be reached", with e2e tests for both; any other failure is still an alert. Rule: read a failed CI run before pushing again |
 | M-31 | My body-map commit (00e5730) said the organ colour scale was "validated for colour-blind readers". I had not run the validator. When I did, the scale failed: its faintest step was 1.18:1 against the page (1.05:1 against the body fill, light mode) and 1.54:1 in dark mode, so organs with the lowest level nearly vanished | I wrote the claim from intent, not from a check | Re-stepped both themes so every step passes the validator against the page and the body fill (faintest step 2.04:1 and 2.37:1); an e2e test reads the rendered colours and fails if the order or the 2:1 floor breaks (it fails on the old scale). Rule: run a check before a commit message says it passed |
 | M-32 | When I changed the interaction request to take several medicines, I ran only the interaction test file; an older infusion test still sent the one-medicine format and failed in the full check (caught before any commit) | That test now sends the new format and checks the same thing (a negligible medicine gives a ratio of 1 with an infusion victim) | When a request format changes, search every caller of that endpoint before running the tests |
+| M-33 | The first generated token file used a plain `@theme` block. Tailwind only emits theme variables it sees used in class names, so the body-map shades, which the code builds at run time (`var(--color-seq-N)`), were not defined and the organs lost their fill. The new body-map test caught it before commit; the generator now writes `@theme static`. | Check that a token referenced only at run time is really in the built CSS |
 
 ## Phase 0 status (updated 2026-12-10)
 | Task | State |
@@ -254,6 +257,19 @@ The other 23 were checked and kept as they are; each has a test or a CI step beh
   in a test file (test files are now excluded from the class scan); button and fold
   transitions ran under reduced motion; axe saw low contrast mid-animation (tests now run with
   reduced motion and check axe again after motion settles).
+
+## UI overhaul step 2 (2026-12-14): design tokens
+
+- `apps/web/src/design/tokens.json` is the single source for colour, type, spacing, radius,
+  shadow, motion and layout sizes; `uv run vp-tokens --write` generates `tokens.css`, which
+  resets Tailwind's own scales so only the tokens exist.
+- CI: `vp-tokens --check` (stale CSS, or any of 41 listed colour pairs below WCAG 2.2 AA in
+  either theme) and `vp-lint-web-tokens` (replaces `vp-lint-web-colours`; also rejects off-scale
+  type sizes, radii, weights, shadows, off-grid spacing, arbitrary values and literal sizes in
+  CSS). Every existing screen was moved onto the tokens mechanically, so both pass with no
+  exceptions list.
+- IBM Plex fonts, Lucide icons (ISC licence), a Compact density setting (`data-density`), an
+  8-colour chart palette without red or amber, viridis for the body map.
 
 ## Blocked / waiting for you
 - Make the GitHub repo private (Q9; only you can change visibility).

@@ -119,7 +119,7 @@ export function BodyMap({ data }: { data: ClinicianResponse }) {
   const at = (t: string) => levels.find((l) => l.tissue === t);
   const fill = (t: string) => {
     const l = at(t);
-    return l ? `var(--vp-seq-${binOf(l.band.p50[ti]!, edges)})` : "var(--vp-body)";
+    return l ? `var(--color-seq-${binOf(l.band.p50[ti]!, edges)})` : "var(--vp-body)";
   };
   const describe = (t: string) => {
     const l = at(t);
@@ -137,11 +137,11 @@ export function BodyMap({ data }: { data: ClinicianResponse }) {
   const chosen = at(selected);
 
   return (
-    <section aria-labelledby={ids.title} className="vp-panel space-y-4 p-4 md:p-5" data-testid="body-map">
-      <h3 id={ids.title} className="text-lg font-bold">
+    <section aria-labelledby={ids.title} className="vp-panel space-y-4 p-4 md:p-4" data-testid="body-map">
+      <h3 id={ids.title} className="text-lg font-semibold">
         Levels in the organs
       </h3>
-      <p className="text-sm text-[var(--vp-ink-2)]">{tissues.note}</p>
+      <p className="text-sm text-ink-2">{tissues.note}</p>
 
       <div className="flex flex-wrap items-center gap-3">
         <button
@@ -183,7 +183,7 @@ export function BodyMap({ data }: { data: ClinicianResponse }) {
         </p>
       )}
 
-      <fieldset className="flex flex-wrap items-center gap-x-5 gap-y-1">
+      <fieldset className="flex flex-wrap items-center gap-x-4 gap-y-1">
         <legend className="float-left mr-4 font-semibold">Shade compares</legend>
         <label className="flex items-center gap-2">
           <input type="radio" name={`${ids.legend}-scale`} checked={scale === "now"} onChange={() => setScale("now")} />
@@ -233,7 +233,7 @@ export function BodyMap({ data }: { data: ClinicianResponse }) {
                     key={i}
                     s={s}
                     fill={fill(o.tissue)}
-                    stroke={selected === o.tissue ? "var(--vp-signal)" : "var(--vp-organ-line)"}
+                    stroke={selected === o.tissue ? "var(--vp-accent)" : "var(--vp-organ-line)"}
                     strokeWidth={selected === o.tissue ? 3 : 1.25}
                     paintOrder="stroke"
                   />
@@ -248,27 +248,27 @@ export function BodyMap({ data }: { data: ClinicianResponse }) {
 
         <div className="space-y-3">
           <Legend edges={edges} unit={unit} id={ids.legend} scale={scale} />
-          <ul className="divide-y divide-[var(--vp-line)]" aria-describedby={ids.legend}>
+          <ul className="divide-y divide-line" aria-describedby={ids.legend}>
             {levels.map((l) => (
               <li key={l.tissue}>
                 <button
                   type="button"
                   aria-pressed={selected === l.tissue}
                   onClick={() => setSelected(l.tissue)}
-                  className={`flex min-h-11 w-full items-center gap-3 px-2 py-1.5 text-left ${
-                    selected === l.tissue ? "bg-[var(--vp-signal-soft)]" : ""
+                  className={`flex min-h-11 w-full items-center gap-3 px-2 py-2 text-left ${
+                    selected === l.tissue ? "bg-accent-soft" : ""
                   }`}
                   data-testid={`organ-${l.tissue}`}
                 >
                   <span
                     aria-hidden="true"
-                    className="size-4 shrink-0 rounded-sm border border-[var(--vp-organ-line)]"
+                    className="size-4 shrink-0 rounded-sm border border-organ-line"
                     style={{ background: fill(l.tissue) }}
                   />
                   <span className="flex-1 font-semibold">{NAMES[l.tissue] ?? l.tissue}</span>
                   <span className="text-right tabular-nums">
                     {fmt(l.band.p50[ti]!)} {unit}
-                    <span className="block text-sm text-[var(--vp-ink-2)]">
+                    <span className="block text-sm text-ink-2">
                       90% range {fmt(l.band.p05[ti]!)} to {fmt(l.band.p95[ti]!)}
                     </span>
                   </span>
@@ -300,7 +300,7 @@ export function BodyMap({ data }: { data: ClinicianResponse }) {
 function Legend({ edges, unit, id, scale }: { edges: number[] | null; unit: string; id: string; scale: "now" | "run" }) {
   if (!edges)
     return (
-      <p id={id} className="text-sm text-[var(--vp-ink-2)]">
+      <p id={id} className="text-sm text-ink-2">
         Every organ has the same level here, so the shading does not vary.
       </p>
     );
@@ -318,11 +318,11 @@ function Legend({ edges, unit, id, scale }: { edges: number[] | null; unit: stri
       </p>
       <ol className="flex flex-wrap gap-x-4 gap-y-1 text-sm" data-testid="body-map-legend">
         {Array.from({ length: BINS }, (_, i) => (
-          <li key={i} className="flex items-center gap-1.5">
+          <li key={i} className="flex items-center gap-2">
             <span
               aria-hidden="true"
-              className="size-3.5 rounded-sm border border-[var(--vp-organ-line)]"
-              style={{ background: `var(--vp-seq-${i + 1})` }}
+              className="size-3.5 rounded-sm border border-organ-line"
+              style={{ background: `var(--color-seq-${i + 1})` }}
             />
             {label(i)}
           </li>

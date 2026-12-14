@@ -173,7 +173,7 @@ export function DoctorSim() {
               not scaled to the patient, A-0023).
             </p>
           )}
-          <p className="text-[var(--vp-ink-2)]">{imported.audit_note}</p>
+          <p className="text-ink-2">{imported.audit_note}</p>
         </div>
       )}
       <form onSubmit={onSubmit} className="space-y-4" aria-label="Doctor screen inputs">
@@ -196,7 +196,7 @@ export function DoctorSim() {
             <legend className="font-semibold">Medicine</legend>
             {drugs === null && <p className="text-sm">Loading medicines…</p>}
             {typeof drugs === "string" && (
-              <p role="alert" className="text-sm text-danger dark:text-danger-dark">
+              <p role="alert" className="text-sm text-critical">
                 {drugs}
               </p>
             )}
@@ -249,7 +249,7 @@ export function DoctorSim() {
                   Intravenous infusion (constant rate)
                 </label>
                 {Object.entries(chosen.blocked_routes).map(([r, why]) => (
-                  <p key={r} className="text-sm text-[var(--vp-ink-2)]" data-testid={`blocked-${r}`}>
+                  <p key={r} className="text-sm text-ink-2" data-testid={`blocked-${r}`}>
                     <span className="font-semibold">{r === "oral" ? "Oral" : r}:</span> {why}
                   </p>
                 ))}
@@ -258,7 +258,7 @@ export function DoctorSim() {
                     <summary>
                       Other routes ({allRoutes.filter((x) => x.status === "not_modelled").length} not modelled yet)
                     </summary>
-                    <p className="mt-1 text-[var(--vp-ink-2)]">
+                    <p className="mt-1 text-ink-2">
                       No absorption model exists for these yet, so they are blocked for every drug:{" "}
                       {allRoutes
                         .filter((x) => x.status === "not_modelled")
@@ -292,7 +292,7 @@ export function DoctorSim() {
 
         <fieldset className="space-y-1">
           <legend className="font-semibold">Does any of these apply?</legend>
-          <p className="text-sm text-[var(--vp-ink-2)]">
+          <p className="text-sm text-ink-2">
             The model only covers adults like the people it was built from. Anything ticked here stops the run and says
             why.
           </p>
@@ -318,7 +318,7 @@ export function DoctorSim() {
 
         <fieldset className="space-y-2" data-testid="levels-fieldset">
           <legend className="font-semibold">Measured drug levels (optional)</legend>
-          <p className="text-sm text-[var(--vp-ink-2)]">
+          <p className="text-sm text-ink-2">
             If the patient's plasma level has been measured, the result is updated for this patient (Bayesian
             update). Enter when each sample was drawn, counted from the first dose.
           </p>
@@ -356,7 +356,7 @@ export function DoctorSim() {
             <div className="flex flex-wrap gap-3">
               <Num label="Assay CV (from your lab)" unit="%" value={assayCv} onChange={(e) => setAssayCv(e.target.value)} />
               <Num label="Assay SD at low levels (from your lab)" unit="µg/L" value={assaySd} onChange={(e) => setAssaySd(e.target.value)} />
-              <p className="w-full text-sm text-[var(--vp-ink-2)]">
+              <p className="w-full text-sm text-ink-2">
                 No default is used: the assay error decides how much the measured levels count against the
                 population model.
               </p>
@@ -445,13 +445,13 @@ export function DoctorSim() {
 function Headline({ m }: { m: Metric }) {
   return (
     <div className="vp-readout">
-      <p className="text-sm font-semibold text-[var(--vp-ink-2)]">{m.name}</p>
+      <p className="text-sm font-semibold text-ink-2">{m.name}</p>
       <p className="mt-1">
         <span className="vp-readout-value">{fmt(m.p50)}</span>{" "}
         <span className="vp-readout-unit">{showUnit(m.unit)} median</span>
       </p>
       <RangeBar m={m} />
-      <p className="text-sm text-[var(--vp-ink-2)]">
+      <p className="text-sm text-ink-2">
         90% of simulated patients: {fmt(m.p05)} to {fmt(m.p95)}
       </p>
     </div>
@@ -485,7 +485,7 @@ function RunProgress({ started, what }: { started: number; what: string }) {
       <div className="vp-progress" aria-hidden="true">
         <span />
       </div>
-      <p className="text-sm text-[var(--vp-ink-2)]" role="status">
+      <p className="text-sm text-ink-2" role="status">
         {what}: {((now - started) / 1000).toFixed(0)} s so far, usually a few seconds.
       </p>
     </div>
@@ -505,7 +505,7 @@ function TdmSection({ tdm, data }: { tdm: TdmResult; data: ClinicianResponse }) 
         {fmt(a.most_likely ?? a.p50)} L/h (90% range {fmt(a.p05)} to {fmt(a.p95)}).
       </p>
       {tdm.warnings.length > 0 && (
-        <ul className="space-y-1 text-caution dark:text-caution-dark" data-testid="tdm-warnings">
+        <ul className="space-y-1 text-warning" data-testid="tdm-warnings">
           {tdm.warnings.map((w) => (
             <li key={w}>⚠ {w}</li>
           ))}
@@ -571,11 +571,11 @@ function DoctorResults({ data, still = false }: { data: ClinicianResponse; still
     if (!still) heading.current?.focus({ preventScroll: false });
   }, [still]);
   return (
-    <div className={still ? "space-y-4" : "vp-stage space-y-4"} data-testid={still ? undefined : "doctor-results"}>
-      <h2 ref={heading} tabIndex={-1} className="text-2xl font-bold">
+    <div className={still ? "space-y-4" : "vp-arrive space-y-4"} data-testid={still ? undefined : "doctor-results"}>
+      <h2 ref={heading} tabIndex={-1} className="text-2xl font-semibold">
         {data.drug}, intravenous: what to expect in a patient like this
       </h2>
-      <div className={`rounded-xl ${still ? "" : "vp-pulse"}`}>
+      <div className="rounded-md">
         <div
           className="vp-panel vp-readout-grid grid gap-px overflow-hidden md:grid-cols-3"
           data-testid={still ? undefined : "doctor-headline"}
@@ -585,7 +585,7 @@ function DoctorResults({ data, still = false }: { data: ClinicianResponse; still
           ))}
         </div>
       </div>
-      <p className="text-sm text-[var(--vp-ink-2)]">{data.peak_note}</p>
+      <p className="text-sm text-ink-2">{data.peak_note}</p>
       <div className="flex flex-wrap items-start gap-4">
         <span
           data-testid={still ? undefined : "doctor-grade"}
@@ -593,13 +593,13 @@ function DoctorResults({ data, still = false }: { data: ClinicianResponse; still
         >
           Confidence grade {data.grade}
         </span>
-        <ul className="list-disc pl-5 text-sm">
+        <ul className="list-disc pl-4 text-sm">
           {data.grade_reasons.map((r) => (
             <li key={r.code}>{r.message}</li>
           ))}
         </ul>
       </div>
-      <p className="text-sm text-[var(--vp-ink-2)]" data-testid={still ? undefined : "doctor-snapshot"}>
+      <p className="text-sm text-ink-2" data-testid={still ? undefined : "doctor-snapshot"}>
         Reproducibility snapshot {data.snapshot.snapshot_id.slice(0, 12)} (seed {data.snapshot.seed},{" "}
         {data.snapshot.samples} simulated patients, code {data.snapshot.code_commit.slice(0, 12)})
       </p>
@@ -614,7 +614,7 @@ function DoctorResults({ data, still = false }: { data: ClinicianResponse; still
           Measured in {c.observed_population.n} healthy volunteers ({c.observed_population.sex},{" "}
           {c.observed_population.age}): {c.observed_mean} ± {c.observed_sd} L/h (mean ± SD, as published).
         </p>
-        <p className="text-sm text-[var(--vp-ink-2)]">
+        <p className="text-sm text-ink-2">
           {c.note} Source: {c.observed_source}.
         </p>
       </div>
@@ -648,7 +648,7 @@ function DoctorResults({ data, still = false }: { data: ClinicianResponse; still
             <p className="font-mono text-xs">{k.formula}</p>
             <p>{k.citation}</p>
             {k.flags.map((f) => (
-              <p key={f} className="text-caution dark:text-caution-dark">
+              <p key={f} className="text-warning">
                 {f}
               </p>
             ))}
@@ -660,7 +660,7 @@ function DoctorResults({ data, still = false }: { data: ClinicianResponse; still
             <table className="min-w-full border-collapse text-left">
               <caption className="text-left font-semibold">Drug values (all unverified drafts)</caption>
               <thead>
-                <tr className="border-b border-[var(--vp-line)]">
+                <tr className="border-b border-line">
                   <th scope="col" className="py-1 pr-3">Record</th>
                   <th scope="col" className="py-1 pr-3">Value</th>
                   <th scope="col" className="py-1 pr-3">Where it comes from</th>
@@ -669,14 +669,14 @@ function DoctorResults({ data, still = false }: { data: ClinicianResponse; still
               </thead>
               <tbody>
                 {data.drug_values.map((v) => (
-                  <tr key={v.key} className="border-b border-neutral-200 align-top dark:border-neutral-800">
+                  <tr key={v.key} className="border-b border-line align-top ">
                     <td className="py-1 pr-3 font-mono">{v.key}</td>
                     <td className="py-1 pr-3">
                       {v.value} {v.unit === "dimensionless" ? "" : v.unit}
                     </td>
                     <td className="py-1 pr-3">
                       {v.source}. {v.source_locator}
-                      {v.note && <span className="block text-[var(--vp-ink-2)]">{v.note}</span>}
+                      {v.note && <span className="block text-ink-2">{v.note}</span>}
                     </td>
                     <td className="py-1 pr-3">{v.verified ? "Yes" : "No"}</td>
                   </tr>
@@ -690,7 +690,7 @@ function DoctorResults({ data, still = false }: { data: ClinicianResponse; still
                 Tissue:plasma partition used for each body tissue (body part: source tissue, volume-weighted)
               </caption>
               <thead>
-                <tr className="border-b border-[var(--vp-line)]">
+                <tr className="border-b border-line">
                   <th scope="col" className="py-1 pr-3">Tissue</th>
                   <th scope="col" className="py-1 pr-3">Kp</th>
                   <th scope="col" className="py-1 pr-3">From</th>
@@ -698,7 +698,7 @@ function DoctorResults({ data, still = false }: { data: ClinicianResponse; still
               </thead>
               <tbody>
                 {data.kp_used.map((r) => (
-                  <tr key={r.tissue} className="border-b border-[var(--vp-line)]">
+                  <tr key={r.tissue} className="border-b border-line">
                     <td className="py-1 pr-3">{r.tissue}</td>
                     <td className="py-1 pr-3">{r.kp.toFixed(3)}</td>
                     <td className="py-1 pr-3">{r.from_source_tissues.join("; ")}</td>

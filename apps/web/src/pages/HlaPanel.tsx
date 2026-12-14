@@ -60,8 +60,8 @@ export function HlaPanel() {
   };
 
   return (
-    <section aria-labelledby="hla-h" className="mt-10 space-y-4">
-      <h2 id="hla-h" className="text-xl font-bold">
+    <section aria-labelledby="hla-h" className="mt-8 space-y-4">
+      <h2 id="hla-h" className="text-xl font-semibold">
         HLA hypersensitivity check
       </h2>
       <p className="text-sm" data-testid="hla-intro">
@@ -151,7 +151,7 @@ function HlaResult({ data }: { data: HlaResponse }) {
                   <span aria-hidden="true">”</span>
                 </p>
               </blockquote>
-              <figcaption className="text-sm text-[var(--vp-ink-2)]">
+              <figcaption className="text-sm text-ink-2">
                 CPIC recommendation, word for word. Classification: {r.classification}
               </figcaption>
             </figure>

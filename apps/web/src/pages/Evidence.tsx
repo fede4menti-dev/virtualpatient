@@ -79,10 +79,10 @@ const CHECK_LABEL: Record<string, string> = {
 
 export function StatusChip({ status }: { status: Status }) {
   const styles: Record<Status, string> = {
-    unverified: "border-caution text-caution dark:border-caution-dark dark:text-caution-dark",
-    verified: "border-[var(--vp-signal)] text-[var(--vp-ink)]",
-    disputed: "border-danger text-danger dark:border-danger-dark dark:text-danger-dark",
-    deprecated: "border-[var(--vp-line-strong)] text-[var(--vp-ink-2)] line-through",
+    unverified: "border-warning text-warning",
+    verified: "border-accent text-ink",
+    disputed: "border-critical text-critical",
+    deprecated: "border-line-strong text-ink-2 line-through",
   };
   const text: Record<Status, string> = {
     unverified: "Unverified",
@@ -91,7 +91,7 @@ export function StatusChip({ status }: { status: Status }) {
     deprecated: "Deprecated",
   };
   return (
-    <span className={`inline-block whitespace-nowrap rounded border-2 px-1.5 text-xs font-semibold ${styles[status]}`}>
+    <span className={`inline-block whitespace-nowrap rounded-sm border-2 px-2 text-xs font-semibold ${styles[status]}`}>
       {text[status]}
     </span>
   );
@@ -149,7 +149,7 @@ export function Evidence() {
   return (
     <section aria-labelledby="page-title" className="space-y-4">
       <div className="max-w-3xl space-y-2">
-        <h1 id="page-title" className="text-3xl font-bold tracking-tight">
+        <h1 id="page-title" className="text-2xl font-semibold tracking-tight">
           Evidence Library
         </h1>
         <p>Every number the engine uses must come from a sourced record shown here, with the exact place in the source.</p>
@@ -158,8 +158,8 @@ export function Evidence() {
       {state.kind === "ready" && (
         <p
           data-testid="evidence-notice"
-          className={`max-w-3xl rounded-xl border-2 p-4 text-sm ${
-            state.data.store === "draft" ? "vp-hatched border-caution dark:border-caution-dark" : "border-neutral-400"
+          className={`max-w-3xl rounded-md border-2 p-4 text-sm ${
+            state.data.store === "draft" ? "vp-hatched border-warning" : "border-line-strong"
           }`}
         >
           <strong>{state.data.store === "draft" ? "Drafts only. " : "Knowledge base. "}</strong>
@@ -208,7 +208,7 @@ export function Evidence() {
             ))}
           </select>
         </label>
-        <p role="status" className="text-sm text-[var(--vp-ink-2)]" data-testid="evidence-count">
+        <p role="status" className="text-sm text-ink-2" data-testid="evidence-count">
           {state.kind === "loading" && "Loading records..."}
           {state.kind === "ready" &&
             (state.data.items.length < state.data.total
@@ -228,7 +228,7 @@ export function Evidence() {
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm" data-testid="evidence-table">
               <caption className="sr-only">Evidence records; choose one to see its source</caption>
-              <thead className="border-b border-neutral-400">
+              <thead className="border-b border-line-strong">
                 <tr>
                   <th scope="col" className="py-1 pr-3">Parameter</th>
                   <th scope="col" className="py-1 pr-3">Value</th>
@@ -240,8 +240,8 @@ export function Evidence() {
                 {items.map((r) => (
                   <tr
                     key={r.id}
-                    className={`border-b border-[var(--vp-line)] ${
-                      r.id === selected ? "bg-neutral-100 dark:bg-neutral-800" : ""
+                    className={`border-b border-line ${
+                      r.id === selected ? "bg-accent-soft" : ""
                     }`}
                   >
                     <td className="py-1 pr-3 align-top">
@@ -249,18 +249,18 @@ export function Evidence() {
                         type="button"
                         onClick={() => setSelected(r.id)}
                         aria-pressed={r.id === selected}
-                        className="text-left font-mono text-xs underline decoration-neutral-400 underline-offset-2"
+                        className="text-left font-mono text-xs underline decoration-line-strong underline-offset-2"
                       >
                         <Highlight text={`${r.entity_ref}.${r.name}`} query={q} />
                       </button>
-                      <span className="block text-xs text-[var(--vp-ink-2)]">
+                      <span className="block text-xs text-ink-2">
                         {typeLabel(r.entity_type)}
                         {r.dosing_critical && " · dosing-critical"}
                         <span className="2xl:hidden">{r.source.year ? ` · source ${r.source.year}` : ""}</span>
                       </span>
                     </td>
                     <td className="py-1 pr-3 align-top font-mono text-xs whitespace-nowrap">
-                      {r.value ?? r.value_kind} <span className="text-[var(--vp-ink-2)]">{unitLabel(r.unit)}</span>
+                      {r.value ?? r.value_kind} <span className="text-ink-2">{unitLabel(r.unit)}</span>
                     </td>
                     <td className="py-1 pr-3 align-top">
                       <StatusChip status={r.status} />
@@ -285,7 +285,7 @@ export function Evidence() {
                 onChanged={() => setReload((n) => n + 1)}
               />
             ) : (
-              <p className="text-sm text-[var(--vp-ink-2)]">Choose a record to see where it comes from.</p>
+              <p className="text-sm text-ink-2">Choose a record to see where it comes from.</p>
             )}
           </div>
         </div>
@@ -357,7 +357,7 @@ function Detail({ r, canVerify, onChanged }: { r: EvidenceRecord; canVerify: boo
           {r.bundle ? ` · bundle ${r.bundle}` : ""}
         </dd>
       </dl>
-      <div className="space-y-1 rounded-lg bg-[var(--vp-canvas)] p-3 text-sm" data-testid="evidence-source">
+      <div className="space-y-1 rounded-md bg-canvas p-3 text-sm" data-testid="evidence-source">
         <p className="font-semibold">Show evidence</p>
         <p>
           {r.source.title}
@@ -375,7 +375,7 @@ function Detail({ r, canVerify, onChanged }: { r: EvidenceRecord; canVerify: boo
           <span className="font-semibold">Where: </span>
           {r.source_locator}
         </p>
-        {r.source.access_note && <p className="text-xs text-[var(--vp-ink-2)]">Text access: {r.source.access_note}</p>}
+        {r.source.access_note && <p className="text-xs text-ink-2">Text access: {r.source.access_note}</p>}
       </div>
       {r.note && <p className="text-sm">Note: {r.note}</p>}
       {r.secondary.length > 0 && <p className="text-xs">Also checked against: {r.secondary.join(", ")}</p>}
@@ -443,7 +443,7 @@ function Actions({ r, onChanged }: { r: EvidenceRecord; onChanged: () => void })
   };
 
   return (
-    <div className="space-y-2 border-t border-neutral-300 pt-3 dark:border-neutral-700" data-testid="evidence-actions">
+    <div className="space-y-2 border-t border-line pt-3 " data-testid="evidence-actions">
       <p className="text-sm font-semibold">Verification</p>
       <p className="text-xs">
         Open the source, find the place given under "Where", and check the value, unit and population. Your name is recorded
@@ -474,7 +474,7 @@ function Actions({ r, onChanged }: { r: EvidenceRecord; onChanged: () => void })
       {message && (
         <p
           role={message.kind === "error" ? "alert" : "status"}
-          className={message.kind === "error" ? "text-sm text-danger dark:text-danger-dark" : "text-sm"}
+          className={message.kind === "error" ? "text-sm text-critical" : "text-sm"}
         >
           {message.text}
         </p>

@@ -17,7 +17,7 @@ export function AuthCallback() {
   }, [navigate]);
   return (
     <section aria-labelledby="page-title" className="max-w-xl space-y-2">
-      <h1 id="page-title" className="text-3xl font-bold tracking-tight">
+      <h1 id="page-title" className="text-2xl font-semibold tracking-tight">
         Logging in
       </h1>
       {error ? (

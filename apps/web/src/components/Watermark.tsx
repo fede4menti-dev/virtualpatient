@@ -13,7 +13,7 @@ export function Watermark() {
         <p
           role="note"
           data-testid="hosted-demo-label"
-          className="bg-danger px-4 py-1.5 text-center text-sm font-semibold text-white dark:bg-danger-dark dark:text-black"
+          className="bg-critical px-4 py-2 text-center text-sm font-semibold text-on-accent"
         >
           Online demo with made-up data. Never enter real patient details.
         </p>
@@ -21,7 +21,7 @@ export function Watermark() {
       <p
         role="note"
         data-testid="research-use-label"
-        className="bg-caution px-4 py-1.5 text-center text-sm font-semibold text-white dark:bg-caution-dark dark:text-black"
+        className="bg-warning px-4 py-2 text-center text-sm font-semibold text-on-accent"
       >
         Research use only. Not validated for clinical use.
       </p>

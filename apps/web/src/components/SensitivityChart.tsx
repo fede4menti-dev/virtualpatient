@@ -54,7 +54,7 @@ export function SensitivityChart(props: SensitivityChartProps) {
   const top = items[0];
 
   const bar = (v: number, yc: number) => {
-    // Square at the zero baseline, 4px rounded at the data end (either direction).
+    // Square at the zero baseline, 4px rounded-sm at the data end (either direction).
     const x0 = x(0);
     const x1 = x(v);
     const r = Math.min(4, Math.abs(x1 - x0));
@@ -132,7 +132,7 @@ export function SensitivityChart(props: SensitivityChartProps) {
           <div
             role="status"
             data-testid="sensitivity-tooltip"
-            className="pointer-events-none absolute rounded-md border border-[var(--vp-line)] bg-[var(--vp-surface)] shadow-[var(--vp-shadow)] right-0 top-0 max-w-xs p-2.5 text-sm"
+            className="pointer-events-none absolute rounded-md border border-line bg-surface right-0 top-0 max-w-xs p-3 text-sm"
           >
             <p className="font-semibold">{items[active].parameter}</p>
             <p>
@@ -145,7 +145,7 @@ export function SensitivityChart(props: SensitivityChartProps) {
           </div>
         )}
       </div>
-      <p className="text-xs text-[var(--vp-ink-2)]">
+      <p className="text-xs text-ink-2">
         Output: {props.metric}. {props.method}; {props.rowsPerMatrix} rows per matrix, {props.evaluations} extra
         simulations. Small values below 0% or above 100% are sampling noise; the interval shows how much.
       </p>

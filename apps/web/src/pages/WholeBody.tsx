@@ -212,7 +212,7 @@ export function WholeBodySim() {
 
         <fieldset className="space-y-2">
           <legend className="font-semibold">Tissue:plasma partition coefficients (Kp)</legend>
-          <p className="text-sm text-[var(--vp-ink-2)]">
+          <p className="text-sm text-ink-2">
             One value per tissue. Kp prediction from drug properties is not built yet, so these are yours to enter.
           </p>
           <div className="flex flex-wrap items-end gap-2">
@@ -312,7 +312,7 @@ function PbpkResults({ data, req }: { data: PbpkResponse; req: PbpkRequest }) {
           Blood outside organs: arterial {fmt(b.arterial_volume_l)} L, venous {fmt(b.venous_volume_l)} L.{" "}
           {b.record_count} evidence records, {b.all_verified ? "all verified" : "none verified yet"}.
         </p>
-        <p className="text-[var(--vp-ink-2)]">Sources: {b.sources.join("; ")}</p>
+        <p className="text-ink-2">Sources: {b.sources.join("; ")}</p>
       </div>
 
       {data.probability_in_window && (
@@ -320,7 +320,7 @@ function PbpkResults({ data, req }: { data: PbpkResponse; req: PbpkRequest }) {
           <p className="text-lg">
             Probability of staying in the target window: <strong data-testid="pbpk-probability">{data.probability_in_window}</strong>
           </p>
-          <p className="text-sm text-[var(--vp-ink-2)]">Measured as the {data.window_definition}.</p>
+          <p className="text-sm text-ink-2">Measured as the {data.window_definition}.</p>
         </div>
       )}
 
@@ -363,7 +363,7 @@ function PbpkResults({ data, req }: { data: PbpkResponse; req: PbpkRequest }) {
 
       <div>
         <h3 className="font-semibold">Tissues</h3>
-        <p className="text-sm text-[var(--vp-ink-2)]">
+        <p className="text-sm text-ink-2">
           Peak is the highest point of the median curve in that tissue. Choose a tissue to see its curve below.
         </p>
         <div className="overflow-x-auto">
@@ -382,9 +382,9 @@ function PbpkResults({ data, req }: { data: PbpkResponse; req: PbpkRequest }) {
             </thead>
             <tbody>
               {data.tissues.map((t) => (
-                <tr key={t.name} className={t.name === tissue ? "bg-neutral-100 dark:bg-neutral-800" : ""}>
+                <tr key={t.name} className={t.name === tissue ? "bg-accent-soft" : ""}>
                   <th scope="row" className="pr-3 text-left font-normal">
-                    <label className="flex min-h-7 items-center gap-2 py-0.5">
+                    <label className="flex min-h-7 items-center gap-2 py-1">
                       <input
                         type="radio"
                         name="pbpk-tissue"
@@ -404,7 +404,7 @@ function PbpkResults({ data, req }: { data: PbpkResponse; req: PbpkRequest }) {
                   <td className="pr-3 text-right tabular-nums">{fmt(t.median_cmax_mg_per_l)}</td>
                   <td className="pr-3 text-right tabular-nums">{fmt(t.median_tmax_h)}</td>
                   <td aria-hidden="true">
-                    <div className="h-2 rounded-r bg-neutral-600 dark:bg-neutral-300" style={{ width: `${peak > 0 ? (100 * t.median_cmax_mg_per_l) / peak : 0}%` }} />
+                    <div className="h-2 rounded-r-sm bg-ink-2" style={{ width: `${peak > 0 ? (100 * t.median_cmax_mg_per_l) / peak : 0}%` }} />
                   </td>
                 </tr>
               ))}
@@ -457,7 +457,7 @@ export function Num(props: {
     <label className="block">
       <span className="block text-sm">
         {props.label}
-        {props.unit && <span className="text-[var(--vp-ink-2)]"> ({props.unit})</span>}
+        {props.unit && <span className="text-ink-2"> ({props.unit})</span>}
       </span>
       <input
         type="number"

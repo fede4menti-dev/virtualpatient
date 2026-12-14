@@ -20,10 +20,10 @@ const GROUPS: { label: string; items: NavItem[] }[] = [
  */
 export function Layout() {
   return (
-    <div className="flex min-h-svh flex-col bg-[var(--vp-canvas)] text-[var(--vp-ink)]">
+    <div className="flex min-h-svh flex-col bg-canvas text-ink">
       <a
         href="#main"
-        className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:rounded focus:bg-[var(--vp-surface)] focus:p-2"
+        className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:rounded-sm focus:bg-surface focus:p-2"
       >
         Skip to main content
       </a>
@@ -32,9 +32,9 @@ export function Layout() {
       <div className="flex flex-1 flex-col md:flex-row">
         <nav
           aria-label="Main"
-          className="shrink-0 border-b border-[var(--vp-line)] px-3 py-2 md:w-52 md:border-r md:border-b-0 md:px-3 md:py-5"
+          className="shrink-0 border-b border-line px-3 py-2 md:w-52 md:border-r md:border-b-0 md:px-3 md:py-4"
         >
-          <div className="flex flex-wrap gap-x-4 gap-y-1 md:block md:space-y-5">
+          <div className="flex flex-wrap gap-x-4 gap-y-1 md:block md:space-y-4">
             <ul className="flex flex-wrap gap-1 md:hidden">
               <li>
                 <NavLink to="/" end className={navClass}>
@@ -56,13 +56,13 @@ export function Layout() {
             </div>
             {GROUPS.map((g) => (
               <div key={g.label} className="hidden md:block">
-                <p className="mb-1 px-3 text-sm text-[var(--vp-ink-2)]">{g.label}</p>
-                <ul className="space-y-0.5">
+                <p className="mb-1 px-3 text-sm text-ink-2">{g.label}</p>
+                <ul className="space-y-1">
                   {g.items.map((item) => (
                     <li key={item.path}>
                       <NavLink to={item.path} className={navClass}>
                         <span>{item.label}</span>
-                        {item.status === "later" && <span className="text-sm text-[var(--vp-ink-2)]">later</span>}
+                        {item.status === "later" && <span className="text-sm text-ink-2">later</span>}
                       </NavLink>
                     </li>
                   ))}
@@ -75,7 +75,7 @@ export function Layout() {
             <AuthStatus />
           </div>
         </nav>
-        <main id="main" className="min-w-0 flex-1 overflow-x-auto px-4 py-5 md:px-10 md:py-8">
+        <main id="main" className="min-w-0 flex-1 overflow-x-auto px-4 py-4 md:px-8 md:py-8">
           <div className="max-w-6xl">
             <Outlet />
           </div>
@@ -89,8 +89,8 @@ export function Layout() {
 /** P9 highlights stick out: the current page carries a solid signal bar and heavier type. */
 function navClass({ isActive }: { isActive: boolean }): string {
   const base =
-    "relative flex min-h-10 items-center justify-between gap-2 rounded-md px-3 hover:bg-[var(--vp-signal-soft)]";
+    "relative flex min-h-10 items-center justify-between gap-2 rounded-md px-3 hover:bg-accent-soft";
   return isActive
-    ? `${base} bg-[var(--vp-signal-soft)] font-bold before:absolute before:inset-y-2 before:left-0 before:w-1 before:rounded-full before:bg-[var(--vp-signal)]`
+    ? `${base} bg-accent-soft font-semibold before:absolute before:inset-y-2 before:left-0 before:w-1 before:rounded-full before:bg-accent`
     : base;
 }

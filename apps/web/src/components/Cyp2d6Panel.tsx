@@ -78,12 +78,12 @@ export function Cyp2d6Panel() {
   return (
     <section aria-labelledby="pgx-title" className="grid gap-6 lg:grid-cols-[minmax(0,22rem)_1fr]">
       <div className="space-y-2">
-        <h2 id="pgx-title" className="text-xl font-bold">
+        <h2 id="pgx-title" className="text-xl font-semibold">
           Pharmacogenomics
         </h2>
         <label className="block">
           <span className="block text-sm">
-            CYP2D6 diplotype <span className="text-[var(--vp-ink-2)]">(star alleles, e.g. *1/*10 or *2/*2xN)</span>
+            CYP2D6 diplotype <span className="text-ink-2">(star alleles, e.g. *1/*10 or *2/*2xN)</span>
           </span>
           <input
             type="text"
@@ -96,7 +96,7 @@ export function Cyp2d6Panel() {
             }`}
           />
         </label>
-        <p className="text-xs text-[var(--vp-ink-2)]">
+        <p className="text-xs text-ink-2">
           Alleles on record: *1, *2, *3, *4, *5, *6, *9, *10, *41. Others are refused until their values are sourced.
         </p>
       </div>
@@ -157,7 +157,7 @@ function Result({ data }: { data: PgxResponse }) {
           </p>
           <p>Phenotype bands: PM AS = 0; IM 0 &lt; AS &lt; 1.25; NM 1.25 to 2.25; UM above 2.25.</p>
           <p>Source: {data.citation}</p>
-          <ul className="list-disc pl-5">
+          <ul className="list-disc pl-4">
             {data.grade_reasons.map((r) => (
               <li key={r.code}>{r.message}</li>
             ))}
@@ -181,7 +181,7 @@ function Result({ data }: { data: PgxResponse }) {
               ))}
             </tbody>
           </table>
-          <p className="text-xs text-[var(--vp-ink-2)]">
+          <p className="text-xs text-ink-2">
             Evidence bundle {data.bundle_id} #{data.bundle_hash.slice(0, 8)}.
           </p>
         </div>

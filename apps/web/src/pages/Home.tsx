@@ -13,24 +13,24 @@ const STEPS = [
 
 export function Home() {
   return (
-    <section aria-labelledby="home-title" className="space-y-10">
+    <section aria-labelledby="home-title" className="space-y-8">
       <div className="max-w-3xl space-y-3">
-        <h1 id="home-title" className="text-4xl font-bold tracking-tight md:text-5xl">
+        <h1 id="home-title" className="text-2xl font-semibold tracking-tight md:text-2xl">
           VirtualPatient
         </h1>
-        <p className="text-lg text-[var(--vp-ink-2)]">
+        <p className="text-lg text-ink-2">
           Predicts what a drug regimen does in one patient's body, with the uncertainty and the evidence behind every
           number. A research prototype: results are grade D and are not for clinical decisions.
         </p>
       </div>
 
-      <ol className="grid gap-px overflow-hidden rounded-xl border border-[var(--vp-line)] bg-[var(--vp-line)] sm:grid-cols-2 lg:grid-cols-4">
+      <ol className="grid gap-px overflow-hidden rounded-md border border-line bg-line sm:grid-cols-2 lg:grid-cols-4">
         {STEPS.map((s) => (
-          <li key={s.n} className="bg-[var(--vp-surface)]">
-            <Link to={s.to} className="block h-full space-y-1.5 p-5 hover:bg-[var(--vp-signal-soft)]">
-              <span className="block text-3xl font-bold text-[var(--vp-signal)]">{s.n}</span>
-              <span className="block text-lg font-bold">{s.title}</span>
-              <span className="block text-[var(--vp-ink-2)]">{s.text}</span>
+          <li key={s.n} className="bg-surface">
+            <Link to={s.to} className="block h-full space-y-2 p-4 hover:bg-accent-soft">
+              <span className="block text-2xl font-semibold text-accent">{s.n}</span>
+              <span className="block text-lg font-semibold">{s.title}</span>
+              <span className="block text-ink-2">{s.text}</span>
             </Link>
           </li>
         ))}
@@ -41,11 +41,11 @@ export function Home() {
       </div>
 
       <div className="max-w-4xl space-y-3">
-        <h2 className="text-xl font-bold">What each section does today</h2>
+        <h2 className="text-xl font-semibold">What each section does today</h2>
         <table className="w-full border-collapse">
           <caption className="sr-only">Sections and their status</caption>
           <thead>
-            <tr className="border-b border-[var(--vp-line-strong)] text-left">
+            <tr className="border-b border-line-strong text-left">
               <th scope="col" className="py-2 pr-4">Section</th>
               <th scope="col" className="py-2 pr-4">Purpose</th>
               <th scope="col" className="py-2">Status</th>
@@ -53,14 +53,14 @@ export function Home() {
           </thead>
           <tbody>
             {NAV.map((n) => (
-              <tr key={n.path} className="border-b border-[var(--vp-line)] align-top">
+              <tr key={n.path} className="border-b border-line align-top">
                 <td className="py-2 pr-4">
-                  <Link to={n.path} className="font-semibold underline decoration-[var(--vp-line-strong)] underline-offset-4">
+                  <Link to={n.path} className="font-semibold underline decoration-line-strong underline-offset-4">
                     {n.label}
                   </Link>
                 </td>
                 <td className="py-2 pr-4">{n.purpose}</td>
-                <td className="py-2 text-[var(--vp-ink-2)]">
+                <td className="py-2 text-ink-2">
                   {n.status === "ready" ? "Working (demo)" : n.status === "elsewhere" ? "Inside Simulate" : `Planned, ${n.phase}`}
                 </td>
               </tr>

@@ -63,7 +63,7 @@ test("shade follows the level and the legend names every step", async ({ page })
   await expect(legend.first()).toContainText("below");
   await expect(legend.last()).toContainText("and above");
   // Adipose has the highest ratio in the fixture, so it is in the top step at 1 h.
-  await expect(map.locator('[data-tissue="adipose"] ellipse').first()).toHaveAttribute("fill", "var(--vp-seq-5)");
+  await expect(map.locator('[data-tissue="adipose"] ellipse').first()).toHaveAttribute("fill", "var(--color-seq-5)");
   // Each organ's description says its value in words, so shade is never the only cue.
   await expect(map.locator('[data-tissue="liver"]')).toHaveAttribute("aria-label", "Liver: 66.7 µg/L, 90% range 33.3 to 120");
 });
@@ -73,10 +73,10 @@ test("the shade can compare organs now or over the whole run", async ({ page }) 
   const fat = map.locator('[data-tissue="adipose"] ellipse').first();
   await map.getByLabel("Time after the first dose").fill("24");
   // At 24 h fat is still the highest organ, so "organs at this time" puts it in the top step...
-  await expect(fat).toHaveAttribute("fill", "var(--vp-seq-5)");
+  await expect(fat).toHaveAttribute("fill", "var(--color-seq-5)");
   // ...but over the whole run its level has fallen near the bottom of the scale.
   await map.getByRole("radio", { name: "The whole run" }).check();
-  await expect(fat).toHaveAttribute("fill", "var(--vp-seq-2)");
+  await expect(fat).toHaveAttribute("fill", "var(--color-seq-2)");
   await expect(map.getByText("over the whole run")).toBeVisible();
 });
 
@@ -100,20 +100,22 @@ for (const scheme of ["light", "dark"] as const) {
   });
 }
 
-// The scale must stay readable on what the organs sit on: each step darker (light mode) or lighter
-// (dark mode) than the last, and the faintest step at least 2:1 against both the body fill and the
-// page (M-31: the first scale's lowest step was 1.18:1 and nearly vanished).
+// The scale (brief §3.3: perceptually uniform, viridis) must rise in lightness step by step, and
+// every organ must keep an outline of at least 3:1 against the body fill (WCAG 2.2 SC 1.4.11), so
+// a step close to the body colour still has a visible edge. The value is always in text too.
+// This replaces the earlier rule that the faintest step itself be 2:1 against the body (M-31), which
+// a viridis scale cannot meet at both ends; the outline carries the edge instead (W-61).
 for (const scheme of ["light", "dark"] as const) {
-  test(`organ scale stays ordered and visible on the body and the page (${scheme})`, async ({ page }) => {
+  test(`organ scale rises in lightness and every organ keeps a 3:1 outline (${scheme})`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: scheme });
-    await page.goto("/");
+    const map = await result(page);
     const lum = await page.evaluate(() => {
       const ctx = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
       if (!ctx) throw new Error("no 2D canvas");
       const probe = document.createElement("div");
       document.body.append(probe);
       const read = (v: string) => {
-        probe.style.color = `var(${v})`;
+        probe.style.color = v.startsWith("--") ? `var(${v})` : v;
         ctx.clearRect(0, 0, 1, 1);
         ctx.fillStyle = getComputedStyle(probe).color;
         ctx.fillRect(0, 0, 1, 1);
@@ -124,20 +126,22 @@ for (const scheme of ["light", "dark"] as const) {
         return 0.2126 * r + 0.7152 * g + 0.0722 * b;
       };
       const out = {
-        steps: [1, 2, 3, 4, 5].map((i) => read(`--vp-seq-${i}`)),
+        steps: [1, 2, 3, 4, 5].map((i) => read(`--color-seq-${i}`)),
         body: read("--vp-body"),
-        page: read("--vp-surface"),
+        outline: read("--vp-organ-line"),
       };
       probe.remove();
       return out;
     });
     const ratio = (a: number, b: number) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
     const s = lum.steps;
-    for (let i = 1; i < s.length; i++) {
-      if (scheme === "light") expect(s[i]!, `step ${i + 1} darker than step ${i}`).toBeLessThan(s[i - 1]!);
-      else expect(s[i]!, `step ${i + 1} lighter than step ${i}`).toBeGreaterThan(s[i - 1]!);
-    }
-    expect(ratio(s[0]!, lum.body), "faintest step vs body fill").toBeGreaterThanOrEqual(2);
-    expect(ratio(s[0]!, lum.page), "faintest step vs page").toBeGreaterThanOrEqual(2);
+    for (let i = 1; i < s.length; i++) expect(s[i]!, `step ${i + 1} lighter than step ${i}`).toBeGreaterThan(s[i - 1]!);
+    expect(ratio(lum.outline, lum.body), "organ outline vs body fill").toBeGreaterThanOrEqual(3);
+    // Every organ shape is drawn with that outline.
+    const strokes = await map.locator("[data-tissue] ellipse, [data-tissue] rect, [data-tissue] path").evaluateAll((els) =>
+      els.map((e) => getComputedStyle(e).strokeWidth),
+    );
+    expect(strokes.length).toBeGreaterThan(0);
+    for (const w of strokes) expect(parseFloat(w)).toBeGreaterThanOrEqual(1);
   });
 }

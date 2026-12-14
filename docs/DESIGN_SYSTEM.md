@@ -1,7 +1,63 @@
-# Design system: "clinical instrument"
+# Design system: "clinical instrument" (v2, UI overhaul brief)
 
-Status: in use since 2026-12-13 (W-56). Source of truth for tokens: `apps/web/src/index.css`.
-Rule checks: `apps/web/e2e/ui-rules.spec.ts` (browser) and `vp-lint-web-colours` (gate).
+Status: v2 since 2026-12-14 (W-61), replacing v1 of 2026-12-13 (W-56) where the UI overhaul
+brief differs. Source of truth for tokens: `apps/web/src/design/tokens.json`; the CSS
+`apps/web/src/design/tokens.css` is generated from it (`uv run vp-tokens --write`).
+Checks: `vp-tokens --check` (stale CSS or any listed pair below WCAG 2.2 AA fails CI),
+`vp-lint-web-tokens` (no literal colours, type sizes, spacing, radii or weights in components),
+`apps/web/e2e/ui-rules.spec.ts` (rendered pages).
+
+## 0. v2 tokens at a glance (brief §3)
+
+| Token group | Values | Notes |
+|---|---|---|
+| Fonts | IBM Plex Sans (variable, 100 to 700) for everything; IBM Plex Mono only for IDs, codes and hashes | OFL 1.1, licence texts in `apps/web/public/licenses/`. Plex digits are all the same width (checked: every digit advance is 600 units), so numbers line up. The packaged Plex subset has no slashed-zero feature; 0 and O differ in width, and Plex Mono's zero is dotted (render check 2026-12-14) |
+| Type scale | 12 / 14 / 16 / 19 / 23 / 28 px (`text-xs` to `text-2xl`); body 14 px | Line height 1.45 body, 1.2 headings. Weights 400, 500, 600 only (browser bold is mapped to 600) |
+| Spacing | 4 px grid; Tailwind steps 0, 1, 2, 3, 4, 6, 8, 12 for padding, margin and gap | Compact density (`html[data-density="compact"]`) makes the unit 3 px, about 25% tighter |
+| Radius | 4 px (`rounded-sm`: inputs, buttons, chips), 6 px (`rounded-md`: panels) | `rounded-full` only for dots |
+| Shadow | One level, `shadow-popover`, for popovers and menus only | Sections are separated by 1 px borders and surface shifts |
+| Motion | 120 / 160 / 200 ms, `cubic-bezier(0.2, 0, 0, 1)` (ease-out) | No overshoot; one loop allowed (indeterminate run bar); all off under reduced motion |
+| Neutrals | 11-step cool slate (OKLCH hue 240) | `neutral-50` to `neutral-950` |
+| Roles | canvas, surface, surface-2, sunken, ink, ink-2, line, line-strong, accent (teal), focus | Light and dark tuned separately |
+| Semantic | critical (red), warning (amber), info (blue), success (green): text, background and line colours each | Reserved for meaning; always with an icon and a word |
+| Grades | A, B, C, D: their own plum family, apart from severity | Letter and icon, never colour alone |
+| Categorical | 8 fixed slots, no red or amber | See below |
+| Sequential | Viridis, 5 stops | Body map shades; organs keep a 3:1 outline |
+
+**Contrast.** Every pair listed in `tokens.json` → `contrast` is checked in both themes by
+`vp-tokens --check`: 31 text pairs at 4.5:1 or more, 10 UI pairs at 3:1 or more (2026-12-14:
+all pass; the lowest are line-strong on dark canvas 4.09:1 and info-line on light surface
+3.28:1). The browser test "every colour on screen comes from the token file" checks a full
+result in light and dark.
+
+**Categorical palette.** Chosen by a search over hue, lightness and order, then checked with the
+dataviz palette validator (Machado 2009 colour-vision simulation, OKLab ΔE) on 2026-12-14:
+
+| Slot | Light | Dark |
+|---|---|---|
+| 1 periwinkle | `#7c7bff` | `#6e69f3` |
+| 2 olive | `#9ca911` | `#707900` |
+| 3 cyan | `#00a0bb` | `#00a0bb` |
+| 4 green | `#098926` | `#11ad32` |
+| 5 magenta | `#96026d` | `#aa167d` |
+| 6 blue | `#0061be` | `#077ef0` |
+| 7 teal | `#13a692` | `#10b7a1` |
+| 8 violet | `#8e47cd` | `#7f36bc` |
+
+Adjacent pairs pass every check in both modes (worst colour-blind ΔE 14.0 light, 17.9 dark;
+worst normal-vision ΔE 19.7 light, 19.5 dark). The first five slots also pass with all pairs in
+play (worst colour-blind ΔE 12.5 light, 9.9 dark), which covers the interaction screen (the
+drug plus up to four others). Some slots are below 3:1 on their surface, so every multi-series
+chart carries direct labels or a table view. Red and amber are not in the palette: they mean
+danger and caution.
+
+**Superseded v1 rules.** P4 "all shades the same hue" (now: colours only from the tokens, with a
+categorical palette for several series); P13 "nothing below 13 px" (now 12 px, the brief's
+floor); P3/U1/U3/U4/U5/U6 motion (pulse, sweep, staged arrival, blur crossfade, rubber band
+removed: the brief allows 120 to 200 ms ease-out only, no bounce, motion only to explain a
+change); P16 tinted shadows (one popover shadow only); the 44 px button default (now 32 px on
+desktop, 44 px on touch screens, at least 24 px in compact). Sections 1 to 6 below describe
+v1 and are kept for history until each screen is redone.
 
 ## 1. Direction
 

@@ -1,8 +1,9 @@
-// Covers: REQ-082, REQ-095
+// Covers: REQ-082, REQ-095, REQ-098
 /**
- * Automated checks for the UI rules in docs/DESIGN_SYSTEM.md (P = polish, U = UX). Each test
- * names the rule it enforces. Rules that are judgement (for example P1 alignment lines) are
- * reviewed by eye and listed in the design document instead.
+ * Automated checks for the UI rules in docs/DESIGN_SYSTEM.md. Since the UI overhaul brief
+ * (2026-12-14) the brief's rules replace the older P/U rules where they differ: text at least
+ * 12 px in weights 400/500/600 (§3.1), colours only from the token file (§3.3), motion of at
+ * most 200 ms with no overshoot (§3.4). Each test names the rule it enforces.
  */
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
@@ -46,7 +47,8 @@ async function smallOrThinText(page: Page) {
         size *= m ? Math.hypot(m.a, m.b) : 1;
       }
       const weight = parseInt(cs.fontWeight, 10);
-      if (size < 12.95 || weight < 400) bad.push(`${text.slice(0, 40)} (${size.toFixed(1)}px, ${weight})`);
+      // Brief §3.1: nothing a clinician reads below 12 px; weights 400, 500 and 600 only.
+      if (size < 11.95 || ![400, 500, 600].includes(weight)) bad.push(`${text.slice(0, 40)} (${size.toFixed(1)}px, ${weight})`);
     }
     return bad;
   });
@@ -57,14 +59,14 @@ for (const viewport of [DESKTOP, PHONE]) {
     test.use({ viewport });
 
     for (const path of ROUTES) {
-      test(`P12 nothing scrolls sideways and P13 no small or thin text: ${path}`, async ({ page }) => {
+      test(`nothing scrolls sideways; text at least 12 px in 400/500/600 (brief §3.1): ${path}`, async ({ page }) => {
         await page.goto(path);
         await noSideways(page);
         expect(await smallOrThinText(page)).toEqual([]);
       });
     }
 
-    test("P12 and P13 hold on a full result, chart included", async ({ page }) => {
+    test("the same holds on a full result, chart included", async ({ page }) => {
       await simulate(page);
       await noSideways(page);
       expect(await smallOrThinText(page)).toEqual([]);
@@ -133,38 +135,81 @@ test("P15 full-height layout uses svh, and nothing uses 100vh", async ({ page })
   expect(shell).toBe(true);
 });
 
-test("P3 keyframes move only compositor properties; transitions stay in the documented set", async ({ page }) => {
+/** Durations in ms from a CSS time list such as "0.12s, 160ms". */
+function ms(list: string): number[] {
+  return list
+    .split(",")
+    .map((x) => x.trim())
+    .filter(Boolean)
+    .map((x) => (x.endsWith("ms") ? parseFloat(x) : parseFloat(x) * 1000));
+}
+
+test("motion: 200 ms or less, ease-out, no overshoot, compositor-only keyframes (brief §3.4)", async ({ page }) => {
   await page.goto("/");
-  const problems = await page.evaluate(() => {
-    const compositor = new Set(["transform", "opacity", "filter", "clip-path", "translate", "scale", "rotate", "offset"]);
-    // Documented exceptions (DESIGN_SYSTEM.md, P3): short colour/shadow feedback on buttons
-    // and the <details> height for U2.
-    const transitions = new Set([...compositor, "background-color", "box-shadow", "block-size", "content-visibility"]);
-    const bad: string[] = [];
-    const visit = (rules: CSSRuleList) => {
-      for (const r of rules) {
+  const rules = await page.evaluate(() => {
+    const out: { sel: string; tDur: string; tFn: string; tProp: string; aName: string; aDur: string; aFn: string; aIter: string }[] = [];
+    const frames: { name: string; props: string[] }[] = [];
+    const visit = (list: CSSRuleList) => {
+      for (const r of list) {
         if (r instanceof CSSKeyframesRule) {
+          const props = new Set<string>();
           for (const k of r.cssRules) {
             const st = (k as CSSKeyframeRule).style;
-            for (let i = 0; i < st.length; i++) {
-              const prop = st[i]!;
-              if (!compositor.has(prop) && !prop.startsWith("animation-timing")) bad.push(`@keyframes ${r.name}: ${prop}`);
-            }
+            for (let i = 0; i < st.length; i++) props.add(st[i]!);
           }
-        } else if (r instanceof CSSStyleRule) {
-          const tp = r.style.transitionProperty;
-          if (tp) for (const p of tp.split(",").map((x) => x.trim())) if (!transitions.has(p)) bad.push(`${r.selectorText}: transition ${p}`);
+          frames.push({ name: r.name, props: [...props] });
+          continue;
         }
-        if ("cssRules" in r && !(r instanceof CSSKeyframesRule)) visit((r as CSSGroupingRule).cssRules);
+        if (r instanceof CSSStyleRule) {
+          const st = r.style;
+          if (st.transitionDuration || st.animationName)
+            out.push({
+              sel: r.selectorText,
+              tDur: st.transitionDuration,
+              tFn: st.transitionTimingFunction,
+              tProp: st.transitionProperty,
+              aName: st.animationName,
+              aDur: st.animationDuration,
+              aFn: st.animationTimingFunction,
+              aIter: st.animationIterationCount,
+            });
+        }
+        if ("cssRules" in r) visit((r as CSSGroupingRule).cssRules);
       }
     };
     for (const sheet of document.styleSheets) visit(sheet.cssRules);
-    return bad;
+    // Custom properties resolve on the root (the token durations live there).
+    const root = getComputedStyle(document.documentElement);
+    const resolve = (v: string) => v.replace(/var\((--[\w-]+)\)/g, (_, n: string) => root.getPropertyValue(n).trim());
+    return {
+      rules: out.map((r) => ({ ...r, tDur: resolve(r.tDur), tFn: resolve(r.tFn), aDur: resolve(r.aDur), aFn: resolve(r.aFn) })),
+      frames,
+    };
   });
+  const problems: string[] = [];
+  // The one loop allowed: the indeterminate bar of a run in progress (loading, not a state change).
+  const LOOPS = new Set(["vp-indeterminate"]);
+  for (const r of rules.rules) {
+    for (const d of ms(r.tDur)) if (d > 200) problems.push(`${r.sel}: transition ${d} ms`);
+    if (r.aName && !LOOPS.has(r.aName)) {
+      for (const d of ms(r.aDur)) if (d > 200) problems.push(`${r.sel}: animation ${r.aName} ${d} ms`);
+      if (r.aIter === "infinite") problems.push(`${r.sel}: endless animation ${r.aName}`);
+    }
+    for (const fn of [r.tFn, r.aFn]) {
+      for (const m of fn.matchAll(/cubic-bezier\(([^)]+)\)/g)) {
+        const [, y1, , y2] = m[1]!.split(",").map(Number);
+        if (y1! < 0 || y1! > 1 || y2! < 0 || y2! > 1) problems.push(`${r.sel}: overshoot ${m[0]}`);
+      }
+      if (/\b(ease-in-out|ease-in)\b/.test(fn) && !LOOPS.has(r.aName)) problems.push(`${r.sel}: ${fn} (use ease-out)`);
+    }
+  }
+  const compositor = new Set(["transform", "opacity", "filter", "clip-path", "translate", "scale", "rotate"]);
+  for (const f of rules.frames)
+    for (const p of f.props) if (!compositor.has(p) && !p.startsWith("animation-timing")) problems.push(`@keyframes ${f.name}: ${p}`);
   expect(problems).toEqual([]);
 });
 
-test("U1, U5, U6 a new result pulses, sweeps and arrives in order; reduced motion turns all of it off", async ({ browser }) => {
+test("a new result fades in once; reduced motion turns every animation off (brief §3.4)", async ({ browser }) => {
   for (const reducedMotion of ["no-preference", "reduce"] as const) {
     const ctx = await browser.newContext({ reducedMotion });
     const page = await ctx.newPage();
@@ -172,8 +217,7 @@ test("U1, U5, U6 a new result pulses, sweeps and arrives in order; reduced motio
     const names = await page.evaluate(() => document.getAnimations().map((a) => (a as CSSAnimation).animationName ?? ""));
     if (reducedMotion === "reduce") expect(names).toEqual([]);
     else {
-      for (const n of ["vp-pulse", "vp-sweep", "vp-arrive"]) expect(names).toContain(n);
-      // Once the motion has settled, the page passes axe as it does without motion.
+      expect(names).toContain("vp-arrive");
       await page.evaluate(() =>
         Promise.allSettled(
           document
@@ -247,50 +291,72 @@ test("P14 every danger and caution notice states its urgency in words", async ({
   }
 });
 
-test("P4 every colour on screen is a tint of the one hue, or a meaning colour", async ({ page }) => {
+/**
+ * Every hex colour in the loaded style sheets. Only design/tokens.css may contain literal colours
+ * (enforced by `vp-lint-web-tokens`), so this is the token palette, both themes included.
+ */
+async function tokenColours(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const text: string[] = [];
+    const visit = (list: CSSRuleList) => {
+      for (const r of list) {
+        text.push(r.cssText);
+        if ("cssRules" in r) visit((r as CSSGroupingRule).cssRules);
+      }
+    };
+    for (const sheet of document.styleSheets) visit(sheet.cssRules);
+    // Browsers serialise colours in cssText as rgb(); read both forms.
+    const all = text.join("\n");
+    // The minifier may shorten #ffffff to #fff.
+    const hex = [...all.matchAll(/#([0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b/g)].map((m) =>
+      ("#" + (m[1]!.length === 3 ? [...m[1]!].map((c) => c + c).join("") : m[1]!)).toLowerCase(),
+    );
+    const rgb = [...all.matchAll(/rgba?\((\d+),\s*(\d+),\s*(\d+)/g)].map(
+      (m) => "#" + [m[1], m[2], m[3]].map((v) => Number(v).toString(16).padStart(2, "0")).join(""),
+    );
+    return [...new Set([...hex, ...rgb])];
+  });
+}
+
+test("every colour on screen comes from the token file, in light and dark (brief §3.3)", async ({ page }) => {
   for (const dark of [false, true]) {
     await page.emulateMedia({ colorScheme: dark ? "dark" : "light" });
     await simulate(page);
-    const off = await page.evaluate(() => {
+    const allowed = await tokenColours(page);
+    expect(allowed.length, "token colours found in the style sheets").toBeGreaterThan(40);
+    const off = await page.evaluate((allowedHex) => {
       const cv = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
-      const toRgb = (c: string) => {
+      const rgba = (c: string) => {
         cv.clearRect(0, 0, 1, 1);
         cv.fillStyle = "#000";
         cv.fillStyle = c;
         cv.fillRect(0, 0, 1, 1);
         return [...cv.getImageData(0, 0, 1, 1).data];
       };
-      const lin = (v: number) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
-      const lch = ([r, g, b]: number[]) => {
-        const [R, G, B] = [lin(r!), lin(g!), lin(b!)];
-        const l = Math.cbrt(0.4122214708 * R + 0.5363325363 * G + 0.0514459929 * B);
-        const m = Math.cbrt(0.2119034982 * R + 0.6806995451 * G + 0.1073969566 * B);
-        const s = Math.cbrt(0.0883024619 * R + 0.2817188376 * G + 0.6299787005 * B);
-        const a = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s;
-        const bb = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s;
-        return { C: Math.hypot(a, bb), h: ((Math.atan2(bb, a) * 180) / Math.PI + 360) % 360 };
-      };
-      // Allowed hues: the teal family (neutrals and signal), danger red, caution amber and the
-      // highlight yellow. Near-greys below the chroma floor carry no hue.
-      const ok = (h: number) => (h >= 185 && h <= 240) || (h >= 10 && h <= 45) || (h >= 55 && h <= 110);
+      const tokens = allowedHex.map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)));
+      const near = ([r, g, b]: number[]) => tokens.some((t) => Math.abs(t[0]! - r!) <= 2 && Math.abs(t[1]! - g!) <= 2 && Math.abs(t[2]! - b!) <= 2);
       const bad = new Set<string>();
       for (const el of document.querySelectorAll<HTMLElement | SVGElement>("body *")) {
         if (!el.checkVisibility()) continue;
         const cs = getComputedStyle(el);
-        const props: string[] = [cs.color];
+        const props: string[] = [];
+        if (el.childNodes.length && [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim())) props.push(cs.color);
         if (cs.backgroundColor !== "rgba(0, 0, 0, 0)") props.push(cs.backgroundColor);
-        if (parseFloat(cs.borderTopWidth) > 0) props.push(cs.borderTopColor);
-        if (el instanceof SVGElement) props.push(cs.fill, cs.stroke);
+        if (parseFloat(cs.borderTopWidth) > 0 && cs.borderTopStyle !== "none") props.push(cs.borderTopColor);
+        // SVG paint that is drawn: not inside clip paths or defs, and no fill on a line.
+        if (el instanceof SVGGeometryElement && !el.closest("clipPath, defs, mask")) {
+          if (cs.fill !== "none" && !(el instanceof SVGLineElement)) props.push(cs.fill);
+          if (cs.stroke !== "none") props.push(cs.stroke);
+        }
         for (const c of props) {
-          if (!c || c === "none" || c.startsWith("url(")) continue;
-          const rgba = toRgb(c);
-          if (rgba[3] === 0) continue;
-          const { C, h } = lch(rgba);
-          if (C > 0.02 && !ok(h)) bad.add(`${el.tagName.toLowerCase()}.${String(el.getAttribute("class") ?? "").slice(0, 30)}: ${c}`);
+          if (!c || c.startsWith("url(")) continue;
+          const v = rgba(c);
+          if (v[3] === 0) continue;
+          if (!near(v)) bad.add(`${el.tagName.toLowerCase()}.${String(el.getAttribute("class") ?? "").slice(0, 30)}: ${c}`);
         }
       }
       return [...bad];
-    });
+    }, allowed);
     expect(off, dark ? "dark mode" : "light mode").toEqual([]);
   }
 });
@@ -313,7 +379,7 @@ test("P2 the page has a description, theme colour, icon and a link preview image
   expect(res.headers()["content-type"]).toContain("image/png");
 });
 
-// P10 (no raw colours outside index.css) is a static check in the Python gate: vp-lint-web-colours.
+// No literal colours, sizes, spacing or radii in components: static checks `vp-lint-web-tokens` and `vp-tokens --check` (brief §3).
 
 test("the restyled result passes axe in light and dark", async ({ page }) => {
   for (const dark of [false, true]) {

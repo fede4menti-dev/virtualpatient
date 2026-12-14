@@ -52,7 +52,7 @@ export function CompareView({ a, b, onClear }: { a: Scenario; b: Scenario; onCle
   return (
     <section className="space-y-3 vp-panel p-4" data-testid="compare">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-xl font-bold">What-if: scenario A against scenario B (latest run)</h2>
+        <h2 className="text-xl font-semibold">What-if: scenario A against scenario B (latest run)</h2>
         <button type="button" className="vp-btn" onClick={onClear}>
           Clear scenario A
         </button>

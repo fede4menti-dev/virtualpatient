@@ -164,7 +164,7 @@ export function ImportReview({ onBuilt }: { onBuilt: (p: ReviewedPatient) => voi
                 {result.data.candidates.map((c) => {
                   const ch = choices[c.id];
                   return (
-                    <tr key={c.id} className="border-t border-neutral-300 align-top dark:border-neutral-700" data-testid={`cand-${c.id}`}>
+                    <tr key={c.id} className="border-t border-line align-top " data-testid={`cand-${c.id}`}>
                       <th scope="row" className="pr-2 text-left font-normal">
                         {LABEL[c.name] ?? c.name}
                         {c.critical && <span className="block text-xs font-semibold">needed</span>}
@@ -187,7 +187,7 @@ export function ImportReview({ onBuilt }: { onBuilt: (p: ReviewedPatient) => voi
                       <td className="pr-2">
                         <ul>
                           {c.issues.map((i) => (
-                            <li key={i.code} className={i.severity === "blocking" ? "font-semibold text-danger dark:text-danger-dark" : ""}>
+                            <li key={i.code} className={i.severity === "blocking" ? "font-semibold text-critical" : ""}>
                               {i.severity}: {i.message}
                             </li>
                           ))}

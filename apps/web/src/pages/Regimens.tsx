@@ -152,7 +152,7 @@ export function Regimens() {
 
   return (
     <section aria-labelledby="page-title" className="max-w-5xl space-y-4">
-      <h1 id="page-title" className="text-3xl font-bold tracking-tight">
+      <h1 id="page-title" className="text-2xl font-semibold tracking-tight">
         Interaction pre-check (demo)
       </h1>
       <div
@@ -282,7 +282,7 @@ function DdiResult({ data }: { data: DdiResponse }) {
               </tr>
             );
           })}
-          <tr className="border-t border-[var(--vp-line)]">
+          <tr className="border-t border-line">
             <td className="pr-4 font-semibold">Combined A·B·C</td>
             <td className="pr-4">{fmt(data.liver_product)}</td>
             <td>{fmt(data.gut_product)}</td>
@@ -305,7 +305,7 @@ function Num(props: { label: string; unit: string; value: string; onChange: (e: 
   return (
     <label className="block">
       <span className="block text-sm">
-        {props.label} <span className="text-[var(--vp-ink-2)]">({props.unit})</span>
+        {props.label} <span className="text-ink-2">({props.unit})</span>
       </span>
       <input
         type="number"
