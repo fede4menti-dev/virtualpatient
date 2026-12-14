@@ -49,6 +49,18 @@ class Issue:
 
 
 @dataclass(frozen=True)
+class Box:
+    """Where on a PDF page a value was read: PDF points, origin at the top left of the page."""
+
+    page: int
+    """1-based page number."""
+    x0: float  # units-ok: PDF points (1/72 inch), a page coordinate, not a clinical value
+    top: float  # units-ok: PDF points
+    x1: float  # units-ok: PDF points
+    bottom: float  # units-ok: PDF points
+
+
+@dataclass(frozen=True)
 class SourceLocation:
     """Exactly where in the document the value came from."""
 
@@ -58,6 +70,8 @@ class SourceLocation:
     """FHIR: 'Observation/abc .valueQuantity'; CSV: 'row 4'; PDF: 'page 2, box (x0,y0,x1,y1)'."""
     excerpt: str
     """The raw text or JSON the value was read from, for the reviewer to compare."""
+    box: Box | None = None
+    """PDF only: the box around the label, value and unit on the page."""
 
 
 @dataclass(frozen=True)

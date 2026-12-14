@@ -60,7 +60,7 @@ async function open(page: Page, built: unknown[] = []) {
 }
 
 async function read(page: Page) {
-  await page.getByRole("button", { name: "Load made-up example file" }).click();
+  await page.getByRole("button", { name: "Load made-up FHIR file" }).click();
   await expect(
     page.getByText("Loaded: made-up-patient.fhir.json"),
   ).toBeVisible();
@@ -73,7 +73,7 @@ test("staleness threshold has no default and must be entered", async ({
   page,
 }) => {
   await open(page);
-  await page.getByRole("button", { name: "Load made-up example file" }).click();
+  await page.getByRole("button", { name: "Load made-up FHIR file" }).click();
   await expect(
     page.getByText("Loaded: made-up-patient.fhir.json"),
   ).toBeVisible();

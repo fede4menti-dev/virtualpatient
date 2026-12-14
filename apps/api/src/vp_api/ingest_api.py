@@ -7,6 +7,8 @@ deployment must keep PHI inside the hospital (REQ-091) and write review decision
 log, which this demo does not.
 """
 
+import base64
+import binascii
 from datetime import date
 from typing import Literal
 
@@ -19,22 +21,27 @@ from vp_ingest import (
     Decision,
     FhirError,
     ImportResult,
+    PdfError,
     ReviewError,
     build_patient,
     import_csv,
     import_fhir,
+    import_pdf,
+    render_pages,
 )
 from vp_ingest.model import CRITICAL
+from vp_ingest.pdf_text import MAX_BYTES
 
-MAX_DOCUMENT_CHARS = 2_000_000  # literal-ok: request size limit (resource guard, not clinical)
+MAX_DOCUMENT_CHARS = 4 * MAX_BYTES // 3 + 4  # base64 of the largest PDF read (resource guard)
 
 
 class ImportRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     filename: str = Field(min_length=1, max_length=255)
-    kind: Literal["fhir", "csv"]
+    kind: Literal["fhir", "csv", "pdf"]
     content: str = Field(max_length=MAX_DOCUMENT_CHARS)
+    """The file's text for FHIR and CSV; the file's bytes as base64 for PDF."""
     reference_date: date
     """Date the patient is being assessed on: ages and staleness are worked out from it."""
     stale_after_days: int = Field(ge=0)
@@ -61,6 +68,24 @@ class IssueOut(BaseModel):
     message: str
 
 
+class BoxOut(BaseModel):
+    """Where on a PDF page the value was read, in PDF points from the page's top left."""
+
+    page: int
+    x0: float  # units-ok: PDF points (page coordinate)
+    top: float  # units-ok: PDF points
+    x1: float  # units-ok: PDF points
+    bottom: float  # units-ok: PDF points
+
+
+class PageOut(BaseModel):
+    number: int
+    width: float  # units-ok: PDF points
+    height: float  # units-ok: PDF points
+    image: str
+    """PNG as a data URL, for the review screen. Never stored or logged."""
+
+
 class CandidateOut(BaseModel):
     id: str
     name: str
@@ -74,6 +99,7 @@ class CandidateOut(BaseModel):
     confidence: float  # units-ok: dimensionless 0 to 1
     code: str | None
     issues: list[IssueOut]
+    box: BoxOut | None = None
 
 
 class ConflictOut(BaseModel):
@@ -87,6 +113,7 @@ class ImportResponse(BaseModel):
     candidates: list[CandidateOut]
     conflicts: list[ConflictOut]
     unread: list[str]
+    pages: list[PageOut] = []
 
 
 class LogOut(BaseModel):
@@ -116,13 +143,24 @@ class PatientOut(BaseModel):
     audit_note: str
 
 
-def _import(req: ImportRequest) -> ImportResult:
-    raw = req.content.encode()
+def _bytes(req: ImportRequest) -> bytes:
+    if req.kind != "pdf":
+        return req.content.encode()
     try:
+        return base64.b64decode(req.content, validate=True)
+    except (binascii.Error, ValueError) as e:
+        raise HTTPException(422, "the PDF was not sent as base64") from e
+
+
+def _import(req: ImportRequest) -> ImportResult:
+    raw = _bytes(req)
+    try:
+        if req.kind == "pdf":
+            return import_pdf(raw, req.filename, req.reference_date, req.stale_after_days)
         if req.kind == "fhir":
             return import_fhir(raw, req.filename, req.reference_date, req.stale_after_days)
         return import_csv(raw, req.filename, req.reference_date, req.stale_after_days)
-    except (FhirError, CsvError) as e:
+    except (FhirError, CsvError, PdfError) as e:
         raise HTTPException(422, str(e)) from e
 
 
@@ -146,6 +184,15 @@ def _out(res: ImportResult) -> ImportResponse:
                     IssueOut(code=i.code, severity=i.severity.value, message=i.message)
                     for i in c.issues
                 ],
+                box=None
+                if c.source.box is None
+                else BoxOut(
+                    page=c.source.box.page,
+                    x0=c.source.box.x0,
+                    top=c.source.box.top,
+                    x1=c.source.box.x1,
+                    bottom=c.source.box.bottom,
+                ),
             )
             for c in res.candidates
         ],
@@ -162,7 +209,18 @@ def router() -> APIRouter:
 
     @r.post("/import")
     def do_import(req: ImportRequest) -> ImportResponse:
-        return _out(_import(req))
+        out = _out(_import(req))
+        if req.kind == "pdf":
+            out.pages = [
+                PageOut(
+                    number=p.number,
+                    width=p.width,
+                    height=p.height,
+                    image="data:image/png;base64," + base64.b64encode(p.png).decode(),
+                )
+                for p in render_pages(_bytes(req))
+            ]
+        return out
 
     @r.post("/build")
     def build(req: BuildRequest) -> PatientOut:

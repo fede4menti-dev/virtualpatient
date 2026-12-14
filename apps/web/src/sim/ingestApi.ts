@@ -4,7 +4,8 @@ import { errorDetail } from "./demoApi";
 
 export interface ImportRequest {
   filename: string;
-  kind: "fhir" | "csv";
+  kind: "fhir" | "csv" | "pdf";
+  /** The file's text for FHIR and CSV; the file's bytes as base64 for PDF. */
   content: string;
   reference_date: string;
   stale_after_days: number;
@@ -29,6 +30,24 @@ export interface Candidate {
   confidence: number;
   code: string | null;
   issues: Issue[];
+  /** PDF only: where on the page it was read, in PDF points from the page's top left. */
+  box?: Box | null;
+}
+
+export interface Box {
+  page: number;
+  x0: number;
+  top: number;
+  x1: number;
+  bottom: number;
+}
+
+export interface PageImage {
+  number: number;
+  width: number;
+  height: number;
+  /** PNG data URL, shown on the review screen only. */
+  image: string;
 }
 
 export interface ImportResponse {
@@ -36,6 +55,8 @@ export interface ImportResponse {
   candidates: Candidate[];
   conflicts: { name: string; candidate_ids: string[]; message: string }[];
   unread: string[];
+  /** PDF only: an image of each page, to compare the values with. */
+  pages?: PageImage[];
 }
 
 export interface DecisionIn {
@@ -57,7 +78,14 @@ export interface ReviewedPatient {
   medications: string[];
   conditions: string[];
   missing: string[];
-  log: { candidate_id: string; field: string; action: string; before: string; after: string | null; reason: string }[];
+  log: {
+    candidate_id: string;
+    field: string;
+    action: string;
+    before: string;
+    after: string | null;
+    reason: string;
+  }[];
   audit_note: string;
 }
 
@@ -65,14 +93,26 @@ type Outcome<T> = { ok: true; data: T } | { ok: false; message: string };
 
 async function post<T>(path: string, body: unknown): Promise<Outcome<T>> {
   try {
-    const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-    if (!r.ok) return { ok: false, message: `HTTP ${r.status}: ${await errorDetail(r)}` };
+    const r = await fetch(path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    if (!r.ok)
+      return {
+        ok: false,
+        message: `HTTP ${r.status}: ${await errorDetail(r)}`,
+      };
     return { ok: true, data: (await r.json()) as T };
   } catch (e) {
-    return { ok: false, message: `Could not reach the demo server (${e instanceof Error ? e.message : String(e)}).` };
+    return {
+      ok: false,
+      message: `Could not reach the demo server (${e instanceof Error ? e.message : String(e)}).`,
+    };
   }
 }
 
-export const importDocument = (req: ImportRequest) => post<ImportResponse>("/api/v1/demo/ingest/import", req);
+export const importDocument = (req: ImportRequest) =>
+  post<ImportResponse>("/api/v1/demo/ingest/import", req);
 export const buildPatient = (req: ImportRequest, decisions: DecisionIn[]) =>
   post<ReviewedPatient>("/api/v1/demo/ingest/build", { ...req, decisions });

@@ -930,3 +930,71 @@ button.vp-cell[aria-pressed="true"] {
     box-shadow: none;
   }
 }
+
+/* PDF import: page images with a box around each value read (brief §8 item 3). The page is a
+   white sheet in both themes, so its overlays use the light tokens (.vp-light on the page). */
+/* Pinned above the review table while its rows scroll past, so each value can be compared
+   with the page; it lets go at the end of the review section. */
+.vp-pdf-viewer {
+  position: sticky;
+  top: var(--vp-header-h, calc(var(--vp-topbar) + var(--vp-banner)));
+  z-index: 1;
+  background: var(--vp-surface);
+  padding-block: calc(var(--spacing) * 2);
+  border-bottom: 1px solid var(--vp-line);
+}
+.vp-pdf-pages {
+  max-height: 38svh;
+  overflow: auto;
+  background: var(--vp-sunken);
+  border-radius: var(--radius-md);
+  padding: calc(var(--spacing) * 3);
+}
+.vp-pdf-page {
+  position: relative;
+  background: #fff; /* tokens-ok: the PDF page itself is white paper */
+  box-shadow: 0 0 0 1px var(--vp-line);
+}
+.vp-pdf-box {
+  position: absolute;
+  border: 2px solid var(--vp-accent);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--vp-accent) 8%, transparent);
+  cursor: pointer;
+  /* Grow the box a little past the words so the outline never covers them. */
+  margin: calc(var(--spacing) * -1);
+  padding: calc(var(--spacing) * 1);
+  box-sizing: content-box;
+}
+.vp-pdf-box[data-selected="true"] {
+  border-width: 3px;
+  background: color-mix(in srgb, var(--vp-accent) 18%, transparent);
+}
+.vp-pdf-box:focus-visible {
+  outline: 3px solid var(--vp-focus);
+  outline-offset: 2px;
+}
+.vp-pdf-tag {
+  position: absolute;
+  bottom: 100%;
+  left: -2px;
+  white-space: nowrap;
+  font-size: var(--text-xs);
+  line-height: 1.2;
+  padding: 0 calc(var(--spacing) * 1);
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  background: var(--vp-accent);
+  color: var(--vp-on-accent);
+}
+.vp-pdf-box:not([data-selected="true"]) .vp-pdf-tag {
+  display: none;
+}
+.vp-pdf-box:hover .vp-pdf-tag,
+.vp-pdf-box:focus-visible .vp-pdf-tag {
+  display: block;
+}
+/* The row whose box is highlighted on the PDF page: a bar at its start, not colour alone. */
+.vp-review-row[data-selected="true"] {
+  background: var(--vp-accent-soft);
+  box-shadow: inset 4px 0 0 var(--vp-accent);
+}

@@ -8,6 +8,7 @@ import {
   type ImportResponse,
   type ReviewedPatient,
 } from "../sim/ingestApi";
+import { PdfPages } from "../ui/PdfPages";
 
 /**
  * Document Import Review (SPEC §5, §11.3 item 3): upload, then accept, edit or reject every
@@ -35,6 +36,30 @@ type Choice = {
 
 const today = () => new Date().toISOString().slice(0, 10);
 
+type Kind = ImportRequest["kind"];
+
+const kindOf = (name: string): Kind => {
+  const n = name.toLowerCase();
+  return n.endsWith(".csv") ? "csv" : n.endsWith(".pdf") ? "pdf" : "fhir";
+};
+
+/** A PDF goes to the server as base64; FHIR and CSV go as text. */
+const readFile = (blob: Blob, kind: Kind) =>
+  kind !== "pdf"
+    ? blob.text()
+    : new Promise<string>((resolve, reject) => {
+        const r = new FileReader();
+        r.onload = () => resolve(String(r.result).split(",", 2)[1] ?? "");
+        r.onerror = () =>
+          reject(r.error ?? new Error("could not read the file"));
+        r.readAsDataURL(blob);
+      });
+
+const EXAMPLES = [
+  { name: "made-up-patient.fhir.json", label: "Load made-up FHIR file" },
+  { name: "made-up-lab-report.pdf", label: "Load made-up lab report (PDF)" },
+] as const;
+
 /** Every check says its level in words, never by colour alone (brief §6.2). */
 const SEVERITY_WORD = {
   blocking: "Blocking",
@@ -49,7 +74,7 @@ export function ImportReview({
 }) {
   const [file, setFile] = useState<{
     name: string;
-    kind: "fhir" | "csv";
+    kind: Kind;
     content: string;
   } | null>(null);
   const [refDate, setRefDate] = useState(today());
@@ -64,11 +89,7 @@ export function ImportReview({
   const rows = useRef(new Map<number, HTMLTableRowElement>());
 
   const load = (name: string, content: string) => {
-    setFile({
-      name,
-      kind: name.toLowerCase().endsWith(".csv") ? "csv" : "fhir",
-      content,
-    });
+    setFile({ name, kind: kindOf(name), content });
     setResult(null);
     setChoices({});
     setMessage(null);
@@ -76,7 +97,11 @@ export function ImportReview({
 
   const onFile = (e: ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0];
-    if (f) void f.text().then((t) => load(f.name, t));
+    if (f)
+      void readFile(f, kindOf(f.name)).then(
+        (t) => load(f.name, t),
+        () => setMessage(`Could not read ${f.name}.`),
+      );
   };
 
   const onImport = async () => {
@@ -133,7 +158,17 @@ export function ImportReview({
   const goRow = (i: number) => {
     const n = Math.max(0, Math.min(cands.length - 1, i));
     setFocusRow(n);
-    rows.current.get(n)?.focus();
+    const row = rows.current.get(n);
+    row?.focus();
+    // A pinned PDF viewer can cover a row the browser thinks is in view: move it below.
+    const viewer = row
+      ?.closest("[data-testid=import-review]")
+      ?.querySelector(".vp-pdf-viewer");
+    if (row && viewer) {
+      const under =
+        viewer.getBoundingClientRect().bottom - row.getBoundingClientRect().top;
+      if (under > 0) window.scrollBy(0, -under - 8);
+    }
   };
   /** Review by keyboard (brief §8 item 3): J and K move, A accepts, E edits, R rejects. */
   const onRowKey = (
@@ -162,6 +197,9 @@ export function ImportReview({
     e.preventDefault();
   };
 
+  const pages = result?.data.pages ?? [];
+  const selected = pages.length ? (cands[focusRow]?.id ?? null) : null;
+
   const onBuild = async () => {
     if (!result) return;
     const ds: DecisionIn[] = Object.entries(choices).map(([id, c]) => ({
@@ -181,7 +219,8 @@ export function ImportReview({
   return (
     <details className="vp-fold vp-panel px-4 py-1" data-testid="import">
       <summary className="font-semibold">
-        Import from a patient file (optional): FHIR R4 JSON or CSV labs
+        Import from a patient file (optional): lab report PDF, FHIR R4 JSON or
+        CSV labs
       </summary>
       <div className="mt-2 space-y-3">
         <p className="text-sm">
@@ -189,27 +228,40 @@ export function ImportReview({
           made-up files, never real patient data. CSV columns: loinc, value,
           unit, date.
         </p>
+        <p className="text-sm">
+          PDF: text-based lab reports only. A scan or photo has no text to read
+          (that needs OCR, which is not built yet). The reader looks only for
+          serum creatinine, weight, height, sex and date of birth, and shows
+          where on the page it found each one.
+        </p>
         <div className="flex flex-wrap items-end gap-3">
           <label className="block text-sm">
             File
             <input
               type="file"
-              accept=".json,.csv,application/json,text/csv"
+              accept=".pdf,.json,.csv,application/pdf,application/json,text/csv"
               onChange={onFile}
               className="mt-1 block"
             />
           </label>
-          <button
-            type="button"
-            className="vp-btn"
-            onClick={() =>
-              void fetch("/examples/made-up-patient.fhir.json")
-                .then((r) => r.text())
-                .then((t) => load("made-up-patient.fhir.json", t))
-            }
-          >
-            Load made-up example file
-          </button>
+          {EXAMPLES.map((x) => (
+            <button
+              key={x.name}
+              type="button"
+              className="vp-btn"
+              onClick={() =>
+                void fetch(`/examples/${x.name}`)
+                  .then((r) => r.blob())
+                  .then((b) => readFile(b, kindOf(x.name)))
+                  .then(
+                    (t) => load(x.name, t),
+                    () => setMessage(`Could not load ${x.name}.`),
+                  )
+              }
+            >
+              {x.label}
+            </button>
+          ))}
           <label className="block text-sm">
             Assessment date
             <input
@@ -301,181 +353,196 @@ export function ImportReview({
                 <kbd className="vp-kbd">R</kbd> rejects.
               </p>
             </div>
-            <table className="w-full text-sm">
-              <caption className="text-left font-semibold">
-                Fields found in {result.data.document}
-              </caption>
-              <thead>
-                <tr>
-                  <th scope="col" className="pl-2 text-left">
-                    Field
-                  </th>
-                  <th scope="col" className="text-left">
-                    Value
-                  </th>
-                  <th scope="col" className="text-left">
-                    Where
-                  </th>
-                  <th scope="col" className="text-left">
-                    Checks
-                  </th>
-                  <th scope="col" className="text-left">
-                    Decision
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {result.data.candidates.map((c, i) => {
-                  const ch = choices[c.id];
-                  return (
-                    <tr
-                      key={c.id}
-                      ref={(el) => {
-                        if (el) rows.current.set(i, el);
-                      }}
-                      tabIndex={i === focusRow ? 0 : -1}
-                      onFocus={(e) =>
-                        e.target === e.currentTarget && setFocusRow(i)
-                      }
-                      onKeyDown={(e) => onRowKey(e, i, c)}
-                      aria-label={`${LABEL[c.name] ?? c.name} ${c.value} ${c.unit ?? ""}, ${ch ? `${ch.action}ed` : "not reviewed"}${inConflict.has(c.id) ? ", in conflict" : ""}`}
-                      className={`vp-review-row border-t border-line align-top ${inConflict.has(c.id) ? "vp-review-conflict" : ""}`}
-                      data-testid={`cand-${c.id}`}
-                      data-decision={ch?.action ?? "none"}
-                      data-candidate={c.id}
-                    >
-                      <th
-                        scope="row"
-                        className="py-1 pr-2 pl-2 text-left font-normal"
+            <div className="space-y-3">
+              {pages.length > 0 && (
+                <PdfPages
+                  document={result.data.document}
+                  pages={pages}
+                  candidates={cands}
+                  label={(c) => LABEL[c.name] ?? c.name}
+                  selected={selected}
+                  onSelect={(id) => goRow(cands.findIndex((c) => c.id === id))}
+                />
+              )}
+              <table className="w-full text-sm">
+                <caption className="text-left font-semibold">
+                  Fields found in {result.data.document}
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col" className="pl-2 text-left">
+                      Field
+                    </th>
+                    <th scope="col" className="text-left">
+                      Value
+                    </th>
+                    <th scope="col" className="text-left">
+                      Where
+                    </th>
+                    <th scope="col" className="text-left">
+                      Checks
+                    </th>
+                    <th scope="col" className="text-left">
+                      Decision
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {result.data.candidates.map((c, i) => {
+                    const ch = choices[c.id];
+                    return (
+                      <tr
+                        key={c.id}
+                        ref={(el) => {
+                          if (el) rows.current.set(i, el);
+                        }}
+                        tabIndex={i === focusRow ? 0 : -1}
+                        onFocus={(e) =>
+                          e.target === e.currentTarget && setFocusRow(i)
+                        }
+                        onKeyDown={(e) => onRowKey(e, i, c)}
+                        aria-label={`${LABEL[c.name] ?? c.name} ${c.value} ${c.unit ?? ""}, ${ch ? `${ch.action}ed` : "not reviewed"}${inConflict.has(c.id) ? ", in conflict" : ""}`}
+                        className={`vp-review-row border-t border-line align-top ${inConflict.has(c.id) ? "vp-review-conflict" : ""}`}
+                        data-selected={c.id === selected}
+                        data-testid={`cand-${c.id}`}
+                        data-decision={ch?.action ?? "none"}
+                        data-candidate={c.id}
                       >
-                        {LABEL[c.name] ?? c.name}
-                        {c.critical && (
-                          <span className="block text-xs font-semibold">
-                            needed
-                          </span>
-                        )}
-                        {inConflict.has(c.id) && (
-                          <span className="block text-xs font-semibold text-warning">
-                            in conflict
-                          </span>
-                        )}
-                        <span className="block text-xs">{c.id}</span>
-                      </th>
-                      <td className="pr-2">
-                        {c.value} {c.unit}
-                        {c.observed_on && (
-                          <span className="block text-xs whitespace-nowrap">
-                            dated {c.observed_on}
-                          </span>
-                        )}
-                      </td>
-                      <td className="pr-2">
-                        <details className="vp-fold">
-                          <summary>
-                            <span className="grid">
-                              <span>{c.locator}</span>
-                              <span className="text-xs font-normal text-ink-2">
-                                Confidence {c.confidence}
-                              </span>
-                            </span>
-                          </summary>
-                          <code className="block break-all text-xs">
-                            {c.excerpt}
-                          </code>
-                          <span className="text-xs">
-                            {c.extraction}, confidence {c.confidence}
-                            {c.code ? `, code ${c.code}` : ""}
-                          </span>
-                        </details>
-                      </td>
-                      <td className="pr-2">
-                        <ul>
-                          {c.issues.map((i) => (
-                            <li
-                              key={i.code}
-                              className={
-                                i.severity === "blocking"
-                                  ? "font-semibold text-critical"
-                                  : ""
-                              }
-                            >
-                              {SEVERITY_WORD[i.severity]}: {i.message}
-                            </li>
-                          ))}
-                        </ul>
-                      </td>
-                      <td>
-                        <div
-                          role="radiogroup"
-                          aria-label={`Decision for ${c.id}`}
-                          className="flex flex-col xl:flex-row xl:gap-3"
+                        <th
+                          scope="row"
+                          className="py-1 pr-2 pl-2 text-left font-normal"
                         >
-                          {(["accept", "edit", "reject"] as const).map((a) => (
-                            <label
-                              key={a}
-                              className="flex min-h-target items-center gap-1"
-                            >
-                              <input
-                                type="radio"
-                                className="h-4 w-4"
-                                name={`d-${c.id}`}
-                                checked={ch?.action === a}
-                                onChange={() => set(c, { action: a })}
-                              />
-                              {a === "accept"
-                                ? "Accept"
-                                : a === "edit"
-                                  ? "Edit"
-                                  : "Reject"}
-                            </label>
-                          ))}
-                        </div>
-                        {ch?.action === "edit" && (
-                          <div className="mt-1 grid gap-1">
-                            <label className="grid text-xs">
-                              New value
-                              <input
-                                id={`edit-value-${c.id}`}
-                                aria-label={`New value for ${c.id}`}
-                                value={ch.value}
-                                onChange={(e) =>
-                                  set(c, { value: e.target.value })
+                          {LABEL[c.name] ?? c.name}
+                          {c.critical && (
+                            <span className="block text-xs font-semibold">
+                              needed
+                            </span>
+                          )}
+                          {inConflict.has(c.id) && (
+                            <span className="block text-xs font-semibold text-warning">
+                              in conflict
+                            </span>
+                          )}
+                          <span className="block text-xs">{c.id}</span>
+                        </th>
+                        <td className="pr-2">
+                          {c.value} {c.unit}
+                          {c.observed_on && (
+                            <span className="block text-xs whitespace-nowrap">
+                              dated {c.observed_on}
+                            </span>
+                          )}
+                        </td>
+                        <td className="pr-2">
+                          <details className="vp-fold">
+                            <summary>
+                              <span className="grid">
+                                <span>{c.locator}</span>
+                                <span className="text-xs font-normal text-ink-2">
+                                  Confidence {c.confidence}
+                                </span>
+                              </span>
+                            </summary>
+                            <code className="block break-all text-xs">
+                              {c.excerpt}
+                            </code>
+                            <span className="text-xs">
+                              {c.extraction}, confidence {c.confidence}
+                              {c.code ? `, code ${c.code}` : ""}
+                            </span>
+                          </details>
+                        </td>
+                        <td className="pr-2">
+                          <ul>
+                            {c.issues.map((i) => (
+                              <li
+                                key={i.code}
+                                className={
+                                  i.severity === "blocking"
+                                    ? "font-semibold text-critical"
+                                    : ""
                                 }
-                                className="vp-input w-32"
-                              />
-                            </label>
-                            {c.unit !== null && (
+                              >
+                                {SEVERITY_WORD[i.severity]}: {i.message}
+                              </li>
+                            ))}
+                          </ul>
+                        </td>
+                        <td>
+                          <div
+                            role="radiogroup"
+                            aria-label={`Decision for ${c.id}`}
+                            className="flex flex-col xl:flex-row xl:gap-3"
+                          >
+                            {(["accept", "edit", "reject"] as const).map(
+                              (a) => (
+                                <label
+                                  key={a}
+                                  className="flex min-h-target items-center gap-1"
+                                >
+                                  <input
+                                    type="radio"
+                                    className="h-4 w-4"
+                                    name={`d-${c.id}`}
+                                    checked={ch?.action === a}
+                                    onChange={() => set(c, { action: a })}
+                                  />
+                                  {a === "accept"
+                                    ? "Accept"
+                                    : a === "edit"
+                                      ? "Edit"
+                                      : "Reject"}
+                                </label>
+                              ),
+                            )}
+                          </div>
+                          {ch?.action === "edit" && (
+                            <div className="mt-1 grid gap-1">
                               <label className="grid text-xs">
-                                Unit
+                                New value
                                 <input
-                                  aria-label={`New unit for ${c.id}`}
-                                  value={ch.unit}
+                                  id={`edit-value-${c.id}`}
+                                  aria-label={`New value for ${c.id}`}
+                                  value={ch.value}
                                   onChange={(e) =>
-                                    set(c, { unit: e.target.value })
+                                    set(c, { value: e.target.value })
                                   }
                                   className="vp-input w-32"
                                 />
                               </label>
-                            )}
-                            <label className="grid text-xs">
-                              Reason for the change
-                              <input
-                                aria-label={`Reason for ${c.id}`}
-                                value={ch.reason}
-                                onChange={(e) =>
-                                  set(c, { reason: e.target.value })
-                                }
-                                className="vp-input w-32"
-                              />
-                            </label>
-                          </div>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                              {c.unit !== null && (
+                                <label className="grid text-xs">
+                                  Unit
+                                  <input
+                                    aria-label={`New unit for ${c.id}`}
+                                    value={ch.unit}
+                                    onChange={(e) =>
+                                      set(c, { unit: e.target.value })
+                                    }
+                                    className="vp-input w-32"
+                                  />
+                                </label>
+                              )}
+                              <label className="grid text-xs">
+                                Reason for the change
+                                <input
+                                  aria-label={`Reason for ${c.id}`}
+                                  value={ch.reason}
+                                  onChange={(e) =>
+                                    set(c, { reason: e.target.value })
+                                  }
+                                  className="vp-input w-32"
+                                />
+                              </label>
+                            </div>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
             {result.data.unread.length > 0 && (
               <details className="vp-fold text-sm">
                 <summary>

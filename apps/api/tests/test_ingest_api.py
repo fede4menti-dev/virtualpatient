@@ -3,6 +3,7 @@
 Covers: REQ-070, REQ-091
 """
 
+import base64
 from pathlib import Path
 from typing import Any
 
@@ -96,3 +97,33 @@ def test_off_outside_demo_mode() -> None:
         resolve_key=lambda _t: None,  # type: ignore[arg-type,return-value]
     )
     assert TestClient(app).post("/api/v1/demo/ingest/import", json=req()).status_code in (401, 404)
+
+
+def test_pdf_import_returns_boxes_and_page_images_and_builds() -> None:
+    pdf = (EXAMPLE / "made-up-lab-report.pdf").read_bytes()
+    body = req(
+        kind="pdf", filename="made-up-lab-report.pdf", content=base64.b64encode(pdf).decode()
+    )
+    r = CLIENT.post("/api/v1/demo/ingest/import", json=body)
+    assert r.status_code == 200, r.text
+    out = r.json()
+    assert [p["number"] for p in out["pages"]] == [1]
+    assert out["pages"][0]["image"].startswith("data:image/png;base64,")
+    cr = [c for c in out["candidates"] if c["name"] == "creatinine"]
+    assert all(c["box"] and c["box"]["page"] == 1 for c in cr)
+    assert all(c["extraction"] == "text" and c["confidence"] < 1 for c in cr)
+    decisions = [
+        {"candidate_id": c["id"], "action": "reject"} for c in out["candidates"] if c["critical"]
+    ]
+    built = CLIENT.post("/api/v1/demo/ingest/build", json={**body, "decisions": decisions})
+    assert built.status_code == 200, built.text
+
+
+def test_pdf_refusals() -> None:
+    url = "/api/v1/demo/ingest/import"
+    bad64 = req(kind="pdf", filename="x.pdf", content="not base64!!")
+    assert CLIENT.post(url, json=bad64).status_code == 422
+    notpdf = req(kind="pdf", filename="x.pdf", content=base64.b64encode(b"hello").decode())
+    r = CLIENT.post(url, json=notpdf)
+    assert r.status_code == 422
+    assert "not a PDF" in r.text

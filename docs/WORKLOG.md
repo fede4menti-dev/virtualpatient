@@ -531,6 +531,32 @@ Builder, Import Review, Compare, Evidence, Validation, Reports, Patient list. Wh
 needs the backend (UB-1 to UB-15 in `docs/UI_BACKEND_REQUESTS.md`, waiting for approval) or
 data (validation studies, more drug models).
 
+## PDF lab report import (2026-12-14, UB-5, you asked for it)
+- **Reader:** `vp_ingest/pdf_text.py` reads the text layer of a lab report PDF with pdfplumber
+  0.11 (MIT; pulls in pdfminer.six (MIT), pypdfium2 (Apache-2.0/BSD-3) and Pillow (MIT-CMU)).
+  PyMuPDF was avoided because it is AGPL, which does not fit the proprietary licence (Q9).
+  reportlab (BSD) is a dev-only dependency, used to make test PDFs and the example file.
+- **What it reads:** serum creatinine, weight, height, sex and date of birth, each with its
+  page, box and line. Rules are in A-0043; the hazard is H-027.
+- **API:** `kind: "pdf"` with the file as base64 (up to 10 MB, 20 pages). The import response
+  adds page images (PNG, 150 dpi) and a box per value. Still stateless; nothing stored or logged.
+- **Screen:** "Load made-up lab report (PDF)" or upload a `.pdf`. The page sits above the
+  review table with zoom (fit, 150%, 200%) and stays pinned while the rows scroll. Clicking a
+  box selects its row; moving between rows moves the highlight on the page.
+- **Example:** `apps/web/public/examples/made-up-lab-report.pdf`, written by
+  `uv run python -m vp_tools.example_lab_pdf` (a test checks it matches the generator). It
+  includes a urine creatinine and an eGFR line (not read) and an older creatinine with its own
+  date (a conflict to resolve).
+- **Checks:** 23 reader tests, 2 API tests, 8 browser tests (incl. axe light and dark).
+
+### Mistake M-40: what I told you about mg/dL creatinine in a CSV
+When you asked how to submit your own blood results I said a CSV row with code 2160-0 and
+unit mg/dL would work. It does not: the import blocks creatinine in mass units, because
+converting needs creatinine's molar mass and that is not a sourced record yet (A-0038). The
+same holds for PDFs. I should have checked `checks.normalise` before answering. Correct
+advice: convert by hand (µmol/L = mg/dL × 88.4) and type it, or edit the value on the review
+screen.
+
 ## Blocked / waiting for you
 - Make the GitHub repo private (Q9; only you can change visibility).
 - Verifiers (Q3): until two qualified people check records, every result stays at grade C or below.
