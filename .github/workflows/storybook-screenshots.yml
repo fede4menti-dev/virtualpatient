@@ -1,0 +1,33 @@
+# Makes the reviewed component screenshots on the same machine type CI checks them on
+# (fonts render slightly differently on other systems). Run it by hand after a deliberate visual
+# change, download the artifact, look at every image, then commit them.
+name: Component screenshots
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  screenshots:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - name: Make the screenshots
+        run: pnpm run e2e-storybook --update-snapshots -g "reviewed"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: storybook-screenshots
+          path: apps/web/e2e-storybook/__screenshots__/
+          retention-days: 7

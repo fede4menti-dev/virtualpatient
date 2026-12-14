@@ -72,7 +72,8 @@ for (const theme of ["light", "dark"]) {
     test.setTimeout(240_000);
     for (const id of await storyIds(page)) {
       await show(page, id, `theme:${theme}`);
-      await expect(page.locator("#storybook-root")).toHaveScreenshot(`${id}--${theme}.png`);
+      // Soft, so one run reports every story that changed, not just the first.
+      await expect.soft(page.locator("#storybook-root")).toHaveScreenshot(`${id}--${theme}.png`);
     }
   });
 }
