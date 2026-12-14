@@ -305,11 +305,12 @@ export function RegimenBuilder() {
       </h2>
       {loadError && (
         <p
-          role="alert"
-          className="vp-notice vp-tone-danger"
-          data-urgency="Action needed"
+          role="status"
+          className="vp-notice vp-tone-caution"
+          data-urgency="Caution"
         >
-          Could not load the drug list: {loadError}
+          Could not load the drug list: {loadError}. Medicines without a model
+          can still be added below; reload the page to try again.
         </p>
       )}
       <div className="grid gap-4 md:grid-cols-2">

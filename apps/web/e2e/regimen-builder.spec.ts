@@ -192,3 +192,23 @@ for (const scheme of ["light", "dark"] as const) {
     ).toEqual([]);
   });
 }
+
+test("a drug list that fails to load is a caution, not an alert, and other medicines still work", async ({
+  page,
+}) => {
+  await page.route("**/api/v1/demo/clinician/drugs", (r) =>
+    r.fulfill({ status: 502, body: "Bad Gateway" }),
+  );
+  await page.route("**/api/v1/demo/clinician/routes", (r) =>
+    r.fulfill({ status: 502, body: "Bad Gateway" }),
+  );
+  await page.route("**/api/v1/demo/hla/drugs", (r) =>
+    r.fulfill({ json: { drugs: [], alleles: [] } }),
+  );
+  await page.goto("/regimens");
+  const note = page.getByText("Could not load the drug list");
+  await expect(note).toBeVisible();
+  await expect(note).toHaveAttribute("role", "status");
+  await expect(note).toHaveAttribute("data-urgency", "Caution");
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});

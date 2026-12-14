@@ -4,7 +4,8 @@
 #   deploy/space/push.sh <hf-user>/<space-name>
 #
 # Pushes a one-commit snapshot (no history) holding only what the container needs: the
-# Python workspace, the web app, the KB drafts and the licence. Docs, studies and SPEC stay out.
+# Python workspace, the web app, the KB drafts and the licence. Docs, studies, SPEC and the
+# visual-test screenshot baselines stay out.
 # Auth: HF_TOKEN in the environment (a Hugging Face token with write access), or your saved
 # git credentials for huggingface.co. The Space must already exist and be PRIVATE.
 set -euo pipefail
@@ -22,6 +23,16 @@ trap 'rm -rf "$WORK"' EXIT
 
 git archive "$COMMIT" pyproject.toml uv.lock .python-version LICENSE packages apps tools kb \
   | tar -x -C "$WORK"
+# Screenshot baselines for the visual tests are not needed to run the demo.
+rm -rf "${WORK:?}/apps/web/e2e-storybook/__screenshots__"
+# Hugging Face refuses plain-git binary files over about 100 KB: name them here instead.
+BIG="$(find "$WORK" -type f -size +90k \( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' \
+  -o -iname '*.gif' -o -iname '*.webp' -o -iname '*.pdf' -o -iname '*.woff2' -o -iname '*.zip' \))"
+if [ -n "$BIG" ]; then
+  echo "Binary files over 90 KB would be refused by Hugging Face:" >&2
+  echo "${BIG//$WORK\//}" >&2
+  exit 1
+fi
 cp deploy/space/README.md "$WORK/README.md"
 sed "s/VP_CODE_COMMIT=unknown/VP_CODE_COMMIT=$COMMIT/" deploy/space/Dockerfile > "$WORK/Dockerfile"
 
