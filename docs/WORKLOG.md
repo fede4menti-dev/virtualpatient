@@ -433,6 +433,23 @@ The other 23 were checked and kept as they are; each has a test or a CI step beh
   in `e2e/ui-rules.spec.ts`, `ismpText` unit test. After:
   `docs/ui-audit/after/07-compare-dose-1-vs-3-mg__*`.
 
+## UI overhaul step 5f (2026-12-14): Evidence Library
+
+- The table now loads every record, page by page (500 per request, up to 2,000), instead of
+  the first page only. With 520 records the old page showed 500 and said nothing.
+- New filters: "Kind of source" (label, paper, guideline, and so on, each with its count) and
+  "Dosing-critical only". They only switch on when the whole list is loaded; otherwise they
+  are greyed out with a note, so a filter never hides records it has not seen.
+- Uses the shared DataTable: sticky header, sort, CSV download, pinned first column. Columns
+  are ordered Parameter, Status, Value, Dosing-critical first, so Status (the safety column)
+  stays visible at 1440 px with a record open.
+- Detail drawer: opens from the parameter name, moves focus to its heading, closes with Escape
+  or the Close button, and shows the status chip and "N of 2 people" under the heading.
+- Not done, needs the backend (UB-12): a "has a conflict" filter.
+- Tests: 6 new in `e2e/evidence.spec.ts` (paging to 520, facets with counts, facets off on a
+  partial list, keyboard drawer, sort and CSV, axe in compact with a record open), 15 in all.
+  After: `docs/ui-audit/after/08-evidence-midazolam-record-open__*`.
+
 ## Blocked / waiting for you
 - Make the GitHub repo private (Q9; only you can change visibility).
 - Verifiers (Q3): until two qualified people check records, every result stays at grade C or below.

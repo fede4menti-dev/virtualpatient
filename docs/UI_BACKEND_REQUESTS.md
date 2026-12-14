@@ -16,5 +16,6 @@ The overhaul brief limits the work to the frontend. These items cannot be done t
 | UB-10 | Autosave and "Saved 2 s ago" (§5) | Saving needs the database and login; the demo never stores anything (H-022) | None for the demo; in database deployments, draft saving for patients |
 
 | UB-11 | ISMP wording in server text (§6.3) | The interaction engine writes "Ki 10 µg/L" into its explanation sentences | Write "mcg" in those strings. The screen already converts them for display, so this is tidy-up, not a safety gap |
+| UB-12 | Evidence filters for "has a conflict" and search over all records at once (§8.7) | The records endpoint returns no conflict links, and facets need the whole list in the browser (the page loads up to 2,000 records and disables the filters beyond that) | Return each record's conflict links, and accept kind, status and dosing-critical filters on the server with counts per value |
 
 Items the frontend can do on its own (dose markers, taken from the request it sent; banner from typed values, unit display, layout, Evidence table, alerts on existing warnings, charts on existing data) are not listed here.

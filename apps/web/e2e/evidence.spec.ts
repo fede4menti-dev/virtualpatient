@@ -45,11 +45,19 @@ const record = (over: Record<string, unknown>) => ({
 const LIST = {
   items: [
     record({}),
-    record({ id: "draft:b:x.z", name: "z", status: "disputed", value: "2", unit: "mL/min", dosing_critical: false }),
+    record({
+      id: "draft:b:x.z",
+      name: "z",
+      status: "disputed",
+      value: "2",
+      unit: "mL/min",
+      dosing_critical: false,
+    }),
   ],
   total: 2,
   store: "draft",
-  notice: "Draft records. None has been checked by a person yet, so every one is unverified.",
+  notice:
+    "Draft records. None has been checked by a person yet, so every one is unverified.",
   can_verify: false,
 };
 
@@ -60,7 +68,9 @@ async function mock(page: Page, seen: string[] = []) {
   });
 }
 
-test("says so when the list is cut short, never shows a partial list as complete", async ({ page }) => {
+test("says so when the list is cut short, never shows a partial list as complete", async ({
+  page,
+}) => {
   await page.route("**/api/v1/evidence/records**", async (route) => {
     await route.fulfill({ json: { ...LIST, total: 750 } });
   });
@@ -70,12 +80,18 @@ test("says so when the list is cut short, never shows a partial list as complete
   );
 });
 
-test("lists records with value, unit, status text and draft notice", async ({ page }) => {
+test("lists records with value, unit, status text and draft notice", async ({
+  page,
+}) => {
   await mock(page);
   await page.goto("/evidence");
   await expect(page.getByTestId("evidence-count")).toHaveText("2 records");
-  await expect(page.getByTestId("evidence-notice")).toContainText("Drafts only");
-  await expect(page.getByTestId("evidence-notice")).toContainText("not available here");
+  await expect(page.getByTestId("evidence-notice")).toContainText(
+    "Drafts only",
+  );
+  await expect(page.getByTestId("evidence-notice")).toContainText(
+    "not available here",
+  );
   const table = page.getByTestId("evidence-table");
   await expect(table).toContainText("x.y");
   await expect(table).toContainText("(no unit)");
@@ -84,7 +100,9 @@ test("lists records with value, unit, status text and draft notice", async ({ pa
   await expect(table.getByText("⚠ Disputed")).toBeVisible();
 });
 
-test("filters go to the API, nothing filtered in the page", async ({ page }) => {
+test("filters go to the API, nothing filtered in the page", async ({
+  page,
+}) => {
   const seen: string[] = [];
   await mock(page, seen);
   await page.goto("/evidence");
@@ -97,7 +115,9 @@ test("filters go to the API, nothing filtered in the page", async ({ page }) => 
   expect(last.searchParams.get("status")).toBe("verified");
 });
 
-test("choosing a record shows the source, the exact place and the extraction", async ({ page }) => {
+test("choosing a record shows the source, the exact place and the extraction", async ({
+  page,
+}) => {
   await mock(page);
   await page.goto("/evidence");
   await page.getByRole("button", { name: "x.y" }).click();
@@ -108,24 +128,44 @@ test("choosing a record shows the source, the exact place and the extraction", a
   await expect(detail).toContainText("read in the primary source");
   const src = page.getByTestId("evidence-source");
   await expect(src).toContainText("Table 3, column 2");
-  await expect(src.getByRole("link", { name: "DOI 10.0000/test" })).toHaveAttribute("href", "https://doi.org/10.0000/test");
+  await expect(
+    src.getByRole("link", { name: "DOI 10.0000/test" }),
+  ).toHaveAttribute("href", "https://doi.org/10.0000/test");
 });
 
-test("AI-drafted dosing-critical record says two people are needed", async ({ page }) => {
+test("AI-drafted dosing-critical record says two people are needed", async ({
+  page,
+}) => {
   await mock(page);
   await page.goto("/evidence");
   await page.getByRole("button", { name: "x.y" }).click();
-  await expect(page.getByTestId("evidence-detail")).toContainText("needs two different people to verify");
+  await expect(page.getByTestId("evidence-detail")).toContainText(
+    "needs two different people to verify",
+  );
   await expect(page.getByTestId("verify-progress")).toHaveText("0 of 2 people");
   await expect(page.getByTestId("evidence-actions")).toHaveCount(0); // demo: no actions
 });
 
-const DB_LIST = { ...LIST, store: "database", can_verify: true, items: [record({ id: "11111111-1111-1111-1111-111111111111@1", store: "database" })] };
+const DB_LIST = {
+  ...LIST,
+  store: "database",
+  can_verify: true,
+  items: [
+    record({ id: "11111111-1111-1111-1111-111111111111@1", store: "database" }),
+  ],
+};
 
-test("verifier actions: comment required, database message shown, success reloads", async ({ page }) => {
+test("verifier actions: comment required, database message shown, success reloads", async ({
+  page,
+}) => {
   const posts: unknown[] = [];
-  let reply: { status: number; json: unknown } = { status: 409, json: { detail: "two-person rule: ..." } };
-  await page.route("**/api/v1/evidence/records?**", (r) => r.fulfill({ json: DB_LIST }));
+  let reply: { status: number; json: unknown } = {
+    status: 409,
+    json: { detail: "two-person rule: ..." },
+  };
+  await page.route("**/api/v1/evidence/records?**", (r) =>
+    r.fulfill({ json: DB_LIST }),
+  );
   await page.route("**/api/v1/evidence/records/*/actions", async (r) => {
     posts.push(r.request().postDataJSON());
     await r.fulfill({ status: reply.status, json: reply.json });
@@ -135,18 +175,33 @@ test("verifier actions: comment required, database message shown, success reload
   await page.getByRole("button", { name: "Dispute" }).click();
   await expect(page.getByRole("alert")).toContainText("Write a comment first");
   expect(posts).toHaveLength(0);
-  await page.getByRole("button", { name: "Verify: matches the source" }).click();
-  await expect(page.getByRole("alert")).toContainText("Not recorded: two-person rule");
-  reply = { status: 200, json: { ...DB_LIST.items[0], status: "unverified", verifiers: 1 } };
-  await page.getByRole("button", { name: "Verify: matches the source" }).click();
-  await expect(page.getByTestId("evidence-actions").getByRole("status")).toContainText("Recorded");
+  await page
+    .getByRole("button", { name: "Verify: matches the source" })
+    .click();
+  await expect(page.getByRole("alert")).toContainText(
+    "Not recorded: two-person rule",
+  );
+  reply = {
+    status: 200,
+    json: { ...DB_LIST.items[0], status: "unverified", verifiers: 1 },
+  };
+  await page
+    .getByRole("button", { name: "Verify: matches the source" })
+    .click();
+  await expect(
+    page.getByTestId("evidence-actions").getByRole("status"),
+  ).toContainText("Recorded");
   expect(posts.at(-1)).toEqual({ action: "verify", comment: null });
 });
 
 test("server down is an alert, not an empty library", async ({ page }) => {
-  await page.route("**/api/v1/evidence/records**", (r) => r.fulfill({ status: 404 }));
+  await page.route("**/api/v1/evidence/records**", (r) =>
+    r.fulfill({ status: 404 }),
+  );
   await page.goto("/evidence");
-  await expect(page.getByRole("alert")).toContainText("demo server is not running");
+  await expect(page.getByRole("alert")).toContainText(
+    "demo server is not running",
+  );
 });
 
 for (const scheme of ["light", "dark"] as const) {
@@ -156,7 +211,125 @@ for (const scheme of ["light", "dark"] as const) {
     await page.goto("/evidence");
     await page.getByRole("button", { name: "x.y" }).click();
     await expect(page.getByTestId("evidence-detail")).toBeVisible();
-    const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
+    const results = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
+      .analyze();
     expect(results.violations).toEqual([]);
   });
 }
+
+/** n made-up records; every third is not dosing-critical. */
+const many = (n: number) =>
+  Array.from({ length: n }, (_, i) =>
+    record({
+      id: `draft:b:p.r${i}`,
+      entity_ref: "p",
+      name: `r${i}`,
+      dosing_critical: i % 3 !== 0,
+    }),
+  );
+
+test("pages through the API until the list is complete", async ({ page }) => {
+  const all = many(520);
+  const seen: string[] = [];
+  await page.route("**/api/v1/evidence/records**", async (route) => {
+    const url = new URL(route.request().url());
+    seen.push(url.search);
+    const offset = Number(url.searchParams.get("offset") ?? 0);
+    const limit = Number(url.searchParams.get("limit"));
+    await route.fulfill({
+      json: {
+        ...LIST,
+        items: all.slice(offset, offset + limit),
+        total: all.length,
+      },
+    });
+  });
+  await page.goto("/evidence");
+  await expect(page.getByTestId("evidence-count")).toHaveText("520 records");
+  expect(seen.some((q) => q.includes("offset=500"))).toBe(true);
+});
+
+test("page filters narrow a complete list and show counts", async ({
+  page,
+}) => {
+  const all = many(9);
+  await page.route("**/api/v1/evidence/records**", (r) =>
+    r.fulfill({ json: { ...LIST, items: all, total: 9 } }),
+  );
+  await page.goto("/evidence");
+  await expect(
+    page.getByTestId("facet-kind").locator("option").nth(1),
+  ).toHaveText("DOI (journal article) (9)");
+  const critical = page.getByTestId("facet-critical");
+  await expect(page.getByText("Dosing-critical only (6)")).toBeVisible();
+  await critical.check();
+  await expect(page.getByTestId("evidence-count")).toHaveText("6 of 9 records");
+  await expect(
+    page.getByTestId("evidence-table").getByTestId("data-row"),
+  ).toHaveCount(6);
+});
+
+test("page filters are off for a partial list, and say why", async ({
+  page,
+}) => {
+  await page.route("**/api/v1/evidence/records**", (r) =>
+    r.fulfill({ json: { ...LIST, total: 750 } }),
+  );
+  await page.goto("/evidence");
+  await expect(page.getByTestId("facet-critical")).toBeDisabled();
+  await expect(page.getByTestId("facet-kind")).toBeDisabled();
+  await expect(page.getByTestId("facet-note")).toContainText(
+    "complete list only",
+  );
+});
+
+test("the record drawer opens from the keyboard, takes focus, and closes with Escape", async ({
+  page,
+}) => {
+  await mock(page);
+  await page.goto("/evidence");
+  const rows = page.getByTestId("evidence-table").getByTestId("data-row");
+  await rows.first().focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(rows.nth(1)).toBeFocused();
+  await page.keyboard.press("Enter");
+  const heading = page
+    .getByTestId("evidence-detail")
+    .getByRole("heading", { level: 2 });
+  await expect(heading).toHaveText("x.z");
+  await expect(heading).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("evidence-detail")).toHaveCount(0);
+  await page.getByRole("button", { name: "x.y" }).click();
+  await page.getByRole("button", { name: "Close record details" }).click();
+  await expect(page.getByTestId("evidence-detail")).toHaveCount(0);
+});
+
+test("columns sort and the list downloads as CSV", async ({ page }) => {
+  await mock(page);
+  await page.goto("/evidence");
+  const table = page.getByTestId("evidence-table");
+  await table.getByRole("button", { name: "Status" }).click();
+  await expect(
+    table.getByRole("columnheader", { name: "Status" }),
+  ).toHaveAttribute("aria-sort", "ascending");
+  await expect(table.getByTestId("data-row").first()).toContainText("Disputed");
+  const download = page.waitForEvent("download");
+  await table.getByRole("button", { name: "Download CSV" }).click();
+  expect((await download).suggestedFilename()).toBe("evidence-records.csv");
+});
+
+test("evidence page passes axe in compact density with a record open", async ({
+  page,
+}) => {
+  await mock(page);
+  await page.addInitScript(() => localStorage.setItem("vp-density", "compact"));
+  await page.goto("/evidence");
+  await page.getByRole("button", { name: "x.y" }).click();
+  await expect(page.getByTestId("evidence-detail")).toBeVisible();
+  const results = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
+    .analyze();
+  expect(results.violations).toEqual([]);
+});
