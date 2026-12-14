@@ -77,6 +77,13 @@ jobs:
         run: pnpm exec playwright test
       - name: "Component library: axe in light, dark and compact; screenshots; interactions"
         run: pnpm run e2e-storybook
+      - name: Keep the screenshots CI rendered when they differ (for review)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: storybook-screenshot-diffs
+          path: apps/web/test-results/
+          retention-days: 7
 
   # Auto-publish the private review demo (W-60): only after every check above passed, only for a
   # push to the working branch. The Space must be private or the publish step refuses.
