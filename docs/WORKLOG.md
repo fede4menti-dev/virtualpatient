@@ -152,6 +152,7 @@ The other 23 were checked and kept as they are; each has a test or a CI step beh
 | M-31 | My body-map commit (00e5730) said the organ colour scale was "validated for colour-blind readers". I had not run the validator. When I did, the scale failed: its faintest step was 1.18:1 against the page (1.05:1 against the body fill, light mode) and 1.54:1 in dark mode, so organs with the lowest level nearly vanished | I wrote the claim from intent, not from a check | Re-stepped both themes so every step passes the validator against the page and the body fill (faintest step 2.04:1 and 2.37:1); an e2e test reads the rendered colours and fails if the order or the 2:1 floor breaks (it fails on the old scale). Rule: run a check before a commit message says it passed |
 | M-32 | When I changed the interaction request to take several medicines, I ran only the interaction test file; an older infusion test still sent the one-medicine format and failed in the full check (caught before any commit) | That test now sends the new format and checks the same thing (a negligible medicine gives a ratio of 1 with an infusion victim) | When a request format changes, search every caller of that endpoint before running the tests |
 | M-33 | The first generated token file used a plain `@theme` block. Tailwind only emits theme variables it sees used in class names, so the body-map shades, which the code builds at run time (`var(--color-seq-N)`), were not defined and the organs lost their fill. The new body-map test caught it before commit; the generator now writes `@theme static`. | Check that a token referenced only at run time is really in the built CSS |
+| M-34 | To stop my own preview server I ran `pkill -f` with a pattern that also matched the shell running the command, so the shell was killed and the next check printed nothing. No files were affected. I now stop servers by their process id. | 2026-12-14 |
 
 ## Phase 0 status (updated 2026-12-10)
 | Task | State |
@@ -290,6 +291,24 @@ The other 23 were checked and kept as they are; each has a test or a CI step beh
   the minimum-effective line is dotted so it is not confused with the target-window edges, and
   table headers no longer wrap.
 - The token lint now ignores comment lines (it flagged the word "rounded" in a doc comment).
+
+## UI overhaul step 4 (2026-12-14): app shell
+
+- One sticky header holds the research-use label, a 44 px top bar (product mark, breadcrumbs,
+  Search with Ctrl or Cmd+K, shortcuts, density, theme, login) and the 36 px patient line
+  (`src/ui/PatientBanner`, fed by pages through `useBannerPatient`).
+- The menu collapses to an icon rail with tooltips (button or `[`); the right context panel
+  opens when a page puts content in it (`ContextPanelContent`), resizes by drag or arrow keys,
+  and hides with `]`. Both choices and the panel width are remembered in the browser.
+- Command palette (cmdk): every screen with its `g` key, new simulation, theme, density, menu,
+  panel, shortcuts. `?` lists every shortcut. Single-key shortcuts never fire while typing.
+- Footer: decision-support notice, research use, KB and model, API state, and save status
+  ("Unsaved changes" also makes the browser ask before leaving).
+- The background watermark is fainter (opacity 0.035); the readable research-use label is
+  unchanged and now stays on screen while scrolling.
+- Tests: `e2e/app-shell.spec.ts` (10 tests: sizes, breadcrumbs, palette and shortcuts with axe,
+  `g` keys not firing in fields, rail persistence, density, sticky header, save status).
+- Not wired yet (step 5): pages filling the banner, context panel and save status.
 
 ## Blocked / waiting for you
 - Make the GitHub repo private (Q9; only you can change visibility).

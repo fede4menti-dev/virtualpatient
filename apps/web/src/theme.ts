@@ -7,9 +7,13 @@ export function currentTheme(): Theme {
   return document.documentElement.classList.contains("dark") ? "dark" : "light";
 }
 
+/** Fired on window whenever the theme or density changes, so every control stays in step. */
+export const PREFS_EVENT = "vp-prefs";
+
 export function setTheme(theme: Theme): void {
   document.documentElement.classList.toggle("dark", theme === "dark");
   localStorage.setItem(KEY, theme);
+  window.dispatchEvent(new Event(PREFS_EVENT));
 }
 
 /** Brief §3.2: Comfortable (default) or Compact (about 25% tighter spacing). */
@@ -21,6 +25,7 @@ export function setDensity(density: Density): void {
   if (density === "compact") document.documentElement.dataset.density = "compact";
   else delete document.documentElement.dataset.density;
   localStorage.setItem(DENSITY_KEY, density);
+  window.dispatchEvent(new Event(PREFS_EVENT));
 }
 
 export function initTheme(): void {

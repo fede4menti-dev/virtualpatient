@@ -49,10 +49,12 @@ export function PatientBanner({
   const detailId = useId();
   if (!patient) {
     return (
-      <div className="vp-banner" role="region" aria-label="Patient" data-testid="patient-banner">
-        <span className="text-ink-2" data-testid="patient-banner-status">
-          No patient loaded
-        </span>
+      <div role="region" aria-label="Patient" data-testid="patient-banner" className="vp-banner-wrap">
+        <div className="vp-banner">
+          <span className="text-ink-2" data-testid="patient-banner-status">
+            No patient loaded
+          </span>
+        </div>
       </div>
     );
   }

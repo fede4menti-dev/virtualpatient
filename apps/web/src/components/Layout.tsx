@@ -1,95 +1,322 @@
-import { NavLink, Outlet } from "react-router";
+import * as Tooltip from "@radix-ui/react-tooltip";
+import { ChevronRight, Keyboard, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, Rows2, Rows3, Search } from "lucide-react";
+import { useCallback, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router";
 
 import { AuthStatus } from "../auth/AuthStatus";
+import { CommandPalette } from "../shell/CommandPalette";
+import { GO_KEYS, GROUPS, HOME, ICONS, labelFor } from "../shell/nav";
+import { ShellProvider, useShell } from "../shell/ShellContext";
+import { ShortcutsDialog } from "../shell/ShortcutsDialog";
+import { usePrefs, useStored } from "../shell/usePrefs";
+import { useShortcuts } from "../shell/useShortcuts";
 import { NAV, type NavItem } from "../routes";
-import { PatientBanner } from "./PatientBanner";
+import { setDensity } from "../theme";
+import { PatientBanner } from "../ui/PatientBanner";
 import { SafetyFooter } from "./SafetyFooter";
 import { ThemeToggle } from "./ThemeToggle";
+import { TraceMark } from "./TraceMark";
 import { Watermark } from "./Watermark";
 
-const GROUPS: { label: string; items: NavItem[] }[] = [
-  { label: "Work", items: NAV.filter((n) => ["/patients", "/regimens", "/simulate", "/compare"].includes(n.path)) },
-  { label: "Knowledge", items: NAV.filter((n) => ["/evidence", "/validate"].includes(n.path)) },
-  { label: "Records", items: NAV.filter((n) => ["/reports", "/admin"].includes(n.path)) },
-];
+const PANEL_MIN = 280;
+const PANEL_MAX = 560;
+const PANEL_STEP = 24;
 
 /**
- * Screen layout from SPEC §11.2: banner, nav, workspace, footer, on every route. On narrow
- * screens (phones) the nav sits above the workspace as a wrapping row instead of a side column.
- * P15: the shell fills the small viewport height (svh), so mobile browser bars never hide the footer.
+ * App shell (brief §5): top bar with breadcrumbs and search, the sticky patient banner, a menu
+ * that collapses to an icon rail, the workspace, a resizable context panel, and the footer.
+ * Layout choices (rail, panel open and width) are remembered in this browser. On phones the
+ * menu becomes a wrapping row above the page.
  */
 export function Layout() {
   return (
+    <ShellProvider>
+      <Tooltip.Provider delayDuration={150}>
+        <Shell />
+      </Tooltip.Provider>
+    </ShellProvider>
+  );
+}
+
+function Shell() {
+  const shell = useShell();
+  const navigate = useNavigate();
+  const [railed, setRailed] = useStored<boolean>("vp-nav-rail", false);
+  const [panelOpen, setPanelOpen] = useStored<boolean>("vp-panel-open", true);
+  const [panelW, setPanelW] = useStored<number>("vp-panel-width", 340);
+  const [palette, setPalette] = useState(false);
+  const [help, setHelp] = useState(false);
+  const toggleNav = () => setRailed(!railed);
+  const togglePanel = () => setPanelOpen(!panelOpen);
+  useShortcuts({
+    palette: () => setPalette(true),
+    help: () => setHelp(true),
+    toggleNav,
+    togglePanel,
+    go: (k) => {
+      const path = GO_KEYS[k];
+      if (!path) return false;
+      navigate(path);
+      return true;
+    },
+  });
+  const showPanel = shell.panelTitle !== null && panelOpen;
+  // Stable, so React calls it only when the panel body mounts or unmounts.
+  const { set } = shell;
+  // The sticky header's real height (it holds the research-use label too), so the menu and the
+  // context panel can sit right under it.
+  const headerRef = useCallback((el: HTMLElement | null) => {
+    if (!el) return;
+    const ro = new ResizeObserver(() =>
+      document.documentElement.style.setProperty("--vp-header-h", `${Math.round(el.getBoundingClientRect().height)}px`),
+    );
+    ro.observe(el);
+  }, []);
+  const panelRef = useCallback((el: HTMLDivElement | null) => set({ panelEl: el }), [set]);
+
+  return (
     <div className="flex min-h-svh flex-col bg-canvas text-ink">
-      <a
-        href="#main"
-        className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:rounded-sm focus:bg-surface focus:p-2"
-      >
+      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:rounded-sm focus:bg-surface focus:p-2">
         Skip to main content
       </a>
-      <Watermark />
-      <PatientBanner />
+      <header aria-label="Patient safety banner" className="sticky top-0 z-30" ref={headerRef}>
+        <Watermark />
+        <TopBar onSearch={() => setPalette(true)} onHelp={() => setHelp(true)} />
+        <PatientBanner patient={shell.patient} alerts={shell.alerts} />
+      </header>
       <div className="flex flex-1 flex-col md:flex-row">
-        <nav
-          aria-label="Main"
-          className="shrink-0 border-b border-line px-3 py-2 md:w-52 md:border-r md:border-b-0 md:px-3 md:py-4"
-        >
-          <div className="flex flex-wrap gap-x-4 gap-y-1 md:block md:space-y-4">
-            <ul className="flex flex-wrap gap-1 md:hidden">
-              <li>
-                <NavLink to="/" end className={navClass}>
-                  Home
-                </NavLink>
-              </li>
-              {NAV.filter((n) => n.status !== "later").map((item) => (
-                <li key={item.path}>
-                  <NavLink to={item.path} className={navClass}>
-                    {item.label}
-                  </NavLink>
-                </li>
-              ))}
-            </ul>
-            <div className="hidden md:block">
-              <NavLink to="/" end className={navClass}>
-                Home
-              </NavLink>
-            </div>
-            {GROUPS.map((g) => (
-              <div key={g.label} className="hidden md:block">
-                <p className="mb-1 px-3 text-sm text-ink-2">{g.label}</p>
-                <ul className="space-y-1">
-                  {g.items.map((item) => (
-                    <li key={item.path}>
-                      <NavLink to={item.path} className={navClass}>
-                        <span>{item.label}</span>
-                        {item.status === "later" && <span className="text-sm text-ink-2">later</span>}
-                      </NavLink>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </div>
-          <div className="mt-2 flex flex-wrap items-center gap-3 md:mt-8 md:block md:space-y-3">
-            <ThemeToggle />
-            <AuthStatus />
-          </div>
-        </nav>
-        <main id="main" className="min-w-0 flex-1 overflow-x-auto px-4 py-4 md:px-8 md:py-8">
+        <NavMenu railed={railed} onToggle={toggleNav} />
+        <main id="main" className="min-w-0 flex-1 overflow-x-auto px-4 py-4 md:px-8 md:py-6">
           <div className="max-w-6xl">
             <Outlet />
           </div>
         </main>
+        {shell.panelTitle !== null && (
+          <aside
+            aria-label={`Context: ${shell.panelTitle}`}
+            className={`vp-context ${showPanel ? "" : "hidden"}`}
+            style={{ width: panelW }}
+            data-testid="context-panel"
+          >
+            <Resizer width={panelW} onWidth={setPanelW} />
+            <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-2">
+              <h2 className="font-semibold">{shell.panelTitle}</h2>
+              <button type="button" className="vp-btn vp-btn-ghost vp-btn-sm" onClick={togglePanel} aria-label="Hide the context panel">
+                <PanelRightClose aria-hidden="true" size={16} strokeWidth={1.5} />
+              </button>
+            </div>
+            <div ref={panelRef} className="space-y-3 overflow-y-auto p-4" />
+          </aside>
+        )}
+        {shell.panelTitle !== null && !showPanel && (
+          <button type="button" className="vp-context-tab" onClick={togglePanel} data-testid="context-panel-open">
+            <PanelRightOpen aria-hidden="true" size={16} strokeWidth={1.5} />
+            {shell.panelTitle}
+          </button>
+        )}
       </div>
-      <SafetyFooter />
+      <SafetyFooter save={shell.save} />
+      <CommandPalette open={palette} onOpenChange={setPalette} actions={{ toggleNav, togglePanel, help: () => setHelp(true) }} />
+      <ShortcutsDialog open={help} onOpenChange={setHelp} />
     </div>
   );
 }
 
-/** P9 highlights stick out: the current page carries a solid signal bar and heavier type. */
+function TopBar({ onSearch, onHelp }: { onSearch: () => void; onHelp: () => void }) {
+  const { pathname } = useLocation();
+  const { crumb } = useShell();
+  const { density } = usePrefs();
+  const page = pathname === "/" ? null : labelFor(pathname);
+  const mac = /Mac|iPhone|iPad/.test(navigator.platform);
+  return (
+    <div className="vp-topbar">
+      <Link to="/" className="flex shrink-0 items-center gap-2 font-semibold" aria-label="VirtualPatient home">
+        <TraceMark />
+        <span className="hidden sm:inline">VirtualPatient</span>
+      </Link>
+      <nav aria-label="Breadcrumb" className="min-w-0 flex-1">
+        <ol className="flex items-center gap-1 truncate text-ink-2">
+          <li>
+            <Link to="/" className="hover:text-ink">
+              Home
+            </Link>
+          </li>
+          {page && (
+            <li className="flex items-center gap-1">
+              <ChevronRight aria-hidden="true" size={14} strokeWidth={1.5} />
+              {crumb ? (
+                <Link to={pathname} className="hover:text-ink">
+                  {page}
+                </Link>
+              ) : (
+                <span aria-current="page" className="text-ink">
+                  {page}
+                </span>
+              )}
+            </li>
+          )}
+          {page && crumb && (
+            <li className="flex items-center gap-1">
+              <ChevronRight aria-hidden="true" size={14} strokeWidth={1.5} />
+              <span aria-current="page" className="text-ink">
+                {crumb}
+              </span>
+            </li>
+          )}
+        </ol>
+      </nav>
+      <button type="button" className="vp-btn vp-btn-sm vp-search" onClick={onSearch} data-testid="open-palette">
+        <Search aria-hidden="true" size={14} strokeWidth={1.5} />
+        <span className="hidden md:inline">Search</span>
+        <kbd className="vp-kbd hidden md:inline">{mac ? "⌘ K" : "Ctrl K"}</kbd>
+      </button>
+      <IconButton label="Keyboard shortcuts (?)" onClick={onHelp}>
+        <Keyboard aria-hidden="true" size={16} strokeWidth={1.5} />
+      </IconButton>
+      <IconButton
+        label={`Switch to ${density === "compact" ? "comfortable" : "compact"} density`}
+        onClick={() => setDensity(density === "compact" ? "comfortable" : "compact")}
+        testId="density-toggle"
+      >
+        {density === "compact" ? <Rows2 aria-hidden="true" size={16} strokeWidth={1.5} /> : <Rows3 aria-hidden="true" size={16} strokeWidth={1.5} />}
+      </IconButton>
+      <ThemeToggle compact />
+      <AuthStatus />
+    </div>
+  );
+}
+
+/** An icon-only button: its name is the label, which also shows as a tooltip (brief §3.5). */
+export function IconButton({ label, onClick, children, testId }: { label: string; onClick: () => void; children: React.ReactNode; testId?: string }) {
+  return (
+    <Tooltip.Root>
+      <Tooltip.Trigger asChild>
+        <button type="button" className="vp-btn vp-btn-ghost vp-btn-sm" aria-label={label} onClick={onClick} data-testid={testId}>
+          {children}
+        </button>
+      </Tooltip.Trigger>
+      <Tooltip.Portal>
+        <Tooltip.Content className="vp-tooltip" sideOffset={6}>
+          {label}
+        </Tooltip.Content>
+      </Tooltip.Portal>
+    </Tooltip.Root>
+  );
+}
+
+function NavMenu({ railed, onToggle }: { railed: boolean; onToggle: () => void }) {
+  return (
+    <nav aria-label="Main" className={`vp-nav ${railed ? "vp-nav-rail" : ""}`} data-railed={railed}>
+      {/* Phones: one wrapping row of links. */}
+      <ul className="flex flex-wrap gap-1 md:hidden">
+        {[HOME, ...NAV.filter((n) => n.status !== "later")].map((item) => (
+          <li key={item.path}>
+            <NavLink to={item.path} end={item.path === "/"} className={navClass}>
+              {item.label}
+            </NavLink>
+          </li>
+        ))}
+      </ul>
+      <div className="hidden md:flex md:flex-1 md:flex-col md:gap-4">
+        <ul>
+          <NavEntry item={HOME} railed={railed} />
+        </ul>
+        {GROUPS.map((g) => (
+          <div key={g.label}>
+            {railed ? <hr className="mx-2 mb-2 border-line" /> : <p className="mb-1 px-3 text-sm text-ink-2">{g.label}</p>}
+            <ul className="space-y-1">
+              {g.items.map((item) => (
+                <NavEntry key={item.path} item={item} railed={railed} />
+              ))}
+            </ul>
+          </div>
+        ))}
+        <button
+          type="button"
+          className="vp-btn vp-btn-ghost vp-btn-sm mt-auto justify-start"
+          onClick={onToggle}
+          aria-label={railed ? "Expand the menu" : undefined}
+          aria-expanded={!railed}
+          data-testid="nav-toggle"
+        >
+          {railed ? <PanelLeftOpen aria-hidden="true" size={16} strokeWidth={1.5} /> : <PanelLeftClose aria-hidden="true" size={16} strokeWidth={1.5} />}
+          {!railed && "Collapse menu"}
+        </button>
+      </div>
+    </nav>
+  );
+}
+
+function NavEntry({ item, railed }: { item: NavItem; railed: boolean }) {
+  const Icon = ICONS[item.path]!;
+  const link = (
+    <NavLink to={item.path} end={item.path === "/"} className={navClass} aria-label={railed ? item.label : undefined}>
+      <span className="flex items-center gap-2">
+        <Icon aria-hidden="true" size={18} strokeWidth={1.5} />
+        {!railed && item.label}
+      </span>
+      {!railed && item.status === "later" && <span className="text-sm text-ink-2">later</span>}
+    </NavLink>
+  );
+  if (!railed) return <li>{link}</li>;
+  return (
+    <li>
+      <Tooltip.Root>
+        <Tooltip.Trigger asChild>{link}</Tooltip.Trigger>
+        <Tooltip.Portal>
+          <Tooltip.Content side="right" className="vp-tooltip" sideOffset={6}>
+            {item.label}
+            {item.status === "later" ? " (later)" : ""}
+          </Tooltip.Content>
+        </Tooltip.Portal>
+      </Tooltip.Root>
+    </li>
+  );
+}
+
+/** Drag the panel's left edge, or focus it and use the arrow keys, to change its width. */
+function Resizer({ width, onWidth }: { width: number; onWidth: (w: number) => void }) {
+  const live = useRef(width);
+  live.current = width;
+  const clamp = (w: number) => Math.max(PANEL_MIN, Math.min(PANEL_MAX, Math.round(w)));
+  const down = (e: PointerEvent<HTMLDivElement>) => {
+    const x0 = e.clientX;
+    const w0 = live.current;
+    const el = e.currentTarget;
+    el.setPointerCapture(e.pointerId);
+    const move = (ev: globalThis.PointerEvent) => onWidth(clamp(w0 - (ev.clientX - x0)));
+    const up = () => {
+      el.removeEventListener("pointermove", move);
+      el.removeEventListener("pointerup", up);
+    };
+    el.addEventListener("pointermove", move);
+    el.addEventListener("pointerup", up);
+  };
+  const key = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === "ArrowLeft") onWidth(clamp(width + PANEL_STEP));
+    else if (e.key === "ArrowRight") onWidth(clamp(width - PANEL_STEP));
+    else return;
+    e.preventDefault();
+  };
+  return (
+    <div
+      role="separator"
+      aria-orientation="vertical"
+      aria-label="Resize the context panel"
+      aria-valuenow={width}
+      aria-valuemin={PANEL_MIN}
+      aria-valuemax={PANEL_MAX}
+      tabIndex={0}
+      onPointerDown={down}
+      onKeyDown={key}
+      className="vp-resizer"
+    />
+  );
+}
+
+/** The current page carries a solid accent bar and heavier type. */
 function navClass({ isActive }: { isActive: boolean }): string {
-  const base =
-    "relative flex min-h-10 items-center justify-between gap-2 rounded-md px-3 hover:bg-accent-soft";
+  const base = "relative flex min-h-8 items-center justify-between gap-2 rounded-md px-3 hover:bg-accent-soft";
   return isActive
     ? `${base} bg-accent-soft font-semibold before:absolute before:inset-y-2 before:left-0 before:w-1 before:rounded-full before:bg-accent`
     : base;

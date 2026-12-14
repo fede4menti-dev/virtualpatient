@@ -21,7 +21,7 @@ export function Watermark() {
       <p
         role="note"
         data-testid="research-use-label"
-        className="bg-warning px-4 py-2 text-center text-sm font-semibold text-on-accent"
+        className="bg-warning px-4 py-1 text-center text-sm font-semibold text-on-accent"
       >
         Research use only. Not validated for clinical use.
       </p>
@@ -30,7 +30,7 @@ export function Watermark() {
       <div
         aria-hidden="true"
         data-testid="watermark"
-        className="vp-watermark pointer-events-none fixed inset-0 z-50 opacity-[0.06] select-none"
+        className="vp-watermark pointer-events-none fixed inset-0 z-50 opacity-[0.035] select-none"
       />
     </>
   );
