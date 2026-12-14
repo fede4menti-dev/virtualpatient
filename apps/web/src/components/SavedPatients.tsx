@@ -12,6 +12,7 @@ import {
   savedPatients,
   shortDate,
 } from "../sim/patientsApi";
+import { formatCount, formatNumber } from "../ui/format";
 
 /**
  * Saved patients (REQ-096): a local reference, versioned inputs and the runs made with them.
@@ -30,7 +31,7 @@ const STORED_UNITS: Record<string, string> = {
 const unit = (u: string) => STORED_UNITS[u] ?? u;
 
 export function inputsSummary(i: PatientInputs): string {
-  const n = (v: number) => (Number.isInteger(v) ? String(v) : v.toPrecision(3));
+  const n = (v: number) => (Number.isInteger(v) ? formatCount(v) : formatNumber(v));
   return `${i.sex === "female" ? "Female" : "Male"}, ${n(i.age.value)} ${unit(i.age.unit)}, creatinine ${n(
     i.creatinine.value,
   )} ${unit(i.creatinine.unit)}`;

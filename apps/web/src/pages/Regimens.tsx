@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { HlaPanel } from "./HlaPanel";
 import { RegimenBuilder } from "./RegimenBuilder";
+import { formatNumber } from "../ui/format";
 
 /**
  * Interaction pre-check demo (SPEC §8.3, §11.3 item 4 "live pre-check panel"). Runs the
@@ -376,8 +377,7 @@ export function Regimens() {
 }
 
 function DdiResult({ data }: { data: DdiResponse }) {
-  const fmt = (x: number) =>
-    Math.abs(x) >= 0.01 ? x.toPrecision(3) : x.toExponential(2);
+  const fmt = (x: number) => formatNumber(x);
   return (
     <div className="space-y-3 vp-panel p-4" data-testid="ddi-result">
       <div className="flex flex-wrap items-baseline justify-between gap-2">

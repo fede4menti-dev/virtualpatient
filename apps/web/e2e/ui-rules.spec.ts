@@ -9,6 +9,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
 import { NAV } from "../src/routes";
+import { ismpProblems, visibleText } from "./fixtures/ismp";
 import { fill, open } from "./fixtures/doctor";
 
 const ROUTES = ["/", ...NAV.map((n) => n.path)];
@@ -539,45 +540,6 @@ test("the restyled result passes axe in light and dark", async ({ page }) => {
 });
 
 /** Every visible text run, SVG text included (axis labels, readouts). */
-async function visibleText(page: Page): Promise<string[]> {
-  return page.evaluate(() => {
-    const out: string[] = [];
-    const walker = document.createTreeWalker(
-      document.body,
-      NodeFilter.SHOW_TEXT,
-    );
-    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-      const text = (n.textContent ?? "").trim();
-      const el = n.parentElement;
-      if (!text || !el || el.closest("code, kbd, script, style")) continue;
-      if (
-        !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })
-      )
-        continue;
-      out.push(text);
-    }
-    return out;
-  });
-}
-
-/** ISMP error-prone abbreviations and number forms (brief §6.3). */
-const ISMP: [RegExp, string][] = [
-  [/(^|[^A-Za-z])(?:µ|μ|u)g(?![A-Za-z])/, "write mcg, not µg or ug"],
-  [/\d\s?(?:IU|U)(?![A-Za-z])/, "write units, not U or IU"],
-  [/(^|[\s(])\.\d/, "leading zero missing (.5 instead of 0.5)"],
-  [
-    /\d\.\d*0\s?(?:mg|mcg|g|kg|mL|L|units)(?![A-Za-z])/,
-    "trailing zero (5.0 mg)",
-  ],
-  [/(^|[^A-Za-z])(?:qd|qod|cc)(?![A-Za-z])/i, "qd, qod and cc are not used"],
-];
-
-function ismpProblems(texts: string[]): string[] {
-  return texts.flatMap((t) =>
-    ISMP.filter(([re]) => re.test(t)).map(([, why]) => `${why}: "${t}"`),
-  );
-}
-
 test("ISMP: results and what-if text use mcg and units, with leading and no trailing zeros (brief §6.3)", async ({
   page,
 }) => {
@@ -594,19 +556,23 @@ test("ISMP: results and what-if text use mcg and units, with leading and no trai
 });
 
 test("ISMP patterns catch the forms they ban and pass the correct ones", () => {
-  expect(
-    ismpProblems([
-      "12 µg/L",
-      "3 ug",
-      "100 IU",
-      "5 U",
-      "dose .5 mg",
-      "5.0 mg",
-      "2.50 mcg/L",
-      "1 cc",
-      "give qd",
-    ]),
-  ).toHaveLength(9);
+  // Every banned form is caught (one form can break more than one rule).
+  for (const bad of [
+    "12 µg/L",
+    "3 ug",
+    "100 IU",
+    "5 U",
+    "dose .5 mg",
+    "5.0 mg",
+    "2.50 mcg/L",
+    "1 cc",
+    "give qd",
+    "6.30",
+    "(0.50)",
+    "1.23e+3",
+  ]) {
+    expect(ismpProblems([bad]), bad).not.toEqual([]);
+  }
   expect(
     ismpProblems([
       "12 mcg/L",
@@ -617,6 +583,11 @@ test("ISMP patterns catch the forms they ban and pass the correct ones", () => {
       "Patient/example .gender",
       "UGT1A1",
       "CYP3A4",
+      "6.3",
+      "1,230",
+      "0.0064",
+      "10%",
+      "20 h",
     ]),
   ).toEqual([]);
 });

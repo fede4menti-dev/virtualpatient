@@ -4,6 +4,7 @@ import { CALLBACK_PATH } from "./auth/oidc";
 import { Layout } from "./components/Layout";
 import { AuthCallback } from "./pages/AuthCallback";
 import { ComparePage } from "./pages/Compare";
+import { ReportsPage } from "./pages/Reports";
 import { ValidationPage } from "./pages/Validation";
 import { Evidence } from "./pages/Evidence";
 import { Home } from "./pages/Home";
@@ -20,6 +21,7 @@ const PAGES: Record<string, React.ReactNode> = {
   "/regimens": <Regimens />,
   "/compare": <ComparePage />,
   "/validate": <ValidationPage />,
+  "/reports": <ReportsPage />,
 };
 
 export const router = createBrowserRouter([

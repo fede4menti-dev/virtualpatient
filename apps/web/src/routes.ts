@@ -16,6 +16,6 @@ export const NAV: readonly NavItem[] = [
   { path: "/compare", label: "Compare", phase: "Phase 7", status: "ready", purpose: "What-if scenarios side by side." },
   { path: "/evidence", label: "Evidence", phase: "Phase 0", status: "ready", purpose: "Search parameter records, sources and verification status." },
   { path: "/validate", label: "Validate", phase: "Phase 1", status: "ready", purpose: "Predicted vs observed, GMFE, applicability domain." },
-  { path: "/reports", label: "Reports", phase: "Phase 7", status: "elsewhere", purpose: "Export a report with citations and the reproducibility snapshot.", note: "Download a report from a result on the Simulate page." },
+  { path: "/reports", label: "Reports", phase: "Phase 7", status: "ready", purpose: "Print a report with citations and the reproducibility snapshot." },
   { path: "/admin", label: "Admin", phase: "Phase 0", status: "later", purpose: "Users, roles, audit log, knowledge base snapshots." },
 ];

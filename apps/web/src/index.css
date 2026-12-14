@@ -866,3 +866,67 @@ button.vp-cell[aria-pressed="true"] {
 .vp-palette-item[data-selected="true"] {
   background: var(--vp-accent-soft);
 }
+
+/* Report print preview (brief §8.9): a sheet of paper on a desk, light whatever the theme. */
+.vp-paper-desk {
+  overflow-x: auto;
+  background: var(--vp-sunken);
+  border-radius: var(--radius-md);
+  padding: calc(var(--spacing) * 6);
+}
+.vp-paper {
+  margin-inline: auto;
+  background: var(--vp-surface);
+  color: var(--vp-ink);
+  padding: 15mm; /* tokens-ok: printed page margin */
+  box-shadow: var(--vp-shadow-popover);
+}
+.vp-paper-banner {
+  background: var(--vp-warning-bg);
+  color: var(--vp-warning);
+  border: 1px solid var(--vp-warning-line);
+  padding: calc(var(--spacing) * 2);
+  font-weight: var(--font-weight-semibold);
+  text-align: center;
+}
+.vp-paper-keep,
+.vp-paper table,
+.vp-paper dl > div {
+  break-inside: avoid;
+}
+.vp-paper h3 {
+  break-after: avoid;
+}
+@media print {
+  /* Only the sheet prints: no app chrome, no desk, no shadow. */
+  header[aria-label="Patient safety banner"],
+  nav,
+  .vp-footer,
+  .vp-context,
+  .vp-context-tab,
+  .vp-watermark {
+    display: none !important;
+  }
+  body,
+  main {
+    background: white !important; /* tokens-ok: paper */
+  }
+  main {
+    padding: 0 !important;
+  }
+  .vp-paper-desk {
+    padding: 0;
+    background: none;
+    overflow: visible;
+  }
+  /* A closed "show the table" disclosure is a screen control, not report content. */
+  .vp-paper details:not([open]) {
+    display: none;
+  }
+  .vp-paper {
+    width: auto !important;
+    min-height: 0 !important;
+    padding: 0;
+    box-shadow: none;
+  }
+}

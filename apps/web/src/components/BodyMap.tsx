@@ -2,6 +2,7 @@ import { type KeyboardEvent, useEffect, useId, useMemo, useState } from "react";
 
 import { type ClinicianResponse, showUnit } from "../sim/clinicianApi";
 import { BandChart } from "./BandChart";
+import { formatNumber } from "../ui/format";
 
 /**
  * Body map (SPEC §11.3 item 5): each organ shaded by its median level at the chosen time, on a
@@ -51,7 +52,7 @@ const PLAY_STEP_MS = 120;
 
 /** Hours as written: 1 h, 0.25 h, 24 h. */
 const hours = (t: number) => String(+t.toPrecision(3));
-const fmt = (x: number) => (Math.abs(x) >= 100 ? x.toFixed(0) : Math.abs(x) >= 1 ? x.toPrecision(3) : x.toPrecision(2));
+const fmt = (x: number) => formatNumber(x);
 
 /** Log-spaced bin edges over the medians outside the first hour after a dose. */
 export function binEdges(values: number[]): number[] | null {

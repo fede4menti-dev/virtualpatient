@@ -470,6 +470,43 @@ The other 23 were checked and kept as they are; each has a test or a CI step beh
   reasons, empty state, load error, axe light/dark x comfortable/compact), 5 sync tests.
   After: `docs/ui-audit/after/09-validation-no-studies-yet__*`.
 
+## UI overhaul step 5h (2026-12-14): Reports
+
+- New Reports page (was a pointer to Simulate): a print preview of the latest run on A4 or US
+  Letter, built in the browser from the same result and the same formatter as the screen, so
+  every number reads exactly as it did there (a test reads the screen's headline and finds each
+  value in the report). "Print or save as PDF" prints only the sheet: no menu, banners, toolbar,
+  chart buttons or footer; `@page` takes the chosen paper size.
+- The sheet carries what SPEC §11.3 item 10 asks: research and decision-support lines, grade
+  with every reason, patient, regimen, results with 5th to 95th percentiles, peak note, the
+  plasma chart (log scale), alerts, notes and the clearance cross-check, measured-level update
+  when present, assumptions, the citation list and the full reproducibility snapshot.
+- The sheet stays white in dark mode (new `.vp-light` token scope; it is paper).
+- The results screen gets a "Print report" link next to the existing download.
+- The server's downloadable HTML report still writes "ug/L" and trailing zeros ("60.0 yr").
+  That is backend code, so it is UB-14 for your approval; the page says so beside the button.
+- Real run (female, 45 y, creatinine 70 µmol/L, midazolam 1 mg IV): screen and report both show
+  5.29, 0.0265 and 32 for the three medians; the A4 PDF is 3 pages.
+- Tests: `e2e/reports.spec.ts` (11: empty state, same numbers as the screen, every section,
+  ISMP scan, paper width 210 mm and 8.5 in plus the `@page` rule, print media shows the sheet
+  only, white in dark mode, link from results, axe x 4). After:
+  `docs/ui-audit/after/10-report-midazolam-1mg-a4__*`.
+
+### Mistake M-39: trailing zeros on the results screens
+- What: eight places formatted numbers with `toPrecision`/`toFixed` instead of the shared ISMP
+  formatter, so the screens could show "6.30", "18.0 to 47.5", "4.20×", "0.0%" and, for big
+  chart readouts, "1.23e+3". The ISMP test missed it because it only flagged a trailing zero
+  when the unit sat in the same text node, and here the unit is in the next element.
+- Fix: Doctor, Interaction, Regimens (DDI result), BodyMap, SavedPatients, BandChart readout,
+  WholeBody and the sensitivity percentages now use `formatNumber`. The ISMP rules gained
+  "number on its own ending in zero" and "exponent notation"; the checker moved to
+  `e2e/fixtures/ismp.ts` so the Reports test uses the same one.
+- Six test expectations had the wrong forms written into them ("18.0", "4.30×", "4.20×",
+  "3.10× to 4.90×", "38.0 to 45.0", "0.0%", "5.50×", "5.70×"); they now expect the ISMP forms.
+  This corrects what the tests demanded, it does not loosen them.
+- Rule for next time: every number on screen goes through `ui/format.ts`; no `toPrecision` or
+  `toFixed` for display.
+
 ## Blocked / waiting for you
 - Make the GitHub repo private (Q9; only you can change visibility).
 - Verifiers (Q3): until two qualified people check records, every result stays at grade C or below.

@@ -11,7 +11,7 @@ import {
 import { useChartWidth } from "../hooks/useChartWidth";
 import { downloadCsv, downloadPng, downloadSvg } from "../ui/chartExport";
 import { useChartSync } from "../ui/chartSync";
-import { formatUnit } from "../ui/format";
+import { formatNumber, formatUnit } from "../ui/format";
 
 /**
  * Concentration-time chart with a 5th-95th percentile band, the median line and the target
@@ -283,7 +283,8 @@ export function BandChart(props: BandChartProps) {
         <figcaption id={titleId} className="font-semibold">
           {props.title}
         </figcaption>
-        <div className="flex flex-wrap items-center gap-2 text-sm">
+        {/* Controls are for the screen; a printed chart shows the scale it was left on. */}
+        <div className="flex flex-wrap items-center gap-2 text-sm print:hidden">
           {props.log === undefined && (
             <label className="flex items-center gap-2">
               <input
@@ -778,8 +779,5 @@ function tickLabel(v: number): string {
 }
 
 function formatSig(v: number): string {
-  if (v === 0) return "0";
-  const a = Math.abs(v);
-  if (a >= 1000 || a < 0.01) return v.toPrecision(3);
-  return (+v.toPrecision(3)).toString();
+  return formatNumber(v);
 }

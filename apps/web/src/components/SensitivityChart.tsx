@@ -33,7 +33,8 @@ const BAR = 16;
 const pct = (v: number) => {
   const p = v * 100;
   const text = Math.abs(p) >= 10 ? Math.round(p).toFixed(0) : p.toFixed(1);
-  return `${Number(text) === 0 ? text.replace("-", "") : text}%`;
+  // No trailing zero (5%, never 5.0%) and no negative zero.
+  return `${Number(text) === 0 ? "0" : String(Number(text))}%`;
 };
 const range = ([lo, hi]: [number, number]) => `${pct(lo)} to ${pct(hi)}`;
 

@@ -14,7 +14,7 @@ import {
   type Ratio,
 } from "../sim/interactionApi";
 import { Num } from "./WholeBody";
-import { ismpText } from "../ui/format";
+import { formatNumber, ismpText } from "../ui/format";
 
 /**
  * Interactions (expert) screen, SPEC §8.3 and §11.3 items 4 and 5. The victim is a doctor-screen
@@ -173,12 +173,7 @@ type Run =
   | { kind: "error"; message: string }
   | { kind: "done"; data: InteractionResponse };
 
-const fmt = (x: number) =>
-  Math.abs(x) >= 100
-    ? x.toFixed(0)
-    : Math.abs(x) >= 1
-      ? x.toPrecision(3)
-      : x.toPrecision(2);
+const fmt = (x: number) => formatNumber(x);
 const q = (value: string, unit: string) => ({ value: Number(value), unit });
 const blank = (s: string) => s.trim() === "";
 const doseTimes = (start: number, n: number, tau: number) =>

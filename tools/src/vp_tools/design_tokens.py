@@ -110,7 +110,9 @@ def render_css(t: dict[str, Any]) -> str:
     lines += [f"  --color-{k}: var(--vp-{k});" for k in roles_light]
     lines += [f"  --color-series-{i}: var(--vp-series-{i});" for i in range(1, 9)]
     lines += ["  --shadow-popover: var(--vp-shadow-popover);", "}", ""]
-    for theme, selector in (("light", ":root"), ("dark", ".dark")):
+    # ".vp-light" puts light values back on one element inside dark mode: a print preview is
+    # paper, and paper is white whatever the screen theme.
+    for theme, selector in (("light", ":root,\n.vp-light"), ("dark", ".dark")):
         lines.append(f"{selector} {{")
         lines += _vars("vp-", t["roles"][theme])
         lines += [

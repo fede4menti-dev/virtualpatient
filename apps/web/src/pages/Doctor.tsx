@@ -28,12 +28,13 @@ import {
   type TdmResult,
 } from "../sim/clinicianApi";
 import { Num } from "./WholeBody";
-import { useLocation } from "react-router";
+import { Link, useLocation } from "react-router";
 import type { DoctorPrefill } from "./RegimenBuilder";
 import { ContextPanelContent, useBannerPatient } from "../shell/ShellContext";
 import { ConfidenceBadge, type Grade } from "../ui/ConfidenceBadge";
 import { SeverityAlert } from "../ui/SeverityAlert";
 import { Tabs } from "../ui/Tabs";
+import { formatNumber } from "../ui/format";
 
 /**
  * Doctor screen (SPEC §11.3 items 4 and 5, simplified). The clinician enters only what a
@@ -65,12 +66,8 @@ type Run =
   | { kind: "error"; message: string }
   | { kind: "done"; data: ClinicianResponse; req: ClinicianRequest };
 
-const fmt = (x: number) =>
-  Math.abs(x) >= 100
-    ? x.toFixed(0)
-    : Math.abs(x) >= 1
-      ? x.toPrecision(3)
-      : x.toPrecision(2);
+/** ISMP form, 3 significant figures, never a trailing zero (brief §6.3). */
+const fmt = (x: number) => formatNumber(x);
 
 export function DoctorSim() {
   // A regimen handed over from the Regimen Builder fills the regimen fields only; the patient
@@ -613,6 +610,9 @@ export function DoctorSim() {
               >
                 Download report (HTML)
               </button>
+              <Link to="/reports" className="vp-btn">
+                Print report
+              </Link>
               <button
                 type="button"
                 className="vp-btn"
@@ -788,7 +788,7 @@ function TdmSection({
                 {fmt(tdm.measured_levels[i]!)}
               </td>
               <td className="text-right">
-                {tdm.weighted_residuals[i]!.toFixed(1)}
+                {formatNumber(tdm.weighted_residuals[i]!, 2)}
               </td>
             </tr>
           ))}
@@ -1041,7 +1041,7 @@ function DoctorResults({
               <p className="font-semibold">Kidney function</p>
               <p>
                 eGFR {fmt(k.egfr_ml_min_173)} mL/min/1.73 m²; for the reference
-                body (BSA {k.body_surface_area_m2.toFixed(2)} m²) GFR ={" "}
+                body (BSA {formatNumber(k.body_surface_area_m2)} m²) GFR ={" "}
                 {fmt(k.gfr_ml_min)} mL/min.
               </p>
               <p className="font-mono text-xs">{k.formula}</p>
@@ -1118,7 +1118,7 @@ function DoctorResults({
                   {data.kp_used.map((r) => (
                     <tr key={r.tissue} className="border-b border-line">
                       <td className="py-1 pr-3">{r.tissue}</td>
-                      <td className="py-1 pr-3">{r.kp.toFixed(3)}</td>
+                      <td className="py-1 pr-3">{formatNumber(r.kp)}</td>
                       <td className="py-1 pr-3">
                         {r.from_source_tissues.join("; ")}
                       </td>

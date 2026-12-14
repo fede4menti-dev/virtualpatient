@@ -138,7 +138,7 @@ test("results lead with the ratio band, the static check and grade D", async ({ 
   await page.getByTestId("interaction-example").click();
   await page.getByRole("button", { name: "Run interaction" }).click();
   await expect(page.getByTestId("interaction-grade")).toHaveText("Confidence grade D");
-  await expect(page.getByTestId("auc-ratio")).toContainText("4.30× to 6.05×");
+  await expect(page.getByTestId("auc-ratio")).toContainText("4.3× to 6.05×");
   await expect(page.getByTestId("static-check")).toContainText("6.15×");
   await expect(page.getByTestId("interaction-warnings")).toContainText("still changing");
   await expect(page.getByTestId("mixed-direction")).toHaveCount(0);
@@ -160,11 +160,11 @@ test("the matrix shows each medicine alone, all together, and says what is not m
     "Made-up second inhibitor",
     "All together",
   ]);
-  await expect(matrix.getByTestId("matrix-cell-1")).toContainText("4.20×");
-  await expect(matrix.getByTestId("matrix-cell-1")).toContainText("3.10× to 4.90×");
-  await expect(matrix.getByTestId("matrix-cell-1")).toContainText("static 5.50×");
+  await expect(matrix.getByTestId("matrix-cell-1")).toContainText("4.2×");
+  await expect(matrix.getByTestId("matrix-cell-1")).toContainText("3.1× to 4.9×");
+  await expect(matrix.getByTestId("matrix-cell-1")).toContainText("static 5.5×");
   await expect(matrix.getByTestId("matrix-cell-2")).toContainText("CYP2C: reversible inhibition");
-  await expect(matrix.getByTestId("matrix-together")).toContainText("5.70×");
+  await expect(matrix.getByTestId("matrix-together")).toContainText("5.7×");
   // 3 rows × 4 cells = 12: 3 same-medicine cells and 3 modelled (the victim's row), so 6 say
   // "Not modelled".
   await expect(matrix.getByRole("cell", { name: "Same medicine" })).toHaveCount(3);

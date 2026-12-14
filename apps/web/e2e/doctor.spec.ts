@@ -298,10 +298,10 @@ test("an update shows before and after, the levels and any warning", async ({
   const tdm = page.getByTestId("tdm-section");
   await expect(tdm).toContainText("Updated with 2 measured levels");
   await expect(page.getByTestId("tdm-clearance")).toContainText(
-    "before: 31.7 L/h (90% range 18.0 to 47.5)",
+    "before: 31.7 L/h (90% range 18 to 47.5)",
   );
   await expect(page.getByTestId("tdm-clearance")).toContainText(
-    "most likely 41.2 L/h (90% range 38.0 to 45.0)",
+    "most likely 41.2 L/h (90% range 38 to 45)",
   );
   await expect(page.getByTestId("tdm-warnings")).toContainText(
     "30 min after a dose",

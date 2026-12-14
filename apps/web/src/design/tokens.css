@@ -101,7 +101,8 @@
   --shadow-popover: var(--vp-shadow-popover);
 }
 
-:root {
+:root,
+.vp-light {
   --vp-canvas: #f1f5f8;
   --vp-surface: #ffffff;
   --vp-surface-2: #f8fafc;

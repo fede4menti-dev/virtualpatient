@@ -2,6 +2,7 @@ import { useRef, useState, type FormEvent } from "react";
 
 import { BandChart } from "../components/BandChart";
 import { runPbpk, TISSUES, type PbpkRequest, type PbpkResponse, type Tissue } from "../sim/pbpkApi";
+import { formatNumber } from "../ui/format";
 
 /**
  * Whole-body PBPK demo. The body is the sourced reference adult (organ volumes and blood flows
@@ -439,10 +440,7 @@ function PbpkResults({ data, req }: { data: PbpkResponse; req: PbpkRequest }) {
 }
 
 function fmt(x: number): string {
-  if (x === 0) return "0";
-  const a = Math.abs(x);
-  if (a >= 1000) return x.toFixed(0);
-  return Number(x.toPrecision(3)).toString();
+  return formatNumber(x);
 }
 
 export function Num(props: {

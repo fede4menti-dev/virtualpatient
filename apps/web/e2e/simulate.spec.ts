@@ -169,7 +169,7 @@ test("sensitivity panel names the top driver with its interval", async ({ page }
   await page.getByTestId("sensitivity-bar").nth(1).focus();
   await expect(page.getByTestId("sensitivity-tooltip")).toContainText("Central volume");
   await expect(page.getByTestId("sensitivity-tooltip")).toContainText("Total: 0.8% (95% interval 0.4% to 1.5%)");
-  await expect(page.getByTestId("sensitivity-tooltip")).toContainText("First-order (alone): 0.0%");
+  await expect(page.getByTestId("sensitivity-tooltip")).toContainText("First-order (alone): 0%");
 });
 
 test("a failed sensitivity analysis is said, not hidden", async ({ page }) => {
