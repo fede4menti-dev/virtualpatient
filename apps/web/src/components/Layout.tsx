@@ -86,7 +86,7 @@ function Shell() {
       </header>
       <div className="flex flex-1 flex-col md:flex-row">
         <NavMenu railed={railed} onToggle={toggleNav} />
-        <main id="main" className="min-w-0 flex-1 overflow-x-auto px-4 py-4 md:px-8 md:py-6">
+        <main id="main" className="min-w-0 flex-1 overflow-x-clip px-4 py-4 md:px-8 md:py-6">
           <div className="max-w-6xl">
             <Outlet />
           </div>

@@ -358,6 +358,29 @@ The other 23 were checked and kept as they are; each has a test or a CI step beh
 - Tests: `e2e/regimen-builder.spec.ts` (8 tests, axe light and dark). Before and after:
   `docs/ui-audit/before/01-empty-regimens__*`, `docs/ui-audit/after/04-regimen-builder-three-drugs__*`.
 
+## UI overhaul step 5c (2026-12-14): Patient Builder
+
+- A section progress strip (Body, Kidney, ECG, Genetics) stays under the sticky header and
+  counts what is entered ("2 missing", "complete", "not entered, optional"); each item jumps to
+  its section. It also says which SPEC sections are not in the builder yet (conditions,
+  allergies, current medicines, pregnancy and lactation, lifestyle) instead of hiding them.
+- The derived-physiology column stays in view on wide screens; grades use the confidence badge
+  with its reasons.
+- The banner shows the patient being built (age, sex, weight when typed, eGFR with its method
+  once derived) and says what is not recorded.
+- Safety fix (brief §6.4, audit Critical class): switching the creatinine unit used to keep
+  the number and read it in the new unit (70 µmol/L became 70 mg/dL). It now clears the value
+  and names the old one. It does not convert, because no conversion factor is sourced in the
+  knowledge base (rule 1).
+- Clear has Undo.
+- Layout fix for every page: `main` had `overflow-x: auto`, which made it a scroll container,
+  so nothing inside could stick to the page. It is now `overflow-x: clip`; wide tables keep
+  their own scroll wrappers.
+- Not done: soft plausibility blocks ("680 kg, did you mean 68 kg?") need sourced plausible
+  ranges; the backend's validity-range checks still block or flag out-of-range values.
+- Tests: `e2e/patients.spec.ts` (+4: unit switch never reinterprets, progress, banner, undo).
+  After: `docs/ui-audit/after/05-patient-builder-healthy-adult__*`.
+
 ## Blocked / waiting for you
 - Make the GitHub repo private (Q9; only you can change visibility).
 - Verifiers (Q3): until two qualified people check records, every result stays at grade C or below.

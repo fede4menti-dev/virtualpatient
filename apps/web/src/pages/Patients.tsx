@@ -1,4 +1,7 @@
+import { CircleCheck, CircleDashed, CircleMinus } from "lucide-react";
 import { useEffect, useState } from "react";
+import { useBannerPatient } from "../shell/ShellContext";
+import { ConfidenceBadge, type Grade } from "../ui/ConfidenceBadge";
 import { Cyp2d6Panel } from "../components/Cyp2d6Panel";
 import { SavedPatients } from "../components/SavedPatients";
 
@@ -74,7 +77,8 @@ export function toDeriveRequest(f: Form): Record<string, unknown> {
   const num = (s: string) => (s.trim() === "" ? null : Number(s));
   const put = (k: string, s: string, unit: string) => {
     const v = num(s);
-    if (v !== null && Number.isFinite(v) && v > 0) out[k] = { value: v, unit } satisfies Quantity;
+    if (v !== null && Number.isFinite(v) && v > 0)
+      out[k] = { value: v, unit } satisfies Quantity;
   };
   if (f.sex) out.sex = f.sex;
   put("age", f.age, "year");
@@ -93,9 +97,79 @@ type Panel =
   | { kind: "error"; message: string }
   | { kind: "ready"; data: DeriveResponse };
 
+type SectionState = "complete" | "partial" | "empty";
+
+/** Progress per form section (brief §8 item 2): counts what is entered, never what is "normal". */
+export function sectionStatus(f: Form) {
+  const st = (vals: string[]): { state: SectionState; missing: number } => {
+    const missing = vals.filter((v) => v.trim() === "").length;
+    return {
+      state:
+        missing === 0
+          ? "complete"
+          : missing === vals.length
+            ? "empty"
+            : "partial",
+      missing,
+    };
+  };
+  return [
+    {
+      id: "sec-body",
+      label: "Body",
+      optional: false,
+      ...st([f.sex, f.age, f.height, f.weight]),
+    },
+    {
+      id: "sec-kidney",
+      label: "Kidney",
+      optional: false,
+      ...st([f.creatinine, f.acuteCare]),
+    },
+    { id: "sec-ecg", label: "ECG", optional: true, ...st([f.qt, f.rr]) },
+  ];
+}
+
+const STATE_META: Record<
+  SectionState,
+  { icon: typeof CircleCheck; word: string }
+> = {
+  complete: { icon: CircleCheck, word: "complete" },
+  partial: { icon: CircleMinus, word: "missing" },
+  empty: { icon: CircleDashed, word: "not entered" },
+};
+
 export function Patients() {
   const [f, setF] = useState<Form>(EMPTY);
   const [panel, setPanel] = useState<Panel>({ kind: "idle" });
+  const [unitNote, setUnitNote] = useState<string | null>(null);
+  const [cleared, setCleared] = useState<Form | null>(null);
+  const egfr =
+    panel.kind === "ready"
+      ? panel.data.items.find((i) => i.key === "egfr" && i.status === "ok")
+      : undefined;
+  const age = Number(f.age);
+  useBannerPatient(
+    f.sex && f.age.trim() !== "" && Number.isFinite(age)
+      ? {
+          id: "Unsaved patient",
+          ageYears: age,
+          sex: f.sex === "female" ? "F" : "M",
+          weightKg:
+            f.weight.trim() !== "" && Number(f.weight) > 0
+              ? Number(f.weight)
+              : null,
+          egfr: egfr?.value
+            ? {
+                value: Number(egfr.value),
+                unit: "mL/min/1.73m^2",
+                method: egfr.citation ?? "",
+              }
+            : null,
+          allergies: [],
+        }
+      : null,
+  );
 
   useEffect(() => {
     const ctl = new AbortController();
@@ -108,13 +182,19 @@ export function Patients() {
         signal: ctl.signal,
       })
         .then(async (r) => {
-          if (r.status === 404) throw new Error("the demo server is not running (start it with: uv run vp-api-demo)");
+          if (r.status === 404)
+            throw new Error(
+              "the demo server is not running (start it with: uv run vp-api-demo)",
+            );
           if (!r.ok) throw new Error(`HTTP ${r.status}`);
           setPanel({ kind: "ready", data: (await r.json()) as DeriveResponse });
         })
         .catch((e: unknown) => {
           if (ctl.signal.aborted) return;
-          setPanel({ kind: "error", message: e instanceof Error ? e.message : String(e) });
+          setPanel({
+            kind: "error",
+            message: e instanceof Error ? e.message : String(e),
+          });
         });
     }, 250);
     return () => {
@@ -123,7 +203,8 @@ export function Patients() {
     };
   }, [f]);
 
-  const set = (k: keyof Form) => (e: { target: { value: string } }) => setF((o) => ({ ...o, [k]: e.target.value }));
+  const set = (k: keyof Form) => (e: { target: { value: string } }) =>
+    setF((o) => ({ ...o, [k]: e.target.value }));
 
   return (
     <section aria-labelledby="page-title" className="space-y-4">
@@ -132,42 +213,130 @@ export function Patients() {
       </h1>
       <div
         role="note"
-        className="vp-notice vp-tone-caution" data-urgency="Caution"
+        className="vp-notice vp-tone-caution"
+        data-urgency="Caution"
       >
-        <strong>The builder saves nothing.</strong> Do not enter names or identifiers. Values are typed in for a preview of
-        the derived physiology; equation coefficients are unverified drafts, so every value is at best grade C.
+        <strong>The builder saves nothing.</strong> Do not enter names or
+        identifiers. Values are typed in for a preview of the derived
+        physiology; equation coefficients are unverified drafts, so every value
+        is at best grade C.
       </div>
 
+      <nav
+        aria-label="Sections"
+        className="vp-progress-strip"
+        data-testid="section-progress"
+      >
+        <ol className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+          {sectionStatus(f).map((sec) => {
+            const { icon: Icon, word } = STATE_META[sec.state];
+            return (
+              <li key={sec.id}>
+                <a
+                  href={`#${sec.id}`}
+                  className="inline-flex items-center gap-1 underline-offset-2 hover:underline"
+                  data-state={sec.state}
+                >
+                  <Icon aria-hidden="true" size={16} strokeWidth={1.5} />
+                  <span className="font-semibold">{sec.label}</span>
+                  <span className="text-ink-2">
+                    {sec.state === "partial" ? `${sec.missing} ${word}` : word}
+                    {sec.optional ? ", optional" : ""}
+                  </span>
+                </a>
+              </li>
+            );
+          })}
+          <li>
+            <a
+              href="#sec-genetics"
+              className="inline-flex items-center gap-1 underline-offset-2 hover:underline"
+            >
+              <span className="font-semibold">Genetics</span>
+              <span className="text-ink-2">CYP2D6, optional</span>
+            </a>
+          </li>
+        </ol>
+        <p className="text-sm text-ink-2" data-testid="not-built">
+          Not in the builder yet: conditions, allergies, current medicines,
+          pregnancy and lactation, lifestyle.
+        </p>
+      </nav>
+
       <div className="grid gap-6 lg:grid-cols-[minmax(0,22rem)_1fr]">
-        <form className="space-y-4" aria-label="Patient measurements" onSubmit={(e) => e.preventDefault()}>
-          <fieldset className="space-y-2">
+        <form
+          className="space-y-4"
+          aria-label="Patient measurements"
+          onSubmit={(e) => e.preventDefault()}
+        >
+          <fieldset className="space-y-2" id="sec-body">
             <legend className="font-semibold">Demographics and body</legend>
             <fieldset>
               <legend className="text-sm">Sex at birth</legend>
               <div className="flex gap-4">
                 {(["female", "male"] as const).map((s) => (
                   <label key={s} className="flex items-center gap-2">
-                    <input type="radio" name="sex" checked={f.sex === s} onChange={() => setF((o) => ({ ...o, sex: s }))} />
+                    <input
+                      type="radio"
+                      name="sex"
+                      checked={f.sex === s}
+                      onChange={() => setF((o) => ({ ...o, sex: s }))}
+                    />
                     {s === "female" ? "Female" : "Male"}
                   </label>
                 ))}
               </div>
             </fieldset>
-            <Field label="Age" unit="years" value={f.age} onChange={set("age")} />
-            <Field label="Height" unit="cm" value={f.height} onChange={set("height")} />
-            <Field label="Weight" unit="kg" value={f.weight} onChange={set("weight")} />
+            <Field
+              label="Age"
+              unit="years"
+              value={f.age}
+              onChange={set("age")}
+            />
+            <Field
+              label="Height"
+              unit="cm"
+              value={f.height}
+              onChange={set("height")}
+            />
+            <Field
+              label="Weight"
+              unit="kg"
+              value={f.weight}
+              onChange={set("weight")}
+            />
           </fieldset>
-          <fieldset className="space-y-2">
+          <fieldset className="space-y-2" id="sec-kidney">
             <legend className="font-semibold">Kidney function</legend>
             <div className="flex items-end gap-2">
               <div className="flex-1">
-                <Field label="Serum creatinine" unit={f.creatinineUnit === "umol/L" ? "µmol/L" : "mg/dL"} value={f.creatinine} onChange={set("creatinine")} />
+                <Field
+                  label="Serum creatinine"
+                  unit={f.creatinineUnit === "umol/L" ? "µmol/L" : "mg/dL"}
+                  value={f.creatinine}
+                  onChange={set("creatinine")}
+                />
               </div>
               <label className="block">
                 <span className="block text-sm">Unit</span>
                 <select
                   value={f.creatinineUnit}
-                  onChange={(e) => setF((o) => ({ ...o, creatinineUnit: e.target.value as Form["creatinineUnit"] }))}
+                  onChange={(e) => {
+                    const unit = e.target.value as Form["creatinineUnit"];
+                    const shown = (u: Form["creatinineUnit"]) =>
+                      u === "umol/L" ? "µmol/L" : "mg/dL";
+                    // Never reinterpret a number in a new unit (brief §6.4). No conversion factor is
+                    // sourced in the knowledge base, so the value is cleared and the old one named.
+                    if (f.creatinine.trim() !== "")
+                      setUnitNote(
+                        `Unit changed to ${shown(unit)}. The value ${f.creatinine} ${shown(f.creatinineUnit)} was cleared: enter it again in ${shown(unit)}.`,
+                      );
+                    setF((o) => ({
+                      ...o,
+                      creatinineUnit: unit,
+                      creatinine: "",
+                    }));
+                  }}
                   className="mt-1 vp-input"
                 >
                   <option value="umol/L">µmol/L</option>
@@ -175,8 +344,19 @@ export function Patients() {
                 </select>
               </label>
             </div>
+            {unitNote && (
+              <p
+                role="status"
+                className="text-sm text-warning"
+                data-testid="unit-note"
+              >
+                {unitNote}
+              </p>
+            )}
             <fieldset>
-              <legend className="text-sm">In acute care (creatinine may not be stable)?</legend>
+              <legend className="text-sm">
+                In acute care (creatinine may not be stable)?
+              </legend>
               <div className="flex gap-4">
                 {(["no", "yes"] as const).map((v) => (
                   <label key={v} className="flex items-center gap-2">
@@ -192,23 +372,67 @@ export function Patients() {
               </div>
             </fieldset>
           </fieldset>
-          <fieldset className="space-y-2">
-            <legend className="font-semibold">ECG</legend>
-            <Field label="QT interval" unit="ms" value={f.qt} onChange={set("qt")} />
-            <Field label="RR interval" unit="ms" value={f.rr} onChange={set("rr")} />
+          <fieldset className="space-y-2" id="sec-ecg">
+            <legend className="font-semibold">ECG (optional)</legend>
+            <Field
+              label="QT interval"
+              unit="ms"
+              value={f.qt}
+              onChange={set("qt")}
+            />
+            <Field
+              label="RR interval"
+              unit="ms"
+              value={f.rr}
+              onChange={set("rr")}
+            />
           </fieldset>
-          <button type="button" onClick={() => setF(EMPTY)} className="vp-btn">
-            Clear
-          </button>
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={() => {
+                setCleared(f);
+                setF(EMPTY);
+                setUnitNote(null);
+              }}
+              className="vp-btn"
+            >
+              Clear
+            </button>
+            {cleared && (
+              <p role="status" className="text-sm" data-testid="cleared-note">
+                Form cleared.{" "}
+                <button
+                  type="button"
+                  className="text-accent underline underline-offset-2"
+                  onClick={() => {
+                    setF(cleared);
+                    setCleared(null);
+                  }}
+                >
+                  Undo
+                </button>
+              </p>
+            )}
+          </div>
         </form>
 
-        <div aria-labelledby="derived-title" role="region" className="space-y-3">
+        <div
+          aria-labelledby="derived-title"
+          role="region"
+          tabIndex={0}
+          className="vp-sticky-panel space-y-3"
+        >
           <h2 id="derived-title" className="text-xl font-semibold">
             Derived physiology
           </h2>
           {panel.kind === "loading" && <p role="status">Calculating...</p>}
           {panel.kind === "error" && (
-            <p role="alert" className="vp-notice vp-tone-danger" data-urgency="Action needed">
+            <p
+              role="alert"
+              className="vp-notice vp-tone-danger"
+              data-urgency="Action needed"
+            >
               Derived values unavailable: {panel.message}
             </p>
           )}
@@ -220,13 +444,16 @@ export function Patients() {
                 ))}
               </ul>
               <p className="text-sm text-ink-2">
-                Evidence bundle {panel.data.bundle_id} #{panel.data.bundle_hash.slice(0, 8)}. {panel.data.notice}
+                Evidence bundle {panel.data.bundle_id} #
+                {panel.data.bundle_hash.slice(0, 8)}. {panel.data.notice}
               </p>
             </>
           )}
         </div>
       </div>
-      <Cyp2d6Panel />
+      <div id="sec-genetics">
+        <Cyp2d6Panel />
+      </div>
 
       <SavedPatients />
     </section>
@@ -239,27 +466,38 @@ function DerivedCard({ item }: { item: DerivedItem }) {
     <li
       data-testid={`derived-${item.key}`}
       className={`rounded-md border p-4 ${
-        item.status === "ok" ? "border-line bg-surface" : "vp-hatched border-line-strong"
+        item.status === "ok"
+          ? "border-line bg-surface"
+          : "vp-hatched border-line-strong"
       }`}
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <span className="font-semibold">{item.label}</span>
         {item.status === "ok" && item.grade && (
-          <span className="vp-grade vp-grade-sm">
-            Grade {item.grade}
-          </span>
+          <ConfidenceBadge
+            grade={item.grade as Grade}
+            size="sm"
+            reasons={item.grade_reasons.map((r) => r.message)}
+          />
         )}
-        {item.status === "ok" && !item.grade && <span className="text-sm">Exact (definition)</span>}
+        {item.status === "ok" && !item.grade && (
+          <span className="text-sm">Exact (definition)</span>
+        )}
       </div>
       {item.status === "ok" && (
         <p className="text-xl" data-testid={`value-${item.key}`}>
-          {item.value} {item.per && <span className="text-base">{item.per}</span>}
+          {item.value}{" "}
+          {item.per && <span className="text-base">{item.per}</span>}
         </p>
       )}
-      {item.status === "missing" && <p>Needs: {item.missing.join(", ")}. Nothing is filled in for you.</p>}
+      {item.status === "missing" && (
+        <p>Needs: {item.missing.join(", ")}. Nothing is filled in for you.</p>
+      )}
       {item.status === "blocked" && (
         <div role="alert" className="text-critical">
-          <p className="font-semibold">Blocked: outside the equation's validated range. No value is shown.</p>
+          <p className="font-semibold">
+            Blocked: outside the equation's validated range. No value is shown.
+          </p>
           <ul className="list-disc pl-4 text-sm">
             {item.domain_reasons.map((r) => (
               <li key={r}>{r}</li>
@@ -295,19 +533,31 @@ function DerivedCard({ item }: { item: DerivedItem }) {
           </dl>
           {item.records.length > 0 && (
             <table className="mt-2">
-              <caption className="text-left font-semibold">Evidence records used</caption>
+              <caption className="text-left font-semibold">
+                Evidence records used
+              </caption>
               <thead>
                 <tr>
-                  <th scope="col" className="pr-3 text-left">Record</th>
-                  <th scope="col" className="pr-3 text-left">Checked</th>
-                  <th scope="col" className="text-left">Where in the source</th>
+                  <th scope="col" className="pr-3 text-left">
+                    Record
+                  </th>
+                  <th scope="col" className="pr-3 text-left">
+                    Checked
+                  </th>
+                  <th scope="col" className="text-left">
+                    Where in the source
+                  </th>
                 </tr>
               </thead>
               <tbody>
                 {item.records.map((r) => (
                   <tr key={r.key}>
                     <td className="pr-3 font-mono">{r.key}</td>
-                    <td className="pr-3">{r.check === "primary_text" ? "in primary text" : "via 2+ secondary sources"}</td>
+                    <td className="pr-3">
+                      {r.check === "primary_text"
+                        ? "in primary text"
+                        : "via 2+ secondary sources"}
+                    </td>
                     <td>
                       {r.source_locator} (doi {r.citation_doi})
                     </td>
@@ -322,7 +572,12 @@ function DerivedCard({ item }: { item: DerivedItem }) {
   );
 }
 
-function Field(props: { label: string; unit: string; value: string; onChange: (e: { target: { value: string } }) => void }) {
+function Field(props: {
+  label: string;
+  unit: string;
+  value: string;
+  onChange: (e: { target: { value: string } }) => void;
+}) {
   return (
     <label className="block">
       <span className="block text-sm">

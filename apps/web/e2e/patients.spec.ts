@@ -65,6 +65,59 @@ test("creatinine unit switch changes the unit sent", async ({ page }) => {
   await expect.poll(() => sent.at(-1)).toEqual({ creatinine: { value: 0.8, unit: "mg/dL" } });
 });
 
+test("switching the unit never reinterprets a typed creatinine (brief §6.4)", async ({ page }) => {
+  const sent: Record<string, unknown>[] = [];
+  await mock(page, [OK_ITEM], sent);
+  await page.goto("/patients");
+  await page.getByLabel("Serum creatinine (µmol/L)").fill("70");
+  await expect.poll(() => sent.at(-1)).toEqual({ creatinine: { value: 70, unit: "umol/L" } });
+  await page.getByLabel("Unit").selectOption("mg/dL");
+  await expect(page.getByLabel("Serum creatinine (mg/dL)")).toHaveValue("");
+  await expect(page.getByTestId("unit-note")).toHaveText(
+    "Unit changed to mg/dL. The value 70 µmol/L was cleared: enter it again in mg/dL.",
+  );
+  // 70 is never sent as mg/dL.
+  await expect.poll(() => sent.at(-1)).toEqual({});
+});
+
+test("section progress counts what is entered and links to each section", async ({ page }) => {
+  await mock(page, [OK_ITEM]);
+  await page.goto("/patients");
+  const strip = page.getByRole("navigation", { name: "Sections" });
+  await expect(strip.getByRole("link", { name: /Body/ })).toContainText("not entered");
+  await page.getByRole("radio", { name: "Female", exact: true }).check();
+  await page.getByLabel("Age (years)").fill("45");
+  await expect(strip.getByRole("link", { name: /Body/ })).toContainText("2 missing");
+  await page.getByLabel("Height (cm)").fill("165");
+  await page.getByLabel("Weight (kg)").fill("68");
+  await expect(strip.getByRole("link", { name: /Body/ })).toContainText("complete");
+  await expect(strip.getByRole("link", { name: /ECG/ })).toContainText("optional");
+  await expect(page.getByTestId("not-built")).toContainText("allergies");
+});
+
+test("clear has undo", async ({ page }) => {
+  await mock(page, [OK_ITEM]);
+  await page.goto("/patients");
+  await page.getByLabel("Height (cm)").fill("165");
+  await page.getByRole("button", { name: "Clear" }).click();
+  await expect(page.getByLabel("Height (cm)")).toHaveValue("");
+  await page.getByTestId("cleared-note").getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByLabel("Height (cm)")).toHaveValue("165");
+});
+
+test("the banner shows the patient being built, with what is not recorded", async ({ page }) => {
+  await mock(page, [OK_ITEM]);
+  await page.goto("/patients");
+  const banner = page.getByTestId("patient-banner");
+  await expect(banner).toContainText("No patient loaded");
+  await page.getByRole("radio", { name: "Male", exact: true }).check();
+  await page.getByLabel("Age (years)").fill("71");
+  await expect(banner).toContainText("71 M");
+  await expect(banner).toContainText("Weight not recorded");
+  await page.getByLabel("Weight (kg)").fill("80");
+  await expect(banner).toContainText("80 kg");
+});
+
 test("shows value, grade, extrapolation flag and evidence trail", async ({ page }) => {
   await mock(page, [OK_ITEM]);
   await page.goto("/patients");

@@ -706,6 +706,34 @@ button.vp-cell[aria-pressed="true"] {
     border-top: 1px solid var(--vp-line);
   }
 }
+/* Section progress on long forms: stays under the sticky header while the form scrolls. */
+.vp-progress-strip {
+  position: sticky;
+  top: var(--vp-header-h, 0);
+  z-index: 5;
+  display: grid;
+  gap: calc(var(--spacing) * 1);
+  padding: calc(var(--spacing) * 2) 0;
+  border-bottom: 1px solid var(--vp-line);
+  background: var(--vp-canvas);
+}
+.vp-progress-strip [data-state="complete"] svg {
+  color: var(--vp-success);
+}
+/* Sections jumped to from the strip land below it, not under it. */
+.vp-progress-strip ~ * [id^="sec-"],
+.vp-progress-strip ~ [id^="sec-"] {
+  scroll-margin-top: calc(var(--spacing) * 20);
+}
+/* A results column beside a long form stays in view on wide screens. */
+@media (min-width: 64rem) {
+  .vp-sticky-panel {
+    position: sticky;
+    top: calc(var(--vp-header-h, 0) + var(--spacing) * 16);
+    max-height: calc(100svh - var(--vp-header-h, 0) - var(--spacing) * 20);
+    overflow-y: auto;
+  }
+}
 .vp-context.hidden {
   display: none;
 }
