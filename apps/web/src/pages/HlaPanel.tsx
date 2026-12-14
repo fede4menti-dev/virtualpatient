@@ -94,7 +94,7 @@ export function HlaPanel() {
           <fieldset key={a} className="flex flex-wrap items-center gap-x-4 gap-y-1">
             <legend className="mb-1 text-sm font-medium">{a}</legend>
             {RESULTS.map((r) => (
-              <label key={r.value} className="flex min-h-6 items-center gap-1 text-sm">
+              <label key={r.value} className="flex min-h-target items-center gap-1 text-sm">
                 <input
                   type="radio"
                   name={a}

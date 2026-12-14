@@ -154,6 +154,8 @@ The other 23 were checked and kept as they are; each has a test or a CI step beh
 | M-33 | The first generated token file used a plain `@theme` block. Tailwind only emits theme variables it sees used in class names, so the body-map shades, which the code builds at run time (`var(--color-seq-N)`), were not defined and the organs lost their fill. The new body-map test caught it before commit; the generator now writes `@theme static`. | Check that a token referenced only at run time is really in the built CSS |
 | M-34 | To stop my own preview server I ran `pkill -f` with a pattern that also matched the shell running the command, so the shell was killed and the next check printed nothing. No files were affected. I now stop servers by their process id. | 2026-12-14 |
 | M-35 | Two committed component screenshots (the table in dark mode and the 15-drug timeline) were made before my last unit-format and header fixes, so CI compared against stale pictures. CI's renders were right; I copied them in. The timeline story now uses names long enough to wrap on every machine, so font-width differences cannot flip it. I now refresh baselines after the last visual change, not before. | 2026-12-14 |
+| M-36 | Commits 5f9f4c5 and 64c6068 failed CI: the new Regimen Builder showed "Could not load the drug list" as an alert, so three older Regimens/HLA tests found two alerts. I had run the suite locally with my demo server up, which answered the drug list and hid it. The message is now a caution status (the user can still add medicines without a model), there is a test for that failure, and I now run the browser suite with no server running, as CI does. | 2026-12-14 |
+| M-37 | Automatic publishing to the Space failed on 6c21209: Hugging Face refuses plain-git binary files over about 100 KB, and the snapshot included the Storybook screenshot baselines. They are test files, now left out of the snapshot, and the publish script names any binary over 90 KB before pushing instead of failing at Hugging Face. | 2026-12-14 |
 
 ## Phase 0 status (updated 2026-12-10)
 | Task | State |
@@ -380,6 +382,30 @@ The other 23 were checked and kept as they are; each has a test or a CI step beh
   ranges; the backend's validity-range checks still block or flag out-of-range values.
 - Tests: `e2e/patients.spec.ts` (+4: unit switch never reinterprets, progress, banner, undo).
   After: `docs/ui-audit/after/05-patient-builder-healthy-adult__*`.
+
+## UI overhaul step 5d (2026-12-14): Import Review
+
+- Progress: "N of M reviewed" with a bar, above the table.
+- Keyboard review (brief §8.3): focus a row, then J/K (or arrows) move, A accepts, R rejects,
+  E opens the edit fields with focus in "New value". Keys never fire while typing in a field,
+  and the app-wide "?" list now includes them.
+- Conflicts stay pinned at the top; each conflicting field id is a button that jumps to its
+  row, and conflicting rows say "in conflict" in words, with a side bar.
+- Every check names its level in words (Blocking, Warning, Note), never colour alone.
+- Edit fields have visible labels (New value, Unit, Reason for the change) instead of
+  placeholders.
+- Denser rows: the decision is one line on wide screens; confidence sits under the source
+  locator; dates no longer break.
+- Compact mode bug found by the new axe test: click targets were sized in grid units, which
+  shrink to 3 px in compact, so the decision radios fell to 18 px (WCAG 2.2 needs 24). A new
+  token, `--spacing-target` (24 px in every density; `min-h-target`, `min-w-target`), is
+  generated from tokens.json and used for these targets here and in the HLA panel.
+- Not done: the PDF viewer with highlighted boxes (UB-5: import reads FHIR and CSV only, with
+  no page or box positions).
+- Tests: `e2e/import.spec.ts` (+4: progress, keyboard flow, conflict jump, labelled edit
+  fields; axe now light, dark, comfortable and compact with an edit open),
+  `e2e/regimen-builder.spec.ts` (+1: drug list failure is a caution).
+  After: `docs/ui-audit/after/06-import-review-conflicts__*`.
 
 ## Blocked / waiting for you
 - Make the GitHub repo private (Q9; only you can change visibility).

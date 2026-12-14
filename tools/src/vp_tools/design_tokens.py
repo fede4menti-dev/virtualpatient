@@ -92,6 +92,8 @@ def render_css(t: dict[str, Any]) -> str:
         f"  --font-sans: {t['font']['sans']};",
         f"  --font-mono: {t['font']['mono']};",
         f"  --spacing: {_px(t['space']['unit_comfortable'])};",
+        # Fixed in every density: utilities min-h-target and min-w-target (WCAG 2.2 SC 2.5.8).
+        f"  --spacing-target: {_px(t['space']['target_min'])};",
     ]
     for name, step in t["type"].items():
         if name.startswith("$"):

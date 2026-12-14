@@ -762,6 +762,27 @@ button.vp-cell[aria-pressed="true"] {
 .vp-resizer:focus-visible {
   background: var(--vp-accent);
 }
+/* A plain progress bar (meaning carried by the text beside it). */
+.vp-meter {
+  height: calc(var(--spacing) * 1);
+  border-radius: var(--radius-sm);
+  background: var(--vp-surface-2);
+  overflow: hidden;
+}
+.vp-meter > span {
+  display: block;
+  height: 100%;
+  background: var(--vp-accent);
+  transition: width var(--vp-dur) var(--vp-ease);
+}
+/* Import review rows: focusable for the keyboard flow; conflicts marked by text and a rule. */
+.vp-review-row:focus-visible {
+  outline: 2px solid var(--vp-focus);
+  outline-offset: -2px;
+}
+.vp-review-conflict > th {
+  box-shadow: inset 3px 0 0 var(--vp-warning);
+}
 .vp-kbd {
   display: inline-block;
   padding-inline: calc(var(--spacing) * 1);

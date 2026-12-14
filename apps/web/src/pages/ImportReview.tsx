@@ -1,4 +1,4 @@
-import { useState, type ChangeEvent } from "react";
+import { useRef, useState, type ChangeEvent, type KeyboardEvent } from "react";
 import {
   buildPatient,
   importDocument,
@@ -26,20 +26,49 @@ const LABEL: Record<string, string> = {
   condition: "Condition",
 };
 
-type Choice = { action: "accept" | "edit" | "reject"; value: string; unit: string; reason: string };
+type Choice = {
+  action: "accept" | "edit" | "reject";
+  value: string;
+  unit: string;
+  reason: string;
+};
 
 const today = () => new Date().toISOString().slice(0, 10);
 
-export function ImportReview({ onBuilt }: { onBuilt: (p: ReviewedPatient) => void }) {
-  const [file, setFile] = useState<{ name: string; kind: "fhir" | "csv"; content: string } | null>(null);
+/** Every check says its level in words, never by colour alone (brief §6.2). */
+const SEVERITY_WORD = {
+  blocking: "Blocking",
+  warning: "Warning",
+  info: "Note",
+} as const;
+
+export function ImportReview({
+  onBuilt,
+}: {
+  onBuilt: (p: ReviewedPatient) => void;
+}) {
+  const [file, setFile] = useState<{
+    name: string;
+    kind: "fhir" | "csv";
+    content: string;
+  } | null>(null);
   const [refDate, setRefDate] = useState(today());
   const [stale, setStale] = useState("");
-  const [result, setResult] = useState<{ req: ImportRequest; data: ImportResponse } | null>(null);
+  const [result, setResult] = useState<{
+    req: ImportRequest;
+    data: ImportResponse;
+  } | null>(null);
   const [choices, setChoices] = useState<Record<string, Choice>>({});
   const [message, setMessage] = useState<string | null>(null);
+  const [focusRow, setFocusRow] = useState(0);
+  const rows = useRef(new Map<number, HTMLTableRowElement>());
 
   const load = (name: string, content: string) => {
-    setFile({ name, kind: name.toLowerCase().endsWith(".csv") ? "csv" : "fhir", content });
+    setFile({
+      name,
+      kind: name.toLowerCase().endsWith(".csv") ? "csv" : "fhir",
+      content,
+    });
     setResult(null);
     setChoices({});
     setMessage(null);
@@ -52,7 +81,8 @@ export function ImportReview({ onBuilt }: { onBuilt: (p: ReviewedPatient) => voi
 
   const onImport = async () => {
     if (!file) return setMessage("Choose a file first.");
-    if (stale === "") return setMessage("Enter how old a value can be before it is flagged.");
+    if (stale === "")
+      return setMessage("Enter how old a value can be before it is flagged.");
     const req: ImportRequest = {
       filename: file.name,
       kind: file.kind,
@@ -68,23 +98,78 @@ export function ImportReview({ onBuilt }: { onBuilt: (p: ReviewedPatient) => voi
   };
 
   const set = (c: Candidate, patch: Partial<Choice>) =>
-    setChoices((o) => ({ ...o, [c.id]: { ...(o[c.id] ?? { action: "accept", value: c.value, unit: c.unit ?? "", reason: "" }), ...patch } }));
+    setChoices((o) => ({
+      ...o,
+      [c.id]: {
+        ...(o[c.id] ?? {
+          action: "accept",
+          value: c.value,
+          unit: c.unit ?? "",
+          reason: "",
+        }),
+        ...patch,
+      },
+    }));
 
   const open: string[] = [];
   if (result) {
-    for (const c of result.data.candidates) if (c.critical && !choices[c.id]) open.push(`${LABEL[c.name]} (${c.id}) not reviewed`);
+    for (const c of result.data.candidates)
+      if (c.critical && !choices[c.id])
+        open.push(`${LABEL[c.name]} (${c.id}) not reviewed`);
     for (const x of result.data.conflicts) {
-      const kept = x.candidate_ids.filter((id) => choices[id] && choices[id]!.action !== "reject");
-      if (kept.length > 1 || x.candidate_ids.some((id) => !choices[id])) open.push(`conflict on ${LABEL[x.name]}: keep one value`);
+      const kept = x.candidate_ids.filter(
+        (id) => choices[id] && choices[id]!.action !== "reject",
+      );
+      if (kept.length > 1 || x.candidate_ids.some((id) => !choices[id]))
+        open.push(`conflict on ${LABEL[x.name]}: keep one value`);
     }
   }
+
+  const cands = result?.data.candidates ?? [];
+  const reviewed = cands.filter((c) => choices[c.id]).length;
+  const inConflict = new Set(
+    result?.data.conflicts.flatMap((x) => x.candidate_ids) ?? [],
+  );
+  const goRow = (i: number) => {
+    const n = Math.max(0, Math.min(cands.length - 1, i));
+    setFocusRow(n);
+    rows.current.get(n)?.focus();
+  };
+  /** Review by keyboard (brief §8 item 3): J and K move, A accepts, E edits, R rejects. */
+  const onRowKey = (
+    e: KeyboardEvent<HTMLTableRowElement>,
+    i: number,
+    c: Candidate,
+  ) => {
+    if (e.target !== e.currentTarget || e.altKey || e.ctrlKey || e.metaKey)
+      return;
+    const k = e.key.toLowerCase();
+    if (k === "j" || e.key === "ArrowDown") goRow(i + 1);
+    else if (k === "k" || e.key === "ArrowUp") goRow(i - 1);
+    else if (k === "a") {
+      set(c, { action: "accept" });
+      goRow(i + 1);
+    } else if (k === "r") {
+      set(c, { action: "reject" });
+      goRow(i + 1);
+    } else if (k === "e") {
+      set(c, { action: "edit" });
+      window.setTimeout(
+        () => document.getElementById(`edit-value-${c.id}`)?.focus(),
+        0,
+      );
+    } else return;
+    e.preventDefault();
+  };
 
   const onBuild = async () => {
     if (!result) return;
     const ds: DecisionIn[] = Object.entries(choices).map(([id, c]) => ({
       candidate_id: id,
       action: c.action,
-      ...(c.action === "edit" ? { value: c.value, unit: c.unit || undefined } : {}),
+      ...(c.action === "edit"
+        ? { value: c.value, unit: c.unit || undefined }
+        : {}),
       reason: c.reason,
     }));
     const out = await buildPatient(result.req, ds);
@@ -95,16 +180,24 @@ export function ImportReview({ onBuilt }: { onBuilt: (p: ReviewedPatient) => voi
 
   return (
     <details className="vp-fold vp-panel px-4 py-1" data-testid="import">
-      <summary className="font-semibold">Import from a patient file (optional): FHIR R4 JSON or CSV labs</summary>
+      <summary className="font-semibold">
+        Import from a patient file (optional): FHIR R4 JSON or CSV labs
+      </summary>
       <div className="mt-2 space-y-3">
         <p className="text-sm">
-          Nothing from the file is used until you review it. Demo only: use made-up files, never real patient data.
-          CSV columns: loinc, value, unit, date.
+          Nothing from the file is used until you review it. Demo only: use
+          made-up files, never real patient data. CSV columns: loinc, value,
+          unit, date.
         </p>
         <div className="flex flex-wrap items-end gap-3">
           <label className="block text-sm">
             File
-            <input type="file" accept=".json,.csv,application/json,text/csv" onChange={onFile} className="mt-1 block" />
+            <input
+              type="file"
+              accept=".json,.csv,application/json,text/csv"
+              onChange={onFile}
+              className="mt-1 block"
+            />
           </label>
           <button
             type="button"
@@ -119,65 +212,176 @@ export function ImportReview({ onBuilt }: { onBuilt: (p: ReviewedPatient) => voi
           </button>
           <label className="block text-sm">
             Assessment date
-            <input type="date" required value={refDate} onChange={(e) => setRefDate(e.target.value)} className="mt-1 block vp-input" />
+            <input
+              type="date"
+              required
+              value={refDate}
+              onChange={(e) => setRefDate(e.target.value)}
+              className="mt-1 block vp-input"
+            />
           </label>
           <label className="block text-sm">
             Flag values older than (days)
-            <input type="number" min="0" step="1" value={stale} onChange={(e) => setStale(e.target.value)} className="mt-1 block w-32 vp-input" />
+            <input
+              type="number"
+              min="0"
+              step="1"
+              value={stale}
+              onChange={(e) => setStale(e.target.value)}
+              className="mt-1 block w-32 vp-input"
+            />
           </label>
-          <button type="button" className="vp-btn vp-btn-primary" onClick={() => void onImport()}>
+          <button
+            type="button"
+            className="vp-btn vp-btn-primary"
+            onClick={() => void onImport()}
+          >
             Read file
           </button>
         </div>
         {file && <p className="text-sm">Loaded: {file.name}</p>}
         {message && (
-          <p role="alert" className="vp-notice vp-tone-danger" data-urgency="Action needed">
+          <p
+            role="alert"
+            className="vp-notice vp-tone-danger"
+            data-urgency="Action needed"
+          >
             {message}
           </p>
         )}
         {result && (
           <div className="space-y-3" data-testid="import-review">
             {result.data.conflicts.length > 0 && (
-              <div className="vp-notice vp-tone-caution" data-urgency="Check" data-testid="import-conflicts">
-                <p className="font-semibold">Conflicts: keep one value for each</p>
+              <div
+                className="vp-notice vp-tone-caution"
+                data-urgency="Caution"
+                data-testid="import-conflicts"
+              >
+                <p className="font-semibold">
+                  Conflicts: keep one value for each
+                </p>
                 <ul className="text-sm">
                   {result.data.conflicts.map((x) => (
                     <li key={x.name}>
-                      {LABEL[x.name]}: {x.message} ({x.candidate_ids.join(", ")})
+                      {LABEL[x.name]}: {x.message}{" "}
+                      {x.candidate_ids.map((id) => (
+                        <button
+                          key={id}
+                          type="button"
+                          className="mr-2 inline-flex min-h-target min-w-target items-center justify-center font-mono text-accent underline underline-offset-2"
+                          aria-label={`Go to row ${id}`}
+                          onClick={() =>
+                            goRow(cands.findIndex((c) => c.id === id))
+                          }
+                        >
+                          {id}
+                        </button>
+                      ))}
                     </li>
                   ))}
                 </ul>
               </div>
             )}
+            <div className="space-y-1" data-testid="import-progress">
+              <p role="status" className="text-sm font-semibold">
+                {reviewed} of {cands.length} reviewed
+              </p>
+              <div className="vp-meter" aria-hidden="true">
+                <span
+                  style={{
+                    width: `${cands.length ? (100 * reviewed) / cands.length : 0}%`,
+                  }}
+                />
+              </div>
+              <p className="text-sm text-ink-2">
+                Keyboard: focus a row, then <kbd className="vp-kbd">J</kbd> and{" "}
+                <kbd className="vp-kbd">K</kbd> move,{" "}
+                <kbd className="vp-kbd">A</kbd> accepts,{" "}
+                <kbd className="vp-kbd">E</kbd> edits,{" "}
+                <kbd className="vp-kbd">R</kbd> rejects.
+              </p>
+            </div>
             <table className="w-full text-sm">
-              <caption className="text-left font-semibold">Fields found in {result.data.document}</caption>
+              <caption className="text-left font-semibold">
+                Fields found in {result.data.document}
+              </caption>
               <thead>
                 <tr>
-                  <th scope="col" className="text-left">Field</th>
-                  <th scope="col" className="text-left">Value</th>
-                  <th scope="col" className="text-left">Where</th>
-                  <th scope="col" className="text-left">Checks</th>
-                  <th scope="col" className="text-left">Decision</th>
+                  <th scope="col" className="pl-2 text-left">
+                    Field
+                  </th>
+                  <th scope="col" className="text-left">
+                    Value
+                  </th>
+                  <th scope="col" className="text-left">
+                    Where
+                  </th>
+                  <th scope="col" className="text-left">
+                    Checks
+                  </th>
+                  <th scope="col" className="text-left">
+                    Decision
+                  </th>
                 </tr>
               </thead>
               <tbody>
-                {result.data.candidates.map((c) => {
+                {result.data.candidates.map((c, i) => {
                   const ch = choices[c.id];
                   return (
-                    <tr key={c.id} className="border-t border-line align-top " data-testid={`cand-${c.id}`}>
-                      <th scope="row" className="pr-2 text-left font-normal">
+                    <tr
+                      key={c.id}
+                      ref={(el) => {
+                        if (el) rows.current.set(i, el);
+                      }}
+                      tabIndex={i === focusRow ? 0 : -1}
+                      onFocus={(e) =>
+                        e.target === e.currentTarget && setFocusRow(i)
+                      }
+                      onKeyDown={(e) => onRowKey(e, i, c)}
+                      aria-label={`${LABEL[c.name] ?? c.name} ${c.value} ${c.unit ?? ""}, ${ch ? `${ch.action}ed` : "not reviewed"}${inConflict.has(c.id) ? ", in conflict" : ""}`}
+                      className={`vp-review-row border-t border-line align-top ${inConflict.has(c.id) ? "vp-review-conflict" : ""}`}
+                      data-testid={`cand-${c.id}`}
+                      data-decision={ch?.action ?? "none"}
+                      data-candidate={c.id}
+                    >
+                      <th
+                        scope="row"
+                        className="py-1 pr-2 pl-2 text-left font-normal"
+                      >
                         {LABEL[c.name] ?? c.name}
-                        {c.critical && <span className="block text-xs font-semibold">needed</span>}
+                        {c.critical && (
+                          <span className="block text-xs font-semibold">
+                            needed
+                          </span>
+                        )}
+                        {inConflict.has(c.id) && (
+                          <span className="block text-xs font-semibold text-warning">
+                            in conflict
+                          </span>
+                        )}
                         <span className="block text-xs">{c.id}</span>
                       </th>
                       <td className="pr-2">
                         {c.value} {c.unit}
-                        {c.observed_on && <span className="block text-xs">dated {c.observed_on}</span>}
+                        {c.observed_on && (
+                          <span className="block text-xs whitespace-nowrap">
+                            dated {c.observed_on}
+                          </span>
+                        )}
                       </td>
                       <td className="pr-2">
                         <details className="vp-fold">
-                          <summary>{c.locator}</summary>
-                          <code className="block break-all text-xs">{c.excerpt}</code>
+                          <summary>
+                            <span className="grid">
+                              <span>{c.locator}</span>
+                              <span className="text-xs font-normal text-ink-2">
+                                Confidence {c.confidence}
+                              </span>
+                            </span>
+                          </summary>
+                          <code className="block break-all text-xs">
+                            {c.excerpt}
+                          </code>
                           <span className="text-xs">
                             {c.extraction}, confidence {c.confidence}
                             {c.code ? `, code ${c.code}` : ""}
@@ -187,28 +391,83 @@ export function ImportReview({ onBuilt }: { onBuilt: (p: ReviewedPatient) => voi
                       <td className="pr-2">
                         <ul>
                           {c.issues.map((i) => (
-                            <li key={i.code} className={i.severity === "blocking" ? "font-semibold text-critical" : ""}>
-                              {i.severity}: {i.message}
+                            <li
+                              key={i.code}
+                              className={
+                                i.severity === "blocking"
+                                  ? "font-semibold text-critical"
+                                  : ""
+                              }
+                            >
+                              {SEVERITY_WORD[i.severity]}: {i.message}
                             </li>
                           ))}
                         </ul>
                       </td>
                       <td>
-                        <div role="radiogroup" aria-label={`Decision for ${c.id}`} className="flex flex-col">
+                        <div
+                          role="radiogroup"
+                          aria-label={`Decision for ${c.id}`}
+                          className="flex flex-col xl:flex-row xl:gap-3"
+                        >
                           {(["accept", "edit", "reject"] as const).map((a) => (
-                            <label key={a} className="flex min-h-6 items-center gap-1">
-                              <input type="radio" className="h-4 w-4" name={`d-${c.id}`} checked={ch?.action === a} onChange={() => set(c, { action: a })} />
-                              {a === "accept" ? "Accept" : a === "edit" ? "Edit" : "Reject"}
+                            <label
+                              key={a}
+                              className="flex min-h-target items-center gap-1"
+                            >
+                              <input
+                                type="radio"
+                                className="h-4 w-4"
+                                name={`d-${c.id}`}
+                                checked={ch?.action === a}
+                                onChange={() => set(c, { action: a })}
+                              />
+                              {a === "accept"
+                                ? "Accept"
+                                : a === "edit"
+                                  ? "Edit"
+                                  : "Reject"}
                             </label>
                           ))}
                         </div>
                         {ch?.action === "edit" && (
-                          <div className="mt-1 space-y-1">
-                            <input aria-label={`New value for ${c.id}`} value={ch.value} onChange={(e) => set(c, { value: e.target.value })} className="vp-input w-28" />
+                          <div className="mt-1 grid gap-1">
+                            <label className="grid text-xs">
+                              New value
+                              <input
+                                id={`edit-value-${c.id}`}
+                                aria-label={`New value for ${c.id}`}
+                                value={ch.value}
+                                onChange={(e) =>
+                                  set(c, { value: e.target.value })
+                                }
+                                className="vp-input w-32"
+                              />
+                            </label>
                             {c.unit !== null && (
-                              <input aria-label={`New unit for ${c.id}`} value={ch.unit} onChange={(e) => set(c, { unit: e.target.value })} className="vp-input w-28" />
+                              <label className="grid text-xs">
+                                Unit
+                                <input
+                                  aria-label={`New unit for ${c.id}`}
+                                  value={ch.unit}
+                                  onChange={(e) =>
+                                    set(c, { unit: e.target.value })
+                                  }
+                                  className="vp-input w-32"
+                                />
+                              </label>
                             )}
-                            <input aria-label={`Reason for ${c.id}`} placeholder="reason" value={ch.reason} onChange={(e) => set(c, { reason: e.target.value })} className="vp-input w-28" />
+                            <label className="grid text-xs">
+                              Reason for the change
+                              <input
+                                aria-label={`Reason for ${c.id}`}
+                                value={ch.reason}
+                                onChange={(e) =>
+                                  set(c, { reason: e.target.value })
+                                }
+                                className="vp-input w-32"
+                              />
+                            </label>
                           </div>
                         )}
                       </td>
@@ -219,7 +478,9 @@ export function ImportReview({ onBuilt }: { onBuilt: (p: ReviewedPatient) => voi
             </table>
             {result.data.unread.length > 0 && (
               <details className="vp-fold text-sm">
-                <summary>Not used from this file ({result.data.unread.length})</summary>
+                <summary>
+                  Not used from this file ({result.data.unread.length})
+                </summary>
                 <ul>
                   {result.data.unread.map((u) => (
                     <li key={u}>{u}</li>
