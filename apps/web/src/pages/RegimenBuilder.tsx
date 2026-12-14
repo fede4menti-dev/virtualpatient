@@ -1,0 +1,622 @@
+import { Trash2 } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router";
+
+import { DoseTimeline, type TimelineLine } from "../components/DoseTimeline";
+import { ContextPanelContent } from "../shell/ShellContext";
+import {
+  listDrugs,
+  listRoutes,
+  type DrugInfo,
+  type RouteListing,
+} from "../sim/clinicianApi";
+import { DrugSearch, type DrugEntry } from "../ui/DrugSearch";
+import { EmptyState } from "../ui/EmptyState";
+import { tallMan } from "../ui/format";
+import { SeverityAlert, type Severity } from "../ui/SeverityAlert";
+
+/**
+ * Regimen Builder (UI brief §8 item 4, SPEC §11.3 item 4). The clinician finds a drug, sets
+ * dose, unit, route and schedule per medicine, sees every dose on one timeline and a live
+ * pre-check. Frontend only: the pre-check says what it cannot check rather than implying
+ * safety, and only a regimen the doctor screen can run is handed to Simulate.
+ */
+
+type DoseUnit = "mg" | "mcg";
+
+export interface RegimenLine {
+  key: number;
+  name: string;
+  /** Drug model id, or null for a medicine without a model (timeline and pre-check only). */
+  drugId: string | null;
+  dose: string;
+  unit: DoseUnit;
+  route: string;
+  infusionHours: string;
+  doses: string;
+  interval: string;
+  start: string;
+}
+
+/** What the doctor screen accepts from the builder (it re-checks everything itself). */
+export interface DoctorPrefill {
+  drug: string;
+  route: "iv_bolus" | "iv_infusion";
+  dose: string;
+  doses: string;
+  interval: string;
+  duration: string;
+}
+
+const SIMULABLE = new Set(["iv_bolus", "iv_infusion"]);
+
+/** A dose exactly as entered: never rounded, leading zero, thousands separators (ISMP). */
+export const exactDose = (x: number) =>
+  x.toLocaleString("en-GB", { maximumFractionDigits: 6 });
+const num = (s: string) => (s.trim() === "" ? NaN : Number(s));
+
+/** Dose times on the regimen clock, or null while the schedule is incomplete. */
+export function doseTimes(l: RegimenLine): number[] | null {
+  const n = num(l.doses);
+  const start = l.start.trim() === "" ? 0 : num(l.start);
+  if (!Number.isInteger(n) || n < 1 || !Number.isFinite(start) || start < 0)
+    return null;
+  if (n === 1) return [start];
+  const every = num(l.interval);
+  if (!Number.isFinite(every) || every <= 0) return null;
+  return Array.from({ length: n }, (_, i) => start + i * every);
+}
+
+interface Check {
+  severity: Severity;
+  title: string;
+  reason: string;
+}
+
+/** Live pre-check. Every "not checked" is said, so silence never reads as safe. */
+export function preCheck(
+  lines: RegimenLine[],
+  routes: Map<string, RouteListing>,
+  drugs: DrugInfo[],
+): Check[] {
+  const out: Check[] = [];
+  const seen = new Map<string, number>();
+  for (const l of lines) {
+    const name = tallMan(l.name);
+    seen.set(l.name.toLowerCase(), (seen.get(l.name.toLowerCase()) ?? 0) + 1);
+    const model = drugs.find((d) => d.id === l.drugId);
+    if (!model) {
+      out.push({
+        severity: "warning",
+        title: `No drug model for ${name}`,
+        reason:
+          "It is shown on the timeline, but it cannot be simulated and its interactions are not assessed.",
+      });
+    } else if (l.route && model.blocked_routes[l.route]) {
+      out.push({
+        severity: "warning",
+        title: `${name}: this route is blocked`,
+        reason: model.blocked_routes[l.route]!,
+      });
+    } else if (l.route && !model.routes.includes(l.route)) {
+      const r = routes.get(l.route);
+      out.push({
+        severity: "warning",
+        title: `${name}: ${r?.name ?? l.route} is not modelled`,
+        reason:
+          r?.detail ??
+          "No absorption model for this route yet, so it cannot be simulated.",
+      });
+    }
+    const missing = [
+      !(num(l.dose) > 0) && "dose",
+      !l.route && "route",
+      doseTimes(l) === null && "schedule",
+      l.route === "iv_infusion" &&
+        !(num(l.infusionHours) > 0) &&
+        "infusion time",
+    ].filter(Boolean);
+    if (missing.length)
+      out.push({
+        severity: "info",
+        title: `${name}: ${missing.join(", ")} not entered yet`,
+        reason: "Nothing is filled in for you.",
+      });
+  }
+  for (const [n, count] of seen) {
+    if (count > 1)
+      out.push({
+        severity: "warning",
+        title: `${tallMan(lines.find((l) => l.name.toLowerCase() === n)!.name)} is listed ${count} times`,
+        reason:
+          "Check this is meant: doses of the same medicine add up in the body.",
+      });
+  }
+  if (lines.length > 1)
+    out.push({
+      severity: "info",
+      title: "Drug pairs not assessed here",
+      reason:
+        "No curated interaction data is loaded yet. To simulate a pair with values you enter, use Simulate, Interactions (expert).",
+    });
+  if (lines.length) {
+    out.push({
+      severity: "info",
+      title: "No dose-limit checks yet",
+      reason:
+        "Maximum doses need label data that is not in the knowledge base yet, so no flag here does not mean a dose is within limits.",
+    });
+    out.push({
+      severity: "info",
+      title: "Allergies not checked",
+      reason:
+        "No allergy list is loaded on this screen, so allergy cross-reactivity is not checked. The HLA check is further down.",
+    });
+  }
+  const rank: Record<Severity, number> = { critical: 0, warning: 1, info: 2 };
+  return out.sort((a, b) => rank[a.severity] - rank[b.severity]);
+}
+
+/** Why the regimen cannot go to the doctor screen yet, or null when it can. */
+export function handoffProblem(
+  lines: RegimenLine[],
+  drugs: DrugInfo[],
+): string | null {
+  if (lines.length === 0) return "Add a medicine first.";
+  if (lines.length > 1)
+    return "The doctor screen simulates one medicine. Several together: Simulate, Interactions (expert).";
+  const l = lines[0]!;
+  if (!drugs.some((d) => d.id === l.drugId))
+    return `${tallMan(l.name)} has no drug model.`;
+  if (!SIMULABLE.has(l.route))
+    return "Choose an intravenous route: only these are modelled.";
+  if (!(num(l.dose) > 0)) return "Enter the dose.";
+  if (l.unit !== "mg")
+    return "The doctor screen takes doses in mg. Switch the unit to mg (the value is converted).";
+  if (doseTimes(l) === null) return "Complete the schedule.";
+  if (l.route === "iv_infusion" && !(num(l.infusionHours) > 0))
+    return "Enter how long each infusion runs.";
+  if (num(l.start || "0") !== 0)
+    return "The doctor screen counts from the first dose. Set the start to 0 h.";
+  return null;
+}
+
+let nextKey = 1;
+
+export function RegimenBuilder() {
+  const [drugs, setDrugs] = useState<DrugInfo[]>([]);
+  const [routes, setRoutes] = useState<RouteListing[]>([]);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [lines, setLines] = useState<RegimenLine[]>([]);
+  const [other, setOther] = useState("");
+  const [note, setNote] = useState<string | null>(null);
+  const [undo, setUndo] = useState<(() => void) | null>(null);
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    void listDrugs().then((o) =>
+      o.ok ? setDrugs(o.data) : setLoadError(o.message),
+    );
+    void listRoutes().then((o) => o.ok && setRoutes(o.data));
+  }, []);
+
+  const byRoute = useMemo(
+    () => new Map(routes.map((r) => [r.id, r])),
+    [routes],
+  );
+  const catalogue: DrugEntry[] = drugs.map((d) => ({
+    id: d.id,
+    generic: d.name,
+    brands: [],
+    drugClass: "",
+    codes: [],
+    forms: [],
+    modelled: true,
+  }));
+
+  const add = (name: string, drugId: string | null) => {
+    const key = nextKey++;
+    setLines((ls) => [
+      ...ls,
+      {
+        key,
+        name,
+        drugId,
+        dose: "",
+        unit: "mg",
+        route: "",
+        infusionHours: "",
+        doses: "1",
+        interval: "",
+        start: "0",
+      },
+    ]);
+    setNote(`${tallMan(name)} added. Enter its dose, route and schedule.`);
+    window.setTimeout(() => document.getElementById(`dose-${key}`)?.focus(), 0);
+  };
+  const update = (key: number, patch: Partial<RegimenLine>) =>
+    setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
+  const remove = (l: RegimenLine) => {
+    const before = lines;
+    setLines((ls) => ls.filter((x) => x.key !== l.key));
+    setNote(`${tallMan(l.name)} removed.`);
+    setUndo(() => () => {
+      setLines(before);
+      setNote(`${tallMan(l.name)} restored.`);
+      setUndo(null);
+    });
+  };
+  const changeUnit = (l: RegimenLine, unit: DoseUnit) => {
+    if (unit === l.unit) return;
+    const x = num(l.dose);
+    if (!Number.isFinite(x)) return update(l.key, { unit });
+    const converted = unit === "mcg" ? x * 1000 : x / 1000;
+    update(l.key, { unit, dose: String(converted) });
+    setNote(
+      `Converted ${exactDose(x)} ${l.unit} to ${exactDose(converted)} ${unit}, the same amount.`,
+    );
+  };
+
+  const timeline: TimelineLine[] = lines.flatMap((l) => {
+    const times = doseTimes(l);
+    if (!times) return [];
+    return [
+      {
+        name: tallMan(l.name),
+        role: "other" as const,
+        dose:
+          num(l.dose) > 0
+            ? `${exactDose(num(l.dose))} ${l.unit}`
+            : "dose not entered",
+        route: byRoute.get(l.route)?.name ?? "route not chosen",
+        times,
+        infusion_hours:
+          l.route === "iv_infusion" && num(l.infusionHours) > 0
+            ? num(l.infusionHours)
+            : null,
+      },
+    ];
+  });
+  const shownLines = lines.filter((l) => doseTimes(l));
+  const checks = preCheck(lines, byRoute, drugs);
+  const problem = handoffProblem(lines, drugs);
+
+  const toSimulate = () => {
+    const l = lines[0]!;
+    const prefill: DoctorPrefill = {
+      drug: l.drugId!,
+      route: l.route as DoctorPrefill["route"],
+      dose: l.dose,
+      doses: l.doses,
+      interval: l.interval,
+      duration: l.infusionHours,
+    };
+    navigate("/simulate", { state: { prefill } });
+  };
+
+  return (
+    <section
+      aria-labelledby="builder-title"
+      className="space-y-4"
+      data-testid="regimen-builder"
+    >
+      <h2 id="builder-title" className="text-xl font-semibold">
+        Medicines and doses
+      </h2>
+      {loadError && (
+        <p
+          role="alert"
+          className="vp-notice vp-tone-danger"
+          data-urgency="Action needed"
+        >
+          Could not load the drug list: {loadError}
+        </p>
+      )}
+      <div className="grid gap-4 md:grid-cols-2">
+        <DrugSearch
+          drugs={catalogue}
+          onPick={(d) => add(d.generic, d.id)}
+          label="Find a drug with a model"
+        />
+        <form
+          className="flex flex-wrap items-end gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (other.trim()) add(other.trim(), null);
+            setOther("");
+          }}
+        >
+          <label className="grid min-w-0 flex-1 gap-1">
+            <span className="font-semibold">Other medicine (no model)</span>
+            <input
+              className="vp-input"
+              value={other}
+              onChange={(e) => setOther(e.target.value)}
+            />
+          </label>
+          <button type="submit" className="vp-btn">
+            Add to timeline
+          </button>
+        </form>
+      </div>
+      <p
+        role="status"
+        className="min-h-6 text-sm text-ink-2"
+        data-testid="builder-status"
+      >
+        {note}{" "}
+        {undo && (
+          <button
+            type="button"
+            className="text-accent underline underline-offset-2"
+            onClick={undo}
+          >
+            Undo
+          </button>
+        )}
+      </p>
+
+      {lines.length === 0 ? (
+        <EmptyState
+          title="No medicines yet"
+          body="Find a drug above to start. Each medicine gets its own dose, route and schedule, and every dose shows on one timeline."
+        />
+      ) : (
+        <ul className="space-y-3" aria-label="Medicines in this regimen">
+          {lines.map((l) => (
+            <li key={l.key}>
+              <DoseRow
+                line={l}
+                drug={drugs.find((d) => d.id === l.drugId) ?? null}
+                routes={routes}
+                onChange={(p) => update(l.key, p)}
+                onUnit={(u) => changeUnit(l, u)}
+                onRemove={() => remove(l)}
+              />
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {timeline.length > 0 && (
+        <DoseTimeline
+          title={`Every dose, ${timeline.length === 1 ? "1 medicine" : `${timeline.length} medicines`}`}
+          testId="builder-timeline"
+          lines={timeline}
+          onEditDose={(i) =>
+            document.getElementById(`dose-${shownLines[i]!.key}`)?.focus()
+          }
+          onMoveDose={(i, d, t) => {
+            const l = shownLines[i]!;
+            const every = num(l.interval);
+            const start = Math.max(
+              0,
+              t - d * (Number.isFinite(every) ? every : 0),
+            );
+            update(l.key, { start: String(Math.round(start * 4) / 4) });
+          }}
+        />
+      )}
+
+      <div className="flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          className="vp-btn vp-btn-primary"
+          disabled={problem !== null}
+          onClick={toSimulate}
+        >
+          Simulate this regimen
+        </button>
+        {problem && (
+          <p className="text-sm text-ink-2" data-testid="handoff-problem">
+            {problem}
+          </p>
+        )}
+      </div>
+
+      <ContextPanelContent title="Pre-check">
+        <div
+          className="space-y-3 text-sm"
+          data-testid="precheck"
+          aria-live="polite"
+        >
+          {lines.length === 0 ? (
+            <p className="text-ink-2">
+              Add a medicine to see what is checked and what is not.
+            </p>
+          ) : (
+            <>
+              {checks
+                .filter((c) => c.severity !== "info")
+                .map((c) => (
+                  <SeverityAlert
+                    key={c.title}
+                    severity={c.severity}
+                    title={c.title}
+                    reason={c.reason}
+                  />
+                ))}
+              {checks.some((c) => c.severity === "info") && (
+                // Info stays collapsed (brief §6.1); the count is always visible.
+                <details className="vp-fold" data-testid="precheck-info">
+                  <summary>
+                    {checks.filter((c) => c.severity === "info").length} notes
+                    on what is not checked or not entered
+                  </summary>
+                  <div className="mt-2 space-y-2">
+                    {checks
+                      .filter((c) => c.severity === "info")
+                      .map((c) => (
+                        <SeverityAlert
+                          key={c.title}
+                          severity={c.severity}
+                          title={c.title}
+                          reason={c.reason}
+                        />
+                      ))}
+                  </div>
+                </details>
+              )}
+            </>
+          )}
+        </div>
+      </ContextPanelContent>
+    </section>
+  );
+}
+
+function DoseRow({
+  line: l,
+  drug,
+  routes,
+  onChange,
+  onUnit,
+  onRemove,
+}: {
+  line: RegimenLine;
+  drug: DrugInfo | null;
+  routes: RouteListing[];
+  onChange: (p: Partial<RegimenLine>) => void;
+  onUnit: (u: DoseUnit) => void;
+  onRemove: () => void;
+}) {
+  const id = (f: string) => `${f}-${l.key}`;
+  const name = tallMan(l.name);
+  const can = (r: string) => (drug ? drug.routes.includes(r) : false);
+  const blocked = drug && l.route ? drug.blocked_routes[l.route] : undefined;
+  return (
+    <fieldset className="vp-panel space-y-3 p-4" data-testid="dose-row">
+      <legend className="sr-only">{name}</legend>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="font-semibold" aria-hidden="true">
+          {name}
+          <span className="ml-2 text-sm font-normal text-ink-2">
+            {drug ? "Model available" : "No model yet: cannot simulate"}
+          </span>
+        </p>
+        <button
+          type="button"
+          className="vp-btn"
+          onClick={onRemove}
+          aria-label={`Remove, ${name}`}
+        >
+          <Trash2 aria-hidden="true" size={16} strokeWidth={1.5} />
+          Remove
+        </button>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-3 xl:grid-cols-5 [&>label]:min-w-0">
+        <label className="grid gap-1">
+          <span>Dose</span>
+          <span className="flex min-w-0 gap-2">
+            <input
+              id={id("dose")}
+              className="vp-input w-0 min-w-0 flex-1"
+              inputMode="decimal"
+              aria-label={`Dose, ${name}`}
+              value={l.dose}
+              onChange={(e) => onChange({ dose: e.target.value })}
+            />
+            <select
+              className="vp-input shrink-0"
+              aria-label={`Dose unit, ${name}`}
+              value={l.unit}
+              onChange={(e) => onUnit(e.target.value as DoseUnit)}
+            >
+              <option value="mg">mg</option>
+              <option value="mcg">mcg</option>
+            </select>
+          </span>
+        </label>
+        <label className="grid gap-1">
+          <span>Route</span>
+          <select
+            className="vp-input w-full"
+            aria-label={`Route, ${name}`}
+            value={l.route}
+            onChange={(e) => onChange({ route: e.target.value })}
+          >
+            <option value="" disabled>
+              Choose a route
+            </option>
+            {drug && (
+              <optgroup label="Can be simulated">
+                {routes
+                  .filter((r) => can(r.id))
+                  .map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.name}
+                    </option>
+                  ))}
+              </optgroup>
+            )}
+            <optgroup
+              label={
+                drug
+                  ? "Cannot be simulated for this drug"
+                  : "Routes (this medicine has no model)"
+              }
+            >
+              {routes
+                .filter((r) => !can(r.id))
+                .map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.name}
+                  </option>
+                ))}
+            </optgroup>
+          </select>
+        </label>
+        <label className="grid gap-1">
+          <span>Number of doses</span>
+          <input
+            className="vp-input w-full"
+            inputMode="numeric"
+            aria-label={`Number of doses, ${name}`}
+            value={l.doses}
+            onChange={(e) => onChange({ doses: e.target.value })}
+          />
+        </label>
+        <label className="grid gap-1">
+          <span>
+            Every <span className="text-ink-2">(h)</span>
+          </span>
+          <input
+            className="vp-input w-full"
+            inputMode="decimal"
+            aria-label={`Every (h), ${name}`}
+            disabled={l.doses.trim() === "1"}
+            value={l.interval}
+            onChange={(e) => onChange({ interval: e.target.value })}
+          />
+        </label>
+        <label className="grid gap-1">
+          <span>
+            First dose at <span className="text-ink-2">(h)</span>
+          </span>
+          <input
+            className="vp-input w-full"
+            inputMode="decimal"
+            aria-label={`First dose at (h), ${name}`}
+            value={l.start}
+            onChange={(e) => onChange({ start: e.target.value })}
+          />
+        </label>
+        {l.route === "iv_infusion" && (
+          <label className="grid gap-1">
+            <span>
+              Infusion runs <span className="text-ink-2">(h)</span>
+            </span>
+            <input
+              className="vp-input w-full"
+              inputMode="decimal"
+              aria-label={`Infusion runs (h), ${name}`}
+              value={l.infusionHours}
+              onChange={(e) => onChange({ infusionHours: e.target.value })}
+            />
+          </label>
+        )}
+      </div>
+      {blocked && <p className="text-sm text-warning">{blocked}</p>}
+    </fieldset>
+  );
+}

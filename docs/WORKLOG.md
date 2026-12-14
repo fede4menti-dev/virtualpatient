@@ -334,6 +334,30 @@ The other 23 were checked and kept as they are; each has a test or a CI step beh
   `docs/ui-audit/after/02-doctor-healthy-adult__*`.
 - No backend change needed.
 
+## UI overhaul step 5b (2026-12-14): Regimen Builder
+
+- `/regimens` is now the Regimen Builder (brief §8 item 4): drug search over the drug models,
+  "Other medicine (no model)" for anything else, one row per medicine (dose with an explicit
+  mg or mcg unit, route, number of doses, interval, first-dose time, infusion length), the
+  dose timeline for every medicine, and a live pre-check in the context panel.
+- Switching mg and mcg converts the value and says so ("Converted 2.5 mg to 2,500 mcg");
+  doses are shown exactly as typed, never rounded to significant figures.
+- Routes a drug model cannot take are grouped apart; choosing one is flagged with the model's
+  reason. Remove has Undo. Nothing is pre-filled.
+- Pre-check: warnings stay open (no model, blocked or unmodelled route, same medicine twice);
+  info stays folded with its count (brief §6.1): fields not entered, drug pairs not assessed,
+  no dose-limit data, allergies not checked. Nothing silent reads as "safe".
+- A complete single intravenous regimen goes to Simulate with "Simulate this regimen"; the
+  doctor screen fills the regimen fields only and says so; patient fields and the checklist
+  stay for the clinician. Anything else names why it cannot go yet.
+- The static interaction calculator moved into an expert fold on the same page; the HLA check
+  stays below.
+- Not done, needs data or a later step: drag a whole schedule (a single dose drag moves the
+  first-dose time), site picking on a body map (injection sites have no models yet), real
+  interaction cells (UB-6 and curated DDI data).
+- Tests: `e2e/regimen-builder.spec.ts` (8 tests, axe light and dark). Before and after:
+  `docs/ui-audit/before/01-empty-regimens__*`, `docs/ui-audit/after/04-regimen-builder-three-drugs__*`.
+
 ## Blocked / waiting for you
 - Make the GitHub repo private (Q9; only you can change visibility).
 - Verifiers (Q3): until two qualified people check records, every result stays at grade C or below.

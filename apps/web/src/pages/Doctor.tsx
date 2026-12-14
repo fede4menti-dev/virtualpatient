@@ -27,6 +27,8 @@ import {
   type TdmResult,
 } from "../sim/clinicianApi";
 import { Num } from "./WholeBody";
+import { useLocation } from "react-router";
+import type { DoctorPrefill } from "./RegimenBuilder";
 import { ContextPanelContent, useBannerPatient } from "../shell/ShellContext";
 import { ConfidenceBadge, type Grade } from "../ui/ConfidenceBadge";
 import { SeverityAlert } from "../ui/SeverityAlert";
@@ -70,6 +72,10 @@ const fmt = (x: number) =>
       : x.toPrecision(2);
 
 export function DoctorSim() {
+  // A regimen handed over from the Regimen Builder fills the regimen fields only; the patient
+  // fields and the checklist are still for the clinician to answer.
+  const prefill = (useLocation().state as { prefill?: DoctorPrefill } | null)
+    ?.prefill;
   const [drugs, setDrugs] = useState<DrugInfo[] | string | null>(null);
   const [allRoutes, setAllRoutes] = useState<RouteListing[]>([]);
   const [sex, setSex] = useState<"female" | "male" | null>(null);
@@ -77,12 +83,14 @@ export function DoctorSim() {
   const [creat, setCreat] = useState("");
   const [excl, setExcl] = useState<Exclusion[]>([]);
   const [none, setNone] = useState(false);
-  const [drug, setDrug] = useState("");
-  const [route, setRoute] = useState<"iv_bolus" | "iv_infusion" | null>(null);
-  const [duration, setDuration] = useState("");
-  const [dose, setDose] = useState("");
-  const [doses, setDoses] = useState("1");
-  const [interval, setInterval] = useState("");
+  const [drug, setDrug] = useState(prefill?.drug ?? "");
+  const [route, setRoute] = useState<"iv_bolus" | "iv_infusion" | null>(
+    prefill?.route ?? null,
+  );
+  const [duration, setDuration] = useState(prefill?.duration ?? "");
+  const [dose, setDose] = useState(prefill?.dose ?? "");
+  const [doses, setDoses] = useState(prefill?.doses ?? "1");
+  const [interval, setInterval] = useState(prefill?.interval ?? "");
   const [levels, setLevels] = useState<{ t: string; c: string }[]>([]);
   const [assayCv, setAssayCv] = useState("");
   const [assaySd, setAssaySd] = useState("");
@@ -216,6 +224,16 @@ export function DoctorSim() {
       </div>
 
       <ImportReview onBuilt={onBuilt} />
+      {prefill && (
+        <p
+          role="status"
+          className="vp-panel p-4 text-sm"
+          data-testid="prefill-note"
+        >
+          The regimen below was filled in from the Regimen Builder. Check it,
+          then enter the patient and answer the checklist.
+        </p>
+      )}
       {imported && (
         <div
           role="status"

@@ -1,8 +1,14 @@
 // Covers: REQ-085, REQ-042
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 /** API-shaped response, arbitrary numbers. */
+/** The static calculator sits in a fold under the Regimen Builder. */
+async function openCalculator(page: Page) {
+  await page.goto("/regimens");
+  await page.getByTestId("static-calculator").locator("summary").click();
+}
+
 const RESULT = {
   auc_ratio: 2.84,
   summary: "The victim drug's AUC is predicted to rise: ratio 2.84 (with / without the perpetrator).",
@@ -23,7 +29,7 @@ const RESULT = {
 };
 
 test("nothing pre-filled and no mechanism chosen", async ({ page }) => {
-  await page.goto("/regimens");
+  await openCalculator(page);
   await expect(page.getByTestId("ddi-warning")).toContainText("grade D");
   await expect(page.getByLabel(/^fm/)).toHaveValue("");
   await page.getByRole("button", { name: "Calculate" }).click();
@@ -36,7 +42,7 @@ test("sends fractions and units, shows ratio, factors and grade", async ({ page 
     sent = route.request().postDataJSON() as Record<string, unknown>;
     await route.fulfill({ json: RESULT });
   });
-  await page.goto("/regimens");
+  await openCalculator(page);
   await page.getByRole("button", { name: "Fill in made-up example" }).click();
   await page.getByRole("button", { name: "Calculate" }).click();
   await expect(page.getByTestId("ddi-aucr")).toHaveText("2.84");
@@ -51,7 +57,7 @@ test("sends fractions and units, shows ratio, factors and grade", async ({ page 
 });
 
 test("a missing value is named, never filled in", async ({ page }) => {
-  await page.goto("/regimens");
+  await openCalculator(page);
   await page.getByLabel("Reversible inhibition").check();
   await page.getByLabel(/^fm/).fill("90");
   await page.getByRole("button", { name: "Calculate" }).click();
@@ -61,7 +67,7 @@ test("a missing value is named, never filled in", async ({ page }) => {
 for (const mode of ["light", "dark"] as const) {
   test(`result has no WCAG 2.2 AA violations (${mode})`, async ({ page }) => {
     await page.route("**/api/v1/demo/ddi/static", (route) => route.fulfill({ json: RESULT }));
-    await page.goto("/regimens");
+    await openCalculator(page);
     if (mode === "dark") await page.evaluate(() => document.documentElement.classList.add("dark"));
     await page.getByRole("button", { name: "Fill in made-up example" }).click();
     await page.getByRole("button", { name: "Calculate" }).click();

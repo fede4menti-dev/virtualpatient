@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { HlaPanel } from "./HlaPanel";
+import { RegimenBuilder } from "./RegimenBuilder";
 
 /**
  * Interaction pre-check demo (SPEC §8.3, §11.3 item 4 "live pre-check panel"). Runs the
@@ -40,7 +41,14 @@ const EMPTY: Values = {
 };
 
 /** Made-up numbers for trying the page. Not a real drug pair, not from any source. */
-const EXAMPLE: Values = { ...EMPTY, fm: "90", fg: "50", iLiver: "2", iGut: "10", ki: "1" };
+const EXAMPLE: Values = {
+  ...EMPTY,
+  fm: "90",
+  fg: "50",
+  iLiver: "2",
+  iGut: "10",
+  ki: "1",
+};
 
 interface Factor {
   mechanism: "reversible" | "time_dependent" | "induction";
@@ -62,7 +70,11 @@ interface DdiResponse {
   grade_reasons: { code: string; message: string }[];
 }
 
-type Run = { kind: "idle" } | { kind: "running" } | { kind: "error"; message: string } | { kind: "done"; data: DdiResponse };
+type Run =
+  | { kind: "idle" }
+  | { kind: "running" }
+  | { kind: "error"; message: string }
+  | { kind: "done"; data: DdiResponse };
 
 const MECH_LABEL: Record<Factor["mechanism"], string> = {
   reversible: "Reversible inhibition (A)",
@@ -71,8 +83,12 @@ const MECH_LABEL: Record<Factor["mechanism"], string> = {
 };
 
 /** Builds the request or names the first problem. Never fills in a value. */
-export function toDdiRequest(v: Values, m: Mech): Record<string, unknown> | string {
-  if (!m.reversible && !m.tdi && !m.induction) return "Choose at least one mechanism.";
+export function toDdiRequest(
+  v: Values,
+  m: Mech,
+): Record<string, unknown> | string {
+  if (!m.reversible && !m.tdi && !m.induction)
+    return "Choose at least one mechanism.";
   const need: [Key, string][] = [
     ["fm", "fm"],
     ["fg", "Fg"],
@@ -80,7 +96,13 @@ export function toDdiRequest(v: Values, m: Mech): Record<string, unknown> | stri
     ["iGut", "Unbound inhibitor in the gut wall"],
   ];
   if (m.reversible) need.push(["ki", "Ki"]);
-  if (m.tdi) need.push(["kinact", "kinact"], ["kiTdi", "KI"], ["kdegLiver", "kdeg (liver)"], ["kdegGut", "kdeg (gut)"]);
+  if (m.tdi)
+    need.push(
+      ["kinact", "kinact"],
+      ["kiTdi", "KI"],
+      ["kdegLiver", "kdeg (liver)"],
+      ["kdegGut", "kdeg (gut)"],
+    );
   if (m.induction) need.push(["emax", "Emax"], ["ec50", "EC50"], ["d", "d"]);
   const g: Partial<Record<Key, number>> = {};
   for (const [k, name] of need) {
@@ -108,15 +130,28 @@ export function toDdiRequest(v: Values, m: Mech): Record<string, unknown> | stri
           },
         }
       : {}),
-    ...(m.induction ? { induction: { emax: q(n.emax, "dimensionless"), ec50: q(n.ec50, "umol/L"), d: q(n.d, "dimensionless") } } : {}),
+    ...(m.induction
+      ? {
+          induction: {
+            emax: q(n.emax, "dimensionless"),
+            ec50: q(n.ec50, "umol/L"),
+            d: q(n.d, "dimensionless"),
+          },
+        }
+      : {}),
   };
 }
 
 export function Regimens() {
   const [v, setV] = useState<Values>(EMPTY);
-  const [m, setM] = useState<Mech>({ reversible: false, tdi: false, induction: false });
+  const [m, setM] = useState<Mech>({
+    reversible: false,
+    tdi: false,
+    induction: false,
+  });
   const [run, setRun] = useState<Run>({ kind: "idle" });
-  const set = (k: Key) => (e: { target: { value: string } }) => setV((o) => ({ ...o, [k]: e.target.value }));
+  const set = (k: Key) => (e: { target: { value: string } }) =>
+    setV((o) => ({ ...o, [k]: e.target.value }));
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -132,126 +167,225 @@ export function Regimens() {
         headers: { "content-type": "application/json" },
         body: JSON.stringify(body),
       });
-      if (r.status === 404) throw new Error("The demo server is not running. Start it with: uv run vp-api-demo");
+      if (r.status === 404)
+        throw new Error(
+          "The demo server is not running. Start it with: uv run vp-api-demo",
+        );
       if (!r.ok) {
-        const detail = ((await r.json().catch(() => ({}))) as { detail?: unknown }).detail;
-        throw new Error(`The server refused the calculation (HTTP ${r.status}): ${typeof detail === "string" ? detail : JSON.stringify(detail)}`);
+        const detail = (
+          (await r.json().catch(() => ({}))) as { detail?: unknown }
+        ).detail;
+        throw new Error(
+          `The server refused the calculation (HTTP ${r.status}): ${typeof detail === "string" ? detail : JSON.stringify(detail)}`,
+        );
       }
       setRun({ kind: "done", data: (await r.json()) as DdiResponse });
     } catch (err) {
-      setRun({ kind: "error", message: err instanceof Error ? err.message : String(err) });
+      setRun({
+        kind: "error",
+        message: err instanceof Error ? err.message : String(err),
+      });
     }
   };
 
   const check = (k: keyof Mech, label: string) => (
     <label className="flex items-center gap-2">
-      <input type="checkbox" checked={m[k]} onChange={(e) => setM((o) => ({ ...o, [k]: e.target.checked }))} />
+      <input
+        type="checkbox"
+        checked={m[k]}
+        onChange={(e) => setM((o) => ({ ...o, [k]: e.target.checked }))}
+      />
       {label}
     </label>
   );
 
   return (
-    <section aria-labelledby="page-title" className="max-w-5xl space-y-4">
+    <section aria-labelledby="page-title" className="max-w-5xl space-y-6">
       <h1 id="page-title" className="text-2xl font-semibold tracking-tight">
-        Interaction pre-check (demo)
+        Regimen builder
       </h1>
-      <div
-        role="note"
-        data-testid="ddi-warning"
-        className="vp-notice vp-tone-caution" data-urgency="Caution"
+      <RegimenBuilder />
+      <details
+        className="vp-fold vp-panel space-y-4 px-4 py-2"
+        data-testid="static-calculator"
       >
-        <strong>Demo: numbers you type, not drug data.</strong> Every result is grade D. This is the static model that will
-        cross-check the full simulation; it assumes the inhibitor level stays constant.
-      </div>
-      <form onSubmit={submit} className="grid gap-4 md:grid-cols-2" aria-label="Interaction inputs">
-        <fieldset className="space-y-2">
-          <legend className="font-semibold">Victim drug</legend>
-          <Num label="fm: share of clearance through the affected enzyme" unit="%" value={v.fm} onChange={set("fm")} />
-          <Num label="Fg: fraction escaping gut-wall metabolism" unit="%" value={v.fg} onChange={set("fg")} />
-        </fieldset>
-        <fieldset className="space-y-2">
-          <legend className="font-semibold">Perpetrator, unbound concentration</legend>
-          <Num label="At the liver enzyme" unit="µmol/L" value={v.iLiver} onChange={set("iLiver")} />
-          <Num label="In the gut wall" unit="µmol/L" value={v.iGut} onChange={set("iGut")} />
-        </fieldset>
-        <fieldset className="space-y-2 md:col-span-2">
-          <legend className="font-semibold">Mechanisms</legend>
-          <div className="flex flex-wrap gap-6">
-            {check("reversible", "Reversible inhibition")}
-            {check("tdi", "Time-dependent inhibition")}
-            {check("induction", "Induction")}
-          </div>
-          <div className="grid gap-4 md:grid-cols-3">
-            {m.reversible && <Num label="Ki" unit="µmol/L" value={v.ki} onChange={set("ki")} />}
-            {m.tdi && (
-              <>
-                <Num label="kinact" unit="1/min" value={v.kinact} onChange={set("kinact")} />
-                <Num label="KI" unit="µmol/L" value={v.kiTdi} onChange={set("kiTdi")} />
-                <Num label="kdeg (liver)" unit="1/min" value={v.kdegLiver} onChange={set("kdegLiver")} />
-                <Num label="kdeg (gut)" unit="1/min" value={v.kdegGut} onChange={set("kdegGut")} />
-              </>
-            )}
-            {m.induction && (
-              <>
-                <Num label="Emax (fold above baseline)" unit="none" value={v.emax} onChange={set("emax")} />
-                <Num label="EC50" unit="µmol/L" value={v.ec50} onChange={set("ec50")} />
-                <Num label="d (scaling factor)" unit="none" value={v.d} onChange={set("d")} />
-              </>
-            )}
-          </div>
-        </fieldset>
-        <div className="flex flex-wrap gap-3 md:col-span-2">
-          <button type="submit" className="vp-btn vp-btn-primary">
-            Calculate
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setV(EXAMPLE);
-              setM({ reversible: true, tdi: false, induction: false });
-            }}
-            className="vp-btn"
+        <summary className="font-semibold">
+          Static interaction calculator (expert, numbers you type)
+        </summary>
+        <div className="space-y-4 pb-2">
+          <div
+            role="note"
+            data-testid="ddi-warning"
+            className="vp-notice vp-tone-caution"
+            data-urgency="Caution"
           >
-            Fill in made-up example
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setV(EMPTY);
-              setM({ reversible: false, tdi: false, induction: false });
-              setRun({ kind: "idle" });
-            }}
-            className="vp-btn"
+            <strong>Demo: numbers you type, not drug data.</strong> Every result
+            is grade D. This is the static model that will cross-check the full
+            simulation; it assumes the inhibitor level stays constant.
+          </div>
+          <form
+            onSubmit={submit}
+            className="grid gap-4 md:grid-cols-2"
+            aria-label="Interaction inputs"
           >
-            Clear
-          </button>
+            <fieldset className="space-y-2">
+              <legend className="font-semibold">Victim drug</legend>
+              <Num
+                label="fm: share of clearance through the affected enzyme"
+                unit="%"
+                value={v.fm}
+                onChange={set("fm")}
+              />
+              <Num
+                label="Fg: fraction escaping gut-wall metabolism"
+                unit="%"
+                value={v.fg}
+                onChange={set("fg")}
+              />
+            </fieldset>
+            <fieldset className="space-y-2">
+              <legend className="font-semibold">
+                Perpetrator, unbound concentration
+              </legend>
+              <Num
+                label="At the liver enzyme"
+                unit="µmol/L"
+                value={v.iLiver}
+                onChange={set("iLiver")}
+              />
+              <Num
+                label="In the gut wall"
+                unit="µmol/L"
+                value={v.iGut}
+                onChange={set("iGut")}
+              />
+            </fieldset>
+            <fieldset className="space-y-2 md:col-span-2">
+              <legend className="font-semibold">Mechanisms</legend>
+              <div className="flex flex-wrap gap-6">
+                {check("reversible", "Reversible inhibition")}
+                {check("tdi", "Time-dependent inhibition")}
+                {check("induction", "Induction")}
+              </div>
+              <div className="grid gap-4 md:grid-cols-3">
+                {m.reversible && (
+                  <Num
+                    label="Ki"
+                    unit="µmol/L"
+                    value={v.ki}
+                    onChange={set("ki")}
+                  />
+                )}
+                {m.tdi && (
+                  <>
+                    <Num
+                      label="kinact"
+                      unit="1/min"
+                      value={v.kinact}
+                      onChange={set("kinact")}
+                    />
+                    <Num
+                      label="KI"
+                      unit="µmol/L"
+                      value={v.kiTdi}
+                      onChange={set("kiTdi")}
+                    />
+                    <Num
+                      label="kdeg (liver)"
+                      unit="1/min"
+                      value={v.kdegLiver}
+                      onChange={set("kdegLiver")}
+                    />
+                    <Num
+                      label="kdeg (gut)"
+                      unit="1/min"
+                      value={v.kdegGut}
+                      onChange={set("kdegGut")}
+                    />
+                  </>
+                )}
+                {m.induction && (
+                  <>
+                    <Num
+                      label="Emax (fold above baseline)"
+                      unit="none"
+                      value={v.emax}
+                      onChange={set("emax")}
+                    />
+                    <Num
+                      label="EC50"
+                      unit="µmol/L"
+                      value={v.ec50}
+                      onChange={set("ec50")}
+                    />
+                    <Num
+                      label="d (scaling factor)"
+                      unit="none"
+                      value={v.d}
+                      onChange={set("d")}
+                    />
+                  </>
+                )}
+              </div>
+            </fieldset>
+            <div className="flex flex-wrap gap-3 md:col-span-2">
+              <button type="submit" className="vp-btn vp-btn-primary">
+                Calculate
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setV(EXAMPLE);
+                  setM({ reversible: true, tdi: false, induction: false });
+                }}
+                className="vp-btn"
+              >
+                Fill in made-up example
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setV(EMPTY);
+                  setM({ reversible: false, tdi: false, induction: false });
+                  setRun({ kind: "idle" });
+                }}
+                className="vp-btn"
+              >
+                Clear
+              </button>
+            </div>
+          </form>
+          <div aria-live="polite">
+            {run.kind === "running" && <p role="status">Calculating...</p>}
+            {run.kind === "error" && (
+              <p
+                role="alert"
+                className="vp-notice vp-tone-danger"
+                data-urgency="Action needed"
+              >
+                {run.message}
+              </p>
+            )}
+            {run.kind === "done" && <DdiResult data={run.data} />}
+          </div>
         </div>
-      </form>
-      <div aria-live="polite">
-        {run.kind === "running" && <p role="status">Calculating...</p>}
-        {run.kind === "error" && (
-          <p role="alert" className="vp-notice vp-tone-danger" data-urgency="Action needed">
-            {run.message}
-          </p>
-        )}
-        {run.kind === "done" && <DdiResult data={run.data} />}
-      </div>
+      </details>
       <HlaPanel />
     </section>
   );
 }
 
 function DdiResult({ data }: { data: DdiResponse }) {
-  const fmt = (x: number) => (Math.abs(x) >= 0.01 ? x.toPrecision(3) : x.toExponential(2));
+  const fmt = (x: number) =>
+    Math.abs(x) >= 0.01 ? x.toPrecision(3) : x.toExponential(2);
   return (
     <div className="space-y-3 vp-panel p-4" data-testid="ddi-result">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <p className="text-lg">
-          AUC ratio <strong data-testid="ddi-aucr">{fmt(data.auc_ratio)}</strong>
+          AUC ratio{" "}
+          <strong data-testid="ddi-aucr">{fmt(data.auc_ratio)}</strong>
         </p>
-        <span className="vp-grade">
-          Confidence grade {data.grade}
-        </span>
+        <span className="vp-grade">Confidence grade {data.grade}</span>
       </div>
       <p>{data.summary}</p>
       <ul className="text-sm">
@@ -262,7 +396,9 @@ function DdiResult({ data }: { data: DdiResponse }) {
         ))}
       </ul>
       <table className="text-left text-sm" data-testid="ddi-factors">
-        <caption className="text-left font-semibold">Enzyme factors (1 = no effect)</caption>
+        <caption className="text-left font-semibold">
+          Enzyme factors (1 = no effect)
+        </caption>
         <thead>
           <tr>
             <th className="pr-4">Mechanism</th>
@@ -271,17 +407,25 @@ function DdiResult({ data }: { data: DdiResponse }) {
           </tr>
         </thead>
         <tbody>
-          {(["reversible", "time_dependent", "induction"] as const).map((mech) => {
-            const l = data.factors.find((f) => f.mechanism === mech && f.site === "liver")!;
-            const g = data.factors.find((f) => f.mechanism === mech && f.site === "gut")!;
-            return (
-              <tr key={mech}>
-                <td className="pr-4">{MECH_LABEL[mech]}</td>
-                <td className="pr-4">{l.given ? fmt(l.value) : "1 (not given)"}</td>
-                <td>{g.given ? fmt(g.value) : "1 (not given)"}</td>
-              </tr>
-            );
-          })}
+          {(["reversible", "time_dependent", "induction"] as const).map(
+            (mech) => {
+              const l = data.factors.find(
+                (f) => f.mechanism === mech && f.site === "liver",
+              )!;
+              const g = data.factors.find(
+                (f) => f.mechanism === mech && f.site === "gut",
+              )!;
+              return (
+                <tr key={mech}>
+                  <td className="pr-4">{MECH_LABEL[mech]}</td>
+                  <td className="pr-4">
+                    {l.given ? fmt(l.value) : "1 (not given)"}
+                  </td>
+                  <td>{g.given ? fmt(g.value) : "1 (not given)"}</td>
+                </tr>
+              );
+            },
+          )}
           <tr className="border-t border-line">
             <td className="pr-4 font-semibold">Combined A·B·C</td>
             <td className="pr-4">{fmt(data.liver_product)}</td>
@@ -293,7 +437,10 @@ function DdiResult({ data }: { data: DdiResponse }) {
         <summary className="text-sm">How calculated</summary>
         <div className="mt-2 space-y-1 text-sm">
           <p className="font-mono">{data.formula}</p>
-          <p>A = 1 / (1 + [I]u / Ki); B = kdeg / (kdeg + kinact·[I]u / (KI + [I]u)); C = 1 + d·Emax·[I]u / (EC50 + [I]u)</p>
+          <p>
+            A = 1 / (1 + [I]u / Ki); B = kdeg / (kdeg + kinact·[I]u / (KI +
+            [I]u)); C = 1 + d·Emax·[I]u / (EC50 + [I]u)
+          </p>
           <p>Source: {data.citation}</p>
         </div>
       </details>
@@ -301,7 +448,12 @@ function DdiResult({ data }: { data: DdiResponse }) {
   );
 }
 
-function Num(props: { label: string; unit: string; value: string; onChange: (e: { target: { value: string } }) => void }) {
+function Num(props: {
+  label: string;
+  unit: string;
+  value: string;
+  onChange: (e: { target: { value: string } }) => void;
+}) {
   return (
     <label className="block">
       <span className="block text-sm">

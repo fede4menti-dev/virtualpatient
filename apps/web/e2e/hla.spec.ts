@@ -37,7 +37,7 @@ test("sends the results and shows the guideline row word for word", async ({ pag
     await r.fulfill({ json: RESULT });
   });
   await page.goto("/regimens");
-  await page.getByRole("combobox", { name: "Drug" }).selectOption("carbamazepine");
+  await page.getByRole("combobox", { name: "Drug", exact: true }).selectOption("carbamazepine");
   await page.getByRole("group", { name: "HLA-B*15:02" }).getByLabel("Positive (carrier)").check();
   await page.getByRole("button", { name: "Check HLA risk" }).click();
   await expect(page.getByTestId("hla-status")).toHaveText("Guideline row found: HLA-B*15:02 positive");
@@ -58,7 +58,7 @@ for (const scheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: scheme });
     await page.route("**/api/v1/demo/hla/assess", (r) => r.fulfill({ json: RESULT }));
     await page.goto("/regimens");
-    await page.getByRole("combobox", { name: "Drug" }).selectOption("carbamazepine");
+    await page.getByRole("combobox", { name: "Drug", exact: true }).selectOption("carbamazepine");
     await page.getByRole("button", { name: "Check HLA risk" }).click();
     await expect(page.getByTestId("hla-result")).toBeVisible();
     const r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
