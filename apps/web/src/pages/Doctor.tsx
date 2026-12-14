@@ -8,7 +8,8 @@ import {
 
 import { BandChart } from "../components/BandChart";
 import { BodyMap } from "../components/BodyMap";
-import { CompareView, type Scenario } from "./Compare";
+import { isPair, useScenarios } from "../state/scenarios";
+import { CompareView } from "./Compare";
 import { SaveRun } from "../components/SaveRun";
 import { ImportReview } from "./ImportReview";
 import type { ReviewedPatient } from "../sim/ingestApi";
@@ -113,7 +114,12 @@ export function DoctorSim() {
         }
       : null,
   );
-  const [scenarioA, setScenarioA] = useState<Scenario | null>(null);
+  const { a: scenarioA, keepA: setScenarioA, setLatest } = useScenarios();
+  // The latest finished run is scenario B on the Compare page.
+  const latestRun = run.kind === "done" ? run : null;
+  useEffect(() => {
+    if (latestRun) setLatest({ req: latestRun.req, data: latestRun.data });
+  }, [latestRun, setLatest]);
   const [report, setReport] = useState<string | null>(null);
   const [imported, setImported] = useState<ReviewedPatient | null>(null);
   const onBuilt = (p: ReviewedPatient) => {
@@ -499,7 +505,7 @@ export function DoctorSim() {
               />
               <Num
                 label={`Level ${i + 1}: plasma concentration`}
-                unit="µg/L"
+                unit="mcg/L"
                 value={l.c}
                 onChange={(e) =>
                   setLevels((o) =>
@@ -535,7 +541,7 @@ export function DoctorSim() {
               />
               <Num
                 label="Assay SD at low levels (from your lab)"
-                unit="µg/L"
+                unit="mcg/L"
                 value={assaySd}
                 onChange={(e) => setAssaySd(e.target.value)}
               />
@@ -623,25 +629,18 @@ export function DoctorSim() {
           }
         />
       )}
-      {run.kind === "done" &&
-        scenarioA &&
-        scenarioA.data.snapshot.snapshot_id !==
-          run.data.snapshot.snapshot_id && (
-          <CompareView
-            a={scenarioA}
-            b={{ req: run.req, data: run.data }}
-            onClear={() => setScenarioA(null)}
-          />
-        )}
-      {scenarioA &&
-        (run.kind !== "done" ||
-          scenarioA.data.snapshot.snapshot_id ===
-            run.data.snapshot.snapshot_id) && (
-          <p className="text-sm" data-testid="scenario-a-kept">
-            Scenario A kept. Change one thing above and press Simulate to
-            compare.
-          </p>
-        )}
+      {latestRun && scenarioA && isPair(scenarioA, latestRun) && (
+        <CompareView
+          a={scenarioA}
+          b={{ req: latestRun.req, data: latestRun.data }}
+          onClear={() => setScenarioA(null)}
+        />
+      )}
+      {scenarioA && !isPair(scenarioA, latestRun) && (
+        <p className="text-sm" data-testid="scenario-a-kept">
+          Scenario A kept. Change one thing above and press Simulate to compare.
+        </p>
+      )}
       {run.kind === "done" && (
         <SaveRun
           key={`save-${run.data.snapshot.snapshot_id}`}
@@ -774,7 +773,7 @@ function TdmSection({
               Time after first dose (h)
             </th>
             <th scope="col" className="pr-4 text-right">
-              Measured (µg/L)
+              Measured (mcg/L)
             </th>
             <th scope="col" className="text-right">
               Distance from the updated curve (assay SDs)

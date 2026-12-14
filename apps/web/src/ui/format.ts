@@ -42,12 +42,16 @@ export function formatNumber(value: number, sig: number = DEFAULT_SIG): string {
     const e = String(Number(exp)).replace(/./g, (c) => SUPERSCRIPT[c] ?? c);
     return `${m} × 10${e}`;
   }
-  return new Intl.NumberFormat(LOCALE, { maximumSignificantDigits: sig }).format(value);
+  return new Intl.NumberFormat(LOCALE, {
+    maximumSignificantDigits: sig,
+  }).format(value);
 }
 
 /** Whole numbers with separators, no rounding to significant figures (counts, IDs, runs). */
 export function formatCount(value: number): string {
-  return new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 0 }).format(value);
+  return new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 0 }).format(
+    value,
+  );
 }
 
 const UNIT_WORDS: [RegExp, string][] = [
@@ -74,7 +78,11 @@ export function formatUnit(unit: string): string {
 }
 
 /** "0.5 mg", "10,000 units", "12%". An empty unit gives the number alone. */
-export function formatQuantity(value: number, unit: string, sig: number = DEFAULT_SIG): string {
+export function formatQuantity(
+  value: number,
+  unit: string,
+  sig: number = DEFAULT_SIG,
+): string {
   const n = formatNumber(value, sig);
   const u = formatUnit(unit);
   if (!u) return n;
@@ -93,9 +101,23 @@ export function formatRange(
 }
 
 /** "5 mg/kg → 340 mg": a weight-based dose with the dose for this patient. */
-export function formatPerWeight(dosePerKg: number, unitPerKg: string, weightKg: number): string {
+export function formatPerWeight(
+  dosePerKg: number,
+  unitPerKg: string,
+  weightKg: number,
+): string {
   const base = unitPerKg.replace(/\/kg$/, "");
   return `${formatQuantity(dosePerKg, unitPerKg)} → ${formatQuantity(dosePerKg * weightKg, base)}`;
+}
+
+/**
+ * ISMP unit words inside a sentence from the server ("Ki 10 µg/L" becomes "Ki 10 mcg/L").
+ * Only the mass and units rules: a sentence is not a unit, so the unit-only rules stay out.
+ */
+export function ismpText(sentence: string): string {
+  return sentence
+    .replace(/(^|[^a-zA-Z])(?:µ|μ|u)g(?![a-zA-Z])/g, "$1mcg")
+    .replace(/(\d\s?)I?U(?![a-zA-Z])/g, "$1units");
 }
 
 /** Hours as "45 min", "6 h" or "3 days 4 h", for time axes and schedules. */

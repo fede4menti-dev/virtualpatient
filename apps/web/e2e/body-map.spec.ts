@@ -26,7 +26,7 @@ test("opens at the first time after the dose's first hour, with every organ list
   await expect(rows.last()).toContainText("Skin (body outline)");
   // Liver at 1 h: 30·e^(−0.3)·3 = 66.7, range ×0.5 and ×1.8 (fixture values).
   const liver = map.getByTestId("organ-liver");
-  await expect(liver).toContainText("66.7 µg/L");
+  await expect(liver).toContainText("66.7 mcg/L");
   await expect(liver).toContainText("90% range 33.3 to 120");
   await expect(liver).toHaveAttribute("aria-pressed", "true");
   await expect(map.getByRole("img", { name: /Midazolam level in liver/ })).toBeVisible();
@@ -65,7 +65,7 @@ test("shade follows the level and the legend names every step", async ({ page })
   // Adipose has the highest ratio in the fixture, so it is in the top step at 1 h.
   await expect(map.locator('[data-tissue="adipose"] ellipse').first()).toHaveAttribute("fill", "var(--color-seq-5)");
   // Each organ's description says its value in words, so shade is never the only cue.
-  await expect(map.locator('[data-tissue="liver"]')).toHaveAttribute("aria-label", "Liver: 66.7 µg/L, 90% range 33.3 to 120");
+  await expect(map.locator('[data-tissue="liver"]')).toHaveAttribute("aria-label", "Liver: 66.7 mcg/L, 90% range 33.3 to 120");
 });
 
 test("the shade can compare organs now or over the whole run", async ({ page }) => {

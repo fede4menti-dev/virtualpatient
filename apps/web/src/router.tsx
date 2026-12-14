@@ -3,6 +3,7 @@ import { createBrowserRouter } from "react-router";
 import { CALLBACK_PATH } from "./auth/oidc";
 import { Layout } from "./components/Layout";
 import { AuthCallback } from "./pages/AuthCallback";
+import { ComparePage } from "./pages/Compare";
 import { Evidence } from "./pages/Evidence";
 import { Home } from "./pages/Home";
 import { NotBuilt } from "./pages/NotBuilt";
@@ -16,6 +17,7 @@ const PAGES: Record<string, React.ReactNode> = {
   "/simulate": <Simulate />,
   "/patients": <Patients />,
   "/regimens": <Regimens />,
+  "/compare": <ComparePage />,
 };
 
 export const router = createBrowserRouter([

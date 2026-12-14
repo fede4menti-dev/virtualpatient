@@ -14,6 +14,7 @@ import {
   type Ratio,
 } from "../sim/interactionApi";
 import { Num } from "./WholeBody";
+import { ismpText } from "../ui/format";
 
 /**
  * Interactions (expert) screen, SPEC §8.3 and §11.3 items 4 and 5. The victim is a doctor-screen
@@ -56,14 +57,33 @@ interface MedicineForm {
   effects: Record<number, EffectForm>;
 }
 
-const VICTIM = { age: "", creat: "", dose: "", doses: "1", interval: "", start: "" };
+const VICTIM = {
+  age: "",
+  creat: "",
+  dose: "",
+  doses: "1",
+  interval: "",
+  start: "",
+};
 type Victim = typeof VICTIM;
 
-const NO_EFFECT: EffectForm = { mechs: [], ki: "", kinact: "", kiInact: "", emax: "", ec50: "" };
+const NO_EFFECT: EffectForm = {
+  mechs: [],
+  ki: "",
+  kinact: "",
+  kiInact: "",
+  emax: "",
+  ec50: "",
+};
 
 let nextId = 1;
 const newId = () => nextId++;
-const emptyEnzyme = (): EnzymeForm => ({ id: newId(), name: "", kdeg: "", fm: "" });
+const emptyEnzyme = (): EnzymeForm => ({
+  id: newId(),
+  name: "",
+  kdeg: "",
+  fm: "",
+});
 const emptyMedicine = (): MedicineForm => ({
   id: newId(),
   name: "",
@@ -79,11 +99,32 @@ const emptyMedicine = (): MedicineForm => ({
 });
 
 /** Invented numbers that exercise several medicines, enzymes and mechanisms. No real medicine. */
-function example(): { victim: Victim; enzymes: EnzymeForm[]; medicines: MedicineForm[] } {
-  const e1 = { id: newId(), name: "CYP3A (made-up constants)", kdeg: "0.03", fm: "70" };
-  const e2 = { id: newId(), name: "CYP2C (made-up constants)", kdeg: "0.03", fm: "20" };
+function example(): {
+  victim: Victim;
+  enzymes: EnzymeForm[];
+  medicines: MedicineForm[];
+} {
+  const e1 = {
+    id: newId(),
+    name: "CYP3A (made-up constants)",
+    kdeg: "0.03",
+    fm: "70",
+  };
+  const e2 = {
+    id: newId(),
+    name: "CYP2C (made-up constants)",
+    kdeg: "0.03",
+    fm: "20",
+  };
   return {
-    victim: { age: "45", creat: "70", dose: "2", doses: "1", interval: "", start: "96" },
+    victim: {
+      age: "45",
+      creat: "70",
+      dose: "2",
+      doses: "1",
+      interval: "",
+      start: "96",
+    },
     enzymes: [e1, e2],
     medicines: [
       {
@@ -97,7 +138,15 @@ function example(): { victim: Victim; enzymes: EnzymeForm[]; medicines: Medicine
         v: "100",
         ka: "1",
         fu: "10",
-        effects: { [e1.id]: { ...NO_EFFECT, mechs: ["reversible", "tdi"], ki: "0.01", kinact: "1", kiInact: "0.05" } },
+        effects: {
+          [e1.id]: {
+            ...NO_EFFECT,
+            mechs: ["reversible", "tdi"],
+            ki: "0.01",
+            kinact: "1",
+            kiInact: "0.05",
+          },
+        },
       },
       {
         id: newId(),
@@ -110,7 +159,9 @@ function example(): { victim: Victim; enzymes: EnzymeForm[]; medicines: Medicine
         v: "50",
         ka: "1",
         fu: "20",
-        effects: { [e2.id]: { ...NO_EFFECT, mechs: ["reversible"], ki: "0.02" } },
+        effects: {
+          [e2.id]: { ...NO_EFFECT, mechs: ["reversible"], ki: "0.02" },
+        },
       },
     ],
   };
@@ -122,10 +173,16 @@ type Run =
   | { kind: "error"; message: string }
   | { kind: "done"; data: InteractionResponse };
 
-const fmt = (x: number) => (Math.abs(x) >= 100 ? x.toFixed(0) : Math.abs(x) >= 1 ? x.toPrecision(3) : x.toPrecision(2));
+const fmt = (x: number) =>
+  Math.abs(x) >= 100
+    ? x.toFixed(0)
+    : Math.abs(x) >= 1
+      ? x.toPrecision(3)
+      : x.toPrecision(2);
 const q = (value: string, unit: string) => ({ value: Number(value), unit });
 const blank = (s: string) => s.trim() === "";
-const doseTimes = (start: number, n: number, tau: number) => Array.from({ length: n }, (_, k) => start + k * tau);
+const doseTimes = (start: number, n: number, tau: number) =>
+  Array.from({ length: n }, (_, k) => start + k * tau);
 
 export function InteractionSim() {
   const [drugs, setDrugs] = useState<DrugInfo[] | string | null>(null);
@@ -133,7 +190,9 @@ export function InteractionSim() {
   const [sex, setSex] = useState<"female" | "male" | null>(null);
   const [victim, setVictim] = useState<Victim>(VICTIM);
   const [enzymes, setEnzymes] = useState<EnzymeForm[]>(() => [emptyEnzyme()]);
-  const [medicines, setMedicines] = useState<MedicineForm[]>(() => [emptyMedicine()]);
+  const [medicines, setMedicines] = useState<MedicineForm[]>(() => [
+    emptyMedicine(),
+  ]);
   const [isExample, setIsExample] = useState(false);
   const [run, setRun] = useState<Run>({ kind: "idle" });
   const abort = useRef<AbortController | null>(null);
@@ -147,11 +206,18 @@ export function InteractionSim() {
     edited();
     setVictim((o) => ({ ...o, [k]: e.target.value }));
   };
-  const setEnzyme = (id: number, k: keyof Omit<EnzymeForm, "id">) => (e: { target: { value: string } }) => {
-    edited();
-    setEnzymes((list) => list.map((x) => (x.id === id ? { ...x, [k]: e.target.value } : x)));
-  };
-  const setMedicine = (id: number, change: (m: MedicineForm) => MedicineForm) => {
+  const setEnzyme =
+    (id: number, k: keyof Omit<EnzymeForm, "id">) =>
+    (e: { target: { value: string } }) => {
+      edited();
+      setEnzymes((list) =>
+        list.map((x) => (x.id === id ? { ...x, [k]: e.target.value } : x)),
+      );
+    };
+  const setMedicine = (
+    id: number,
+    change: (m: MedicineForm) => MedicineForm,
+  ) => {
     edited();
     setMedicines((list) => list.map((m) => (m.id === id ? change(m) : m)));
   };
@@ -188,7 +254,8 @@ export function InteractionSim() {
     ];
     const missing = need.find(([k]) => blank(victim[k]));
     if (missing) return `Enter ${missing[1]}.`;
-    if (Number(victim.doses) > 1 && blank(victim.interval)) return "Enter the time between victim doses.";
+    if (Number(victim.doses) > 1 && blank(victim.interval))
+      return "Enter the time between victim doses.";
 
     for (const [k, e] of enzymes.entries()) {
       const who = `Enzyme ${k + 1}`;
@@ -212,7 +279,8 @@ export function InteractionSim() {
       ];
       const gap = fields.find(([k]) => blank(m[k] as string));
       if (gap) return `${who}: enter ${gap[1]}.`;
-      if (Number(m.doses) > 1 && blank(m.interval)) return `${who}: enter the time between doses.`;
+      if (Number(m.doses) > 1 && blank(m.interval))
+        return `${who}: enter the time between doses.`;
       const effects: EffectInput[] = [];
       for (const e of enzymes) {
         const f = m.effects[e.id];
@@ -224,18 +292,21 @@ export function InteractionSim() {
           x.ki = q(f.ki, "mg/L");
         }
         if (f.mechs.includes("tdi")) {
-          if (blank(f.kinact) || blank(f.kiInact)) return `${on}: enter kinact and KI.`;
+          if (blank(f.kinact) || blank(f.kiInact))
+            return `${on}: enter kinact and KI.`;
           x.kinact = q(f.kinact, "1/h");
           x.ki_inact = q(f.kiInact, "mg/L");
         }
         if (f.mechs.includes("induction")) {
-          if (blank(f.emax) || blank(f.ec50)) return `${on}: enter Emax and EC50.`;
+          if (blank(f.emax) || blank(f.ec50))
+            return `${on}: enter Emax and EC50.`;
           x.emax = q(f.emax, "dimensionless");
           x.ec50 = q(f.ec50, "mg/L");
         }
         effects.push(x);
       }
-      if (effects.length === 0) return `${who}: tick at least one mechanism on an enzyme.`;
+      if (effects.length === 0)
+        return `${who}: tick at least one mechanism on an enzyme.`;
       meds.push({
         name: m.name.trim(),
         start: q(m.start, "h"),
@@ -267,7 +338,11 @@ export function InteractionSim() {
       },
       victim_start: q(victim.start, "h"),
       medicines: meds,
-      enzymes: enzymes.map((e) => ({ name: e.name.trim(), kdeg: q(e.kdeg, "1/h"), fm: q(e.fm, "percent") })),
+      enzymes: enzymes.map((e) => ({
+        name: e.name.trim(),
+        kdeg: q(e.kdeg, "1/h"),
+        fm: q(e.fm, "percent"),
+      })),
     };
   };
 
@@ -284,7 +359,11 @@ export function InteractionSim() {
     setRun({ kind: "running" });
     const out = await runInteraction(req, ctl.signal);
     if (ctl.signal.aborted) return;
-    setRun(out.ok ? { kind: "done", data: out.data } : { kind: "error", message: out.message });
+    setRun(
+      out.ok
+        ? { kind: "done", data: out.data }
+        : { kind: "error", message: out.message },
+    );
   };
 
   const plan = planned(drugs, drug, victim, medicines);
@@ -292,35 +371,73 @@ export function InteractionSim() {
 
   return (
     <div className="space-y-4">
-      <div role="note" data-testid="interaction-warning" className="vp-notice vp-tone-caution" data-urgency="Caution">
-        <strong>Expert test bench.</strong> No checked model of any interacting medicine is on record, so you type every
-        value for them, including how much of the victim's clearance goes through each enzyme (fm). Results are grade D,
-        not validated against any clinical interaction study, and must not inform any treatment.
+      <div
+        role="note"
+        data-testid="interaction-warning"
+        className="vp-notice vp-tone-caution"
+        data-urgency="Caution"
+      >
+        <strong>Expert test bench.</strong> No checked model of any interacting
+        medicine is on record, so you type every value for them, including how
+        much of the victim's clearance goes through each enzyme (fm). Results
+        are grade D, not validated against any clinical interaction study, and
+        must not inform any treatment.
       </div>
 
-      <form onSubmit={onSubmit} className="space-y-4" aria-label="Interaction inputs">
-        <button type="button" onClick={fillExample} className="vp-btn" data-testid="interaction-example">
+      <form
+        onSubmit={onSubmit}
+        className="space-y-4"
+        aria-label="Interaction inputs"
+      >
+        <button
+          type="button"
+          onClick={fillExample}
+          className="vp-btn"
+          data-testid="interaction-example"
+        >
           Fill in made-up example
         </button>
         {isExample && (
-          <p className="text-sm text-warning" data-testid="interaction-example-note">
-            Made-up numbers for invented medicines, to show how the engine behaves. They describe no real drug.
+          <p
+            className="text-sm text-warning"
+            data-testid="interaction-example-note"
+          >
+            Made-up numbers for invented medicines, to show how the engine
+            behaves. They describe no real drug.
           </p>
         )}
 
         <div className="grid gap-4 md:grid-cols-2">
           <fieldset className="space-y-2">
-            <legend className="font-semibold">Patient and victim medicine</legend>
+            <legend className="font-semibold">
+              Patient and victim medicine
+            </legend>
             <div className="flex gap-4" role="radiogroup" aria-label="Sex">
               {(["female", "male"] as const).map((s) => (
                 <label key={s} className="flex min-h-7 items-center gap-2">
-                  <input type="radio" name="int-sex" className="h-4 w-4" checked={sex === s} onChange={() => setSex(s)} />
+                  <input
+                    type="radio"
+                    name="int-sex"
+                    className="h-4 w-4"
+                    checked={sex === s}
+                    onChange={() => setSex(s)}
+                  />
                   {s === "female" ? "Female" : "Male"}
                 </label>
               ))}
             </div>
-            <Num label="Age (30 to 100)" unit="years" value={victim.age} onChange={setV("age")} />
-            <Num label="Serum creatinine" unit="µmol/L" value={victim.creat} onChange={setV("creat")} />
+            <Num
+              label="Age (30 to 100)"
+              unit="years"
+              value={victim.age}
+              onChange={setV("age")}
+            />
+            <Num
+              label="Serum creatinine"
+              unit="µmol/L"
+              value={victim.creat}
+              onChange={setV("creat")}
+            />
             {typeof drugs === "string" && (
               <p role="alert" className="text-sm text-critical">
                 {drugs}
@@ -328,8 +445,15 @@ export function InteractionSim() {
             )}
             {Array.isArray(drugs) && (
               <label className="block">
-                <span className="block text-sm">Victim drug (intravenous bolus)</span>
-                <select value={drug} onChange={(e) => setDrug(e.target.value)} className="mt-1 w-full vp-input" data-testid="int-drug">
+                <span className="block text-sm">
+                  Victim drug (intravenous bolus)
+                </span>
+                <select
+                  value={drug}
+                  onChange={(e) => setDrug(e.target.value)}
+                  className="mt-1 w-full vp-input"
+                  data-testid="int-drug"
+                >
                   <option value="">Choose…</option>
                   {drugs.map((d) => (
                     <option key={d.id} value={d.id}>
@@ -339,25 +463,65 @@ export function InteractionSim() {
                 </select>
               </label>
             )}
-            <Num label="Dose" unit="mg" value={victim.dose} onChange={setV("dose")} />
-            <Num label="Number of doses" unit="" step="1" value={victim.doses} onChange={setV("doses")} />
+            <Num
+              label="Dose"
+              unit="mg"
+              value={victim.dose}
+              onChange={setV("dose")}
+            />
+            <Num
+              label="Number of doses"
+              unit=""
+              step="1"
+              value={victim.doses}
+              onChange={setV("doses")}
+            />
             {Number(victim.doses) > 1 && (
-              <Num label="Time between doses" unit="h" value={victim.interval} onChange={setV("interval")} />
+              <Num
+                label="Time between doses"
+                unit="h"
+                value={victim.interval}
+                onChange={setV("interval")}
+              />
             )}
-            <Num label="First dose of the victim drug, on the regimen clock" unit="h" value={victim.start} onChange={setV("start")} />
-            <p className="text-sm text-ink-2">0 h is the first dose of any medicine in the regimen.</p>
+            <Num
+              label="First dose of the victim drug, on the regimen clock"
+              unit="h"
+              value={victim.start}
+              onChange={setV("start")}
+            />
+            <p className="text-sm text-ink-2">
+              0 h is the first dose of any medicine in the regimen.
+            </p>
           </fieldset>
 
           <fieldset className="space-y-3" data-testid="enzymes">
-            <legend className="font-semibold">Enzymes (typed, not from records)</legend>
+            <legend className="font-semibold">
+              Enzymes (typed, not from records)
+            </legend>
             {enzymes.map((e, k) => (
-              <fieldset key={e.id} className="vp-panel space-y-2 p-3" data-testid="enzyme-row">
-                <legend className="px-1 text-sm font-semibold">Enzyme {k + 1}</legend>
+              <fieldset
+                key={e.id}
+                className="vp-panel space-y-2 p-3"
+                data-testid="enzyme-row"
+              >
+                <legend className="px-1 text-sm font-semibold">
+                  Enzyme {k + 1}
+                </legend>
                 <label className="block">
                   <span className="block text-sm">Name</span>
-                  <input value={e.name} onChange={setEnzyme(e.id, "name")} className="mt-1 w-full vp-input" />
+                  <input
+                    value={e.name}
+                    onChange={setEnzyme(e.id, "name")}
+                    className="mt-1 w-full vp-input"
+                  />
                 </label>
-                <Num label="Enzyme turnover kdeg" unit="1/h" value={e.kdeg} onChange={setEnzyme(e.id, "kdeg")} />
+                <Num
+                  label="Enzyme turnover kdeg"
+                  unit="1/h"
+                  value={e.kdeg}
+                  onChange={setEnzyme(e.id, "kdeg")}
+                />
                 <Num
                   label="Share of the victim's liver clearance through it (fm)"
                   unit="%"
@@ -365,7 +529,11 @@ export function InteractionSim() {
                   onChange={setEnzyme(e.id, "fm")}
                 />
                 {enzymes.length > 1 && (
-                  <button type="button" className="vp-btn vp-btn-sm" onClick={() => removeEnzyme(e.id)}>
+                  <button
+                    type="button"
+                    className="vp-btn vp-btn-sm"
+                    onClick={() => removeEnzyme(e.id)}
+                  >
                     Remove enzyme {k + 1}
                   </button>
                 )}
@@ -382,7 +550,9 @@ export function InteractionSim() {
             >
               Add an enzyme
             </button>
-            {enzymes.length >= MAX_ENZYMES && <p className="text-sm">Up to {MAX_ENZYMES} enzymes.</p>}
+            {enzymes.length >= MAX_ENZYMES && (
+              <p className="text-sm">Up to {MAX_ENZYMES} enzymes.</p>
+            )}
           </fieldset>
         </div>
 
@@ -402,7 +572,9 @@ export function InteractionSim() {
                   medicines.length > 1
                     ? () => {
                         edited();
-                        setMedicines((list) => list.filter((x) => x.id !== m.id));
+                        setMedicines((list) =>
+                          list.filter((x) => x.id !== m.id),
+                        );
                       }
                     : undefined
                 }
@@ -421,19 +593,38 @@ export function InteractionSim() {
             Add another medicine
           </button>
           {medicines.length >= MAX_OTHER && (
-            <p className="text-sm">Up to {MAX_OTHER} other medicines: each one adds a full set of simulated patients.</p>
+            <p className="text-sm">
+              Up to {MAX_OTHER} other medicines: each one adds a full set of
+              simulated patients.
+            </p>
           )}
         </section>
 
-        {plan.length > 0 && <DoseTimeline title="Planned doses" lines={plan} testId="planned-timeline" />}
+        {plan.length > 0 && (
+          <DoseTimeline
+            title="Planned doses"
+            lines={plan}
+            testId="planned-timeline"
+          />
+        )}
 
-        <button type="submit" disabled={run.kind === "running"} className="vp-btn vp-btn-primary">
-          {run.kind === "running" ? `Simulating 1,000 patients ${runs} ways…` : "Run interaction"}
+        <button
+          type="submit"
+          disabled={run.kind === "running"}
+          className="vp-btn vp-btn-primary"
+        >
+          {run.kind === "running"
+            ? `Simulating 1,000 patients ${runs} ways…`
+            : "Run interaction"}
         </button>
       </form>
 
       {run.kind === "error" && (
-        <p role="alert" className="vp-notice vp-tone-danger" data-urgency="Action needed">
+        <p
+          role="alert"
+          className="vp-notice vp-tone-danger"
+          data-urgency="Action needed"
+        >
           {run.message}
         </p>
       )}
@@ -449,22 +640,40 @@ function planned(
   victim: Victim,
   medicines: MedicineForm[],
 ): TimelineLine[] {
-  const ok = (...xs: string[]) => xs.every((x) => !blank(x) && Number.isFinite(Number(x)) && Number(x) >= 0);
+  const ok = (...xs: string[]) =>
+    xs.every((x) => !blank(x) && Number.isFinite(Number(x)) && Number(x) >= 0);
   const out: TimelineLine[] = [];
-  const name = Array.isArray(drugs) ? drugs.find((d) => d.id === drug)?.name : undefined;
+  const name = Array.isArray(drugs)
+    ? drugs.find((d) => d.id === drug)?.name
+    : undefined;
   const vn = Number(victim.doses);
-  if (name && ok(victim.start, victim.doses, victim.dose) && vn >= 1 && (vn === 1 || ok(victim.interval)))
+  if (
+    name &&
+    ok(victim.start, victim.doses, victim.dose) &&
+    vn >= 1 &&
+    (vn === 1 || ok(victim.interval))
+  )
     out.push({
       name,
       role: "victim",
       dose: `${Number(victim.dose)} mg`,
       route: "IV bolus",
-      times: doseTimes(Number(victim.start), vn, vn > 1 ? Number(victim.interval) : 0),
+      times: doseTimes(
+        Number(victim.start),
+        vn,
+        vn > 1 ? Number(victim.interval) : 0,
+      ),
       infusion_hours: null,
     });
   for (const m of medicines) {
     const n = Number(m.doses);
-    if (blank(m.name) || !ok(m.start, m.doses, m.dose) || n < 1 || (n > 1 && !ok(m.interval))) continue;
+    if (
+      blank(m.name) ||
+      !ok(m.start, m.doses, m.dose) ||
+      n < 1 ||
+      (n > 1 && !ok(m.interval))
+    )
+      continue;
     out.push({
       name: m.name.trim(),
       role: "other",
@@ -490,15 +699,27 @@ function MedicineFields({
   onChange: (change: (m: MedicineForm) => MedicineForm) => void;
   onRemove?: () => void;
 }) {
-  const set = (k: keyof Omit<MedicineForm, "id" | "effects">) => (e: { target: { value: string } }) =>
-    onChange((o) => ({ ...o, [k]: e.target.value }));
+  const set =
+    (k: keyof Omit<MedicineForm, "id" | "effects">) =>
+    (e: { target: { value: string } }) =>
+      onChange((o) => ({ ...o, [k]: e.target.value }));
   const effect = (id: number) => m.effects[id] ?? NO_EFFECT;
   const setEffect = (id: number, change: (f: EffectForm) => EffectForm) =>
-    onChange((o) => ({ ...o, effects: { ...o.effects, [id]: change(o.effects[id] ?? NO_EFFECT) } }));
+    onChange((o) => ({
+      ...o,
+      effects: { ...o.effects, [id]: change(o.effects[id] ?? NO_EFFECT) },
+    }));
   const toggle = (id: number, mech: Mech) =>
-    setEffect(id, (f) => ({ ...f, mechs: f.mechs.includes(mech) ? f.mechs.filter((x) => x !== mech) : [...f.mechs, mech] }));
-  const setConst = (id: number, k: Exclude<keyof EffectForm, "mechs">) => (e: { target: { value: string } }) =>
-    setEffect(id, (f) => ({ ...f, [k]: e.target.value }));
+    setEffect(id, (f) => ({
+      ...f,
+      mechs: f.mechs.includes(mech)
+        ? f.mechs.filter((x) => x !== mech)
+        : [...f.mechs, mech],
+    }));
+  const setConst =
+    (id: number, k: Exclude<keyof EffectForm, "mechs">) =>
+    (e: { target: { value: string } }) =>
+      setEffect(id, (f) => ({ ...f, [k]: e.target.value }));
   const label = `Other medicine ${index + 1}`;
 
   return (
@@ -507,22 +728,73 @@ function MedicineFields({
       <div className="grid gap-2 sm:grid-cols-2">
         <label className="block sm:col-span-2">
           <span className="block text-sm">Name</span>
-          <input value={m.name} onChange={set("name")} className="mt-1 w-full vp-input" />
+          <input
+            value={m.name}
+            onChange={set("name")}
+            className="mt-1 w-full vp-input"
+          />
         </label>
-        <Num label="First dose, on the regimen clock" unit="h" value={m.start} onChange={set("start")} />
-        <Num label="Dose (by mouth)" unit="mg" value={m.dose} onChange={set("dose")} />
-        <Num label="Number of doses" unit="" step="1" value={m.doses} onChange={set("doses")} />
-        {Number(m.doses) > 1 && <Num label="Time between doses" unit="h" value={m.interval} onChange={set("interval")} />}
-        <Num label="Apparent clearance CL/F" unit="L/h" value={m.cl} onChange={set("cl")} />
-        <Num label="Apparent volume V/F" unit="L" value={m.v} onChange={set("v")} />
-        <Num label="Absorption rate ka" unit="1/h" value={m.ka} onChange={set("ka")} />
-        <Num label="Unbound fraction in plasma fu" unit="%" value={m.fu} onChange={set("fu")} />
+        <Num
+          label="First dose, on the regimen clock"
+          unit="h"
+          value={m.start}
+          onChange={set("start")}
+        />
+        <Num
+          label="Dose (by mouth)"
+          unit="mg"
+          value={m.dose}
+          onChange={set("dose")}
+        />
+        <Num
+          label="Number of doses"
+          unit=""
+          step="1"
+          value={m.doses}
+          onChange={set("doses")}
+        />
+        {Number(m.doses) > 1 && (
+          <Num
+            label="Time between doses"
+            unit="h"
+            value={m.interval}
+            onChange={set("interval")}
+          />
+        )}
+        <Num
+          label="Apparent clearance CL/F"
+          unit="L/h"
+          value={m.cl}
+          onChange={set("cl")}
+        />
+        <Num
+          label="Apparent volume V/F"
+          unit="L"
+          value={m.v}
+          onChange={set("v")}
+        />
+        <Num
+          label="Absorption rate ka"
+          unit="1/h"
+          value={m.ka}
+          onChange={set("ka")}
+        />
+        <Num
+          label="Unbound fraction in plasma fu"
+          unit="%"
+          value={m.fu}
+          onChange={set("fu")}
+        />
       </div>
       {enzymes.map((e, k) => {
         const f = effect(e.id);
         const on = e.name.trim() || `enzyme ${k + 1}`;
         return (
-          <fieldset key={e.id} className="space-y-1 border-t border-line pt-2" data-testid="effect">
+          <fieldset
+            key={e.id}
+            className="space-y-1 border-t border-line pt-2"
+            data-testid="effect"
+          >
             <legend className="text-sm font-semibold">Effect on {on}</legend>
             <div className="flex flex-wrap gap-x-4">
               {(
@@ -533,23 +805,55 @@ function MedicineFields({
                 ] as const
               ).map(([mech, text]) => (
                 <label key={mech} className="flex min-h-7 items-center gap-2">
-                  <input type="checkbox" className="h-4 w-4" checked={f.mechs.includes(mech)} onChange={() => toggle(e.id, mech)} />
+                  <input
+                    type="checkbox"
+                    className="h-4 w-4"
+                    checked={f.mechs.includes(mech)}
+                    onChange={() => toggle(e.id, mech)}
+                  />
                   {text}
                 </label>
               ))}
             </div>
             <div className="grid gap-2 sm:grid-cols-2">
-              {f.mechs.includes("reversible") && <Num label="Ki (unbound)" unit="mg/L" value={f.ki} onChange={setConst(e.id, "ki")} />}
+              {f.mechs.includes("reversible") && (
+                <Num
+                  label="Ki (unbound)"
+                  unit="mg/L"
+                  value={f.ki}
+                  onChange={setConst(e.id, "ki")}
+                />
+              )}
               {f.mechs.includes("tdi") && (
                 <>
-                  <Num label="kinact" unit="1/h" value={f.kinact} onChange={setConst(e.id, "kinact")} />
-                  <Num label="KI (unbound)" unit="mg/L" value={f.kiInact} onChange={setConst(e.id, "kiInact")} />
+                  <Num
+                    label="kinact"
+                    unit="1/h"
+                    value={f.kinact}
+                    onChange={setConst(e.id, "kinact")}
+                  />
+                  <Num
+                    label="KI (unbound)"
+                    unit="mg/L"
+                    value={f.kiInact}
+                    onChange={setConst(e.id, "kiInact")}
+                  />
                 </>
               )}
               {f.mechs.includes("induction") && (
                 <>
-                  <Num label="Emax (fold above baseline)" unit="" value={f.emax} onChange={setConst(e.id, "emax")} />
-                  <Num label="EC50 (unbound)" unit="mg/L" value={f.ec50} onChange={setConst(e.id, "ec50")} />
+                  <Num
+                    label="Emax (fold above baseline)"
+                    unit=""
+                    value={f.emax}
+                    onChange={setConst(e.id, "emax")}
+                  />
+                  <Num
+                    label="EC50 (unbound)"
+                    unit="mg/L"
+                    value={f.ec50}
+                    onChange={setConst(e.id, "ec50")}
+                  />
                 </>
               )}
             </div>
@@ -572,7 +876,9 @@ function InteractionResults({ data }: { data: InteractionResponse }) {
   const s = data.static_check;
   const top = Math.max(...data.with_interaction.p95, ...data.without.p95);
   const several = data.medicines.length > 1;
-  const others = several ? "the other medicines" : (data.medicines[0]?.name ?? "the other medicine");
+  const others = several
+    ? "the other medicines"
+    : (data.medicines[0]?.name ?? "the other medicine");
   return (
     <div className="space-y-4" data-testid="interaction-results">
       <div className="flex flex-wrap items-start gap-4">
@@ -589,8 +895,9 @@ function InteractionResults({ data }: { data: InteractionResponse }) {
       <div className="grid gap-3 md:grid-cols-2">
         <div className="vp-panel p-4" data-testid="auc-ratio">
           <p className="text-sm">
-            {data.drug} exposure with {several ? "all the other medicines together" : others}, divided by without (AUC
-            ratio)
+            {data.drug} exposure with{" "}
+            {several ? "all the other medicines together" : others}, divided by
+            without (AUC ratio)
           </p>
           <p className="text-2xl font-semibold">
             {fmt(r.p50)}× <span className="text-base font-normal">median</span>
@@ -601,9 +908,13 @@ function InteractionResults({ data }: { data: InteractionResponse }) {
           </p>
         </div>
         <div className="vp-panel p-4" data-testid="static-check">
-          <p className="text-sm">Static cross-check (worst case, median patient)</p>
+          <p className="text-sm">
+            Static cross-check (worst case, median patient)
+          </p>
           <p className="text-2xl font-semibold">{fmt(s.ratio_at_peak)}×</p>
-          <p>Enzyme activity left with every medicine at its peak unbound level:</p>
+          <p>
+            Enzyme activity left with every medicine at its peak unbound level:
+          </p>
           <ul className="text-sm">
             {Object.entries(s.activity_at_peak).map(([name, a]) => (
               <li key={name}>
@@ -613,7 +924,8 @@ function InteractionResults({ data }: { data: InteractionResponse }) {
           </ul>
           {!s.same_direction && (
             <p className="text-warning" data-testid="mixed-direction">
-              The typed mechanisms push in opposite directions, so the static value is not a bound on the dynamic one.
+              The typed mechanisms push in opposite directions, so the static
+              value is not a bound on the dynamic one.
             </p>
           )}
           <p className="text-sm text-ink-2">{s.note}</p>
@@ -624,14 +936,21 @@ function InteractionResults({ data }: { data: InteractionResponse }) {
       <InteractionMatrix data={data} />
 
       {data.warnings.length > 0 && (
-        <ul className="space-y-1 text-warning" data-testid="interaction-warnings">
+        <ul
+          className="space-y-1 text-warning"
+          data-testid="interaction-warnings"
+        >
           {data.warnings.map((w) => (
             <li key={w}>⚠ {w}</li>
           ))}
         </ul>
       )}
 
-      <DoseTimeline title="Doses simulated" lines={data.schedule} end={data.times.at(-1)} />
+      <DoseTimeline
+        title="Doses simulated"
+        lines={data.schedule}
+        end={data.times.at(-1)}
+      />
 
       <BandChart
         title={`${data.drug} plasma concentration without ${others} (median and 5th to 95th percentile)`}
@@ -640,7 +959,7 @@ function InteractionResults({ data }: { data: InteractionResponse }) {
         p05={data.without.p05}
         p50={data.without.p50}
         p95={data.without.p95}
-        unit="µg/L"
+        unit="mcg/L"
         initialLog
         yTopAtLeast={top}
       />
@@ -651,7 +970,7 @@ function InteractionResults({ data }: { data: InteractionResponse }) {
         p05={data.with_interaction.p05}
         p50={data.with_interaction.p50}
         p95={data.with_interaction.p95}
-        unit="µg/L"
+        unit="mcg/L"
         initialLog
         yTopAtLeast={top}
       />
@@ -666,7 +985,7 @@ function InteractionResults({ data }: { data: InteractionResponse }) {
             p05={m.unbound}
             p50={m.unbound}
             p95={m.unbound}
-            unit="µg/L"
+            unit="mcg/L"
             single={{ name: "Typed values", note: data.medicines_note }}
           />
         ))}
@@ -692,7 +1011,10 @@ function InteractionResults({ data }: { data: InteractionResponse }) {
         })}
       </div>
 
-      <details className="vp-fold vp-panel px-4 py-1" data-testid="interaction-working">
+      <details
+        className="vp-fold vp-panel px-4 py-1"
+        data-testid="interaction-working"
+      >
         <summary className="font-semibold">How this was worked out</summary>
         <div className="mt-3 space-y-2 text-sm">
           <p>{data.method}</p>
@@ -701,7 +1023,10 @@ function InteractionResults({ data }: { data: InteractionResponse }) {
               <li key={c}>{c}</li>
             ))}
           </ul>
-          <p>Assumptions: {data.assumptions.join(", ")} (docs/MODEL_ASSUMPTIONS.md).</p>
+          <p>
+            Assumptions: {data.assumptions.join(", ")}{" "}
+            (docs/MODEL_ASSUMPTIONS.md).
+          </p>
         </div>
       </details>
     </div>
@@ -717,15 +1042,25 @@ function InteractionMatrix({ data }: { data: InteractionResponse }) {
   const names = [data.drug, ...data.medicines.map((m) => m.name)];
   const notModelled = <span className="text-ink-2">Not modelled</span>;
   return (
-    <section aria-labelledby="matrix-title" className="vp-panel space-y-2 p-4" data-testid="interaction-matrix">
+    <section
+      aria-labelledby="matrix-title"
+      className="vp-panel space-y-2 p-4"
+      data-testid="interaction-matrix"
+    >
       <h3 id="matrix-title" className="font-semibold">
         Interaction matrix
       </h3>
       <p className="text-sm">
-        Each cell: how much the medicine in the column changes the exposure of the medicine in the row (AUC ratio,
-        median and 90% of simulated patients).
+        Each cell: how much the medicine in the column changes the exposure of
+        the medicine in the row (AUC ratio, median and 90% of simulated
+        patients).
       </p>
-      <div className="overflow-x-auto" role="region" aria-labelledby="matrix-title" tabIndex={0}>
+      <div
+        className="overflow-x-auto"
+        role="region"
+        aria-labelledby="matrix-title"
+        tabIndex={0}
+      >
         <table className="w-full min-w-[36rem] text-sm">
           <thead>
             <tr className="text-left align-bottom">
@@ -749,7 +1084,11 @@ function InteractionMatrix({ data }: { data: InteractionResponse }) {
               <tr key={row} className="border-t border-line align-top">
                 <th scope="row" className="py-2 pr-3 text-left font-semibold">
                   {row}
-                  {i === 0 && <span className="block font-normal text-ink-2">victim drug</span>}
+                  {i === 0 && (
+                    <span className="block font-normal text-ink-2">
+                      victim drug
+                    </span>
+                  )}
                 </th>
                 {names.map((col, j) => {
                   if (i === j)
@@ -766,24 +1105,41 @@ function InteractionMatrix({ data }: { data: InteractionResponse }) {
                       </td>
                     );
                   return (
-                    <td key={col} className="py-2 pr-3" data-testid={`matrix-cell-${j}`}>
-                      <span className="font-semibold tabular-nums">{fmt(m.alone.p50)}×</span>
-                      <span className="block tabular-nums">{range(m.alone)}</span>
-                      <span className="block text-ink-2">static {fmt(m.static_alone)}×</span>
+                    <td
+                      key={col}
+                      className="py-2 pr-3"
+                      data-testid={`matrix-cell-${j}`}
+                    >
+                      <span className="font-semibold tabular-nums">
+                        {fmt(m.alone.p50)}×
+                      </span>
+                      <span className="block tabular-nums">
+                        {range(m.alone)}
+                      </span>
+                      <span className="block text-ink-2">
+                        static {fmt(m.static_alone)}×
+                      </span>
                       {m.effects.map((e) => (
                         <span key={e} className="block text-ink-2">
-                          {e}
+                          {ismpText(e)}
                         </span>
                       ))}
                     </td>
                   );
                 })}
                 {data.medicines.length > 1 && (
-                  <td className="py-2" data-testid={i === 0 ? "matrix-together" : undefined}>
+                  <td
+                    className="py-2"
+                    data-testid={i === 0 ? "matrix-together" : undefined}
+                  >
                     {i === 0 ? (
                       <>
-                        <span className="font-semibold tabular-nums">{fmt(data.auc_ratio.p50)}×</span>
-                        <span className="block tabular-nums">{range(data.auc_ratio)}</span>
+                        <span className="font-semibold tabular-nums">
+                          {fmt(data.auc_ratio.p50)}×
+                        </span>
+                        <span className="block tabular-nums">
+                          {range(data.auc_ratio)}
+                        </span>
                       </>
                     ) : (
                       notModelled
@@ -796,8 +1152,9 @@ function InteractionMatrix({ data }: { data: InteractionResponse }) {
         </table>
       </div>
       <p className="text-sm text-ink-2">
-        Not modelled: the other medicines' levels come from the values you typed, and nothing in this model changes them,
-        including {data.drug} (A-0042).
+        Not modelled: the other medicines' levels come from the values you
+        typed, and nothing in this model changes them, including {data.drug}{" "}
+        (A-0042).
       </p>
       {data.combination_note && (
         <p className="text-sm" data-testid="combination-note">

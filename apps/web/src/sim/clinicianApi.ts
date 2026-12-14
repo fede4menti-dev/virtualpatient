@@ -1,11 +1,16 @@
 import { errorDetail } from "./demoApi";
 import type { PbpkResponse } from "./pbpkApi";
+import { formatUnit } from "../ui/format";
 
 /** Wire types for /api/v1/demo/clinician (apps/api/src/vp_api/clinician.py). */
 
 type Q = { value: number; unit: string };
 
-export type Exclusion = "acutely_unwell" | "liver_disease" | "interacting_medicine" | "pregnant";
+export type Exclusion =
+  | "acutely_unwell"
+  | "liver_disease"
+  | "interacting_medicine"
+  | "pregnant";
 
 export interface ClinicianRequest {
   sex: "female" | "male";
@@ -54,7 +59,11 @@ export interface TdmResult {
 
 /** Every organ's level over time, same unit and times as the plasma (clinician.py TissueLevels). */
 export interface TissueLevels {
-  levels: { tissue: string; band: { unit: "ug/L"; p05: number[]; p50: number[]; p95: number[] }; kp: number }[];
+  levels: {
+    tissue: string;
+    band: { unit: "ug/L"; p05: number[]; p50: number[]; p95: number[] };
+    kp: number;
+  }[];
   /** One per time: true in the hour after each dose (or infusion end), when levels are not representative. */
   early: boolean[];
   note: string;
@@ -149,13 +158,16 @@ export interface ClinicianResponse {
   tdm: TdmResult | null;
 }
 
-/** Display form of a wire unit (the wire uses plain ASCII). */
+/** Display form of a wire unit (the wire uses plain ASCII): the ISMP forms, "mcg" never "µg". */
 export function showUnit(u: string): string {
-  return u.replace("ug", "µg").replace("*", "·");
+  return formatUnit(u);
 }
 
 async function notRunning(): Promise<string> {
-  const serverUp = await fetch("/health").then((h) => h.ok, () => false);
+  const serverUp = await fetch("/health").then(
+    (h) => h.ok,
+    () => false,
+  );
   return serverUp
     ? "The demo server that is running is an older version without the doctor screen. Stop it (Ctrl+C in its window) and start it again with ./demo.sh"
     : "The demo server is not running. Start it with ./demo.sh";
@@ -168,10 +180,17 @@ export async function listDrugs(): Promise<Outcome<DrugInfo[]>> {
   try {
     const r = await fetch("/api/v1/demo/clinician/drugs");
     if (r.status === 404) return { ok: false, message: await notRunning() };
-    if (!r.ok) return { ok: false, message: `HTTP ${r.status}: ${await errorDetail(r)}` };
+    if (!r.ok)
+      return {
+        ok: false,
+        message: `HTTP ${r.status}: ${await errorDetail(r)}`,
+      };
     return { ok: true, data: (await r.json()) as DrugInfo[] };
   } catch (e) {
-    return { ok: false, message: `Could not reach the demo server (${e instanceof Error ? e.message : String(e)}).` };
+    return {
+      ok: false,
+      message: `Could not reach the demo server (${e instanceof Error ? e.message : String(e)}).`,
+    };
   }
 }
 
@@ -186,31 +205,51 @@ export interface RouteListing {
 export async function listRoutes(): Promise<Outcome<RouteListing[]>> {
   try {
     const r = await fetch("/api/v1/demo/clinician/routes");
-    if (!r.ok) return { ok: false, message: `HTTP ${r.status}: ${await errorDetail(r)}` };
+    if (!r.ok)
+      return {
+        ok: false,
+        message: `HTTP ${r.status}: ${await errorDetail(r)}`,
+      };
     return { ok: true, data: (await r.json()) as RouteListing[] };
   } catch (e) {
-    return { ok: false, message: `Could not reach the demo server (${e instanceof Error ? e.message : String(e)}).` };
+    return {
+      ok: false,
+      message: `Could not reach the demo server (${e instanceof Error ? e.message : String(e)}).`,
+    };
   }
 }
 
 /** Ask the server for the HTML report of this request (it re-runs the same seeded simulation). */
-export async function downloadReport(req: ClinicianRequest): Promise<Outcome<{ blob: Blob; name: string }>> {
+export async function downloadReport(
+  req: ClinicianRequest,
+): Promise<Outcome<{ blob: Blob; name: string }>> {
   try {
     const r = await fetch("/api/v1/demo/clinician/report", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(req),
     });
-    if (!r.ok) return { ok: false, message: `HTTP ${r.status}: ${await errorDetail(r)}` };
+    if (!r.ok)
+      return {
+        ok: false,
+        message: `HTTP ${r.status}: ${await errorDetail(r)}`,
+      };
     const cd = r.headers.get("Content-Disposition") ?? "";
-    const name = /filename="([^"]+)"/.exec(cd)?.[1] ?? "virtualpatient-report.html";
+    const name =
+      /filename="([^"]+)"/.exec(cd)?.[1] ?? "virtualpatient-report.html";
     return { ok: true, data: { blob: await r.blob(), name } };
   } catch (e) {
-    return { ok: false, message: `Could not reach the demo server (${e instanceof Error ? e.message : String(e)}).` };
+    return {
+      ok: false,
+      message: `Could not reach the demo server (${e instanceof Error ? e.message : String(e)}).`,
+    };
   }
 }
 
-export async function runClinician(req: ClinicianRequest, signal?: AbortSignal): Promise<Outcome<ClinicianResponse>> {
+export async function runClinician(
+  req: ClinicianRequest,
+  signal?: AbortSignal,
+): Promise<Outcome<ClinicianResponse>> {
   let r: Response;
   try {
     r = await fetch("/api/v1/demo/clinician/simulate", {
@@ -220,7 +259,10 @@ export async function runClinician(req: ClinicianRequest, signal?: AbortSignal):
       signal,
     });
   } catch (e) {
-    return { ok: false, message: `Could not reach the demo server (${e instanceof Error ? e.message : String(e)}).` };
+    return {
+      ok: false,
+      message: `Could not reach the demo server (${e instanceof Error ? e.message : String(e)}).`,
+    };
   }
   if (r.status === 404) return { ok: false, message: await notRunning() };
   if (!r.ok) return { ok: false, message: await errorDetail(r) };

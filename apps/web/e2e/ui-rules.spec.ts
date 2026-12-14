@@ -537,3 +537,86 @@ test("the restyled result passes axe in light and dark", async ({ page }) => {
     ).toEqual([]);
   }
 });
+
+/** Every visible text run, SVG text included (axis labels, readouts). */
+async function visibleText(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const out: string[] = [];
+    const walker = document.createTreeWalker(
+      document.body,
+      NodeFilter.SHOW_TEXT,
+    );
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      const text = (n.textContent ?? "").trim();
+      const el = n.parentElement;
+      if (!text || !el || el.closest("code, kbd, script, style")) continue;
+      if (
+        !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })
+      )
+        continue;
+      out.push(text);
+    }
+    return out;
+  });
+}
+
+/** ISMP error-prone abbreviations and number forms (brief §6.3). */
+const ISMP: [RegExp, string][] = [
+  [/(^|[^A-Za-z])(?:µ|μ|u)g(?![A-Za-z])/, "write mcg, not µg or ug"],
+  [/\d\s?(?:IU|U)(?![A-Za-z])/, "write units, not U or IU"],
+  [/(^|[\s(])\.\d/, "leading zero missing (.5 instead of 0.5)"],
+  [
+    /\d\.\d*0\s?(?:mg|mcg|g|kg|mL|L|units)(?![A-Za-z])/,
+    "trailing zero (5.0 mg)",
+  ],
+  [/(^|[^A-Za-z])(?:qd|qod|cc)(?![A-Za-z])/i, "qd, qod and cc are not used"],
+];
+
+function ismpProblems(texts: string[]): string[] {
+  return texts.flatMap((t) =>
+    ISMP.filter(([re]) => re.test(t)).map(([, why]) => `${why}: "${t}"`),
+  );
+}
+
+test("ISMP: results and what-if text use mcg and units, with leading and no trailing zeros (brief §6.3)", async ({
+  page,
+}) => {
+  await simulate(page);
+  // Show a chart readout too, so its text is checked.
+  await page.getByTestId("band-chart").first().focus();
+  await page.keyboard.press("ArrowRight");
+  expect(ismpProblems(await visibleText(page))).toEqual([]);
+  await page.getByRole("button", { name: /Keep as scenario A/ }).click();
+  await page.getByLabel("Dose (mg)").fill("2");
+  await page.getByRole("button", { name: "Simulate", exact: true }).click();
+  await expect(page.getByTestId("compare")).toBeVisible();
+  expect(ismpProblems(await visibleText(page))).toEqual([]);
+});
+
+test("ISMP patterns catch the forms they ban and pass the correct ones", () => {
+  expect(
+    ismpProblems([
+      "12 µg/L",
+      "3 ug",
+      "100 IU",
+      "5 U",
+      "dose .5 mg",
+      "5.0 mg",
+      "2.50 mcg/L",
+      "1 cc",
+      "give qd",
+    ]),
+  ).toHaveLength(9);
+  expect(
+    ismpProblems([
+      "12 mcg/L",
+      "100 units",
+      "0.5 mg",
+      "5 mg",
+      "2.5 mcg/L",
+      "Patient/example .gender",
+      "UGT1A1",
+      "CYP3A4",
+    ]),
+  ).toEqual([]);
+});

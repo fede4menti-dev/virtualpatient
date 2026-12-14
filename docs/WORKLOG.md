@@ -156,6 +156,7 @@ The other 23 were checked and kept as they are; each has a test or a CI step beh
 | M-35 | Two committed component screenshots (the table in dark mode and the 15-drug timeline) were made before my last unit-format and header fixes, so CI compared against stale pictures. CI's renders were right; I copied them in. The timeline story now uses names long enough to wrap on every machine, so font-width differences cannot flip it. I now refresh baselines after the last visual change, not before. | 2026-12-14 |
 | M-36 | Commits 5f9f4c5 and 64c6068 failed CI: the new Regimen Builder showed "Could not load the drug list" as an alert, so three older Regimens/HLA tests found two alerts. I had run the suite locally with my demo server up, which answered the drug list and hid it. The message is now a caution status (the user can still add medicines without a model), there is a test for that failure, and I now run the browser suite with no server running, as CI does. | 2026-12-14 |
 | M-37 | Automatic publishing to the Space failed on 6c21209: Hugging Face refuses plain-git binary files over about 100 KB, and the snapshot included the Storybook screenshot baselines. They are test files, now left out of the snapshot, and the publish script names any binary over 90 KB before pushing instead of failing at Hugging Face. | 2026-12-14 |
+| M-38 | Charts and several labels showed "µg/L" (and "µg·h/L"), against the ISMP rule I had already written into the formatter: the chart printed its unit as passed, and an older helper (`showUnit`) turned the server's "ug" into "µg". No test read the visible wording, so it went unnoticed since step 2. The chart and the helper now go through the ISMP formatter, server sentences are converted for display, and a new rules test scans all visible text (SVG included) on results and what-if for µg/ug, U/IU, missing leading zeros, trailing zeros, qd/qod/cc. Three older tests asserted the old "µg/L" wording; I changed their expectations to "mcg/L" because the wording, not the fix, was wrong. | 2026-12-14 |
 
 ## Phase 0 status (updated 2026-12-10)
 | Task | State |
@@ -406,6 +407,31 @@ The other 23 were checked and kept as they are; each has a test or a CI step beh
   fields; axe now light, dark, comfortable and compact with an edit open),
   `e2e/regimen-builder.spec.ts` (+1: drug list failure is a caution).
   After: `docs/ui-audit/after/06-import-review-conflicts__*`.
+
+## UI overhaul step 5e (2026-12-14): Compare
+
+- Compare is now a page of its own: scenario A and the latest run are shared between Simulate
+  and Compare (kept in this browser tab; the page says a reload clears them). With nothing to
+  compare it says what is missing and links to Simulate.
+- Each scenario shows its drug and dose, grade badge with reasons, number of simulated
+  patients and snapshot ID.
+- Results table: A and B as median (5th to 95th percentile), plus "B against A" in words with
+  an icon: "Ranges overlap", "B higher: ranges do not overlap" or "B lower". A note says this
+  compares two ranges and is not the range of the change for one patient.
+- Not done, by design: ΔAUC, ΔCmax and a difference chart with uncertainty. Subtracting
+  percentiles of two separate runs does not give the percentiles of the difference; that needs
+  paired runs on the same simulated patients (UB-8).
+- Changing more than one input at a time gets a caution: the change in results cannot be put
+  down to one of them.
+- Charts: one concentration scale, one time axis (new `xMaxAtLeast`: a longer B no longer gets
+  a different x axis; past its own data a chart shows no readout), one crosshair, and one log
+  switch for both (new controlled `log` prop), starting on log so the bolus spike does not
+  flatten the curve.
+- Real check with the demo engine: tripling the dose triples every median and range in this
+  linear model, AUC_B / AUC_A = 96.1 / 32 = 3.0.
+- Tests: `e2e/compare.spec.ts` (10 incl. axe light/dark, comfortable/compact), ISMP rules test
+  in `e2e/ui-rules.spec.ts`, `ismpText` unit test. After:
+  `docs/ui-audit/after/07-compare-dose-1-vs-3-mg__*`.
 
 ## Blocked / waiting for you
 - Make the GitHub repo private (Q9; only you can change visibility).

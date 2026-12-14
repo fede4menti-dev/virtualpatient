@@ -246,7 +246,7 @@ test("measured levels need the lab's assay error and are sent with units", async
   await fill(page);
   await page.getByRole("button", { name: "Add a measured level" }).click();
   await page.getByLabel("Level 1: time after first dose (hours)").fill("6");
-  await page.getByLabel("Level 1: plasma concentration (µg/L)").fill("4.5");
+  await page.getByLabel("Level 1: plasma concentration (mcg/L)").fill("4.5");
   await page.getByRole("button", { name: "Simulate" }).click();
   // Required fields: the browser refuses to submit, so nothing reaches the server.
   await expect(
@@ -255,7 +255,7 @@ test("measured levels need the lab's assay error and are sent with units", async
   expect(sent).toHaveLength(0);
   await page.getByLabel("Assay CV (from your lab) (%)").fill("8");
   await page
-    .getByLabel("Assay SD at low levels (from your lab) (µg/L)")
+    .getByLabel("Assay SD at low levels (from your lab) (mcg/L)")
     .fill("0.2");
   await page.getByRole("button", { name: "Simulate" }).click();
   await expect(page.getByTestId("doctor-results")).toBeVisible();

@@ -10,6 +10,7 @@ import {
   formatQuantity,
   formatRange,
   formatUnit,
+  ismpText,
   tallMan,
 } from "../src/ui/format";
 
@@ -81,4 +82,17 @@ test("Tall Man lettering for listed look-alike names only", () => {
   expect(tallMan("hydroxyzine")).toBe("hydrOXYzine");
   expect(tallMan("Hydralazine 25 mg")).toBe("hydrALAZINE 25 mg");
   expect(tallMan("midazolam")).toBe("midazolam");
+});
+
+test("ismpText: unit words inside a server sentence", () => {
+  expect(
+    ismpText("reversible inhibition (Ki 10 µg/L), inactivation (KI 50 ug/L)"),
+  ).toBe("reversible inhibition (Ki 10 mcg/L), inactivation (KI 50 mcg/L)");
+  expect(ismpText("dose 100 IU, then 5 U")).toBe(
+    "dose 100 units, then 5 units",
+  );
+  // Gene and enzyme names stay as they are.
+  expect(ismpText("UGT1A1 and CYP3A4: U-shaped curve")).toBe(
+    "UGT1A1 and CYP3A4: U-shaped curve",
+  );
 });
