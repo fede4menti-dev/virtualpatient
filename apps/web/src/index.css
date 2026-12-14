@@ -484,6 +484,21 @@
 .viz-bar {
   fill: var(--viz-series);
 }
+/* Reference lines that are not data, e.g. the fold-error band (dash pattern set per use). */
+.viz-ref {
+  stroke: var(--viz-window-edge);
+  stroke-width: 1.5;
+}
+.viz-ref-light {
+  stroke: var(--viz-window-edge);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-opacity: 0.7;
+}
+.viz-row:focus-visible .viz-dot,
+.viz-row:hover .viz-dot {
+  stroke: var(--viz-text);
+}
 .viz-whisker {
   stroke: var(--viz-text);
   stroke-width: 1.5;

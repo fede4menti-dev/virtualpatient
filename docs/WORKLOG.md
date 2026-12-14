@@ -450,6 +450,26 @@ The other 23 were checked and kept as they are; each has a test or a CI step beh
   partial list, keyboard drawer, sort and CSV, axe in compact with a record open), 15 in all.
   After: `docs/ui-audit/after/08-evidence-midazolam-record-open__*`.
 
+## UI overhaul step 5g (2026-12-14): Validation
+
+- New Validation page (was a placeholder). It states up front that no drug model is validated
+  yet and every result is capped at grade D, then shows:
+  - the pass rules with their formulas (fold error, GMFE) and thresholds from Q10;
+  - each drug model from the server with status "Not validated", studies "None yet", GMFE
+    "Not available";
+  - a drug x route coverage table: simulated routes say "Simulated, not validated", blocked
+    routes say "Blocked" with the server's reason (icon plus words, never colour alone);
+  - an empty state for predicted against observed, linking to the Doctor screen's one-number
+    clearance cross-check, and saying that is not a validation.
+- No chart with invented points on the page. The new `PredObsChart` (log axes, identity line,
+  dashed 2-fold band, optional 1.25-fold band, focusable points with tooltip, table view) is in
+  Storybook with points labelled as a made-up example, ready for real data (UB-13).
+- The page's thresholds are copied from `acceptance.py`; `tools/tests/test_web_acceptance_sync.py`
+  fails if they drift apart.
+- Tests: `e2e/validation.spec.ts` (9: status never "validated", rules text, coverage with
+  reasons, empty state, load error, axe light/dark x comfortable/compact), 5 sync tests.
+  After: `docs/ui-audit/after/09-validation-no-studies-yet__*`.
+
 ## Blocked / waiting for you
 - Make the GitHub repo private (Q9; only you can change visibility).
 - Verifiers (Q3): until two qualified people check records, every result stays at grade C or below.
