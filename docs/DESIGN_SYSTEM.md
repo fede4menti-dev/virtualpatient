@@ -59,6 +59,31 @@ change); P16 tinted shadows (one popover shadow only); the 44 px button default 
 desktop, 44 px on touch screens, at least 24 px in compact). Sections 1 to 6 below describe
 v1 and are kept for history until each screen is redone.
 
+## 0b. Component library (brief §4)
+
+React components live in `apps/web/src/ui` and are shown, state by state, in Storybook
+(`pnpm storybook`). Use these instead of building one-off markup.
+
+| Component | Use it for | Notes |
+|---|---|---|
+| `Quantity`, `QuantityRange` | Any number shown to a clinician | ISMP formatting from `format.ts`; a derivation makes the value open its evidence |
+| `ConfidenceBadge` | Every result | Letter, icon and words; never colour alone |
+| `SeverityAlert` | Alerts | Critical needs Acknowledge; grouped count; evidence link |
+| `PatientBanner` | Top of every patient screen | Sticky 36 px; missing values say "not recorded" |
+| `EvidencePopover` | "How calculated" on hover or click | Formula, inputs, sources, verification status |
+| `ProvenanceField` | Form fields | Typed, imported, derived or imputed (hatched) |
+| `DataTable` | Lists over a screenful | Virtualised; sort, resize, pin, keyboard, CSV |
+| `RegimenTimeline` | Dose schedules | Zoom; drag or arrow keys move a dose; Enter edits |
+| `UncertaintyChart`, `SmallMultiples` | Concentration over time | Bands, thresholds, doses, shared crosshair, downloads, table view |
+| `InteractionMatrix` | Drug by drug results | "Not assessed" differs from "None found" |
+| `DrugSearch` | Picking a drug | Generic, brand, class or code; Tall Man; says if a model exists |
+| `JobProgress`, `Skeleton`, `EmptyState` | Waiting and empty states | No spinner-only loading |
+
+Checks: `pnpm e2e-storybook` runs axe on every story in light, dark and compact, compares each
+story with its reviewed screenshot in `apps/web/e2e-storybook/__screenshots__`, and runs the
+interaction tests. After a deliberate visual change, refresh the screenshots with
+`pnpm e2e-storybook --update-snapshots` and look at every changed image before committing.
+
 ## 1. Direction
 
 The app should feel like a calm, precise monitoring instrument in a theatre or ICU: dark

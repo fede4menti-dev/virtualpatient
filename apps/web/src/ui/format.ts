@@ -1,0 +1,124 @@
+/**
+ * The one formatter for every number, unit and drug name on screen and in reports (UI brief §6.3,
+ * ISMP list of error-prone abbreviations, symbols and dose designations).
+ *
+ * - Leading zero always (0.5, never .5); no trailing zero (5, never 5.0).
+ * - Thousands separators (10,000).
+ * - A space between number and unit (5 mg), except a percent sign (5%).
+ * - "mcg", never "µg"/"ug"; "units", never "U" or "IU".
+ * - Weight-based doses show both forms: "5 mg/kg → 340 mg".
+ * - Tall Man lettering for look-alike drug names.
+ *
+ * Significant figures: 3 by default, the precision the engine's summaries carry.
+ */
+
+const LOCALE = "en-GB";
+export const DEFAULT_SIG = 3;
+/** Below this magnitude a plain decimal gets too long to read; use powers of ten. */
+const SMALL = 1e-4;
+
+const SUPERSCRIPT: Record<string, string> = {
+  "-": "⁻",
+  "0": "⁰",
+  "1": "¹",
+  "2": "²",
+  "3": "³",
+  "4": "⁴",
+  "5": "⁵",
+  "6": "⁶",
+  "7": "⁷",
+  "8": "⁸",
+  "9": "⁹",
+};
+
+/** A number rounded to ``sig`` significant figures, ISMP style. Not-a-number reads "not available". */
+export function formatNumber(value: number, sig: number = DEFAULT_SIG): string {
+  if (!Number.isFinite(value)) return "not available";
+  if (value === 0) return "0";
+  const abs = Math.abs(value);
+  if (abs < SMALL) {
+    const [mantissa, exp] = value.toExponential(sig - 1).split("e");
+    const m = formatNumber(Number(mantissa), sig);
+    const e = String(Number(exp)).replace(/./g, (c) => SUPERSCRIPT[c] ?? c);
+    return `${m} × 10${e}`;
+  }
+  return new Intl.NumberFormat(LOCALE, { maximumSignificantDigits: sig }).format(value);
+}
+
+/** Whole numbers with separators, no rounding to significant figures (counts, IDs, runs). */
+export function formatCount(value: number): string {
+  return new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 0 }).format(value);
+}
+
+const UNIT_WORDS: [RegExp, string][] = [
+  // mcg, never µg / μg / ug (ISMP).
+  [/(^|[^a-zA-Z])(?:µ|μ|u)g(?![a-zA-Z])/g, "$1mcg"],
+  // units, never U or IU.
+  [/(^|[^a-zA-Z])I?U(?![a-zA-Z])/g, "$1units"],
+  // micromol: the wire's ASCII "umol" becomes µmol (not on the ISMP list; the UK unit for creatinine).
+  [/(^|[^a-zA-Z])umol(?![a-zA-Z])/g, "$1µmol"],
+  [/\*/g, "·"],
+  // Powers as superscripts, and a space between a body-surface number and its unit: 1.73 m².
+  [/\^2/g, "²"],
+  [/\^3/g, "³"],
+  [/(\d)(m[²³])/g, "$1 $2"],
+  [/^percent$/, "%"],
+  [/^1\/h$/, "/h"],
+];
+
+/** Display form of a unit string from the API (which uses plain ASCII). */
+export function formatUnit(unit: string): string {
+  let u = unit.trim();
+  for (const [re, to] of UNIT_WORDS) u = u.replace(re, to);
+  return u;
+}
+
+/** "0.5 mg", "10,000 units", "12%". An empty unit gives the number alone. */
+export function formatQuantity(value: number, unit: string, sig: number = DEFAULT_SIG): string {
+  const n = formatNumber(value, sig);
+  const u = formatUnit(unit);
+  if (!u) return n;
+  return u === "%" ? `${n}%` : `${n} ${u}`;
+}
+
+/** "4.2 mg/L (3.1 to 5.8)": median with its 5th to 95th percentile. */
+export function formatRange(
+  median: number,
+  low: number,
+  high: number,
+  unit: string,
+  sig: number = DEFAULT_SIG,
+): string {
+  return `${formatQuantity(median, unit, sig)} (${formatNumber(low, sig)} to ${formatNumber(high, sig)})`;
+}
+
+/** "5 mg/kg → 340 mg": a weight-based dose with the dose for this patient. */
+export function formatPerWeight(dosePerKg: number, unitPerKg: string, weightKg: number): string {
+  const base = unitPerKg.replace(/\/kg$/, "");
+  return `${formatQuantity(dosePerKg, unitPerKg)} → ${formatQuantity(dosePerKg * weightKg, base)}`;
+}
+
+/** Hours as "45 min", "6 h" or "3 days 4 h", for time axes and schedules. */
+export function formatHours(hours: number): string {
+  if (!Number.isFinite(hours)) return "not available";
+  if (hours > 0 && hours < 1) return `${formatNumber(hours * 60)} min`;
+  if (hours < 48) return `${formatNumber(hours)} h`;
+  const days = Math.floor(hours / 24);
+  const rest = hours - days * 24;
+  return rest ? `${days} days ${formatNumber(rest)} h` : `${days} days`;
+}
+
+/**
+ * Tall Man lettering for look-alike, sound-alike drug names (brief §6.3). Only pairs from a
+ * named list belong here. Source: the UI overhaul brief's own example; the full ISMP and FDA
+ * lists are to be added from the primary source once its terms of use are checked (W-63).
+ */
+const TALL_MAN: Record<string, string> = {
+  hydroxyzine: "hydrOXYzine",
+  hydralazine: "hydrALAZINE",
+};
+
+/** The Tall Man form of a drug name, or the name as given. Case-insensitive, whole words. */
+export function tallMan(name: string): string {
+  return name.replace(/[A-Za-z]+/g, (w) => TALL_MAN[w.toLowerCase()] ?? w);
+}

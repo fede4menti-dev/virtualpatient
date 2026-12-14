@@ -69,7 +69,8 @@ def test_files(root: Path) -> list[Path]:
         for p in root.glob("**/tests/test_*.py")
         if ".venv" not in p.parts and "node_modules" not in p.parts
     ]
-    ts = [p for p in (root / "apps" / "web" / "e2e").glob("*.spec.ts")]
+    web = root / "apps" / "web"
+    ts = [p for d in ("e2e", "e2e-storybook") for p in (web / d).glob("*.spec.ts")]
     return sorted(py + ts)
 
 

@@ -1,6 +1,9 @@
-import { useId, useMemo, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { Download } from "lucide-react";
+import { useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 
 import { useChartWidth } from "../hooks/useChartWidth";
+import { downloadCsv, downloadPng, downloadSvg } from "../ui/chartExport";
+import { useChartSync } from "../ui/chartSync";
 
 /**
  * Concentration-time chart with a 5th-95th percentile band, the median line and the target
@@ -32,6 +35,16 @@ export interface BandChartProps {
   single?: { name: string; note: string };
   /** Y-axis quantity name (default "Concentration"). */
   quantity?: string;
+  /** Optional outer band, 2.5th to 97.5th percentile, drawn lighter behind the 90% band. */
+  p025?: number[];
+  p975?: number[];
+  /**
+   * Labelled threshold lines (brief §7.1): a toxic level or a minimum effective level. Each
+   * line carries its name and value as text, so it never relies on colour.
+   */
+  thresholds?: { label: string; value: number; kind: "toxic" | "minimum" }[];
+  /** Dose events, marked on the time axis. */
+  doses?: { t: number; label: string }[];
 }
 
 /** Below this container width the chart uses its compact layout (phones). */
@@ -61,7 +74,12 @@ export function BandChart(props: BandChartProps) {
   const targetUpper = target?.upper ?? 0;
   const titleId = useId();
   const clipId = useId();
-  const [hover, setHover] = useState<number | null>(null);
+  const [ownHover, setOwnHover] = useState<number | null>(null);
+  const sync = useChartSync();
+  const svgRef = useRef<SVGSVGElement>(null);
+  const thresholds = props.thresholds ?? [];
+  const doses = props.doses ?? [];
+  const outer = props.p025 && props.p975 ? { lo: props.p025, hi: props.p975 } : null;
   const [log, setLog] = useState(props.initialLog ?? false);
   const [box, width] = useChartWidth<HTMLDivElement>(720, MIN_WIDTH);
   const F = useMemo(() => frame(width), [width]);
@@ -71,7 +89,13 @@ export function BandChart(props: BandChartProps) {
   const geom = useMemo(() => {
     const tMax = times[times.length - 1] ?? 1;
     const x = (t: number) => M.left + (t / tMax) * PW;
-    const top = Math.max(...p95, targetUpper, ...points.map((p) => p.c), props.yTopAtLeast ?? 0);
+    const top = Math.max(
+      ...(outer ? outer.hi : p95),
+      targetUpper,
+      ...points.map((p) => p.c),
+      ...thresholds.map((th) => th.value),
+      props.yTopAtLeast ?? 0,
+    );
     const positive = [...p05, ...p50, ...points.map((p) => p.c)].filter((c) => c > 0);
     const logTop = 10 ** Math.ceil(Math.log10(top > 0 ? top : 1));
     const logBottom = Math.max(
@@ -85,12 +109,14 @@ export function BandChart(props: BandChartProps) {
       ? (c: number) => (c > 0 ? M.top + PH - ((Math.log10(c) - Math.log10(logBottom)) / span) * PH : M.top + 2 * PH)
       : (c: number) => M.top + PH - (c / yTop) * PH;
     const line = p50.map((c, i) => `${i ? "L" : "M"}${x(times[i]!).toFixed(1)},${y(c).toFixed(1)}`).join("");
-    const upper = p95.map((c, i) => `${i ? "L" : "M"}${x(times[i]!).toFixed(1)},${y(c).toFixed(1)}`).join("");
-    const lower = p05
-      .map((c, i) => [x(times[i]!), y(c)] as const)
-      .reverse()
-      .map(([a, b]) => `L${a.toFixed(1)},${b.toFixed(1)}`)
-      .join("");
+    const area = (hi: number[], lo: number[]) =>
+      hi.map((c, i) => `${i ? "L" : "M"}${x(times[i]!).toFixed(1)},${y(c).toFixed(1)}`).join("") +
+      lo
+        .map((c, i) => [x(times[i]!), y(c)] as const)
+        .reverse()
+        .map(([a, b]) => `L${a.toFixed(1)},${b.toFixed(1)}`)
+        .join("") +
+      "Z";
     return {
       x,
       y,
@@ -99,16 +125,24 @@ export function BandChart(props: BandChartProps) {
       logBottom,
       xTicks: ticks(niceMax(tMax)).filter((t) => t <= tMax),
       line,
-      band: `${upper}${lower}Z`,
+      band: area(p95, p05),
+      outerBand: outer ? area(outer.hi, outer.lo) : null,
     };
-  }, [times, p05, p50, p95, targetUpper, log, points, props.yTopAtLeast, M, PW, PH]);
+  }, [times, p05, p50, p95, targetUpper, log, points, props.yTopAtLeast, M, PW, PH, outer, thresholds]);
 
   const last = times.length - 1;
-  const nearest = (px: number) => {
-    const t = ((px - M.left) / PW) * geom.tMax;
+  const nearestTime = (t: number) => {
     let best = 0;
     for (let i = 1; i < times.length; i++) if (Math.abs(times[i]! - t) < Math.abs(times[best]! - t)) best = i;
     return best;
+  };
+  const nearest = (px: number) => nearestTime(((px - M.left) / PW) * geom.tMax);
+  // Inside a ChartSyncProvider the crosshair is shared by time; otherwise each chart keeps its own.
+  const hover = sync ? (sync.time === null || sync.time > geom.tMax ? null : nearestTime(sync.time)) : ownHover;
+  const setHover = (next: number | null | ((h: number | null) => number | null)) => {
+    const value = typeof next === "function" ? next(hover) : next;
+    if (sync) sync.setTime(value === null ? null : times[value]!);
+    else setOwnHover(value);
   };
   const onMove = (e: PointerEvent<SVGRectElement>) => {
     const svg = e.currentTarget.ownerSVGElement!;
@@ -135,19 +169,50 @@ export function BandChart(props: BandChartProps) {
   const medianInline = lastVisible < last && inPlot(geom.y(p50[lastVisible]!));
   const tipLeft = h === null ? 0 : (geom.x(times[h]!) / W) * 100;
 
+  const csv = () => {
+    const header = [`Time (${props.timeUnit})`];
+    if (props.single) header.push(`${props.single.name} (${props.unit})`);
+    else {
+      if (outer) header.push(`2.5th (${props.unit})`);
+      header.push(`5th (${props.unit})`, `Median (${props.unit})`, `95th (${props.unit})`);
+      if (outer) header.push(`97.5th (${props.unit})`);
+    }
+    const rows = times.map((t, i) =>
+      props.single
+        ? [t, p50[i]!]
+        : [t, ...(outer ? [outer.lo[i]!] : []), p05[i]!, p50[i]!, p95[i]!, ...(outer ? [outer.hi[i]!] : [])],
+    );
+    downloadCsv(header, rows, props.title);
+  };
+
   return (
     <figure className="viz-root space-y-2">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <figcaption id={titleId} className="font-semibold">
           {props.title}
         </figcaption>
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={log} onChange={(e) => setLog(e.target.checked)} data-testid="log-toggle" />
-          Log scale
-        </label>
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <label className="flex items-center gap-2">
+            <input type="checkbox" checked={log} onChange={(e) => setLog(e.target.checked)} data-testid="log-toggle" />
+            Log scale
+          </label>
+          <span className="flex items-center gap-1" role="group" aria-label={`Download ${props.title}`}>
+            <Download aria-hidden="true" size={14} strokeWidth={1.5} className="text-ink-2" />
+            <button type="button" className="vp-btn vp-btn-ghost vp-btn-sm" onClick={() => svgRef.current && downloadPng(svgRef.current, props.title)}>
+              PNG
+            </button>
+            <button type="button" className="vp-btn vp-btn-ghost vp-btn-sm" onClick={() => svgRef.current && downloadSvg(svgRef.current, props.title)}>
+              SVG
+            </button>
+            <button type="button" className="vp-btn vp-btn-ghost vp-btn-sm" onClick={csv} data-testid="chart-csv">
+              CSV
+            </button>
+          </span>
+        </div>
       </div>
       <div className="relative" ref={box}>
         <svg
+          ref={svgRef}
           viewBox={`0 0 ${W} ${H}`}
           width={W}
           height={H}
@@ -212,6 +277,7 @@ export function BandChart(props: BandChartProps) {
           </clipPath>
           <g>
           <g clipPath={`url(#${clipId})`}>
+            {!props.single && geom.outerBand && <path d={geom.outerBand} className="viz-band-outer" data-testid="outer-band" />}
             {!props.single && <path d={geom.band} className="viz-band" data-testid="band-area" />}
             <path d={geom.line} className="viz-line" data-testid="median-line" />
             {points.map((p) => (
@@ -232,6 +298,37 @@ export function BandChart(props: BandChartProps) {
           </g>
           <line x1={M.left} x2={M.left} y1={M.top} y2={M.top + PH} className="viz-axis" />
           <line x1={M.left} x2={M.left + PW} y1={M.top + PH} y2={M.top + PH} className="viz-axis" />
+          {thresholds
+            .filter((th) => inPlot(geom.y(th.value)))
+            .map((th) => (
+              <line
+                key={`th-${th.label}`}
+                x1={M.left}
+                x2={M.left + PW}
+                y1={geom.y(th.value)}
+                y2={geom.y(th.value)}
+                className={th.kind === "toxic" ? "viz-threshold-toxic" : "viz-threshold-min"}
+                data-testid={`threshold-${th.kind}`}
+              />
+            ))}
+          {doses
+            .filter((d) => d.t >= 0 && d.t <= geom.tMax)
+            .map((d, i) => {
+              const cx = geom.x(d.t);
+              const by = M.top + PH;
+              return (
+                <path
+                  key={`dose-${i}-${d.t}`}
+                  d={`M${cx.toFixed(1)},${by - 1}l-5,8h10z`}
+                  className="viz-dose"
+                  data-testid="dose-marker"
+                >
+                  <title>
+                    {d.label} at {fmt(d.t)} {props.timeUnit}
+                  </title>
+                </path>
+              );
+            })}
 
           {spreadLabels(F, [
             ...(target
@@ -246,6 +343,14 @@ export function BandChart(props: BandChartProps) {
             ...(points.length
               ? [{ key: "measured", y: geom.y(points[points.length - 1]!.c), text: "● Measured", strong: false }]
               : []),
+            ...thresholds
+              .filter((th) => inPlot(geom.y(th.value)))
+              .map((th) => ({
+                key: `th-${th.label}`,
+                y: geom.y(th.value),
+                text: `${th.label} ${fmt(th.value)}`,
+                strong: th.kind === "toxic",
+              })),
           ]).map((l) => (
             <text
               key={l.key}
@@ -276,6 +381,7 @@ export function BandChart(props: BandChartProps) {
             </g>
           )}
           <rect
+            data-export="skip"
             x={0}
             y={M.top}
             width={W}
@@ -313,6 +419,9 @@ export function BandChart(props: BandChartProps) {
       </div>
       <p className="text-sm text-ink-2">
         {props.single ? props.single.note : "Shaded band: 90% of simulated patients fall inside (5th to 95th percentile)."}
+        {outer && !props.single && " Lighter band: 95% (2.5th to 97.5th)."}
+        {thresholds.length > 0 && ` Lines: ${thresholds.map((th) => `${th.label.toLowerCase()} ${fmt(th.value)} ${props.unit}`).join(", ")}.`}
+        {doses.length > 0 && " Triangles on the time axis: doses."}
         {target && " Grey: target window."}
         {points.length > 0 && " Dots: the patient's measured levels."}
         {log &&

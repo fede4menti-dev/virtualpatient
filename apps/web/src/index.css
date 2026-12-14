@@ -383,6 +383,11 @@
   .vp-busy {
     transition: opacity var(--vp-dur) var(--vp-ease);
   }
+  /* A bar with a known percent does not loop. */
+  .vp-progress[aria-valuenow] > span {
+    animation: none;
+    transition: width var(--vp-dur) var(--vp-ease);
+  }
 }
 .vp-busy {
   opacity: 0.45;
@@ -432,6 +437,26 @@
   fill: var(--viz-series);
   fill-opacity: 0.2;
   stroke: none;
+}
+.viz-band-outer {
+  fill: var(--viz-series);
+  fill-opacity: 0.1;
+  stroke: none;
+}
+/* Threshold lines carry a text label; the toxic line is also solid and red, the minimum dashed. */
+.viz-threshold-toxic {
+  stroke: var(--vp-critical);
+  stroke-width: 1.5;
+}
+/* Dotted, so it is not mistaken for the dashed target-window edges. */
+.viz-threshold-min {
+  stroke: var(--viz-text-2);
+  stroke-width: 2;
+  stroke-dasharray: 0 5;
+  stroke-linecap: round;
+}
+.viz-dose {
+  fill: var(--viz-text-2);
 }
 .viz-line {
   fill: none;
@@ -500,4 +525,114 @@
 .vp-organ:focus-visible > path {
   stroke: var(--vp-focus);
   stroke-width: 3px;
+}
+
+/* An editable dose on the regimen timeline: drag to move, Enter to edit. */
+.vp-dose-control {
+  cursor: grab;
+  touch-action: none;
+}
+.vp-dose-control:focus-visible {
+  outline: 2px solid var(--vp-focus);
+  outline-offset: 2px;
+}
+
+/* Patient banner (brief §5): one sticky 36 px line; details open below it. */
+.vp-banner-wrap {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: var(--vp-surface);
+  border-bottom: 1px solid var(--vp-line);
+}
+.vp-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: calc(var(--spacing) * 4);
+  row-gap: calc(var(--spacing) * 1);
+  min-height: var(--vp-banner);
+  padding-inline: calc(var(--spacing) * 4);
+}
+.vp-banner-detail {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  column-gap: calc(var(--spacing) * 4);
+  row-gap: calc(var(--spacing) * 1);
+  padding: calc(var(--spacing) * 2) calc(var(--spacing) * 4) calc(var(--spacing) * 3);
+  border-top: 1px solid var(--vp-line);
+  font-size: var(--text-sm);
+}
+.vp-banner-detail[hidden] {
+  display: none;
+}
+.vp-banner-detail dt {
+  color: var(--vp-ink-2);
+}
+.vp-allergy {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--spacing) * 1);
+  padding-inline: calc(var(--spacing) * 2);
+  min-height: calc(var(--spacing) * 6);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--vp-critical-line);
+  background: var(--vp-critical-bg);
+  color: var(--vp-critical);
+  font-weight: var(--font-weight-semibold);
+  font-size: var(--text-sm);
+}
+
+/* Interaction matrix cells: icon + word + shade (brief §6.2). */
+.vp-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--spacing) * 1);
+  width: 100%;
+  min-height: calc(var(--spacing) * 8);
+  padding-inline: calc(var(--spacing) * 2);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--vp-line);
+  white-space: nowrap;
+  text-align: left;
+}
+button.vp-cell[aria-pressed="true"] {
+  outline: 2px solid var(--vp-accent);
+  outline-offset: 1px;
+}
+.vp-cell-self {
+  background: var(--vp-sunken);
+}
+.vp-cell-critical {
+  background: var(--vp-critical-bg);
+  border-color: var(--vp-critical-line);
+  color: var(--vp-critical);
+  font-weight: var(--font-weight-semibold);
+}
+.vp-cell-warning {
+  background: var(--vp-warning-bg);
+  border-color: var(--vp-warning-line);
+  color: var(--vp-warning);
+  font-weight: var(--font-weight-semibold);
+}
+.vp-cell-info {
+  background: var(--vp-info-bg);
+  border-color: var(--vp-info-line);
+  color: var(--vp-info);
+}
+.vp-cell-none {
+  background: var(--vp-surface);
+  color: var(--vp-ink-2);
+}
+.vp-cell-unknown {
+  color: var(--vp-ink-2);
+  border-style: dashed;
+}
+
+/* Popover, menu and listbox surfaces: the one shadow level (brief §3.2). */
+.vp-popover {
+  background: var(--vp-surface);
+  border: 1px solid var(--vp-line-strong);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-popover);
 }

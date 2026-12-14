@@ -1,3 +1,6 @@
+import { ZoomIn, ZoomOut } from "lucide-react";
+import { useState, type KeyboardEvent, type PointerEvent } from "react";
+
 import { useChartWidth } from "../hooks/useChartWidth";
 
 /**
@@ -22,6 +25,10 @@ const AXIS_H = 34;
 const DOT_R = 4.5;
 const MIN_BAR = 3;
 const MIN_WIDTH = 160;
+/** Dragging or arrow keys move a dose on this grid (hours). */
+const SNAP = 0.25;
+const KEY_STEP = 0.5;
+const ZOOM = 2;
 
 /** Round tick step (1, 2 or 5 × a power of ten) giving about five ticks over ``span``. */
 function tickStep(span: number): number {
@@ -48,26 +55,91 @@ export function DoseTimeline({
   lines,
   end,
   testId = "dose-timeline",
+  onEditDose,
+  onMoveDose,
 }: {
   title: string;
   lines: TimelineLine[];
   /** Right edge of the clock in hours; defaults to just past the last dose. */
   end?: number;
   testId?: string;
+  /** Click (or Enter on) a dose to edit it. Makes each dose a focusable control. */
+  onEditDose?: (line: number, dose: number) => void;
+  /** Drag a dose, or use the arrow keys on it, to move it in time (snaps to 15 min). */
+  onMoveDose?: (line: number, dose: number, t: number) => void;
 }) {
   const [ref, width] = useChartWidth<HTMLDivElement>(520, MIN_WIDTH);
   const last = Math.max(0, ...lines.flatMap((l) => l.times.map((t) => t + (l.infusion_hours ?? 0))));
-  const span = Math.max(end ?? last * 1.05, last, 1);
+  const full = Math.max(end ?? last * 1.05, last, 1);
+  const [view, setView] = useState<{ from: number; to: number } | null>(null);
+  const from = view?.from ?? 0;
+  const to = view?.to ?? full;
+  const span = to - from;
   const pad = DOT_R + 2;
-  const x = (t: number) => pad + (t / span) * (width - 2 * pad);
+  const x = (t: number) => pad + ((t - from) / span) * (width - 2 * pad);
+  const tAt = (px: number) => from + ((px - pad) / (width - 2 * pad)) * span;
   const step = tickStep(span);
-  const ticks = Array.from({ length: Math.floor(span / step + 1e-9) + 1 }, (_, i) => +(i * step).toPrecision(12));
+  const first = Math.ceil(from / step - 1e-9) * step;
+  const ticks = Array.from({ length: Math.floor((to - first) / step + 1e-9) + 1 }, (_, i) => +(first + i * step).toPrecision(12));
+  const visible = (t: number, len = 0) => t + len >= from && t <= to;
+  const editable = Boolean(onEditDose || onMoveDose);
+  const zoom = (factor: number) => {
+    const mid = (from + to) / 2;
+    const half = Math.min(full, span * factor) / 2;
+    const lo = Math.max(0, Math.min(mid - half, full - 2 * half));
+    const next = { from: lo, to: lo + 2 * half };
+    setView(next.from <= 0 && next.to >= full ? null : next);
+  };
+  const snap = (t: number) => Math.max(0, Math.round(t / SNAP) * SNAP);
+  const drag = (li: number, di: number) => (e: PointerEvent<SVGElement>) => {
+    if (!onMoveDose) return;
+    const svg = e.currentTarget.ownerSVGElement!;
+    const box = svg.getBoundingClientRect();
+    const target = e.currentTarget;
+    target.setPointerCapture(e.pointerId);
+    let moved = false;
+    const onMove = (ev: globalThis.PointerEvent) => {
+      moved = true;
+      onMoveDose(li, di, snap(tAt(((ev.clientX - box.left) / box.width) * width)));
+    };
+    const onUp = () => {
+      target.removeEventListener("pointermove", onMove);
+      target.removeEventListener("pointerup", onUp);
+      if (!moved) onEditDose?.(li, di);
+    };
+    target.addEventListener("pointermove", onMove);
+    target.addEventListener("pointerup", onUp);
+  };
+  const keys = (li: number, di: number, t: number) => (e: KeyboardEvent<SVGElement>) => {
+    if ((e.key === "Enter" || e.key === " ") && onEditDose) onEditDose(li, di);
+    else if (e.key === "ArrowRight" && onMoveDose) onMoveDose(li, di, snap(t + KEY_STEP));
+    else if (e.key === "ArrowLeft" && onMoveDose) onMoveDose(li, di, snap(t - KEY_STEP));
+    else return;
+    e.preventDefault();
+  };
 
   return (
     <figure className="vp-panel space-y-2 p-4" data-testid={testId}>
-      <figcaption className="font-semibold">{title}</figcaption>
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <figcaption className="font-semibold">{title}</figcaption>
+        <div className="flex items-center gap-1 text-sm" role="group" aria-label="Zoom the timeline">
+          {view && (
+            <span className="mr-2 text-ink-2 tabular-nums" data-testid="timeline-window">
+              {+from.toPrecision(4)} to {+to.toPrecision(4)} h
+            </span>
+          )}
+          <button type="button" className="vp-btn vp-btn-ghost vp-btn-sm" onClick={() => zoom(1 / ZOOM)} disabled={span <= 1}>
+            <ZoomIn aria-hidden="true" size={14} strokeWidth={1.5} />
+            Zoom in
+          </button>
+          <button type="button" className="vp-btn vp-btn-ghost vp-btn-sm" onClick={() => zoom(ZOOM)} disabled={!view}>
+            <ZoomOut aria-hidden="true" size={14} strokeWidth={1.5} />
+            Zoom out
+          </button>
+        </div>
+      </div>
       <div className="viz-root space-y-1">
-        {lines.map((l) => {
+        {lines.map((l, lineIndex) => {
           const victim = l.role === "victim";
           const mark = victim ? "var(--viz-series)" : "var(--viz-text-2)";
           return (
@@ -87,26 +159,38 @@ export function DoseTimeline({
                 width={width}
                 height={LANE_H}
                 viewBox={`0 0 ${width} ${LANE_H}`}
-                role="img"
+                role={editable ? "group" : "img"}
                 aria-label={`${l.name}: ${l.dose} ${l.route}, ${when(l.times)}${
                   l.infusion_hours ? `, each over ${hours(l.infusion_hours)}` : ""
                 }`}
-                className="block max-w-full overflow-visible"
+                className={`block max-w-full ${view ? "overflow-hidden" : "overflow-visible"}`}
               >
                 <line x1={pad} x2={width - pad} y1={LANE_H / 2} y2={LANE_H / 2} className="viz-grid" />
                 {l.times.map((t, i) => {
+                  if (!visible(t, l.infusion_hours ?? 0)) return null;
                   const label = `${l.name} ${l.dose} ${l.route} at ${hours(t)}`;
+                  const control = editable
+                    ? {
+                        role: "button",
+                        tabIndex: 0,
+                        "aria-label": `${label}${l.infusion_hours ? `, over ${hours(l.infusion_hours)}` : ""}.${onEditDose ? " Enter to edit." : ""}${onMoveDose ? " Left and right arrows move it." : ""}`,
+                        onPointerDown: drag(lineIndex, i),
+                        onKeyDown: keys(lineIndex, i, t),
+                        className: "vp-dose-control",
+                        "data-testid": "dose-control",
+                      }
+                    : {};
                   if (l.infusion_hours) {
                     const w = Math.max(MIN_BAR, x(t + l.infusion_hours) - x(t));
                     return (
-                      <rect key={i} x={x(t)} y={LANE_H / 2 - 5} width={w} height={10} rx={2} fill={mark}>
-                        <title>{`${label}, over ${hours(l.infusion_hours)}`}</title>
+                      <rect key={i} x={x(t)} y={LANE_H / 2 - 5} width={w} height={10} rx={2} fill={mark} {...control}>
+                        {!editable && <title>{`${label}, over ${hours(l.infusion_hours)}`}</title>}
                       </rect>
                     );
                   }
                   return (
-                    <g key={i}>
-                      <title>{label}</title>
+                    <g key={i} {...control}>
+                      {!editable && <title>{label}</title>}
                       {l.route.startsWith("IV") && (
                         <line x1={x(t)} x2={x(t)} y1={6} y2={LANE_H - 6} stroke={mark} strokeWidth={2} />
                       )}

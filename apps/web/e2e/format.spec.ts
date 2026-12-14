@@ -1,0 +1,84 @@
+// The one number/unit formatter (UI brief §6.3, ISMP). Pure functions, no browser needed.
+// Covers: REQ-098, REQ-099
+import { expect, test } from "@playwright/test";
+
+import {
+  formatCount,
+  formatHours,
+  formatNumber,
+  formatPerWeight,
+  formatQuantity,
+  formatRange,
+  formatUnit,
+  tallMan,
+} from "../src/ui/format";
+
+test("leading zero always, never a trailing zero", () => {
+  expect(formatNumber(0.5)).toBe("0.5");
+  expect(formatNumber(5)).toBe("5");
+  expect(formatNumber(5.0)).toBe("5");
+  expect(formatNumber(6.0001)).toBe("6");
+  expect(formatNumber(0.0501)).toBe("0.0501");
+  expect(formatNumber(-0.25)).toBe("-0.25");
+  expect(formatNumber(0)).toBe("0");
+});
+
+test("three significant figures by default, thousands separators", () => {
+  expect(formatNumber(1234.5)).toBe("1,230");
+  expect(formatNumber(10000)).toBe("10,000");
+  expect(formatNumber(66.6667)).toBe("66.7");
+  expect(formatNumber(1.23456, 2)).toBe("1.2");
+  expect(formatCount(1000)).toBe("1,000");
+});
+
+test("very small values use powers of ten, never 1.00e-9", () => {
+  expect(formatNumber(1.234e-9)).toBe("1.23 × 10⁻⁹");
+  expect(formatNumber(0.0001)).toBe("0.0001");
+});
+
+test("non-numbers are said, not shown as NaN", () => {
+  expect(formatNumber(Number.NaN)).toBe("not available");
+  expect(formatNumber(Number.POSITIVE_INFINITY)).toBe("not available");
+});
+
+test("units: mcg not µg, units not U or IU, a middle dot for products", () => {
+  expect(formatUnit("ug/L")).toBe("mcg/L");
+  expect(formatUnit("µg/L")).toBe("mcg/L");
+  expect(formatUnit("μg")).toBe("mcg");
+  expect(formatUnit("U")).toBe("units");
+  expect(formatUnit("IU/mL")).toBe("units/mL");
+  expect(formatUnit("umol/L")).toBe("µmol/L");
+  expect(formatUnit("ug*h/L")).toBe("mcg·h/L");
+  expect(formatUnit("mg")).toBe("mg");
+  expect(formatUnit("percent")).toBe("%");
+  expect(formatUnit("mL/min/1.73m^2")).toBe("mL/min/1.73 m²");
+  expect(formatUnit("m^2")).toBe("m²");
+});
+
+test("a space between number and unit, except a percent sign", () => {
+  expect(formatQuantity(0.5, "mg")).toBe("0.5 mg");
+  expect(formatQuantity(10000, "U")).toBe("10,000 units");
+  expect(formatQuantity(12, "percent")).toBe("12%");
+  expect(formatQuantity(3, "")).toBe("3");
+});
+
+test("a range reads median (low to high)", () => {
+  expect(formatRange(4.2, 3.1, 5.8, "mg/L")).toBe("4.2 mg/L (3.1 to 5.8)");
+});
+
+test("weight-based doses show both forms", () => {
+  expect(formatPerWeight(5, "mg/kg", 68)).toBe("5 mg/kg → 340 mg");
+});
+
+test("hours read as minutes, hours or days", () => {
+  expect(formatHours(0.75)).toBe("45 min");
+  expect(formatHours(6)).toBe("6 h");
+  expect(formatHours(76)).toBe("3 days 4 h");
+  expect(formatHours(72)).toBe("3 days");
+});
+
+test("Tall Man lettering for listed look-alike names only", () => {
+  expect(tallMan("hydroxyzine")).toBe("hydrOXYzine");
+  expect(tallMan("Hydralazine 25 mg")).toBe("hydrALAZINE 25 mg");
+  expect(tallMan("midazolam")).toBe("midazolam");
+});

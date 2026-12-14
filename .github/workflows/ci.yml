@@ -75,6 +75,8 @@ jobs:
         run: pnpm exec playwright install --with-deps chromium
       - name: "E2E: safety footer, watermark, banner on every route; axe WCAG 2.2 AA"
         run: pnpm exec playwright test
+      - name: "Component library: axe in light, dark and compact; screenshots; interactions"
+        run: pnpm run e2e-storybook
 
   # Auto-publish the private review demo (W-60): only after every check above passed, only for a
   # push to the working branch. The Space must be private or the publish step refuses.

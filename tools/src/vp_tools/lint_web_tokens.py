@@ -88,6 +88,9 @@ def _css_problems(line: str) -> list[str]:
     return out
 
 
+COMMENT_STARTS = ("//", "/*", "*")
+
+
 def scan_file(path: Path, display: str | None = None) -> list[Finding]:
     disp = display or str(path)
     out: list[Finding] = []
@@ -101,6 +104,8 @@ def scan_file(path: Path, display: str | None = None) -> list[Finding]:
         if is_css:
             out.extend(Finding(disp, i, p) for p in _css_problems(line))
             continue
+        if line.lstrip().startswith(COMMENT_STARTS):
+            continue  # prose in a comment, not a class list
         for pattern, message in BAD_CLASSES:
             hit = pattern.search(line)
             if hit:

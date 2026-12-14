@@ -131,6 +131,12 @@ def test_css_declarations(tmp_path: Path, line: str, bad: bool) -> None:
     assert bool(lint_web_tokens.scan_file(write(tmp_path, "c.css", line + "\n"))) is bad, line
 
 
+def test_comments_are_prose_not_classes(tmp_path: Path) -> None:
+    src = "/** A number rounded to 3 figures. */\n// rounded text-4xl in a comment\n"
+    assert lint_web_tokens.scan_file(write(tmp_path, "c.tsx", src)) == []
+    assert lint_web_tokens.scan_file(write(tmp_path, "d.tsx", 'x = "rounded";\n'))
+
+
 def test_the_token_folder_is_skipped(tmp_path: Path) -> None:
     write(tmp_path, "design/tokens.css", ":root { --x: #ffffff; }\n")
     write(tmp_path, "c.css", ".y { color: var(--x); }\n")

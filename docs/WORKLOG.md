@@ -74,6 +74,8 @@ Branch: `claude/phase0-foundations`. `main` is untouched, so nothing here is mer
 | W-60 | The private review demo republishes itself after every push to `claude/phase0-foundations` where all CI checks pass (your decision, 2026-12-14). Pull requests, other branches and failed runs never publish; the publish step still refuses a public Space | You asked for automatic publishing so a refresh shows the latest work. Tying it to a green CI run keeps broken builds off the Space; the private-Space check keeps H-022 in place | Remove the `publish-demo` job from `ci.yml` to go back to publishing only on request |
 | W-61 | UI overhaul brief, three open points settled by the brief's own words: IBM Plex Sans and Plex Mono replace Atkinson Hyperlegible; doses show "mcg", never "µg" (display only, the engine and API keep their units); the overhaul stays frontend-only, and nothing in UI_BACKEND_REQUESTS.md is started without your yes. Where the brief and the v1 design rules differ, the brief wins and the matching v1 tests were rewritten, not loosened: text floor 12 px (was 13), colours checked against the token file (was one hue), motion at most 200 ms with no overshoot (was pulse, sweep and rubber band) | Brief §3, §6.3, §0; "the safety rules win" | Yes |
 | W-62 | Body map shades now use viridis (brief §3.3) instead of one teal hue. Viridis cannot keep its faintest step 2:1 against the body at both ends, so the M-31 test now requires every organ outline at 3:1 against the body (WCAG 1.4.11) and the value in text, instead of a 2:1 fill | Brief asks for a perceptually uniform viridis/cividis scale | Yes |
+| W-63 | Tall Man lettering (brief §6.3) is wired into drug search, but the list holds only the brief's own example pair (hydrOXYzine / hydrALAZINE). The full ISMP and FDA lists exist but I have not checked their terms of reuse, so I did not copy them in from memory (spec rule 1). Needs a sourced list. | 2026-12-14 |
+| W-64 | Storybook's own accessibility panel now runs on request instead of on every story, because two axe runs in one page clash. The automated axe pass over every story is the Playwright suite in `apps/web/e2e-storybook`, which runs in CI. | 2026-12-14 |
 
 ## Review of W-1 to W-27 (2026-12-10, at your request)
 
@@ -270,6 +272,24 @@ The other 23 were checked and kept as they are; each has a test or a CI step beh
   exceptions list.
 - IBM Plex fonts, Lucide icons (ISC licence), a Compact density setting (`data-density`), an
   8-colour chart palette without red or amber, viridis for the body map.
+
+## UI overhaul step 3 (2026-12-14): component library
+
+- Storybook 11 (`pnpm storybook`, `pnpm build-storybook`) with a theme and density switch.
+  Components in `apps/web/src/ui`: Quantity, QuantityRange, ConfidenceBadge, SeverityAlert,
+  PatientBanner, EvidencePopover, ProvenanceField, DataTable (virtualised, sort, resize, pin,
+  keyboard rows, CSV), RegimenTimeline (zoom, drag or arrow keys to move a dose, Enter to edit),
+  UncertaintyChart (thresholds, dose markers, 2.5th to 97.5th band, shared crosshair, small
+  multiples, PNG/SVG/CSV download), InteractionMatrix ("Not assessed" shown differently from
+  "None found"), DrugSearch (generic, brand, class or code; Tall Man), JobProgress, EmptyState,
+  Skeleton, plus the existing BodyMap.
+- `pnpm e2e-storybook` (new CI step): every story passes axe in light, dark and compact with no
+  console errors, matches its reviewed screenshot (50 baselines, 2% pixel tolerance), and nine
+  interaction tests cover the components with behaviour.
+- Fixed while reviewing the screenshots: units with powers now read "1.73 m²" (was "1.73m^2"),
+  the minimum-effective line is dotted so it is not confused with the target-window edges, and
+  table headers no longer wrap.
+- The token lint now ignores comment lines (it flagged the word "rounded" in a doc comment).
 
 ## Blocked / waiting for you
 - Make the GitHub repo private (Q9; only you can change visibility).
