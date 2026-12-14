@@ -19,6 +19,8 @@
     /* Columns of numbers line up (brief §3.1); Plex Sans digits are tabular by design. */
     font-variant-numeric: tabular-nums;
     -webkit-text-size-adjust: 100%;
+    /* Focused or scrolled-to content lands below the sticky header, never under it. */
+    scroll-padding-top: calc(var(--vp-header-h, 0px) + var(--spacing) * 2); /* tokens-ok: fallback length */
   }
   body {
     background: var(--vp-canvas);

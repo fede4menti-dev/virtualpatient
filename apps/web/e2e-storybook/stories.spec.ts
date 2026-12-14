@@ -40,6 +40,7 @@ test("the library has a story for every component", async ({ page }) => {
     "forms-fields-and-search--provenance",
     "forms-fields-and-search--search",
     "forms-fields-and-search--evidence",
+    "forms-fields-and-search--result-tabs",
     "data-charts-tables-and-maps--chart",
     "data-charts-tables-and-maps--small-multiples-synced",
     "data-charts-tables-and-maps--timeline",
@@ -51,8 +52,14 @@ test("the library has a story for every component", async ({ page }) => {
   for (const w of want) expect(ids, w).toContain(w);
 });
 
-for (const globals of ["theme:light", "theme:dark", "theme:light;density:compact"]) {
-  test(`every story passes axe and logs no errors (${globals})`, async ({ page }) => {
+for (const globals of [
+  "theme:light",
+  "theme:dark",
+  "theme:light;density:compact",
+]) {
+  test(`every story passes axe and logs no errors (${globals})`, async ({
+    page,
+  }) => {
     test.setTimeout(240_000);
     const ids = await storyIds(page);
     for (const id of ids) {
@@ -61,7 +68,13 @@ for (const globals of ["theme:light", "theme:dark", "theme:light;density:compact
         .include("#storybook-root")
         .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
         .analyze();
-      expect(r.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`), `${id} ${globals}`).toEqual([]);
+      expect(
+        r.violations.map(
+          (v) =>
+            `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`,
+        ),
+        `${id} ${globals}`,
+      ).toEqual([]);
       expect(errors, `${id} ${globals}`).toEqual([]);
     }
   });
@@ -73,7 +86,9 @@ for (const theme of ["light", "dark"]) {
     for (const id of await storyIds(page)) {
       await show(page, id, `theme:${theme}`);
       // Soft, so one run reports every story that changed, not just the first.
-      await expect.soft(page.locator("#storybook-root")).toHaveScreenshot(`${id}--${theme}.png`);
+      await expect
+        .soft(page.locator("#storybook-root"))
+        .toHaveScreenshot(`${id}--${theme}.png`);
     }
   });
 }
@@ -102,7 +117,9 @@ test.describe("interactions", () => {
     expect(file.suggestedFilename()).toMatch(/\.csv$/);
   });
 
-  test("data table: the column edge resizes with the keyboard", async ({ page }) => {
+  test("data table: the column edge resizes with the keyboard", async ({
+    page,
+  }) => {
     await show(page, "data-charts-tables-and-maps--table");
     const sep = page.getByRole("separator", { name: "Resize Name" });
     const before = Number(await sep.getAttribute("aria-valuenow"));
@@ -111,7 +128,34 @@ test.describe("interactions", () => {
     await expect(sep).toHaveAttribute("aria-valuenow", String(before + 16));
   });
 
-  test("drug search: type, arrow, enter; Tall Man; no-match message", async ({ page }) => {
+  test("tabs: arrow keys move and select; only the chosen tab is in the tab order", async ({
+    page,
+  }) => {
+    await show(page, "forms-fields-and-search--result-tabs");
+    const check = page.getByRole("tab", {
+      name: "Check against real patients",
+    });
+    await expect(check).toHaveAttribute("aria-selected", "true");
+    await expect(
+      page.getByRole("tab", { name: "Measured levels" }),
+    ).toHaveAttribute("tabindex", "-1");
+    await check.focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(
+      page.getByRole("tab", { name: "How it was worked out" }),
+    ).toBeFocused();
+    await expect(page.getByTestId("tab-body")).toHaveText("Showing: working");
+    await page.keyboard.press("ArrowRight");
+    await expect(
+      page.getByRole("tab", { name: "Measured levels" }),
+    ).toBeFocused();
+    await page.keyboard.press("End");
+    await expect(page.getByTestId("tab-body")).toHaveText("Showing: working");
+  });
+
+  test("drug search: type, arrow, enter; Tall Man; no-match message", async ({
+    page,
+  }) => {
     await show(page, "forms-fields-and-search--search");
     const box = page.getByRole("combobox");
     await box.fill("hydr");
@@ -119,7 +163,10 @@ test.describe("interactions", () => {
     await expect(page.getByRole("listbox")).toContainText("hydrOXYzine");
     await expect(page.getByRole("listbox")).toContainText("hydrALAZINE");
     await page.keyboard.press("ArrowDown");
-    await expect(page.getByRole("option").nth(1)).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("option").nth(1)).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
     await page.keyboard.press("Enter");
     await expect(box).toHaveValue("");
     await box.fill("Benzodiazepine");
@@ -129,21 +176,34 @@ test.describe("interactions", () => {
     await expect(page.getByRole("listbox")).toContainText("No drug matches");
   });
 
-  test("interaction matrix: a cell opens its detail; unchecked pairs say so", async ({ page }) => {
+  test("interaction matrix: a cell opens its detail; unchecked pairs say so", async ({
+    page,
+  }) => {
     await show(page, "data-charts-tables-and-maps--matrix");
     await page.getByTestId("pair-Midazolam-Ketoconazole").click();
-    await expect(page.getByTestId("pair-detail")).toContainText("CYP3A4 inhibition");
-    await expect(page.getByTestId("pair-detail")).toContainText("AUC ratio 4.2");
+    await expect(page.getByTestId("pair-detail")).toContainText(
+      "CYP3A4 inhibition",
+    );
+    await expect(page.getByTestId("pair-detail")).toContainText(
+      "AUC ratio 4.2",
+    );
     await page.getByTestId("pair-Rifampicin-Paracetamol").click();
-    await expect(page.getByTestId("pair-detail")).toContainText("not the same as no interaction");
+    await expect(page.getByTestId("pair-detail")).toContainText(
+      "not the same as no interaction",
+    );
   });
 
-  test("regimen timeline: arrows move a dose, Enter edits, zoom", async ({ page }) => {
+  test("regimen timeline: arrows move a dose, Enter edits, zoom", async ({
+    page,
+  }) => {
     await show(page, "data-charts-tables-and-maps--timeline");
     const dose = page.getByTestId("dose-control").first();
     await dose.focus();
     await page.keyboard.press("ArrowRight");
-    await expect(page.getByTestId("dose-control").first()).toHaveAttribute("aria-label", /at 0\.5 h/);
+    await expect(page.getByTestId("dose-control").first()).toHaveAttribute(
+      "aria-label",
+      /at 0\.5 h/,
+    );
     await page.getByTestId("dose-control").first().focus();
     await page.keyboard.press("Enter");
     await expect(page.getByText("Editing Midazolam dose 1")).toBeVisible();
@@ -153,21 +213,34 @@ test.describe("interactions", () => {
     await expect(page.getByTestId("timeline-window")).toHaveCount(0);
   });
 
-  test("critical alert needs an acknowledgment, then shows the time", async ({ page }) => {
+  test("critical alert needs an acknowledgment, then shows the time", async ({
+    page,
+  }) => {
     await show(page, "feedback-alerts-progress-and-states--alerts");
     await expect(page.getByRole("alert")).toHaveCount(1);
-    await page.getByRole("button", { name: /Acknowledge/ }).first().click();
+    await page
+      .getByRole("button", { name: /Acknowledge/ })
+      .first()
+      .click();
     await expect(page.getByRole("alert")).toHaveCount(0);
     await expect(page.getByText(/Acknowledged 14:02/)).toBeVisible();
   });
 
-  test("patient banner: details open and close; counts and allergy chips are words", async ({ page }) => {
+  test("patient banner: details open and close; counts and allergy chips are words", async ({
+    page,
+  }) => {
     await show(page, "shell-patient-banner--pregnant");
-    await expect(page.getByTestId("banner-allergies")).toContainText("PENICILLIN");
-    await expect(page.getByTestId("banner-count-critical")).toHaveText("2 critical");
+    await expect(page.getByTestId("banner-allergies")).toContainText(
+      "PENICILLIN",
+    );
+    await expect(page.getByTestId("banner-count-critical")).toHaveText(
+      "2 critical",
+    );
     await expect(page.getByTestId("banner-detail")).toBeHidden();
     await page.getByRole("button", { name: "Details" }).click();
-    await expect(page.getByTestId("banner-detail")).toContainText("CKD-EPI 2021");
+    await expect(page.getByTestId("banner-detail")).toContainText(
+      "CKD-EPI 2021",
+    );
   });
 
   test("small multiples share one crosshair", async ({ page }) => {
@@ -179,24 +252,37 @@ test.describe("interactions", () => {
     await expect(page.locator(".viz-crosshair")).toHaveCount(4);
   });
 
-  test("chart: thresholds and doses are drawn and named; CSV holds every percentile", async ({ page }) => {
+  test("chart: thresholds and doses are drawn and named; CSV holds every percentile", async ({
+    page,
+  }) => {
     await show(page, "data-charts-tables-and-maps--chart");
     await expect(page.getByTestId("threshold-toxic")).toHaveCount(1);
     await expect(page.getByTestId("threshold-minimum")).toHaveCount(1);
     await expect(page.getByTestId("dose-marker")).toHaveCount(2);
     await expect(page.getByTestId("outer-band")).toHaveCount(1);
-    await expect(page.locator("svg text").filter({ hasText: "Toxic 180" })).toHaveCount(1);
+    await expect(
+      page.locator("svg text").filter({ hasText: "Toxic 180" }),
+    ).toHaveCount(1);
     await page.evaluate(() => {
       const orig = URL.createObjectURL.bind(URL);
       URL.createObjectURL = (b: Blob | MediaSource) => {
-        if (b instanceof Blob) void b.text().then((t) => ((window as unknown as { lastCsv: string }).lastCsv = t));
+        if (b instanceof Blob)
+          void b
+            .text()
+            .then(
+              (t) => ((window as unknown as { lastCsv: string }).lastCsv = t),
+            );
         return orig(b);
       };
     });
     await page.getByTestId("chart-csv").click();
-    const csv = await page.waitForFunction(() => (window as unknown as { lastCsv?: string }).lastCsv);
+    const csv = await page.waitForFunction(
+      () => (window as unknown as { lastCsv?: string }).lastCsv,
+    );
     const text = (await csv.jsonValue()) as string;
-    expect(text.split("\n")[0]).toBe("Time (h),2.5th (ng/mL),5th (ng/mL),Median (ng/mL),95th (ng/mL),97.5th (ng/mL)");
+    expect(text.split("\n")[0]).toBe(
+      "Time (h),2.5th (ng/mL),5th (ng/mL),Median (ng/mL),95th (ng/mL),97.5th (ng/mL)",
+    );
     expect(text.trim().split("\n")).toHaveLength(98);
   });
 });

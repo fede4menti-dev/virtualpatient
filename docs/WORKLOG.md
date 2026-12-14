@@ -153,6 +153,7 @@ The other 23 were checked and kept as they are; each has a test or a CI step beh
 | M-32 | When I changed the interaction request to take several medicines, I ran only the interaction test file; an older infusion test still sent the one-medicine format and failed in the full check (caught before any commit) | That test now sends the new format and checks the same thing (a negligible medicine gives a ratio of 1 with an infusion victim) | When a request format changes, search every caller of that endpoint before running the tests |
 | M-33 | The first generated token file used a plain `@theme` block. Tailwind only emits theme variables it sees used in class names, so the body-map shades, which the code builds at run time (`var(--color-seq-N)`), were not defined and the organs lost their fill. The new body-map test caught it before commit; the generator now writes `@theme static`. | Check that a token referenced only at run time is really in the built CSS |
 | M-34 | To stop my own preview server I ran `pkill -f` with a pattern that also matched the shell running the command, so the shell was killed and the next check printed nothing. No files were affected. I now stop servers by their process id. | 2026-12-14 |
+| M-35 | Two committed component screenshots (the table in dark mode and the 15-drug timeline) were made before my last unit-format and header fixes, so CI compared against stale pictures. CI's renders were right; I copied them in. The timeline story now uses names long enough to wrap on every machine, so font-width differences cannot flip it. I now refresh baselines after the last visual change, not before. | 2026-12-14 |
 
 ## Phase 0 status (updated 2026-12-10)
 | Task | State |
@@ -309,6 +310,29 @@ The other 23 were checked and kept as they are; each has a test or a CI step beh
 - Tests: `e2e/app-shell.spec.ts` (10 tests: sizes, breadcrumbs, palette and shortcuts with axe,
   `g` keys not firing in fields, rail persistence, density, sticky header, save status).
 - Not wired yet (step 5): pages filling the banner, context panel and save status.
+
+## UI overhaul step 5a (2026-12-14): results workspace
+
+- The doctor screen's result is now a workspace (brief §8 item 5): a run header (drug and route,
+  report and compare actions, confidence badge with its reasons, simulated-patient count,
+  reproducibility snapshot), the key-metric strip, an alerts list, the plasma chart with one
+  marker per dose, the body map, and tabs for measured levels, the real-patient check and the
+  full working. Every value and source from before is still on screen or one tab away.
+- Alerts say plainly that no QT, organ-toxicity or dose-limit checks exist yet, so "no alert"
+  cannot be read as "safe". Kidney-equation flags and TDM warnings are shown as warnings.
+- The context panel ("Why this result") holds the kidney formula and source, the assumptions
+  used and a link to the full working. The patient banner shows the simulated patient (age,
+  sex, eGFR with its method) and says weight, liver and allergies are not recorded.
+- A new result scrolls its header to the top, below the sticky header (`scroll-padding-top`),
+  and takes focus.
+- New `src/ui/Tabs` (WAI-ARIA tabs, arrow keys, Home and End) with a story and test.
+- Tried and dropped: chart and body map side by side on wide screens. The main column is
+  capped for line length, so both became cramped; they stay stacked.
+- Tests: `e2e/results-workspace.spec.ts` (header, alerts, dose markers, banner and tabs,
+  heading below the sticky header, context panel, axe in light and dark, comfortable and
+  compact). Before and after: `docs/ui-audit/before/02-doctor-healthy-adult__*` and
+  `docs/ui-audit/after/02-doctor-healthy-adult__*`.
+- No backend change needed.
 
 ## Blocked / waiting for you
 - Make the GitHub repo private (Q9; only you can change visibility).

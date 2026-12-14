@@ -26,6 +26,7 @@ test("breadcrumbs name the page", async ({ page }) => {
 
 test("Ctrl+K opens the palette; typing and Enter goes to a screen", async ({ page }) => {
   await page.goto("/");
+  await expect(page.getByTestId("open-palette")).toBeVisible(); // shortcuts listen once the shell is up
   await page.keyboard.press("Control+k");
   const dialog = page.getByRole("dialog", { name: "Command palette" });
   await expect(dialog).toBeVisible();
@@ -47,6 +48,7 @@ test("the search button opens the palette and palette actions change the theme",
 
 test("? lists the shortcuts; Escape closes the list", async ({ page }) => {
   await page.goto("/");
+  await expect(page.getByTestId("open-palette")).toBeVisible(); // shortcuts listen once the shell is up
   await page.keyboard.press("?");
   const dialog = page.getByRole("dialog", { name: "Keyboard shortcuts" });
   await expect(dialog).toBeVisible();
@@ -59,6 +61,7 @@ test("? lists the shortcuts; Escape closes the list", async ({ page }) => {
 
 test("g then a letter goes to a screen, but not while typing in a field", async ({ page }) => {
   await page.goto("/");
+  await expect(page.getByTestId("open-palette")).toBeVisible(); // shortcuts listen once the shell is up
   await page.keyboard.press("g");
   await page.keyboard.press("e");
   await expect(page).toHaveURL(/\/evidence$/);

@@ -107,7 +107,7 @@ function EditableTimeline() {
 export const Timeline: StoryObj = { render: () => <EditableTimeline /> };
 
 const MANY: TimelineLine[] = Array.from({ length: 15 }, (_, i) => ({
-  name: `Medicine ${i + 1} with a long name`,
+  name: `Medicine ${i + 1} with a name long enough to wrap`,
   role: i === 0 ? "victim" : "other",
   dose: `${(i + 1) * 5} mg`,
   route: i % 3 === 0 ? "IV bolus" : "oral",

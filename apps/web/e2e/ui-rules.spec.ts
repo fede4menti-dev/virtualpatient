@@ -23,7 +23,10 @@ async function simulate(page: Page) {
 }
 
 async function noSideways(page: Page) {
-  const [scroll, inner] = await page.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]);
+  const [scroll, inner] = await page.evaluate(() => [
+    document.documentElement.scrollWidth,
+    window.innerWidth,
+  ]);
   expect(scroll, "page scrolls sideways").toBeLessThanOrEqual(inner);
 }
 
@@ -31,12 +34,18 @@ async function noSideways(page: Page) {
 async function smallOrThinText(page: Page) {
   return page.evaluate(() => {
     const bad: string[] = [];
-    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    const walker = document.createTreeWalker(
+      document.body,
+      NodeFilter.SHOW_TEXT,
+    );
     for (let n = walker.nextNode(); n; n = walker.nextNode()) {
       const text = (n.textContent ?? "").trim();
       const el = n.parentElement;
       if (!text || !el) continue;
-      if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+      if (
+        !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })
+      )
+        continue;
       const r = el.getBoundingClientRect();
       if (r.width <= 1 || r.height <= 1) continue; // screen-reader-only text
       const cs = getComputedStyle(el);
@@ -48,7 +57,8 @@ async function smallOrThinText(page: Page) {
       }
       const weight = parseInt(cs.fontWeight, 10);
       // Brief §3.1: nothing a clinician reads below 12 px; weights 400, 500 and 600 only.
-      if (size < 11.95 || ![400, 500, 600].includes(weight)) bad.push(`${text.slice(0, 40)} (${size.toFixed(1)}px, ${weight})`);
+      if (size < 11.95 || ![400, 500, 600].includes(weight))
+        bad.push(`${text.slice(0, 40)} (${size.toFixed(1)}px, ${weight})`);
     }
     return bad;
   });
@@ -59,20 +69,26 @@ for (const viewport of [DESKTOP, PHONE]) {
     test.use({ viewport });
 
     for (const path of ROUTES) {
-      test(`nothing scrolls sideways; text at least 12 px in 400/500/600 (brief §3.1): ${path}`, async ({ page }) => {
+      test(`nothing scrolls sideways; text at least 12 px in 400/500/600 (brief §3.1): ${path}`, async ({
+        page,
+      }) => {
         await page.goto(path);
         await noSideways(page);
         expect(await smallOrThinText(page)).toEqual([]);
       });
     }
 
-    test("the same holds on a full result, chart included", async ({ page }) => {
+    test("the same holds on a full result, chart included", async ({
+      page,
+    }) => {
       await simulate(page);
       await noSideways(page);
       expect(await smallOrThinText(page)).toEqual([]);
     });
 
-    test("P5 every button and tab label stays on one line", async ({ page }) => {
+    test("P5 every button and tab label stays on one line", async ({
+      page,
+    }) => {
       for (const path of ["/", "/simulate", "/regimens", "/patients"]) {
         if (path === "/simulate") await simulate(page);
         else await page.goto(path);
@@ -92,9 +108,13 @@ for (const viewport of [DESKTOP, PHONE]) {
                 if (!n.textContent?.trim()) continue;
                 const range = document.createRange();
                 range.selectNodeContents(n);
-                for (const r of range.getClientRects()) if (r.width > 0) tops.push(r.top);
+                for (const r of range.getClientRects())
+                  if (r.width > 0) tops.push(r.top);
               }
-              const lines = tops.length === 0 ? 0 : 1 + tops.filter((t) => t - Math.min(...tops) > half).length;
+              const lines =
+                tops.length === 0
+                  ? 0
+                  : 1 + tops.filter((t) => t - Math.min(...tops) > half).length;
               return lines > 1 || b.scrollWidth > b.clientWidth + 1;
             })
             .map((b) => b.textContent?.trim()),
@@ -111,26 +131,38 @@ test("P11 the focus ring is visible on keyboard focus", async ({ page }) => {
   const ring = await page.evaluate(() => {
     const el = document.activeElement as HTMLElement;
     const cs = getComputedStyle(el);
-    return { tag: el.tagName, style: cs.outlineStyle, width: parseFloat(cs.outlineWidth) };
+    return {
+      tag: el.tagName,
+      style: cs.outlineStyle,
+      width: parseFloat(cs.outlineWidth),
+    };
   });
   expect(ring.tag).not.toBe("BODY");
   expect(ring.style).not.toBe("none");
   expect(ring.width).toBeGreaterThanOrEqual(2);
 });
 
-test("P15 full-height layout uses svh, and nothing uses 100vh", async ({ page }) => {
+test("P15 full-height layout uses svh, and nothing uses 100vh", async ({
+  page,
+}) => {
   await page.goto("/");
   const found = await page.evaluate(() => {
     const rules: string[] = [];
-    for (const sheet of document.styleSheets) for (const r of sheet.cssRules) rules.push(r.cssText);
+    for (const sheet of document.styleSheets)
+      for (const r of sheet.cssRules) rules.push(r.cssText);
     const all = rules.join("\n");
-    return { svh: /\b100svh\b|min-height:\s*100svh|\bsvh\b/.test(all), vh: /\b100vh\b/.test(all) };
+    return {
+      svh: /\b100svh\b|min-height:\s*100svh|\bsvh\b/.test(all),
+      vh: /\b100vh\b/.test(all),
+    };
   });
   expect(found.svh).toBe(true);
   expect(found.vh).toBe(false);
   const shell = await page.evaluate(() => {
     const el = document.querySelector<HTMLElement>(".min-h-svh");
-    return el ? el.getBoundingClientRect().height >= window.innerHeight - 1 : false;
+    return el
+      ? el.getBoundingClientRect().height >= window.innerHeight - 1
+      : false;
   });
   expect(shell).toBe(true);
 });
@@ -144,10 +176,21 @@ function ms(list: string): number[] {
     .map((x) => (x.endsWith("ms") ? parseFloat(x) : parseFloat(x) * 1000));
 }
 
-test("motion: 200 ms or less, ease-out, no overshoot, compositor-only keyframes (brief §3.4)", async ({ page }) => {
+test("motion: 200 ms or less, ease-out, no overshoot, compositor-only keyframes (brief §3.4)", async ({
+  page,
+}) => {
   await page.goto("/");
   const rules = await page.evaluate(() => {
-    const out: { sel: string; tDur: string; tFn: string; tProp: string; aName: string; aDur: string; aFn: string; aIter: string }[] = [];
+    const out: {
+      sel: string;
+      tDur: string;
+      tFn: string;
+      tProp: string;
+      aName: string;
+      aDur: string;
+      aFn: string;
+      aIter: string;
+    }[] = [];
     const frames: { name: string; props: string[] }[] = [];
     const visit = (list: CSSRuleList) => {
       for (const r of list) {
@@ -180,9 +223,18 @@ test("motion: 200 ms or less, ease-out, no overshoot, compositor-only keyframes 
     for (const sheet of document.styleSheets) visit(sheet.cssRules);
     // Custom properties resolve on the root (the token durations live there).
     const root = getComputedStyle(document.documentElement);
-    const resolve = (v: string) => v.replace(/var\((--[\w-]+)\)/g, (_, n: string) => root.getPropertyValue(n).trim());
+    const resolve = (v: string) =>
+      v.replace(/var\((--[\w-]+)\)/g, (_, n: string) =>
+        root.getPropertyValue(n).trim(),
+      );
     return {
-      rules: out.map((r) => ({ ...r, tDur: resolve(r.tDur), tFn: resolve(r.tFn), aDur: resolve(r.aDur), aFn: resolve(r.aFn) })),
+      rules: out.map((r) => ({
+        ...r,
+        tDur: resolve(r.tDur),
+        tFn: resolve(r.tFn),
+        aDur: resolve(r.aDur),
+        aFn: resolve(r.aFn),
+      })),
       frames,
     };
   });
@@ -190,31 +242,52 @@ test("motion: 200 ms or less, ease-out, no overshoot, compositor-only keyframes 
   // The one loop allowed: the indeterminate bar of a run in progress (loading, not a state change).
   const LOOPS = new Set(["vp-indeterminate"]);
   for (const r of rules.rules) {
-    for (const d of ms(r.tDur)) if (d > 200) problems.push(`${r.sel}: transition ${d} ms`);
+    for (const d of ms(r.tDur))
+      if (d > 200) problems.push(`${r.sel}: transition ${d} ms`);
     if (r.aName && !LOOPS.has(r.aName)) {
-      for (const d of ms(r.aDur)) if (d > 200) problems.push(`${r.sel}: animation ${r.aName} ${d} ms`);
-      if (r.aIter === "infinite") problems.push(`${r.sel}: endless animation ${r.aName}`);
+      for (const d of ms(r.aDur))
+        if (d > 200) problems.push(`${r.sel}: animation ${r.aName} ${d} ms`);
+      if (r.aIter === "infinite")
+        problems.push(`${r.sel}: endless animation ${r.aName}`);
     }
     for (const fn of [r.tFn, r.aFn]) {
       for (const m of fn.matchAll(/cubic-bezier\(([^)]+)\)/g)) {
         const [, y1, , y2] = m[1]!.split(",").map(Number);
-        if (y1! < 0 || y1! > 1 || y2! < 0 || y2! > 1) problems.push(`${r.sel}: overshoot ${m[0]}`);
+        if (y1! < 0 || y1! > 1 || y2! < 0 || y2! > 1)
+          problems.push(`${r.sel}: overshoot ${m[0]}`);
       }
-      if (/\b(ease-in-out|ease-in)\b/.test(fn) && !LOOPS.has(r.aName)) problems.push(`${r.sel}: ${fn} (use ease-out)`);
+      if (/\b(ease-in-out|ease-in)\b/.test(fn) && !LOOPS.has(r.aName))
+        problems.push(`${r.sel}: ${fn} (use ease-out)`);
     }
   }
-  const compositor = new Set(["transform", "opacity", "filter", "clip-path", "translate", "scale", "rotate"]);
+  const compositor = new Set([
+    "transform",
+    "opacity",
+    "filter",
+    "clip-path",
+    "translate",
+    "scale",
+    "rotate",
+  ]);
   for (const f of rules.frames)
-    for (const p of f.props) if (!compositor.has(p) && !p.startsWith("animation-timing")) problems.push(`@keyframes ${f.name}: ${p}`);
+    for (const p of f.props)
+      if (!compositor.has(p) && !p.startsWith("animation-timing"))
+        problems.push(`@keyframes ${f.name}: ${p}`);
   expect(problems).toEqual([]);
 });
 
-test("a new result fades in once; reduced motion turns every animation off (brief §3.4)", async ({ browser }) => {
+test("a new result fades in once; reduced motion turns every animation off (brief §3.4)", async ({
+  browser,
+}) => {
   for (const reducedMotion of ["no-preference", "reduce"] as const) {
     const ctx = await browser.newContext({ reducedMotion });
     const page = await ctx.newPage();
     await simulate(page);
-    const names = await page.evaluate(() => document.getAnimations().map((a) => (a as CSSAnimation).animationName ?? ""));
+    const names = await page.evaluate(() =>
+      document
+        .getAnimations()
+        .map((a) => (a as CSSAnimation).animationName ?? ""),
+    );
     if (reducedMotion === "reduce") expect(names).toEqual([]);
     else {
       expect(names).toContain("vp-arrive");
@@ -226,16 +299,22 @@ test("a new result fades in once; reduced motion turns every animation off (brie
             .map((a) => a.finished),
         ),
       );
-      const r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+      const r = await new AxeBuilder({ page })
+        .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+        .analyze();
       expect(r.violations.map((v) => v.id)).toEqual([]);
     }
     await ctx.close();
   }
 });
 
-test("U6 focus moves to the result heading so the answer is read first", async ({ page }) => {
+test("U6 focus moves to the result heading so the answer is read first", async ({
+  page,
+}) => {
   await simulate(page);
-  await expect(page.getByRole("heading", { level: 2, name: /what to expect/ })).toBeFocused();
+  await expect(
+    page.getByRole("heading", { level: 2, name: /what to expect/ }),
+  ).toBeFocused();
 });
 
 test("U9 a run shows movement at once and counts seconds", async ({ page }) => {
@@ -254,7 +333,9 @@ test("U9 a run shows movement at once and counts seconds", async ({ page }) => {
   release();
 });
 
-test("P8 while a new run is going the old result is dimmed as one layer and labelled as old", async ({ page }) => {
+test("P8 while a new run is going the old result is dimmed as one layer and labelled as old", async ({
+  page,
+}) => {
   await simulate(page);
   await page.unroute("**/api/v1/demo/clinician/simulate");
   let release: () => void = () => {};
@@ -266,7 +347,9 @@ test("P8 while a new run is going the old result is dimmed as one layer and labe
   await page.getByLabel("Dose (mg)").fill("2");
   await page.getByRole("button", { name: "Simulate", exact: true }).click();
   const stale = page.getByTestId("doctor-results-stale");
-  await expect(stale).toContainText("Showing the previous result until the new one is ready");
+  await expect(stale).toContainText(
+    "Showing the previous result until the new one is ready",
+  );
   await expect(stale).toHaveAttribute("aria-busy", "true");
   await expect(stale).toHaveClass(/vp-busy/);
   // Only one result is ever presented as current.
@@ -276,16 +359,30 @@ test("P8 while a new run is going the old result is dimmed as one layer and labe
   await expect(stale).toHaveCount(0);
 });
 
-test("P14 every danger and caution notice states its urgency in words", async ({ page }) => {
+test("P14 every danger and caution notice states its urgency in words", async ({
+  page,
+}) => {
   await simulate(page);
   const notices = await page.evaluate(() =>
     [...document.querySelectorAll<HTMLElement>(".vp-notice")].map((n) => ({
       urgency: n.dataset.urgency ?? "",
       before: getComputedStyle(n, "::before").content,
+      // SeverityAlert writes its word ("Critical", "Warning", "Info") as the first text instead.
+      severity: n.dataset.severity ?? "",
+      text: (n.textContent ?? "").trim(),
     })),
   );
   expect(notices.length).toBeGreaterThan(0);
+  const WORD: Record<string, string> = {
+    critical: "Critical:",
+    warning: "Warning:",
+    info: "Info:",
+  };
   for (const n of notices) {
+    if (n.severity) {
+      expect(n.text.startsWith(WORD[n.severity]!)).toBe(true);
+      continue;
+    }
     expect(n.urgency.length).toBeGreaterThan(0);
     expect(n.before).toContain(n.urgency);
   }
@@ -308,24 +405,39 @@ async function tokenColours(page: Page): Promise<string[]> {
     // Browsers serialise colours in cssText as rgb(); read both forms.
     const all = text.join("\n");
     // The minifier may shorten #ffffff to #fff.
-    const hex = [...all.matchAll(/#([0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b/g)].map((m) =>
-      ("#" + (m[1]!.length === 3 ? [...m[1]!].map((c) => c + c).join("") : m[1]!)).toLowerCase(),
+    const hex = [...all.matchAll(/#([0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b/g)].map(
+      (m) =>
+        (
+          "#" +
+          (m[1]!.length === 3 ? [...m[1]!].map((c) => c + c).join("") : m[1]!)
+        ).toLowerCase(),
     );
     const rgb = [...all.matchAll(/rgba?\((\d+),\s*(\d+),\s*(\d+)/g)].map(
-      (m) => "#" + [m[1], m[2], m[3]].map((v) => Number(v).toString(16).padStart(2, "0")).join(""),
+      (m) =>
+        "#" +
+        [m[1], m[2], m[3]]
+          .map((v) => Number(v).toString(16).padStart(2, "0"))
+          .join(""),
     );
     return [...new Set([...hex, ...rgb])];
   });
 }
 
-test("every colour on screen comes from the token file, in light and dark (brief §3.3)", async ({ page }) => {
+test("every colour on screen comes from the token file, in light and dark (brief §3.3)", async ({
+  page,
+}) => {
   for (const dark of [false, true]) {
     await page.emulateMedia({ colorScheme: dark ? "dark" : "light" });
     await simulate(page);
     const allowed = await tokenColours(page);
-    expect(allowed.length, "token colours found in the style sheets").toBeGreaterThan(40);
+    expect(
+      allowed.length,
+      "token colours found in the style sheets",
+    ).toBeGreaterThan(40);
     const off = await page.evaluate((allowedHex) => {
-      const cv = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
+      const cv = document
+        .createElement("canvas")
+        .getContext("2d", { willReadFrequently: true })!;
       const rgba = (c: string) => {
         cv.clearRect(0, 0, 1, 1);
         cv.fillStyle = "#000";
@@ -333,26 +445,51 @@ test("every colour on screen comes from the token file, in light and dark (brief
         cv.fillRect(0, 0, 1, 1);
         return [...cv.getImageData(0, 0, 1, 1).data];
       };
-      const tokens = allowedHex.map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)));
-      const near = ([r, g, b]: number[]) => tokens.some((t) => Math.abs(t[0]! - r!) <= 2 && Math.abs(t[1]! - g!) <= 2 && Math.abs(t[2]! - b!) <= 2);
+      const tokens = allowedHex.map((h) =>
+        [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)),
+      );
+      const near = ([r, g, b]: number[]) =>
+        tokens.some(
+          (t) =>
+            Math.abs(t[0]! - r!) <= 2 &&
+            Math.abs(t[1]! - g!) <= 2 &&
+            Math.abs(t[2]! - b!) <= 2,
+        );
       const bad = new Set<string>();
-      for (const el of document.querySelectorAll<HTMLElement | SVGElement>("body *")) {
+      for (const el of document.querySelectorAll<HTMLElement | SVGElement>(
+        "body *",
+      )) {
         if (!el.checkVisibility()) continue;
         const cs = getComputedStyle(el);
         const props: string[] = [];
-        if (el.childNodes.length && [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim())) props.push(cs.color);
-        if (cs.backgroundColor !== "rgba(0, 0, 0, 0)") props.push(cs.backgroundColor);
-        if (parseFloat(cs.borderTopWidth) > 0 && cs.borderTopStyle !== "none") props.push(cs.borderTopColor);
+        if (
+          el.childNodes.length &&
+          [...el.childNodes].some(
+            (n) => n.nodeType === 3 && n.textContent!.trim(),
+          )
+        )
+          props.push(cs.color);
+        if (cs.backgroundColor !== "rgba(0, 0, 0, 0)")
+          props.push(cs.backgroundColor);
+        if (parseFloat(cs.borderTopWidth) > 0 && cs.borderTopStyle !== "none")
+          props.push(cs.borderTopColor);
         // SVG paint that is drawn: not inside clip paths or defs, and no fill on a line.
-        if (el instanceof SVGGeometryElement && !el.closest("clipPath, defs, mask")) {
-          if (cs.fill !== "none" && !(el instanceof SVGLineElement)) props.push(cs.fill);
+        if (
+          el instanceof SVGGeometryElement &&
+          !el.closest("clipPath, defs, mask")
+        ) {
+          if (cs.fill !== "none" && !(el instanceof SVGLineElement))
+            props.push(cs.fill);
           if (cs.stroke !== "none") props.push(cs.stroke);
         }
         for (const c of props) {
           if (!c || c.startsWith("url(")) continue;
           const v = rgba(c);
           if (v[3] === 0) continue;
-          if (!near(v)) bad.add(`${el.tagName.toLowerCase()}.${String(el.getAttribute("class") ?? "").slice(0, 30)}: ${c}`);
+          if (!near(v))
+            bad.add(
+              `${el.tagName.toLowerCase()}.${String(el.getAttribute("class") ?? "").slice(0, 30)}: ${c}`,
+            );
         }
       }
       return [...bad];
@@ -361,7 +498,10 @@ test("every colour on screen comes from the token file, in light and dark (brief
   }
 });
 
-test("P2 the page has a description, theme colour, icon and a link preview image", async ({ page, request }) => {
+test("P2 the page has a description, theme colour, icon and a link preview image", async ({
+  page,
+  request,
+}) => {
   await page.goto("/");
   for (const sel of [
     'meta[name="description"]',
@@ -373,7 +513,9 @@ test("P2 the page has a description, theme colour, icon and a link preview image
     'link[rel="apple-touch-icon"]',
   ])
     await expect(page.locator(sel).first(), sel).toHaveCount(1);
-  const img = await page.locator('meta[property="og:image"]').getAttribute("content");
+  const img = await page
+    .locator('meta[property="og:image"]')
+    .getAttribute("content");
   const res = await request.get(img!);
   expect(res.status()).toBe(200);
   expect(res.headers()["content-type"]).toContain("image/png");
@@ -385,7 +527,13 @@ test("the restyled result passes axe in light and dark", async ({ page }) => {
   for (const dark of [false, true]) {
     await page.emulateMedia({ colorScheme: dark ? "dark" : "light" });
     await simulate(page);
-    const r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
-    expect(r.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
+    const r = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+      .analyze();
+    expect(
+      r.violations.map(
+        (v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`,
+      ),
+    ).toEqual([]);
   }
 });

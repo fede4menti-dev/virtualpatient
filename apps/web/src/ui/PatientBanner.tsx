@@ -1,4 +1,11 @@
-import { ChevronDown, ChevronUp, OctagonAlert, TriangleAlert, Info, Baby } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronUp,
+  OctagonAlert,
+  TriangleAlert,
+  Info,
+  Baby,
+} from "lucide-react";
 import { useId, useState } from "react";
 
 import { formatQuantity } from "./format";
@@ -49,7 +56,12 @@ export function PatientBanner({
   const detailId = useId();
   if (!patient) {
     return (
-      <div role="region" aria-label="Patient" data-testid="patient-banner" className="vp-banner-wrap">
+      <div
+        role="region"
+        aria-label="Patient"
+        data-testid="patient-banner"
+        className="vp-banner-wrap"
+      >
         <div className="vp-banner">
           <span className="text-ink-2" data-testid="patient-banner-status">
             No patient loaded
@@ -61,19 +73,35 @@ export function PatientBanner({
   const p = patient;
   const missing = <span className="text-ink-2">not recorded</span>;
   return (
-    <div role="region" aria-label="Patient" data-testid="patient-banner" className="vp-banner-wrap">
+    <div
+      role="region"
+      aria-label="Patient"
+      data-testid="patient-banner"
+      className="vp-banner-wrap"
+    >
       <div className="vp-banner">
         <span className="font-semibold" data-testid="banner-who">
           {p.name ? `${p.name} ` : ""}
-          <span className="font-mono text-sm font-normal text-ink-2">{p.id}</span>
+          <span className="font-mono text-sm font-normal text-ink-2">
+            {p.id}
+          </span>
         </span>
         <Item label="Age and sex">
           {p.ageYears} {p.sex}
         </Item>
-        <Item label="Weight">{p.weightKg != null ? formatQuantity(p.weightKg, "kg") : missing}</Item>
+        <Item label="Weight">
+          {p.weightKg != null ? (
+            formatQuantity(p.weightKg, "kg")
+          ) : (
+            <>Weight {missing}</>
+          )}
+        </Item>
         {p.pregnancyWeeks != null && (
           <Item label="Pregnancy">
-            <span className="inline-flex items-center gap-1 font-semibold" data-testid="banner-pregnant">
+            <span
+              className="inline-flex items-center gap-1 font-semibold"
+              data-testid="banner-pregnant"
+            >
               <Baby aria-hidden="true" size={14} strokeWidth={1.5} />
               Pregnant {p.pregnancyWeeks} w
             </span>
@@ -81,28 +109,67 @@ export function PatientBanner({
         )}
         {p.lactating && <Item label="Lactation">Breastfeeding</Item>}
         <Item label="Kidney function">
-          {p.egfr ? <>eGFR {formatQuantity(p.egfr.value, p.egfr.unit)}</> : <>eGFR {missing}</>}
+          {p.egfr ? (
+            <>eGFR {formatQuantity(p.egfr.value, p.egfr.unit)}</>
+          ) : (
+            <>eGFR {missing}</>
+          )}
         </Item>
         <Item label="Liver function">{p.hepatic ?? <>Liver {missing}</>}</Item>
-        <span className="flex flex-wrap items-center gap-1" data-testid="banner-allergies">
+        <span
+          className="flex flex-wrap items-center gap-1"
+          data-testid="banner-allergies"
+        >
           <span className="sr-only">Allergies:</span>
           {p.allergies.length === 0 ? (
-            <span className={p.nkda ? "" : "text-ink-2"}>{p.nkda ? "No known allergies" : "Allergies not recorded"}</span>
+            <span className={p.nkda ? "" : "text-ink-2"}>
+              {p.nkda ? "No known allergies" : "Allergies not recorded"}
+            </span>
           ) : (
             p.allergies.map((a) => (
-              <span key={a.substance} className="vp-allergy" data-severity={a.severity} title={`${a.substance}: ${a.reaction}`}>
+              <span
+                key={a.substance}
+                className="vp-allergy"
+                data-severity={a.severity}
+                title={`${a.substance}: ${a.reaction}`}
+              >
                 <TriangleAlert aria-hidden="true" size={14} strokeWidth={1.5} />
                 {a.substance.toUpperCase()}
-                {a.severity === "severe" && <span className="font-normal">({a.reaction})</span>}
+                {a.severity === "severe" && (
+                  <span className="font-normal">({a.reaction})</span>
+                )}
               </span>
             ))
           )}
         </span>
         {alerts && (
-          <span className="ml-auto flex items-center gap-2 text-sm" data-testid="banner-alerts" aria-label="Alerts on this screen">
-            <Count n={alerts.critical} word="critical" icon={<OctagonAlert aria-hidden="true" size={14} strokeWidth={1.5} />} tone="critical" />
-            <Count n={alerts.warning} word="warning" icon={<TriangleAlert aria-hidden="true" size={14} strokeWidth={1.5} />} tone="warning" />
-            <Count n={alerts.info} word="info" icon={<Info aria-hidden="true" size={14} strokeWidth={1.5} />} tone="info" />
+          <span
+            className="ml-auto flex items-center gap-2 text-sm"
+            data-testid="banner-alerts"
+            aria-label="Alerts on this screen"
+          >
+            <Count
+              n={alerts.critical}
+              word="critical"
+              icon={
+                <OctagonAlert aria-hidden="true" size={14} strokeWidth={1.5} />
+              }
+              tone="critical"
+            />
+            <Count
+              n={alerts.warning}
+              word="warning"
+              icon={
+                <TriangleAlert aria-hidden="true" size={14} strokeWidth={1.5} />
+              }
+              tone="warning"
+            />
+            <Count
+              n={alerts.info}
+              word="info"
+              icon={<Info aria-hidden="true" size={14} strokeWidth={1.5} />}
+              tone="info"
+            />
           </span>
         )}
         <button
@@ -112,26 +179,43 @@ export function PatientBanner({
           aria-controls={detailId}
           onClick={() => setOpen((o) => !o)}
         >
-          {open ? <ChevronUp aria-hidden="true" size={14} strokeWidth={1.5} /> : <ChevronDown aria-hidden="true" size={14} strokeWidth={1.5} />}
+          {open ? (
+            <ChevronUp aria-hidden="true" size={14} strokeWidth={1.5} />
+          ) : (
+            <ChevronDown aria-hidden="true" size={14} strokeWidth={1.5} />
+          )}
           Details
         </button>
       </div>
-      <dl id={detailId} hidden={!open} className="vp-banner-detail" data-testid="banner-detail">
+      <dl
+        id={detailId}
+        hidden={!open}
+        className="vp-banner-detail"
+        data-testid="banner-detail"
+      >
         <dt>Allergies</dt>
         <dd>
           {p.allergies.length === 0
             ? p.nkda
               ? "No known allergies (recorded)"
               : "Not recorded"
-            : p.allergies.map((a) => `${a.substance}: ${a.reaction} (${a.severity})`).join("; ")}
+            : p.allergies
+                .map((a) => `${a.substance}: ${a.reaction} (${a.severity})`)
+                .join("; ")}
         </dd>
         <dt>Kidney function</dt>
-        <dd>{p.egfr ? `eGFR ${formatQuantity(p.egfr.value, p.egfr.unit)}, ${p.egfr.method}` : "Not recorded"}</dd>
+        <dd>
+          {p.egfr
+            ? `eGFR ${formatQuantity(p.egfr.value, p.egfr.unit)}, ${p.egfr.method}`
+            : "Not recorded"}
+        </dd>
         <dt>Liver function</dt>
         <dd>{p.hepatic ?? "Not recorded"}</dd>
         <dt>Pregnancy and lactation</dt>
         <dd>
-          {p.pregnancyWeeks != null ? `Pregnant, ${p.pregnancyWeeks} weeks` : "Not pregnant or not recorded"}
+          {p.pregnancyWeeks != null
+            ? `Pregnant, ${p.pregnancyWeeks} weeks`
+            : "Not pregnant or not recorded"}
           {p.lactating ? "; breastfeeding" : ""}
         </dd>
       </dl>
@@ -139,7 +223,13 @@ export function PatientBanner({
   );
 }
 
-function Item({ label, children }: { label: string; children: React.ReactNode }) {
+function Item({
+  label,
+  children,
+}: {
+  label: string;
+  children: React.ReactNode;
+}) {
   return (
     <span className="tabular-nums">
       <span className="sr-only">{label}: </span>
@@ -148,11 +238,28 @@ function Item({ label, children }: { label: string; children: React.ReactNode })
   );
 }
 
-const TONE = { critical: "text-critical", warning: "text-warning", info: "text-info" } as const;
+const TONE = {
+  critical: "text-critical",
+  warning: "text-warning",
+  info: "text-info",
+} as const;
 
-function Count({ n, word, icon, tone }: { n: number; word: string; icon: React.ReactNode; tone: keyof typeof TONE }) {
+function Count({
+  n,
+  word,
+  icon,
+  tone,
+}: {
+  n: number;
+  word: string;
+  icon: React.ReactNode;
+  tone: keyof typeof TONE;
+}) {
   return (
-    <span className={`inline-flex items-center gap-1 ${n > 0 ? `${TONE[tone]} font-semibold` : "text-ink-2"}`} data-testid={`banner-count-${word}`}>
+    <span
+      className={`inline-flex items-center gap-1 ${n > 0 ? `${TONE[tone]} font-semibold` : "text-ink-2"}`}
+      data-testid={`banner-count-${word}`}
+    >
       {icon}
       {n} {word}
     </span>
