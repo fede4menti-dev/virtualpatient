@@ -1,5 +1,7 @@
 # Publish the hosted review demo to a PRIVATE Hugging Face Space (REQ-094, W-55, H-022).
-# Runs only when the space-deploy branch is pushed, so nothing is published by ordinary work.
+# Runs when the space-deploy branch is pushed, and (W-60, your decision 2026-12-14) from CI after
+# every check passes on the working branch claude/phase0-foundations. Nothing is published from a
+# pull request, from another branch, or when any check fails.
 # Needs, in the GitHub repo settings (Secrets and variables > Actions):
 #   secret   HF_TOKEN  a Hugging Face token with write access to the Space
 #   variable HF_SPACE  the Space, as <hf-user>/<space-name>
@@ -7,6 +9,7 @@ name: deploy-space
 on:
   push:
     branches: [space-deploy]
+  workflow_call:
 permissions:
   contents: read
 concurrency:

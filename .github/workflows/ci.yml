@@ -71,3 +71,11 @@ jobs:
         run: pnpm exec playwright install --with-deps chromium
       - name: "E2E: safety footer, watermark, banner on every route; axe WCAG 2.2 AA"
         run: pnpm exec playwright test
+
+  # Auto-publish the private review demo (W-60): only after every check above passed, only for a
+  # push to the working branch. The Space must be private or the publish step refuses.
+  publish-demo:
+    needs: [python, web]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/claude/phase0-foundations'
+    uses: ./.github/workflows/deploy-space.yml
+    secrets: inherit
