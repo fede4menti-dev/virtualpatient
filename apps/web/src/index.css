@@ -1,6 +1,7 @@
 @import "tailwindcss";
 /* Class names come from the app only; test files must not add utilities (e2e/ text matched "transition"). */
 @source not "../e2e";
+@source not "../scripts";
 
 /*
  * VirtualPatient design system ("clinical instrument"), documented in docs/DESIGN_SYSTEM.md.

@@ -1,0 +1,17 @@
+# Backend changes the UI overhaul would need
+
+The overhaul brief limits the work to the frontend. These items cannot be done there alone. None is started; each needs your yes first.
+
+| ID | Brief item | What the backend lacks today | Smallest change |
+|---|---|---|---|
+| UB-1 | Job progress with stages, ETA, cancel, partial results (§4 `JobProgress`) | Runs are one blocking HTTP request (Interactions takes about 33 s) | Run simulations as jobs on the planned task queue (SPEC §2: Redis plus Arq or Celery) with status, cancel and partial bands |
+| UB-2 | Therapeutic window, MEC and toxic lines on charts (§7.1) | No sourced thresholds for midazolam in the knowledge base | Sourced threshold records; until then the chart says "no sourced range" |
+| UB-3 | Sensitivity tornado (§7.3, results tab) | The doctor-screen response has no sensitivity results (the simple model has a one-line note) | Return Sobol or rank indices per output from the Monte Carlo run |
+| UB-4 | Weight-based doses "5 mg/kg → 340 mg" (§6.3) and weight in the banner | The model ignores weight and height (reference body for sex and age, A-0030) | Accept weight in the request and echo it; scaling the body is a separate modelling task |
+| UB-5 | Import review with the source PDF and highlighted boxes (§8.3) | Import reads FHIR and CSV only; no PDF, no page or box positions | PDF extraction with page and bounding box per field (Phase 6) |
+| UB-6 | Drug search by brand, class and code, with formulation, strength and Tall Man names (§4 `DrugSearch`) | One drug (midazolam), no brand, class or code data | A drug catalogue with licensed names and codes (dm+d needs the TRUD licence, Q-list) |
+| UB-7 | Allergies kept with a saved patient, so the banner chips survive a reload (§5) | Saved patients store the simulation inputs only; there is no allergy field (the banner can still show allergies reviewed in this session without a backend change) | Add reviewed allergies to the saved-patient record |
+| UB-9 | Alert acknowledgement that is logged (§6.1) | No alert IDs or acknowledgement endpoint | Alert IDs in responses and an audited acknowledge call (needs login, database deployments only) |
+| UB-10 | Autosave and "Saved 2 s ago" (§5) | Saving needs the database and login; the demo never stores anything (H-022) | None for the demo; in database deployments, draft saving for patients |
+
+Items the frontend can do on its own (dose markers, taken from the request it sent; banner from typed values, unit display, layout, Evidence table, alerts on existing warnings, charts on existing data) are not listed here.
