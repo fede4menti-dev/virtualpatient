@@ -112,6 +112,27 @@ _REFERENCE: dict[str, tuple[str, str | None, str, str]] = {
     ),
 }
 
+# What the app accepts in a box, so an obvious typing mistake is caught before a run.
+#
+# These are NOT clinical ranges and are not evidence: they are the limits of what a human
+# measurement could be, set wide on purpose, so that 999999 is refused and a genuinely
+# extreme patient is not. They are labelled as the app's own check wherever they are shown,
+# never as a source. A field is listed here only when a mistyped value could change a result
+# without being obvious on screen.
+_ACCEPTED: dict[str, tuple[float, float, str]] = {
+    "serum_creatinine": (1.0, 5000.0, "umol/L"),
+    "weight": (2.0, 400.0, "kg"),
+    "height": (30.0, 280.0, "cm"),
+    "albumin": (5.0, 90.0, "g/L"),
+    "bilirubin": (1.0, 1000.0, "umol/L"),
+}
+_ACCEPTED_LABEL = "Accepted here"
+_ACCEPTED_SOURCE = "VirtualPatient input check, not a clinical range"
+_ACCEPTED_LOCATOR = (
+    "the widest value a human measurement could take, so a mistyped number is caught; "
+    "set by this app, not by a source"
+)
+
 _FIELD_ALIAS = {
     "serum_creatinine_female": "serum_creatinine",
     "weight_female": "weight",
@@ -146,6 +167,21 @@ def _reference_ranges(bundle: DraftBundle) -> list[FieldRanges]:
                 source_locator=low.source_locator,
             )
         )
+    for field, (low, high, unit) in _ACCEPTED.items():
+        if field not in by_field:
+            continue
+        by_field[field].append(
+            RangeOut(
+                kind="plausible",
+                label=_ACCEPTED_LABEL,
+                low=low,
+                high=high,
+                unit=unit,
+                qualifier=None,
+                source=_ACCEPTED_SOURCE,
+                source_locator=_ACCEPTED_LOCATOR,
+            )
+        )
     return [FieldRanges(field=k, ranges=tuple(v)) for k, v in sorted(by_field.items())]
 
 
@@ -158,7 +194,7 @@ def _age_validity(low: float, high: float, source: str) -> FieldRanges:
                 label="This model covers",
                 low=low,
                 high=high,
-                unit="year",
+                unit="years",
                 qualifier=None,
                 source=source,
                 source_locator="the ages the reference physiology gives a body for",

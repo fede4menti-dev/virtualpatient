@@ -1,5 +1,10 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { assessHla, listHla, type HlaResponse, type HlaResult } from "../sim/hlaApi";
+import {
+  assessHla,
+  listHla,
+  type HlaResponse,
+  type HlaResult,
+} from "../sim/hlaApi";
 
 /**
  * HLA hypersensitivity pre-check (SPEC §8.5, REQ-045). Shows the CPIC guideline row for the
@@ -13,7 +18,10 @@ type Run =
   | { kind: "error"; message: string }
   | { kind: "done"; data: HlaResponse };
 
-type Listing = { kind: "loading" } | { kind: "unavailable"; message: string } | { kind: "ready" };
+type Listing =
+  | { kind: "loading" }
+  | { kind: "unavailable"; message: string }
+  | { kind: "ready" };
 
 const RESULTS: { value: HlaResult; label: string }[] = [
   { value: "not_tested", label: "Not tested" },
@@ -44,7 +52,11 @@ export function HlaPanel() {
       setListing({ kind: "ready" });
       setDrugs(o.data.drugs);
       setAlleles(o.data.alleles);
-      setGeno(Object.fromEntries(o.data.alleles.map((a) => [a, "not_tested" as HlaResult])));
+      setGeno(
+        Object.fromEntries(
+          o.data.alleles.map((a) => [a, "not_tested" as HlaResult]),
+        ),
+      );
     });
   }, []);
 
@@ -56,7 +68,11 @@ export function HlaPanel() {
     }
     setRun({ kind: "running" });
     const o = await assessHla(drug, geno);
-    setRun(o.ok ? { kind: "done", data: o.data } : { kind: "error", message: o.message });
+    setRun(
+      o.ok
+        ? { kind: "done", data: o.data }
+        : { kind: "error", message: o.message },
+    );
   };
 
   return (
@@ -65,9 +81,10 @@ export function HlaPanel() {
         HLA hypersensitivity check
       </h2>
       <p className="text-sm" data-testid="hla-intro">
-        Shows the CPIC guideline wording for the patient's HLA results. It sorts risk by genotype; it
-        does not predict whether this patient will react. Guideline text copied by one person, not yet
-        checked by a second: grade D.
+        Shows the CPIC guideline wording for the patient's HLA results. It sorts
+        risk by genotype; it does not predict whether this patient will react.
+        Guideline text copied by one person, not yet checked by a second: grade
+        D.
       </p>
       {listing.kind === "unavailable" && (
         <p className="text-sm" data-testid="hla-unavailable">
@@ -91,10 +108,16 @@ export function HlaPanel() {
           </select>
         </label>
         {alleles.map((a) => (
-          <fieldset key={a} className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          <fieldset
+            key={a}
+            className="flex flex-wrap items-center gap-x-4 gap-y-1"
+          >
             <legend className="mb-1 text-sm font-medium">{a}</legend>
             {RESULTS.map((r) => (
-              <label key={r.value} className="flex min-h-target items-center gap-1 text-sm">
+              <label
+                key={r.value}
+                className="flex min-h-target items-center gap-1 text-sm"
+              >
                 <input
                   type="radio"
                   name={a}
@@ -115,7 +138,11 @@ export function HlaPanel() {
       <div aria-live="polite">
         {run.kind === "running" && <p role="status">Checking...</p>}
         {run.kind === "error" && (
-          <p role="alert" className="vp-notice vp-tone-danger" data-urgency="Action needed">
+          <p
+            role="alert"
+            className="vp-notice vp-tone-danger"
+            data-urgency="Action needed"
+          >
             {run.message}
           </p>
         )}
@@ -133,9 +160,7 @@ function HlaResult({ data }: { data: HlaResponse }) {
           {STATUS_LABEL[data.status]}
           {data.genotype_row ? `: ${data.genotype_row}` : ""}
         </p>
-        <span className="vp-grade">
-          Confidence grade {data.grade}
-        </span>
+        <span className="vp-grade">Confidence grade {data.grade}</span>
       </div>
       {data.implication && <p>{data.implication}</p>}
       {data.recommendations.length > 0 && (
@@ -152,14 +177,21 @@ function HlaResult({ data }: { data: HlaResponse }) {
                 </p>
               </blockquote>
               <figcaption className="text-sm text-ink-2">
-                CPIC recommendation, word for word. Classification: {r.classification}
+                CPIC recommendation, word for word. Classification:{" "}
+                {r.classification}
               </figcaption>
             </figure>
           ))}
         </div>
       )}
-      {data.reactions.length > 0 && <p className="text-sm">Reactions named in the guideline: {data.reactions.join(", ")}</p>}
-      {data.hypersensitivity_type && <p className="text-sm">{data.hypersensitivity_type}</p>}
+      {data.reactions.length > 0 && (
+        <p className="text-sm">
+          Reactions named in the guideline: {data.reactions.join(", ")}
+        </p>
+      )}
+      {data.hypersensitivity_type && (
+        <p className="text-sm">{data.hypersensitivity_type}</p>
+      )}
       {data.notes.map((n) => (
         <p key={n} className="text-sm">
           {n}

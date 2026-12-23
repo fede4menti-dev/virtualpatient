@@ -22,7 +22,9 @@ export function SmallMultiples({
   charts: UncertaintyChartProps[];
   sameScale?: boolean;
 }) {
-  const top = sameScale ? Math.max(...charts.map((c) => Math.max(...(c.p975 ?? c.p95)))) : undefined;
+  const top = sameScale
+    ? Math.max(...charts.map((c) => Math.max(...(c.p975 ?? c.p95))))
+    : undefined;
   return (
     <ChartSyncProvider>
       <div className="grid gap-6 lg:grid-cols-2" data-testid="small-multiples">

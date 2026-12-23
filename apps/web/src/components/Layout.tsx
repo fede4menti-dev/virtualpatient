@@ -33,7 +33,7 @@ import { PatientBanner } from "../ui/PatientBanner";
 import { SafetyFooter } from "./SafetyFooter";
 import { ThemeToggle } from "./ThemeToggle";
 import { TraceMark } from "./TraceMark";
-import { Watermark, WatermarkWash } from "./Watermark";
+import { Watermark } from "./Watermark";
 import { ErrorBoundary } from "../ui/ErrorBoundary";
 import { ScenarioProvider } from "../state/scenarios";
 
@@ -109,7 +109,6 @@ function Shell() {
 
   return (
     <div className="relative flex min-h-svh flex-col bg-canvas text-ink">
-      <WatermarkWash />
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:rounded-sm focus:bg-surface focus:p-2"

@@ -27,7 +27,10 @@ import {
   type Metric,
   type TdmResult,
 } from "../sim/clinicianApi";
-import { Num } from "./WholeBody";
+import { Num } from "../ui/Field";
+import { inputStamp, StaleBanner } from "../ui/StaleResult";
+import { forSex } from "../sim/rangesApi";
+import { useRanges } from "../shell/useRanges";
 import { Link, useLocation } from "react-router";
 import type { DoctorPrefill } from "./RegimenBuilder";
 import { ContextPanelContent, useBannerPatient } from "../shell/ShellContext";
@@ -70,6 +73,7 @@ type Run =
 const fmt = (x: number) => formatNumber(x);
 
 export function DoctorSim() {
+  const ranges = useRanges();
   // A regimen handed over from the Regimen Builder fills the regimen fields only; the patient
   // fields and the checklist are still for the clinician to answer.
   const prefill = (useLocation().state as { prefill?: DoctorPrefill } | null)
@@ -93,10 +97,30 @@ export function DoctorSim() {
   const [assayCv, setAssayCv] = useState("");
   const [assaySd, setAssaySd] = useState("");
   const [run, setRun] = useState<Run>({ kind: "idle" });
+  // The inputs the shown result was worked out from. Compared with the form on every render,
+  // so an edited field marks the result stale instead of leaving it looking current.
+  const [ranWith, setRanWith] = useState<string | null>(null);
+  const stamp = inputStamp([
+    sex,
+    age,
+    creat,
+    drug,
+    route,
+    duration,
+    dose,
+    doses,
+    interval,
+    none,
+    excl.join(","),
+    levels.map((l) => `${l.t}@${l.c}`).join(";"),
+    assayCv,
+    assaySd,
+  ]);
+  const stale = ranWith !== null && ranWith !== stamp;
   const shown =
     run.kind === "done" ? run : run.kind === "running" ? run.prev : undefined;
   useBannerPatient(
-    shown
+    shown && !stale
       ? {
           id: "Unsaved patient",
           ageYears: shown.req.age.value,
@@ -204,6 +228,7 @@ export function DoctorSim() {
       started: performance.now(),
       prev: r.kind === "done" ? { data: r.data, req: r.req } : undefined,
     }));
+    setRanWith(stamp);
     const out = await runClinician(req, ctl.signal);
     if (ctl.signal.aborted) return;
     setRun(
@@ -299,15 +324,17 @@ export function DoctorSim() {
               ))}
             </div>
             <Num
-              label="Age (30 to 100)"
+              label="Age"
               unit="years"
               value={age}
+              hints={ranges.age}
               onChange={(e) => setAge(e.target.value)}
             />
             <Num
               label="Serum creatinine"
-              unit="µmol/L"
+              unit="umol/L"
               value={creat}
+              hints={forSex(ranges.serum_creatinine, sex)}
               onChange={(e) => setCreat(e.target.value)}
             />
           </fieldset>
@@ -427,7 +454,8 @@ export function DoctorSim() {
             <Num
               label="Number of doses"
               unit=""
-              step="1"
+              integer
+              min="1"
               value={doses}
               onChange={(e) => setDoses(e.target.value)}
             />
@@ -580,9 +608,11 @@ export function DoctorSim() {
         )}
       </form>
 
+      <StaleBanner ranWith={ranWith} now={stamp} />
       {run.kind === "done" && (
         <DoctorResults
           key={run.data.snapshot.snapshot_id}
+          stale={stale}
           data={run.data}
           req={run.req}
           actions={
@@ -831,11 +861,14 @@ function DoctorResults({
   data,
   req,
   still = false,
+  stale = false,
   actions,
 }: {
   data: ClinicianResponse;
   req?: ClinicianRequest;
   still?: boolean;
+  /** The inputs have changed since these numbers were worked out. */
+  stale?: boolean;
   actions?: ReactNode;
 }) {
   const c = data.clearance_check;
@@ -869,8 +902,10 @@ function DoctorResults({
   ];
   return (
     <div
-      className={still ? "space-y-4" : "vp-arrive space-y-4"}
+      className={`${still ? "space-y-4" : "vp-arrive space-y-4"}${stale ? " vp-stale" : ""}`}
       data-testid={tid("doctor-results")}
+      data-stale={stale ? "true" : undefined}
+      aria-describedby={stale ? "vp-stale-note" : undefined}
     >
       <section
         className="vp-panel space-y-3 p-4"

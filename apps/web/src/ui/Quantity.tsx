@@ -1,5 +1,10 @@
 import { EvidencePopover, type Derivation } from "./EvidencePopover";
-import { DEFAULT_SIG, formatNumber, formatQuantity, formatUnit } from "./format";
+import {
+  DEFAULT_SIG,
+  formatNumber,
+  formatQuantity,
+  formatUnit,
+} from "./format";
 
 /**
  * A value and its unit, always together (brief §4): tabular figures, significant figures and
@@ -20,11 +25,18 @@ export function Quantity({
 }) {
   const text = formatQuantity(value, unit, sig);
   const el = (
-    <span className={`whitespace-nowrap tabular-nums ${className}`} data-testid="quantity">
+    <span
+      className={`whitespace-nowrap tabular-nums ${className}`}
+      data-testid="quantity"
+    >
       {text}
     </span>
   );
-  return derivation ? <EvidencePopover derivation={derivation}>{el}</EvidencePopover> : el;
+  return derivation ? (
+    <EvidencePopover derivation={derivation}>{el}</EvidencePopover>
+  ) : (
+    el
+  );
 }
 
 /**
@@ -52,8 +64,14 @@ export function QuantityRange({
   const u = formatUnit(unit);
   const spoken = `median ${formatQuantity(median, unit, sig)}, 90% of simulated patients between ${formatNumber(low, sig)} and ${formatNumber(high, sig)} ${u}`;
   const el = (
-    <span className="whitespace-nowrap tabular-nums" aria-label={spoken} data-testid="quantity-range">
-      <span className={emphasis ? "text-xl font-semibold" : ""}>{formatNumber(median, sig)}</span>
+    <span
+      className="whitespace-nowrap tabular-nums"
+      aria-label={spoken}
+      data-testid="quantity-range"
+    >
+      <span className={emphasis ? "text-xl font-semibold" : ""}>
+        {formatNumber(median, sig)}
+      </span>
       {u && u !== "%" ? " " : ""}
       <span className={emphasis ? "text-ink-2" : ""}>{u}</span>{" "}
       <span className="text-ink-2">
@@ -61,5 +79,9 @@ export function QuantityRange({
       </span>
     </span>
   );
-  return derivation ? <EvidencePopover derivation={derivation}>{el}</EvidencePopover> : el;
+  return derivation ? (
+    <EvidencePopover derivation={derivation}>{el}</EvidencePopover>
+  ) : (
+    el
+  );
 }

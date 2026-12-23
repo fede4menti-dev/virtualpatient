@@ -1,6 +1,21 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { ArrowDown, ArrowUp, ArrowUpDown, Download, Pin, PinOff } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
+  Download,
+  Pin,
+  PinOff,
+} from "lucide-react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type PointerEvent,
+  type ReactNode,
+} from "react";
 
 import { formatCount } from "./format";
 
@@ -67,7 +82,9 @@ export function DataTable<T>({
     const out = [...rows].sort((a, b) => {
       const x = get(a);
       const y = get(b);
-      return typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), "en-GB", { numeric: true });
+      return typeof x === "number" && typeof y === "number"
+        ? x - y
+        : String(x).localeCompare(String(y), "en-GB", { numeric: true });
     });
     return sort.dir === "desc" ? out.reverse() : out;
   }, [rows, sort, columns]);
@@ -80,7 +97,8 @@ export function DataTable<T>({
   });
   const items = virtual.getVirtualItems();
   const padTop = items[0]?.start ?? 0;
-  const padBottom = virtual.getTotalSize() - (items[items.length - 1]?.end ?? 0);
+  const padBottom =
+    virtual.getTotalSize() - (items[items.length - 1]?.end ?? 0);
 
   useEffect(() => {
     if (!focusRow.current) return;
@@ -114,16 +132,24 @@ export function DataTable<T>({
   };
 
   const cycleSort = (id: string) =>
-    setSort((s) => (s?.id !== id ? { id, dir: "asc" } : s.dir === "asc" ? { id, dir: "desc" } : null));
+    setSort((s) =>
+      s?.id !== id
+        ? { id, dir: "asc" }
+        : s.dir === "asc"
+          ? { id, dir: "desc" }
+          : null,
+    );
 
-  const resize = (id: string, w: number) => setWidths((ws) => ({ ...ws, [id]: Math.max(MIN_COL, Math.round(w)) }));
+  const resize = (id: string, w: number) =>
+    setWidths((ws) => ({ ...ws, [id]: Math.max(MIN_COL, Math.round(w)) }));
   const startDrag = (id: string) => (e: PointerEvent<HTMLSpanElement>) => {
     e.preventDefault();
     const x0 = e.clientX;
     const w0 = widths[id] ?? 160;
     const target = e.currentTarget;
     target.setPointerCapture(e.pointerId);
-    const onMove = (ev: globalThis.PointerEvent) => resize(id, w0 + ev.clientX - x0);
+    const onMove = (ev: globalThis.PointerEvent) =>
+      resize(id, w0 + ev.clientX - x0);
     const onUp = () => {
       target.removeEventListener("pointermove", onMove);
       target.removeEventListener("pointerup", onUp);
@@ -133,12 +159,19 @@ export function DataTable<T>({
   };
 
   const download = () => {
-    const esc = (v: string) => (/[",\n]/.test(v) ? `"${v.replaceAll('"', '""')}"` : v);
+    const esc = (v: string) =>
+      /[",\n]/.test(v) ? `"${v.replaceAll('"', '""')}"` : v;
     const lines = [
       columns.map((c) => esc(c.header)).join(","),
-      ...sorted.map((r) => columns.map((c) => esc(c.csv ? c.csv(r) : String(c.sortValue?.(r) ?? ""))).join(",")),
+      ...sorted.map((r) =>
+        columns
+          .map((c) => esc(c.csv ? c.csv(r) : String(c.sortValue?.(r) ?? "")))
+          .join(","),
+      ),
     ];
-    const url = URL.createObjectURL(new Blob([lines.join("\n") + "\n"], { type: "text/csv" }));
+    const url = URL.createObjectURL(
+      new Blob([lines.join("\n") + "\n"], { type: "text/csv" }),
+    );
     const a = document.createElement("a");
     a.href = url;
     a.download = `${csvFileName ?? caption.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.csv`;
@@ -146,18 +179,29 @@ export function DataTable<T>({
     URL.revokeObjectURL(url);
   };
 
-  const sticky = (i: number) => (pinned && i === 0 ? "sticky left-0 z-[1] border-r border-line" : "");
+  const sticky = (i: number) =>
+    pinned && i === 0 ? "sticky left-0 z-[1] border-r border-line" : "";
 
   return (
     <div className="space-y-2" data-testid="data-table">
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
         <p className="text-ink-2" aria-live="polite">
           {formatCount(sorted.length)} {sorted.length === 1 ? "row" : "rows"}
-          {sort && `, sorted by ${columns.find((c) => c.id === sort.id)?.header ?? ""} (${sort.dir === "asc" ? "low to high" : "high to low"})`}
+          {sort &&
+            `, sorted by ${columns.find((c) => c.id === sort.id)?.header ?? ""} (${sort.dir === "asc" ? "low to high" : "high to low"})`}
         </p>
         <div className="flex gap-2">
-          <button type="button" className="vp-btn vp-btn-sm" aria-pressed={pinned} onClick={() => setPinned((p) => !p)}>
-            {pinned ? <PinOff aria-hidden="true" size={14} strokeWidth={1.5} /> : <Pin aria-hidden="true" size={14} strokeWidth={1.5} />}
+          <button
+            type="button"
+            className="vp-btn vp-btn-sm"
+            aria-pressed={pinned}
+            onClick={() => setPinned((p) => !p)}
+          >
+            {pinned ? (
+              <PinOff aria-hidden="true" size={14} strokeWidth={1.5} />
+            ) : (
+              <Pin aria-hidden="true" size={14} strokeWidth={1.5} />
+            )}
             {pinned ? "Unpin first column" : "Pin first column"}
           </button>
           <button type="button" className="vp-btn vp-btn-sm" onClick={download}>
@@ -172,7 +216,10 @@ export function DataTable<T>({
         style={{ height }}
         tabIndex={-1}
       >
-        <table className="table-fixed border-separate border-spacing-0 text-sm" aria-rowcount={sorted.length + 1}>
+        <table
+          className="table-fixed border-separate border-spacing-0 text-sm"
+          aria-rowcount={sorted.length + 1}
+        >
           <caption className="sr-only">{caption}</caption>
           <colgroup>
             {columns.map((c) => (
@@ -183,12 +230,25 @@ export function DataTable<T>({
             <tr aria-rowindex={1}>
               {columns.map((c, i) => {
                 const s = sort?.id === c.id ? sort.dir : null;
-                const SortIcon = s === "asc" ? ArrowUp : s === "desc" ? ArrowDown : ArrowUpDown;
+                const SortIcon =
+                  s === "asc"
+                    ? ArrowUp
+                    : s === "desc"
+                      ? ArrowDown
+                      : ArrowUpDown;
                 return (
                   <th
                     key={c.id}
                     scope="col"
-                    aria-sort={s === "asc" ? "ascending" : s === "desc" ? "descending" : c.sortValue ? "none" : undefined}
+                    aria-sort={
+                      s === "asc"
+                        ? "ascending"
+                        : s === "desc"
+                          ? "descending"
+                          : c.sortValue
+                            ? "none"
+                            : undefined
+                    }
                     className={`relative top-0 z-[2] border-b border-line bg-surface-2 px-3 py-2 font-semibold whitespace-nowrap ${c.align === "right" ? "text-right" : "text-left"} sticky ${sticky(i)} ${pinned && i === 0 ? "z-[3]" : ""}`}
                   >
                     {c.sortValue ? (
@@ -198,7 +258,12 @@ export function DataTable<T>({
                         onClick={() => cycleSort(c.id)}
                       >
                         {c.header}
-                        <SortIcon aria-hidden="true" size={14} strokeWidth={1.5} className={s ? "" : "text-ink-2"} />
+                        <SortIcon
+                          aria-hidden="true"
+                          size={14}
+                          strokeWidth={1.5}
+                          className={s ? "" : "text-ink-2"}
+                        />
                       </button>
                     ) : (
                       c.header
@@ -212,8 +277,10 @@ export function DataTable<T>({
                       tabIndex={0}
                       onPointerDown={startDrag(c.id)}
                       onKeyDown={(e) => {
-                        if (e.key === "ArrowRight") resize(c.id, (widths[c.id] ?? 160) + RESIZE_STEP);
-                        else if (e.key === "ArrowLeft") resize(c.id, (widths[c.id] ?? 160) - RESIZE_STEP);
+                        if (e.key === "ArrowRight")
+                          resize(c.id, (widths[c.id] ?? 160) + RESIZE_STEP);
+                        else if (e.key === "ArrowLeft")
+                          resize(c.id, (widths[c.id] ?? 160) - RESIZE_STEP);
                         else return;
                         e.preventDefault();
                       }}

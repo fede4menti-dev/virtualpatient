@@ -2,7 +2,12 @@ import * as Popover from "@radix-ui/react-popover";
 import { BadgeCheck, CircleDashed, CircleHelp, CircleX } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
-export type Verification = "verified" | "unverified" | "disputed" | "deprecated" | "draft";
+export type Verification =
+  | "verified"
+  | "unverified"
+  | "disputed"
+  | "deprecated"
+  | "draft";
 
 export interface Source {
   citation: string;
@@ -23,13 +28,14 @@ export interface Derivation {
   note?: string;
 }
 
-const STATUS: Record<Verification, { icon: typeof BadgeCheck; text: string }> = {
-  verified: { icon: BadgeCheck, text: "Verified by two people" },
-  unverified: { icon: CircleDashed, text: "Not verified yet" },
-  draft: { icon: CircleDashed, text: "Draft record, not verified" },
-  disputed: { icon: CircleHelp, text: "Disputed" },
-  deprecated: { icon: CircleX, text: "Deprecated" },
-};
+const STATUS: Record<Verification, { icon: typeof BadgeCheck; text: string }> =
+  {
+    verified: { icon: BadgeCheck, text: "Verified by two people" },
+    unverified: { icon: CircleDashed, text: "Not verified yet" },
+    draft: { icon: CircleDashed, text: "Draft record, not verified" },
+    disputed: { icon: CircleHelp, text: "Disputed" },
+    deprecated: { icon: CircleX, text: "Deprecated" },
+  };
 
 /** The body of a derivation: formula, inputs, sources with links, verification status. */
 export function DerivationBody({ d }: { d: Derivation }) {
@@ -37,7 +43,11 @@ export function DerivationBody({ d }: { d: Derivation }) {
   return (
     <div className="space-y-3 text-sm" data-testid="derivation">
       <p className="font-semibold">{d.title}</p>
-      {d.formula && <p className="rounded-sm bg-surface-2 px-2 py-1 font-mono text-xs">{d.formula}</p>}
+      {d.formula && (
+        <p className="rounded-sm bg-surface-2 px-2 py-1 font-mono text-xs">
+          {d.formula}
+        </p>
+      )}
       {d.inputs && d.inputs.length > 0 && (
         <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
           {d.inputs.map((i) => (
@@ -57,7 +67,12 @@ export function DerivationBody({ d }: { d: Derivation }) {
               {s.doi && (
                 <>
                   {" · "}
-                  <a className="text-accent underline underline-offset-2" href={`https://doi.org/${s.doi}`} target="_blank" rel="noreferrer">
+                  <a
+                    className="text-accent underline underline-offset-2"
+                    href={`https://doi.org/${s.doi}`}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
                     doi:{s.doi}
                   </a>
                 </>
@@ -94,7 +109,13 @@ export function DerivationBody({ d }: { d: Derivation }) {
  * Click, Enter or hover a value to see where it comes from (brief §4 EvidencePopover, SPEC §11.1
  * "clicking any number opens its derivation"). The trigger keeps the value's own text.
  */
-export function EvidencePopover({ derivation, children }: { derivation: Derivation; children: ReactNode }) {
+export function EvidencePopover({
+  derivation,
+  children,
+}: {
+  derivation: Derivation;
+  children: ReactNode;
+}) {
   const [open, setOpen] = useState(false);
   const [pinned, setPinned] = useState(false);
   return (

@@ -12,7 +12,10 @@ export function NotBuilt({ item }: { item: NavItem }) {
       {item.status === "elsewhere" ? (
         <p className="vp-panel p-4">
           {item.note}{" "}
-          <Link to="/simulate" className="font-semibold text-accent underline underline-offset-4">
+          <Link
+            to="/simulate"
+            className="font-semibold text-accent underline underline-offset-4"
+          >
             Go to Simulate
           </Link>
         </p>

@@ -52,7 +52,11 @@ export function ProvenanceField({
           ? "border-line bg-surface-2"
           : "border-transparent";
   return (
-    <div className="space-y-1" data-provenance={provenance.kind} data-testid="provenance-field">
+    <div
+      className="space-y-1"
+      data-provenance={provenance.kind}
+      data-testid="provenance-field"
+    >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <label htmlFor={htmlFor} className="font-medium">
           {label}

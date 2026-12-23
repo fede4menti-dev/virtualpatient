@@ -1,9 +1,20 @@
-import { CircleHelp, CircleMinus, Info, OctagonAlert, TriangleAlert } from "lucide-react";
+import {
+  CircleHelp,
+  CircleMinus,
+  Info,
+  OctagonAlert,
+  TriangleAlert,
+} from "lucide-react";
 import { useId, useState, type ReactNode } from "react";
 
 import { ConfidenceBadge, type Grade } from "./ConfidenceBadge";
 
-export type PairSeverity = "critical" | "warning" | "info" | "none-found" | "not-assessed";
+export type PairSeverity =
+  | "critical"
+  | "warning"
+  | "info"
+  | "none-found"
+  | "not-assessed";
 
 export interface PairCell {
   a: string;
@@ -17,13 +28,36 @@ export interface PairCell {
   evidence?: ReactNode;
 }
 
-const META: Record<PairSeverity, { word: string; icon: ReactNode; cls: string }> = {
-  critical: { word: "Serious", icon: <OctagonAlert aria-hidden="true" size={16} strokeWidth={1.5} />, cls: "vp-cell-critical" },
-  warning: { word: "Caution", icon: <TriangleAlert aria-hidden="true" size={16} strokeWidth={1.5} />, cls: "vp-cell-warning" },
-  info: { word: "Minor", icon: <Info aria-hidden="true" size={16} strokeWidth={1.5} />, cls: "vp-cell-info" },
-  "none-found": { word: "None found", icon: <CircleMinus aria-hidden="true" size={16} strokeWidth={1.5} />, cls: "vp-cell-none" },
+const META: Record<
+  PairSeverity,
+  { word: string; icon: ReactNode; cls: string }
+> = {
+  critical: {
+    word: "Serious",
+    icon: <OctagonAlert aria-hidden="true" size={16} strokeWidth={1.5} />,
+    cls: "vp-cell-critical",
+  },
+  warning: {
+    word: "Caution",
+    icon: <TriangleAlert aria-hidden="true" size={16} strokeWidth={1.5} />,
+    cls: "vp-cell-warning",
+  },
+  info: {
+    word: "Minor",
+    icon: <Info aria-hidden="true" size={16} strokeWidth={1.5} />,
+    cls: "vp-cell-info",
+  },
+  "none-found": {
+    word: "None found",
+    icon: <CircleMinus aria-hidden="true" size={16} strokeWidth={1.5} />,
+    cls: "vp-cell-none",
+  },
   // Not the same as "none found": nobody has checked this pair, so it is hatched.
-  "not-assessed": { word: "Not assessed", icon: <CircleHelp aria-hidden="true" size={16} strokeWidth={1.5} />, cls: "vp-cell-unknown vp-hatched" },
+  "not-assessed": {
+    word: "Not assessed",
+    icon: <CircleHelp aria-hidden="true" size={16} strokeWidth={1.5} />,
+    cls: "vp-cell-unknown vp-hatched",
+  },
 };
 
 const key = (a: string, b: string) => [a, b].sort().join("\u0000");
@@ -46,19 +80,33 @@ export function InteractionMatrix({
   const [sel, setSel] = useState<PairCell | null>(null);
   const titleId = useId();
   const detailId = useId();
-  const cell = (a: string, b: string): PairCell => byPair.get(key(a, b)) ?? { a, b, severity: "not-assessed" };
+  const cell = (a: string, b: string): PairCell =>
+    byPair.get(key(a, b)) ?? { a, b, severity: "not-assessed" };
   return (
-    <section aria-labelledby={titleId} className="space-y-3" data-testid="ui-interaction-matrix">
+    <section
+      aria-labelledby={titleId}
+      className="space-y-3"
+      data-testid="ui-interaction-matrix"
+    >
       <h3 id={titleId} className="font-semibold">
         {title}
       </h3>
-      <div className="overflow-x-auto" role="region" aria-labelledby={titleId} tabIndex={0}>
+      <div
+        className="overflow-x-auto"
+        role="region"
+        aria-labelledby={titleId}
+        tabIndex={0}
+      >
         <table className="border-separate border-spacing-1 text-sm">
           <thead>
             <tr>
               <td />
               {drugs.map((d) => (
-                <th key={d} scope="col" className="px-2 pb-1 text-left align-bottom font-semibold">
+                <th
+                  key={d}
+                  scope="col"
+                  className="px-2 pb-1 text-left align-bottom font-semibold"
+                >
                   {d}
                 </th>
               ))}
@@ -79,7 +127,8 @@ export function InteractionMatrix({
                     );
                   const c = cell(row, col);
                   const m = META[c.severity];
-                  const selected = sel !== null && key(sel.a, sel.b) === key(row, col);
+                  const selected =
+                    sel !== null && key(sel.a, sel.b) === key(row, col);
                   return (
                     <td key={col} className="p-0">
                       <button
@@ -110,12 +159,19 @@ export function InteractionMatrix({
               {sel.a} with {sel.b}: {META[sel.severity].word}
               {sel.grade && <ConfidenceBadge grade={sel.grade} />}
             </p>
-            <p>{sel.mechanism ?? (sel.severity === "not-assessed" ? "This pair has not been checked. No result is not the same as no interaction." : "No mechanism recorded.")}</p>
+            <p>
+              {sel.mechanism ??
+                (sel.severity === "not-assessed"
+                  ? "This pair has not been checked. No result is not the same as no interaction."
+                  : "No mechanism recorded.")}
+            </p>
             {sel.magnitude && <p className="tabular-nums">{sel.magnitude}</p>}
             {sel.evidence && <div className="text-sm">{sel.evidence}</div>}
           </div>
         ) : (
-          <p className="text-sm text-ink-2">Select a cell to see the mechanism, size and evidence.</p>
+          <p className="text-sm text-ink-2">
+            Select a cell to see the mechanism, size and evidence.
+          </p>
         )}
       </div>
     </section>

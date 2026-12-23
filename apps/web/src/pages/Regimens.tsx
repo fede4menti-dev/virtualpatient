@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { HlaPanel } from "./HlaPanel";
 import { RegimenBuilder } from "./RegimenBuilder";
+import { Num } from "../ui/Field";
 import { formatNumber } from "../ui/format";
 
 /**
@@ -445,31 +446,5 @@ function DdiResult({ data }: { data: DdiResponse }) {
         </div>
       </details>
     </div>
-  );
-}
-
-function Num(props: {
-  label: string;
-  unit: string;
-  value: string;
-  onChange: (e: { target: { value: string } }) => void;
-}) {
-  return (
-    <label className="block">
-      <span className="block text-sm">
-        {props.label} <span className="text-ink-2">({props.unit})</span>
-      </span>
-      <input
-        type="number"
-        inputMode="decimal"
-        step="any"
-        min="0"
-        value={props.value}
-        onChange={props.onChange}
-        className={`mt-1 w-full vp-input ${
-          props.value.trim() === "" ? "vp-hatched" : ""
-        }`}
-      />
-    </label>
   );
 }

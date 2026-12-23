@@ -61,6 +61,16 @@ export function rangeText(hint: RangeHint): string {
   return hint.qualifier ? `${span} (${hint.qualifier})` : span;
 }
 
+/** The limits the app accepts in this box, when a range says so. */
+export function acceptedBounds(hints: readonly RangeHint[]): {
+  min?: number;
+  max?: number;
+} {
+  const limit = hints.find((h) => h.kind === "plausible");
+  if (!limit) return {};
+  return { min: limit.low ?? undefined, max: limit.high ?? undefined };
+}
+
 /** Whether ``value`` sits inside ``hint``. An empty or unreadable value is not judged. */
 export function withinRange(value: string, hint: RangeHint): boolean | null {
   if (value.trim() === "") return null;
@@ -86,12 +96,13 @@ export function rangeProblem(
   return null;
 }
 
-export interface NumberFieldProps {
+export interface NumProps {
   label: string;
   /** Unit shown beside the label and used for the ranges, e.g. "umol/L". */
   unit?: string;
   value: string;
-  onChange: (value: string) => void;
+  /** Kept in the shape the screens already use, so a plain input can be swapped in. */
+  onChange: (e: { target: { value: string } }) => void;
   hints?: readonly RangeHint[];
   /** A sentence under the label saying what the field is for. */
   help?: ReactNode;
@@ -99,13 +110,24 @@ export interface NumberFieldProps {
   step?: string;
   /** Whole numbers only (a count of doses, not a measurement). */
   integer?: boolean;
+  /** Smallest value the field accepts. Defaults to 0: no measurement here is negative. */
+  min?: string;
   name?: string;
   disabled?: boolean;
-  /** An error from elsewhere (the server, or a cross-field rule). */
+  /** An error from elsewhere (the server, or a rule across two fields). */
   error?: string | null;
+  /** Hatch the box while it is empty, the house style for "nothing here yet". */
+  hatchWhenEmpty?: boolean;
 }
 
-export function NumberField({
+/**
+ * The one number input in the app.
+ *
+ * Before this there were three copies, none of which stopped a mouse wheel from changing a
+ * focused dose, said what a plausible value was, or refused a fraction where only whole
+ * doses make sense.
+ */
+export function Num({
   label,
   unit,
   value,
@@ -115,30 +137,38 @@ export function NumberField({
   required = true,
   step,
   integer = false,
+  min = "0",
   name,
   disabled,
   error,
-}: NumberFieldProps) {
+  hatchWhenEmpty = false,
+}: NumProps) {
   const id = useId();
   const hintId = `${id}-hint`;
+  const helpId = `${id}-help`;
   const problem = rangeProblem(value, hints);
+  const n = Number(value);
   const nonInteger =
     integer &&
     value.trim() !== "" &&
-    Number.isFinite(Number(value)) &&
-    !Number.isInteger(Number(value));
+    Number.isFinite(n) &&
+    !Number.isInteger(n);
   const message =
     error ??
     (nonInteger
-      ? `${label} must be a whole number.`
+      ? `${label} is a count of doses, so it must be a whole number.`
       : problem
-        ? `${formatNumber(Number(value))}${unit ? ` ${formatUnit(unit)}` : ""} is ${WORDING[problem.kind]} (${rangeText(problem)}).`
+        ? `${formatNumber(n)}${unit ? ` ${formatUnit(unit)}` : ""} is ${WORDING[problem.kind]} (${rangeText(problem)}).`
         : null);
   const blocking =
     Boolean(error) ||
     nonInteger ||
     problem?.kind === "plausible" ||
     problem?.kind === "validity";
+  const accepted = acceptedBounds(hints);
+  const described = [hints.length ? hintId : null, help ? helpId : null]
+    .filter(Boolean)
+    .join(" ");
   return (
     <div className="vp-field">
       <label htmlFor={id} className="vp-field-label">
@@ -148,7 +178,7 @@ export function NumberField({
         ) : null}
       </label>
       {help ? (
-        <p className="vp-field-help" id={`${id}-help`}>
+        <p className="vp-field-help" id={helpId}>
           {help}
         </p>
       ) : null}
@@ -158,26 +188,28 @@ export function NumberField({
         type="number"
         inputMode="decimal"
         step={step ?? (integer ? "1" : "any")}
+        // The browser's own check is the backstop: a value past what the app accepts cannot
+        // be submitted at all, not merely flagged.
+        min={accepted.min !== undefined ? String(accepted.min) : min}
+        max={accepted.max !== undefined ? String(accepted.max) : undefined}
         required={required}
         disabled={disabled}
         value={value}
-        aria-describedby={[
-          hints.length ? hintId : null,
-          help ? `${id}-help` : null,
-        ]
-          .filter(Boolean)
-          .join(" ")}
+        aria-describedby={described || undefined}
         aria-invalid={blocking ? true : undefined}
-        onChange={(e) => onChange(e.target.value)}
+        onChange={onChange}
         // A mouse wheel over a focused number input changes it in every browser. A dose must
         // never change because someone scrolled the page.
         onWheel={(e) => e.currentTarget.blur()}
-        className="vp-input w-full"
+        className={`vp-input w-full ${hatchWhenEmpty && value.trim() === "" ? "vp-hatched" : ""}`}
       />
       {hints.length > 0 && (
         <ul className="vp-field-hints" id={hintId}>
           {hints.map((h) => (
-            <li key={`${h.kind}-${h.label}`} data-kind={h.kind}>
+            <li
+              key={`${h.kind}-${h.label}-${h.qualifier ?? ""}`}
+              data-kind={h.kind}
+            >
               <span className="vp-field-hint-label">{h.label}:</span>{" "}
               {rangeText(h)} <span className="vp-field-source">{h.source}</span>
             </li>

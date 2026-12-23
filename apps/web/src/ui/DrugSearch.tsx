@@ -20,7 +20,9 @@ const MAX_RESULTS = 12;
 
 /** Lower-case text the query is matched against: generic, brands, class and codes. */
 function haystack(d: DrugEntry): string {
-  return [d.generic, ...d.brands, d.drugClass, ...d.codes].join(" ").toLowerCase();
+  return [d.generic, ...d.brands, d.drugClass, ...d.codes]
+    .join(" ")
+    .toLowerCase();
 }
 
 /**
@@ -43,10 +45,16 @@ export function DrugSearch({
   const inputId = useId();
   const listId = useId();
   const input = useRef<HTMLInputElement>(null);
-  const index = useMemo(() => drugs.map((d) => [d, haystack(d)] as const), [drugs]);
+  const index = useMemo(
+    () => drugs.map((d) => [d, haystack(d)] as const),
+    [drugs],
+  );
   const terms = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const results = terms.length
-    ? index.filter(([, h]) => terms.every((t) => h.includes(t))).map(([d]) => d).slice(0, MAX_RESULTS)
+    ? index
+        .filter(([, h]) => terms.every((t) => h.includes(t)))
+        .map(([d]) => d)
+        .slice(0, MAX_RESULTS)
     : [];
   const show = open && terms.length > 0;
 
@@ -61,7 +69,8 @@ export function DrugSearch({
       setOpen(true);
       setActive((a) => Math.min(results.length - 1, a + 1));
     } else if (e.key === "ArrowUp") setActive((a) => Math.max(0, a - 1));
-    else if (e.key === "Enter" && show && results[active]) pick(results[active]);
+    else if (e.key === "Enter" && show && results[active])
+      pick(results[active]);
     else if (e.key === "Escape") {
       if (show) setOpen(false);
       else setQ("");
@@ -75,7 +84,12 @@ export function DrugSearch({
         {label}
       </label>
       <div className="relative">
-        <Search aria-hidden="true" size={16} strokeWidth={1.5} className="pointer-events-none absolute top-1/2 left-2 -translate-y-1/2 text-ink-2" />
+        <Search
+          aria-hidden="true"
+          size={16}
+          strokeWidth={1.5}
+          className="pointer-events-none absolute top-1/2 left-2 -translate-y-1/2 text-ink-2"
+        />
         <input
           ref={input}
           id={inputId}
@@ -83,7 +97,11 @@ export function DrugSearch({
           aria-expanded={show}
           aria-controls={listId}
           aria-autocomplete="list"
-          aria-activedescendant={show && results[active] ? `${listId}-${results[active].id}` : undefined}
+          aria-activedescendant={
+            show && results[active]
+              ? `${listId}-${results[active].id}`
+              : undefined
+          }
           className="vp-input w-full pl-8"
           placeholder="Generic or brand name, class, or code"
           value={q}
@@ -99,13 +117,26 @@ export function DrugSearch({
         />
       </div>
       <p className="sr-only" aria-live="polite">
-        {show ? `${results.length} ${results.length === 1 ? "result" : "results"}` : ""}
+        {show
+          ? `${results.length} ${results.length === 1 ? "result" : "results"}`
+          : ""}
       </p>
       {show && (
-        <ul id={listId} role="listbox" aria-label="Matching drugs" className="vp-popover absolute right-0 left-0 z-30 max-h-96 overflow-auto p-1">
+        <ul
+          id={listId}
+          role="listbox"
+          aria-label="Matching drugs"
+          className="vp-popover absolute right-0 left-0 z-30 max-h-96 overflow-auto p-1"
+        >
           {results.length === 0 ? (
-            <li role="option" aria-selected={false} aria-disabled="true" className="px-3 py-2 text-ink-2">
-              No drug matches "{q}". Check the spelling, or search by brand or class.
+            <li
+              role="option"
+              aria-selected={false}
+              aria-disabled="true"
+              className="px-3 py-2 text-ink-2"
+            >
+              No drug matches "{q}". Check the spelling, or search by brand or
+              class.
             </li>
           ) : (
             results.map((d, i) => (
@@ -122,15 +153,30 @@ export function DrugSearch({
               >
                 <span className="flex flex-wrap items-baseline justify-between gap-2">
                   <span className="font-semibold">{tallMan(d.generic)}</span>
-                  <span className={`text-sm ${d.modelled ? "text-ink" : "text-ink-2"}`}>
-                    {d.modelled ? "Model available" : "No model yet: cannot simulate"}
+                  <span
+                    className={`text-sm ${d.modelled ? "text-ink" : "text-ink-2"}`}
+                  >
+                    {d.modelled
+                      ? "Model available"
+                      : "No model yet: cannot simulate"}
                   </span>
                 </span>
                 <span className="block text-sm text-ink-2">
-                  {[d.brands.length ? d.brands.map(tallMan).join(", ") : null, d.drugClass].filter(Boolean).join(". ")}
+                  {[
+                    d.brands.length ? d.brands.map(tallMan).join(", ") : null,
+                    d.drugClass,
+                  ]
+                    .filter(Boolean)
+                    .join(". ")}
                 </span>
-                {d.forms.length > 0 && <span className="block text-sm">{d.forms.join("; ")}</span>}
-                {d.codes.length > 0 && <span className="block font-mono text-sm text-ink-2">{d.codes.join("  ")}</span>}
+                {d.forms.length > 0 && (
+                  <span className="block text-sm">{d.forms.join("; ")}</span>
+                )}
+                {d.codes.length > 0 && (
+                  <span className="block font-mono text-sm text-ink-2">
+                    {d.codes.join("  ")}
+                  </span>
+                )}
               </li>
             ))
           )}

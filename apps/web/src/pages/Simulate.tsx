@@ -1,4 +1,5 @@
 import { useRef, useState, type FormEvent } from "react";
+import { Num } from "../ui/Field";
 
 import { BandChart } from "../components/BandChart";
 import { SensitivityChart } from "../components/SensitivityChart";
@@ -78,13 +79,19 @@ type Run =
   | { kind: "done"; data: DemoResponse; request: DemoRequest };
 
 export function Simulate() {
-  const [mode, setMode] = useState<"doctor" | "interaction" | "whole" | "simple">("doctor");
+  const [mode, setMode] = useState<
+    "doctor" | "interaction" | "whole" | "simple"
+  >("doctor");
   return (
     <section aria-labelledby="page-title" className="max-w-5xl space-y-4">
       <h1 id="page-title" className="text-2xl font-semibold tracking-tight">
         Simulate (demo)
       </h1>
-      <div role="tablist" aria-label="Model" className="flex flex-wrap gap-x-1 border-b border-line">
+      <div
+        role="tablist"
+        aria-label="Model"
+        className="flex flex-wrap gap-x-1 border-b border-line"
+      >
         {(
           [
             ["doctor", "Doctor screen"],
@@ -128,7 +135,8 @@ function SimpleSim() {
   const [run, setRun] = useState<Run>({ kind: "idle" });
   const abort = useRef<AbortController | null>(null);
 
-  const set = (f: Field) => (e: { target: { value: string } }) => setV((o) => ({ ...o, [f]: e.target.value }));
+  const set = (f: Field) => (e: { target: { value: string } }) =>
+    setV((o) => ({ ...o, [f]: e.target.value }));
 
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -143,7 +151,11 @@ function SimpleSim() {
     setRun({ kind: "running" });
     const out = await runDemo(req, ctl.signal);
     if (ctl.signal.aborted) return;
-    setRun(out.ok ? { kind: "done", data: out.data, request: req } : { kind: "error", message: out.message });
+    setRun(
+      out.ok
+        ? { kind: "done", data: out.data, request: req }
+        : { kind: "error", message: out.message },
+    );
   };
 
   return (
@@ -151,22 +163,38 @@ function SimpleSim() {
       <div
         role="note"
         data-testid="demo-warning"
-        className="vp-notice vp-tone-caution" data-urgency="Caution"
+        className="vp-notice vp-tone-caution"
+        data-urgency="Caution"
       >
-        <strong>Demo with numbers you type in.</strong> No drug, no patient and no evidence record is behind these
-        results, so every result is grade D and must not inform any treatment.
+        <strong>Demo with numbers you type in.</strong> No drug, no patient and
+        no evidence record is behind these results, so every result is grade D
+        and must not inform any treatment.
       </div>
 
-      <form onSubmit={onSubmit} className="space-y-4" aria-label="Demo simulation inputs">
+      <form
+        onSubmit={onSubmit}
+        className="space-y-4"
+        aria-label="Demo simulation inputs"
+      >
         <fieldset className="space-y-2">
           <legend className="font-semibold">Route</legend>
           <div className="flex gap-4">
             <label className="flex items-center gap-2">
-              <input type="radio" name="route" checked={route === "iv_bolus"} onChange={() => setRoute("iv_bolus")} />
+              <input
+                type="radio"
+                name="route"
+                checked={route === "iv_bolus"}
+                onChange={() => setRoute("iv_bolus")}
+              />
               IV bolus
             </label>
             <label className="flex items-center gap-2">
-              <input type="radio" name="route" checked={route === "oral"} onChange={() => setRoute("oral")} />
+              <input
+                type="radio"
+                name="route"
+                checked={route === "oral"}
+                onChange={() => setRoute("oral")}
+              />
               Oral (first-order absorption)
             </label>
           </div>
@@ -176,30 +204,105 @@ function SimpleSim() {
           <fieldset className="space-y-2">
             <legend className="font-semibold">Regimen</legend>
             <Num label="Dose" unit="mg" value={v.dose} onChange={set("dose")} />
-            <Num label="Dosing interval" unit="h" value={v.interval} onChange={set("interval")} />
-            <Num label="Number of doses" unit="" value={v.doses} onChange={set("doses")} step="1" />
-            <Num label="Simulate up to" unit="h" value={v.horizon} onChange={set("horizon")} />
+            <Num
+              label="Dosing interval"
+              unit="h"
+              value={v.interval}
+              onChange={set("interval")}
+            />
+            <Num
+              label="Number of doses"
+              unit=""
+              value={v.doses}
+              onChange={set("doses")}
+              step="1"
+            />
+            <Num
+              label="Simulate up to"
+              unit="h"
+              value={v.horizon}
+              onChange={set("horizon")}
+            />
           </fieldset>
           <fieldset className="space-y-2">
-            <legend className="font-semibold">Model parameters (median and spread)</legend>
-            <Num label="Clearance, median" unit="L/h" value={v.clMedian} onChange={set("clMedian")} />
-            <Num label="Clearance, variability (CV)" unit="%" value={v.clCv} onChange={set("clCv")} />
-            <Num label="Volume, median" unit="L" value={v.vMedian} onChange={set("vMedian")} />
-            <Num label="Volume, variability (CV)" unit="%" value={v.vCv} onChange={set("vCv")} />
+            <legend className="font-semibold">
+              Model parameters (median and spread)
+            </legend>
+            <Num
+              label="Clearance, median"
+              unit="L/h"
+              value={v.clMedian}
+              onChange={set("clMedian")}
+            />
+            <Num
+              label="Clearance, variability (CV)"
+              unit="%"
+              value={v.clCv}
+              onChange={set("clCv")}
+            />
+            <Num
+              label="Volume, median"
+              unit="L"
+              value={v.vMedian}
+              onChange={set("vMedian")}
+            />
+            <Num
+              label="Volume, variability (CV)"
+              unit="%"
+              value={v.vCv}
+              onChange={set("vCv")}
+            />
             {route === "oral" && (
               <>
-                <Num label="Absorption rate, median" unit="1/h" value={v.kaMedian} onChange={set("kaMedian")} />
-                <Num label="Absorption rate, variability (CV)" unit="%" value={v.kaCv} onChange={set("kaCv")} />
-                <Num label="Bioavailability" unit="%" value={v.f} onChange={set("f")} />
+                <Num
+                  label="Absorption rate, median"
+                  unit="1/h"
+                  value={v.kaMedian}
+                  onChange={set("kaMedian")}
+                />
+                <Num
+                  label="Absorption rate, variability (CV)"
+                  unit="%"
+                  value={v.kaCv}
+                  onChange={set("kaCv")}
+                />
+                <Num
+                  label="Bioavailability"
+                  unit="%"
+                  value={v.f}
+                  onChange={set("f")}
+                />
               </>
             )}
           </fieldset>
           <fieldset className="space-y-2">
             <legend className="font-semibold">Target and run</legend>
-            <Num label="Target lower" unit="mg/L" value={v.lower} onChange={set("lower")} />
-            <Num label="Target upper" unit="mg/L" value={v.upper} onChange={set("upper")} />
-            <Num label="Simulated patients" unit="" value={v.samples} onChange={set("samples")} step="1" />
-            <Num label="Random seed" unit="" value={v.seed} onChange={set("seed")} step="1" />
+            <Num
+              label="Target lower"
+              unit="mg/L"
+              value={v.lower}
+              onChange={set("lower")}
+            />
+            <Num
+              label="Target upper"
+              unit="mg/L"
+              value={v.upper}
+              onChange={set("upper")}
+            />
+            <Num
+              label="Simulated patients"
+              unit=""
+              value={v.samples}
+              onChange={set("samples")}
+              step="1"
+            />
+            <Num
+              label="Random seed"
+              unit=""
+              value={v.seed}
+              onChange={set("seed")}
+              step="1"
+            />
           </fieldset>
         </div>
 
@@ -225,9 +328,15 @@ function SimpleSim() {
       </form>
 
       <div aria-live="polite">
-        {run.kind === "running" && <p>Running {v.samples} simulated patients...</p>}
+        {run.kind === "running" && (
+          <p>Running {v.samples} simulated patients...</p>
+        )}
         {run.kind === "error" && (
-          <p role="alert" className="vp-notice vp-tone-danger" data-urgency="Action needed">
+          <p
+            role="alert"
+            className="vp-notice vp-tone-danger"
+            data-urgency="Action needed"
+          >
             {run.message}
           </p>
         )}
@@ -242,10 +351,7 @@ function Results({ data, req }: { data: DemoResponse; req: DemoRequest }) {
   return (
     <div className="space-y-4" data-testid="demo-results">
       <div className="flex flex-wrap items-start gap-4">
-        <div
-          data-testid="grade-badge"
-          className="vp-grade"
-        >
+        <div data-testid="grade-badge" className="vp-grade">
           Confidence grade {data.grade}
         </div>
         <ul className="text-sm">
@@ -259,9 +365,13 @@ function Results({ data, req }: { data: DemoResponse; req: DemoRequest }) {
       <div className="vp-panel p-4">
         <p className="text-lg">
           Probability of staying in the target window:{" "}
-          <strong data-testid="probability">{data.probability_in_window}</strong>
+          <strong data-testid="probability">
+            {data.probability_in_window}
+          </strong>
         </p>
-        <p className="text-sm text-ink-2">Measured as the {data.window_definition}.</p>
+        <p className="text-sm text-ink-2">
+          Measured as the {data.window_definition}.
+        </p>
       </div>
       <BandChart
         title={`Simulated concentration, ${req.route === "oral" ? "oral" : "IV bolus"}, ${data.samples} simulated patients`}
@@ -291,51 +401,31 @@ function Results({ data, req }: { data: DemoResponse; req: DemoRequest }) {
       <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-sm">
         <dt>Band precision</dt>
         <dd>
-          ±{data.band_precision.toPrecision(2)} {c.unit} (how much the 95th percentile would move with a different
-          random seed)
+          ±{data.band_precision.toPrecision(2)} {c.unit} (how much the 95th
+          percentile would move with a different random seed)
         </dd>
         <dt>Solver</dt>
         <dd>{data.solver}</dd>
         <dt>Worst numerical error</dt>
-        <dd>{data.worst_numerical_error.toExponential(1)} (relative to peak drug in the body)</dd>
+        <dd>
+          {data.worst_numerical_error.toExponential(1)} (relative to peak drug
+          in the body)
+        </dd>
         <dt>Reproduce</dt>
         <dd>
-          Seed {data.seed}, {data.samples} samples: the same inputs give the same result every time.
+          Seed {data.seed}, {data.samples} samples: the same inputs give the
+          same result every time.
         </dd>
       </dl>
     </div>
   );
 }
 
-function Num(props: {
-  label: string;
-  unit: string;
-  value: string;
-  onChange: (e: { target: { value: string } }) => void;
-  step?: string;
-}) {
-  return (
-    <label className="block">
-      <span className="block text-sm">
-        {props.label}
-        {props.unit && <span className="text-ink-2"> ({props.unit})</span>}
-      </span>
-      <input
-        type="number"
-        inputMode="decimal"
-        step={props.step ?? "any"}
-        min="0"
-        required
-        value={props.value}
-        onChange={props.onChange}
-        className="mt-1 w-full vp-input"
-      />
-    </label>
-  );
-}
-
 /** Builds the request, or returns a message naming the first problem. Never fills in a value. */
-export function toRequest(route: "iv_bolus" | "oral", v: Values): DemoRequest | string {
+export function toRequest(
+  route: "iv_bolus" | "oral",
+  v: Values,
+): DemoRequest | string {
   const n = (f: Field, name: string): number | string => {
     const x = Number(v[f]);
     if (v[f].trim() === "" || !Number.isFinite(x)) return `${name} is missing.`;
@@ -357,7 +447,11 @@ export function toRequest(route: "iv_bolus" | "oral", v: Values): DemoRequest | 
     ["seed", "Random seed"],
   ];
   if (route === "oral") {
-    fields.push(["kaMedian", "Absorption rate median"], ["kaCv", "Absorption rate variability"], ["f", "Bioavailability"]);
+    fields.push(
+      ["kaMedian", "Absorption rate median"],
+      ["kaCv", "Absorption rate variability"],
+      ["f", "Bioavailability"],
+    );
   }
   const got: Partial<Record<Field, number>> = {};
   for (const [f, name] of fields) {

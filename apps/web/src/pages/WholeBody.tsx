@@ -1,7 +1,14 @@
 import { useRef, useState, type FormEvent } from "react";
 
 import { BandChart } from "../components/BandChart";
-import { runPbpk, TISSUES, type PbpkRequest, type PbpkResponse, type Tissue } from "../sim/pbpkApi";
+import {
+  runPbpk,
+  TISSUES,
+  type PbpkRequest,
+  type PbpkResponse,
+  type Tissue,
+} from "../sim/pbpkApi";
+import { Num } from "../ui/Field";
 import { formatNumber } from "../ui/format";
 
 /**
@@ -35,7 +42,10 @@ type Field =
 
 type Values = Record<Field, string> & { kp: Record<Tissue, string> };
 
-const noKp = Object.fromEntries(TISSUES.map((t) => [t, ""])) as Record<Tissue, string>;
+const noKp = Object.fromEntries(TISSUES.map((t) => [t, ""])) as Record<
+  Tissue,
+  string
+>;
 
 const EMPTY: Values = {
   age: "",
@@ -126,7 +136,8 @@ export function WholeBodySim() {
   const [run, setRun] = useState<Run>({ kind: "idle" });
   const abort = useRef<AbortController | null>(null);
 
-  const set = (f: Field) => (e: { target: { value: string } }) => setV((o) => ({ ...o, [f]: e.target.value }));
+  const set = (f: Field) => (e: { target: { value: string } }) =>
+    setV((o) => ({ ...o, [f]: e.target.value }));
   const setKp = (t: Tissue) => (e: { target: { value: string } }) =>
     setV((o) => ({ ...o, kp: { ...o.kp, [t]: e.target.value } }));
 
@@ -143,7 +154,11 @@ export function WholeBodySim() {
     setRun({ kind: "running" });
     const out = await runPbpk(req, ctl.signal);
     if (ctl.signal.aborted) return;
-    setRun(out.ok ? { kind: "done", data: out.data, request: req } : { kind: "error", message: out.message });
+    setRun(
+      out.ok
+        ? { kind: "done", data: out.data, request: req }
+        : { kind: "error", message: out.message },
+    );
   };
 
   return (
@@ -151,77 +166,194 @@ export function WholeBodySim() {
       <div
         role="note"
         data-testid="pbpk-warning"
-        className="vp-notice vp-tone-caution" data-urgency="Caution"
+        className="vp-notice vp-tone-caution"
+        data-urgency="Caution"
       >
-        <strong>Whole-body demo.</strong> The body is the reference adult for the sex and age you pick, built from
-        published organ sizes and blood flows that nobody has checked yet. It is not scaled to any person. Every drug
-        value is typed in by you. Results are grade D and must not inform any treatment.
+        <strong>Whole-body demo.</strong> The body is the reference adult for
+        the sex and age you pick, built from published organ sizes and blood
+        flows that nobody has checked yet. It is not scaled to any person. Every
+        drug value is typed in by you. Results are grade D and must not inform
+        any treatment.
       </div>
 
-      <form onSubmit={onSubmit} className="space-y-4" aria-label="Whole-body simulation inputs">
+      <form
+        onSubmit={onSubmit}
+        className="space-y-4"
+        aria-label="Whole-body simulation inputs"
+      >
         <div className="grid gap-4 md:grid-cols-3">
           <fieldset className="space-y-2">
             <legend className="font-semibold">Reference body</legend>
             <div className="flex gap-4">
               <label className="flex items-center gap-2">
-                <input type="radio" name="sex" checked={sex === "female"} onChange={() => setSex("female")} />
+                <input
+                  type="radio"
+                  name="sex"
+                  checked={sex === "female"}
+                  onChange={() => setSex("female")}
+                />
                 Female
               </label>
               <label className="flex items-center gap-2">
-                <input type="radio" name="sex" checked={sex === "male"} onChange={() => setSex("male")} />
+                <input
+                  type="radio"
+                  name="sex"
+                  checked={sex === "male"}
+                  onChange={() => setSex("male")}
+                />
                 Male
               </label>
             </div>
-            <Num label="Age (30 to 100)" unit="years" value={v.age} onChange={set("age")} />
-            <Num label="Glomerular filtration rate" unit="mL/min" value={v.gfr} onChange={set("gfr")} />
+            <Num
+              label="Age (30 to 100)"
+              unit="years"
+              value={v.age}
+              onChange={set("age")}
+            />
+            <Num
+              label="Glomerular filtration rate"
+              unit="mL/min"
+              value={v.gfr}
+              onChange={set("gfr")}
+            />
           </fieldset>
           <fieldset className="space-y-2">
             <legend className="font-semibold">Drug</legend>
-            <Num label="Fraction unbound in plasma" unit="%" value={v.fu} onChange={set("fu")} />
-            <Num label="Blood:plasma ratio" unit="" value={v.bp} onChange={set("bp")} />
-            <Num label="Hepatic intrinsic clearance, median" unit="L/h" value={v.clint} onChange={set("clint")} />
-            <Num label="Hepatic intrinsic clearance, variability (CV)" unit="%" value={v.clintCv} onChange={set("clintCv")} />
-            <Num label="Renal secretion clearance" unit="L/h" value={v.sec} onChange={set("sec")} />
-            <Num label="Fraction reabsorbed in the kidney" unit="%" value={v.reab} onChange={set("reab")} />
+            <Num
+              label="Fraction unbound in plasma"
+              unit="%"
+              value={v.fu}
+              onChange={set("fu")}
+            />
+            <Num
+              label="Blood:plasma ratio"
+              unit=""
+              value={v.bp}
+              onChange={set("bp")}
+            />
+            <Num
+              label="Hepatic intrinsic clearance, median"
+              unit="L/h"
+              value={v.clint}
+              onChange={set("clint")}
+            />
+            <Num
+              label="Hepatic intrinsic clearance, variability (CV)"
+              unit="%"
+              value={v.clintCv}
+              onChange={set("clintCv")}
+            />
+            <Num
+              label="Renal secretion clearance"
+              unit="L/h"
+              value={v.sec}
+              onChange={set("sec")}
+            />
+            <Num
+              label="Fraction reabsorbed in the kidney"
+              unit="%"
+              value={v.reab}
+              onChange={set("reab")}
+            />
           </fieldset>
           <fieldset className="space-y-2">
             <legend className="font-semibold">Route and regimen</legend>
             <div className="flex gap-4">
               <label className="flex items-center gap-2">
-                <input type="radio" name="pbpk-route" checked={route === "iv_bolus"} onChange={() => setRoute("iv_bolus")} />
+                <input
+                  type="radio"
+                  name="pbpk-route"
+                  checked={route === "iv_bolus"}
+                  onChange={() => setRoute("iv_bolus")}
+                />
                 IV bolus
               </label>
               <label className="flex items-center gap-2">
-                <input type="radio" name="pbpk-route" checked={route === "oral"} onChange={() => setRoute("oral")} />
+                <input
+                  type="radio"
+                  name="pbpk-route"
+                  checked={route === "oral"}
+                  onChange={() => setRoute("oral")}
+                />
                 Oral
               </label>
             </div>
             {route === "oral" && (
               <>
-                <Num label="Absorption rate, median" unit="1/h" value={v.ka} onChange={set("ka")} />
-                <Num label="Absorption rate, variability (CV)" unit="%" value={v.kaCv} onChange={set("kaCv")} />
-                <Num label="Fraction absorbed (Fa)" unit="%" value={v.fa} onChange={set("fa")} />
-                <Num label="Fraction escaping gut wall (Fg)" unit="%" value={v.fg} onChange={set("fg")} />
+                <Num
+                  label="Absorption rate, median"
+                  unit="1/h"
+                  value={v.ka}
+                  onChange={set("ka")}
+                />
+                <Num
+                  label="Absorption rate, variability (CV)"
+                  unit="%"
+                  value={v.kaCv}
+                  onChange={set("kaCv")}
+                />
+                <Num
+                  label="Fraction absorbed (Fa)"
+                  unit="%"
+                  value={v.fa}
+                  onChange={set("fa")}
+                />
+                <Num
+                  label="Fraction escaping gut wall (Fg)"
+                  unit="%"
+                  value={v.fg}
+                  onChange={set("fg")}
+                />
               </>
             )}
             <Num label="Dose" unit="mg" value={v.dose} onChange={set("dose")} />
-            <Num label="Dosing interval" unit="h" value={v.interval} onChange={set("interval")} />
-            <Num label="Number of doses" unit="" value={v.doses} onChange={set("doses")} step="1" />
-            <Num label="Simulate up to" unit="h" value={v.horizon} onChange={set("horizon")} />
+            <Num
+              label="Dosing interval"
+              unit="h"
+              value={v.interval}
+              onChange={set("interval")}
+            />
+            <Num
+              label="Number of doses"
+              unit=""
+              value={v.doses}
+              onChange={set("doses")}
+              step="1"
+            />
+            <Num
+              label="Simulate up to"
+              unit="h"
+              value={v.horizon}
+              onChange={set("horizon")}
+            />
           </fieldset>
         </div>
 
         <fieldset className="space-y-2">
-          <legend className="font-semibold">Tissue:plasma partition coefficients (Kp)</legend>
+          <legend className="font-semibold">
+            Tissue:plasma partition coefficients (Kp)
+          </legend>
           <p className="text-sm text-ink-2">
-            One value per tissue. Kp prediction from drug properties is not built yet, so these are yours to enter.
+            One value per tissue. Kp prediction from drug properties is not
+            built yet, so these are yours to enter.
           </p>
           <div className="flex flex-wrap items-end gap-2">
-            <Num label="Set every tissue to" unit="" value={allKp} onChange={(e) => setAllKp(e.target.value)} required={false} />
+            <Num
+              label="Set every tissue to"
+              unit=""
+              value={allKp}
+              onChange={(e) => setAllKp(e.target.value)}
+              required={false}
+            />
             <button
               type="button"
               onClick={() =>
-                setV((o) => ({ ...o, kp: Object.fromEntries(TISSUES.map((t) => [t, allKp])) as Record<Tissue, string> }))
+                setV((o) => ({
+                  ...o,
+                  kp: Object.fromEntries(
+                    TISSUES.map((t) => [t, allKp]),
+                  ) as Record<Tissue, string>,
+                }))
               }
               className="vp-btn"
             >
@@ -230,17 +362,47 @@ export function WholeBodySim() {
           </div>
           <div className="grid gap-2 sm:grid-cols-3 lg:grid-cols-6">
             {TISSUES.map((t) => (
-              <Num key={t} label={LABEL[t]} unit="" value={v.kp[t]} onChange={setKp(t)} />
+              <Num
+                key={t}
+                label={LABEL[t]}
+                unit=""
+                value={v.kp[t]}
+                onChange={setKp(t)}
+              />
             ))}
           </div>
         </fieldset>
 
         <fieldset className="grid gap-4 md:grid-cols-4">
           <legend className="font-semibold">Target (optional) and run</legend>
-          <Num label="Target lower" unit="mg/L" value={v.lower} onChange={set("lower")} required={false} />
-          <Num label="Target upper" unit="mg/L" value={v.upper} onChange={set("upper")} required={false} />
-          <Num label="Simulated patients" unit="" value={v.samples} onChange={set("samples")} step="1" />
-          <Num label="Random seed" unit="" value={v.seed} onChange={set("seed")} step="1" />
+          <Num
+            label="Target lower"
+            unit="mg/L"
+            value={v.lower}
+            onChange={set("lower")}
+            required={false}
+          />
+          <Num
+            label="Target upper"
+            unit="mg/L"
+            value={v.upper}
+            onChange={set("upper")}
+            required={false}
+          />
+          <Num
+            label="Simulated patients"
+            unit=""
+            value={v.samples}
+            onChange={set("samples")}
+            step="1"
+          />
+          <Num
+            label="Random seed"
+            unit=""
+            value={v.seed}
+            onChange={set("seed")}
+            step="1"
+          />
         </fieldset>
 
         <div className="flex flex-wrap gap-3">
@@ -249,9 +411,15 @@ export function WholeBodySim() {
             disabled={run.kind === "running"}
             className="vp-btn vp-btn-primary"
           >
-            {run.kind === "running" ? "Running..." : "Run whole-body simulation"}
+            {run.kind === "running"
+              ? "Running..."
+              : "Run whole-body simulation"}
           </button>
-          <button type="button" onClick={() => setV(EXAMPLE)} className="vp-btn">
+          <button
+            type="button"
+            onClick={() => setV(EXAMPLE)}
+            className="vp-btn"
+          >
             Fill in made-up example
           </button>
           <button
@@ -268,13 +436,23 @@ export function WholeBodySim() {
       </form>
 
       <div aria-live="polite">
-        {run.kind === "running" && <p>Running {v.samples} simulated patients through the whole body...</p>}
+        {run.kind === "running" && (
+          <p>
+            Running {v.samples} simulated patients through the whole body...
+          </p>
+        )}
         {run.kind === "error" && (
-          <p role="alert" className="vp-notice vp-tone-danger" data-urgency="Action needed">
+          <p
+            role="alert"
+            className="vp-notice vp-tone-danger"
+            data-urgency="Action needed"
+          >
             {run.message}
           </p>
         )}
-        {run.kind === "done" && <PbpkResults data={run.data} req={run.request} />}
+        {run.kind === "done" && (
+          <PbpkResults data={run.data} req={run.request} />
+        )}
       </div>
     </div>
   );
@@ -289,10 +467,7 @@ function PbpkResults({ data, req }: { data: PbpkResponse; req: PbpkRequest }) {
   return (
     <div className="space-y-4" data-testid="pbpk-results">
       <div className="flex flex-wrap items-start gap-4">
-        <div
-          data-testid="pbpk-grade"
-          className="vp-grade"
-        >
+        <div data-testid="pbpk-grade" className="vp-grade">
           Confidence grade {data.grade}
         </div>
         <ul className="text-sm">
@@ -306,12 +481,16 @@ function PbpkResults({ data, req }: { data: PbpkResponse; req: PbpkRequest }) {
 
       <div className="vp-panel p-4 text-sm" data-testid="pbpk-body">
         <p className="font-semibold">
-          Reference {b.sex}, {fmt(b.age_years)} years: {fmt(b.body_weight_kg)} kg, {fmt(b.height_cm)} cm
+          Reference {b.sex}, {fmt(b.age_years)} years: {fmt(b.body_weight_kg)}{" "}
+          kg, {fmt(b.height_cm)} cm
         </p>
         <p>
-          {lo === hi ? `Values from the ${lo}-year table.` : `Interpolated between the ${lo}- and ${hi}-year tables.`}{" "}
-          Blood outside organs: arterial {fmt(b.arterial_volume_l)} L, venous {fmt(b.venous_volume_l)} L.{" "}
-          {b.record_count} evidence records, {b.all_verified ? "all verified" : "none verified yet"}.
+          {lo === hi
+            ? `Values from the ${lo}-year table.`
+            : `Interpolated between the ${lo}- and ${hi}-year tables.`}{" "}
+          Blood outside organs: arterial {fmt(b.arterial_volume_l)} L, venous{" "}
+          {fmt(b.venous_volume_l)} L. {b.record_count} evidence records,{" "}
+          {b.all_verified ? "all verified" : "none verified yet"}.
         </p>
         <p className="text-ink-2">Sources: {b.sources.join("; ")}</p>
       </div>
@@ -319,9 +498,14 @@ function PbpkResults({ data, req }: { data: PbpkResponse; req: PbpkRequest }) {
       {data.probability_in_window && (
         <div className="vp-panel p-4">
           <p className="text-lg">
-            Probability of staying in the target window: <strong data-testid="pbpk-probability">{data.probability_in_window}</strong>
+            Probability of staying in the target window:{" "}
+            <strong data-testid="pbpk-probability">
+              {data.probability_in_window}
+            </strong>
           </p>
-          <p className="text-sm text-ink-2">Measured as the {data.window_definition}.</p>
+          <p className="text-sm text-ink-2">
+            Measured as the {data.window_definition}.
+          </p>
         </div>
       )}
 
@@ -339,19 +523,29 @@ function PbpkResults({ data, req }: { data: PbpkResponse; req: PbpkRequest }) {
       />
 
       <div>
-        <h3 className="font-semibold">Whole-body numbers at the median clearance</h3>
+        <h3 className="font-semibold">
+          Whole-body numbers at the median clearance
+        </h3>
         <table className="mt-1 text-sm" data-testid="pbpk-derived">
           <thead>
             <tr>
-              <th scope="col" className="pr-4 text-left">Quantity</th>
-              <th scope="col" className="pr-4 text-right">Value</th>
-              <th scope="col" className="text-left">How calculated</th>
+              <th scope="col" className="pr-4 text-left">
+                Quantity
+              </th>
+              <th scope="col" className="pr-4 text-right">
+                Value
+              </th>
+              <th scope="col" className="text-left">
+                How calculated
+              </th>
             </tr>
           </thead>
           <tbody>
             {data.derived.map((d) => (
               <tr key={d.name}>
-                <th scope="row" className="pr-4 text-left font-normal">{d.name}</th>
+                <th scope="row" className="pr-4 text-left font-normal">
+                  {d.name}
+                </th>
                 <td className="pr-4 text-right tabular-nums">
                   {fmt(d.value)} {d.unit === "fraction" ? "" : d.unit}
                 </td>
@@ -365,25 +559,45 @@ function PbpkResults({ data, req }: { data: PbpkResponse; req: PbpkRequest }) {
       <div>
         <h3 className="font-semibold">Tissues</h3>
         <p className="text-sm text-ink-2">
-          Peak is the highest point of the median curve in that tissue. Choose a tissue to see its curve below.
+          Peak is the highest point of the median curve in that tissue. Choose a
+          tissue to see its curve below.
         </p>
         <div className="overflow-x-auto">
           <table className="mt-1 w-full text-sm" data-testid="pbpk-tissues">
             <thead>
               <tr>
-                <th scope="col" className="pr-3 text-left">Tissue</th>
-                <th scope="col" className="pr-3 text-right">Volume (L)</th>
-                <th scope="col" className="pr-3 text-right">Blood flow (L/h)</th>
-                <th scope="col" className="pr-3 text-left">Drains to</th>
-                <th scope="col" className="pr-3 text-right">Kp</th>
-                <th scope="col" className="pr-3 text-right">Peak, median (mg/L)</th>
-                <th scope="col" className="pr-3 text-right">Time of peak (h)</th>
-                <th scope="col" className="w-40 text-left">Peak, relative</th>
+                <th scope="col" className="pr-3 text-left">
+                  Tissue
+                </th>
+                <th scope="col" className="pr-3 text-right">
+                  Volume (L)
+                </th>
+                <th scope="col" className="pr-3 text-right">
+                  Blood flow (L/h)
+                </th>
+                <th scope="col" className="pr-3 text-left">
+                  Drains to
+                </th>
+                <th scope="col" className="pr-3 text-right">
+                  Kp
+                </th>
+                <th scope="col" className="pr-3 text-right">
+                  Peak, median (mg/L)
+                </th>
+                <th scope="col" className="pr-3 text-right">
+                  Time of peak (h)
+                </th>
+                <th scope="col" className="w-40 text-left">
+                  Peak, relative
+                </th>
               </tr>
             </thead>
             <tbody>
               {data.tissues.map((t) => (
-                <tr key={t.name} className={t.name === tissue ? "bg-accent-soft" : ""}>
+                <tr
+                  key={t.name}
+                  className={t.name === tissue ? "bg-accent-soft" : ""}
+                >
                   <th scope="row" className="pr-3 text-left font-normal">
                     <label className="flex min-h-7 items-center gap-2 py-1">
                       <input
@@ -396,16 +610,33 @@ function PbpkResults({ data, req }: { data: PbpkResponse; req: PbpkRequest }) {
                       {LABEL[t.name]}
                     </label>
                   </th>
-                  <td className="pr-3 text-right tabular-nums">{fmt(t.volume_l)}</td>
                   <td className="pr-3 text-right tabular-nums">
-                    {t.blood_flow_l_per_h === null ? "whole cardiac output" : fmt(t.blood_flow_l_per_h)}
+                    {fmt(t.volume_l)}
                   </td>
-                  <td className="pr-3">{t.drains_to === "liver" ? "liver (portal vein)" : "venous blood"}</td>
+                  <td className="pr-3 text-right tabular-nums">
+                    {t.blood_flow_l_per_h === null
+                      ? "whole cardiac output"
+                      : fmt(t.blood_flow_l_per_h)}
+                  </td>
+                  <td className="pr-3">
+                    {t.drains_to === "liver"
+                      ? "liver (portal vein)"
+                      : "venous blood"}
+                  </td>
                   <td className="pr-3 text-right tabular-nums">{fmt(t.kp)}</td>
-                  <td className="pr-3 text-right tabular-nums">{fmt(t.median_cmax_mg_per_l)}</td>
-                  <td className="pr-3 text-right tabular-nums">{fmt(t.median_tmax_h)}</td>
+                  <td className="pr-3 text-right tabular-nums">
+                    {fmt(t.median_cmax_mg_per_l)}
+                  </td>
+                  <td className="pr-3 text-right tabular-nums">
+                    {fmt(t.median_tmax_h)}
+                  </td>
                   <td aria-hidden="true">
-                    <div className="h-2 rounded-r-sm bg-ink-2" style={{ width: `${peak > 0 ? (100 * t.median_cmax_mg_per_l) / peak : 0}%` }} />
+                    <div
+                      className="h-2 rounded-r-sm bg-ink-2"
+                      style={{
+                        width: `${peak > 0 ? (100 * t.median_cmax_mg_per_l) / peak : 0}%`,
+                      }}
+                    />
                   </td>
                 </tr>
               ))}
@@ -429,10 +660,14 @@ function PbpkResults({ data, req }: { data: PbpkResponse; req: PbpkRequest }) {
         <dt>Solver</dt>
         <dd>{data.solver}</dd>
         <dt>Worst numerical error</dt>
-        <dd>{data.worst_numerical_error.toExponential(1)} (relative to peak drug in the body)</dd>
+        <dd>
+          {data.worst_numerical_error.toExponential(1)} (relative to peak drug
+          in the body)
+        </dd>
         <dt>Reproduce</dt>
         <dd>
-          Seed {data.seed}, {data.samples} samples: the same inputs give the same result every time.
+          Seed {data.seed}, {data.samples} samples: the same inputs give the
+          same result every time.
         </dd>
       </dl>
     </div>
@@ -443,36 +678,12 @@ function fmt(x: number): string {
   return formatNumber(x);
 }
 
-export function Num(props: {
-  label: string;
-  unit: string;
-  value: string;
-  onChange: (e: { target: { value: string } }) => void;
-  step?: string;
-  required?: boolean;
-}) {
-  return (
-    <label className="block">
-      <span className="block text-sm">
-        {props.label}
-        {props.unit && <span className="text-ink-2"> ({props.unit})</span>}
-      </span>
-      <input
-        type="number"
-        inputMode="decimal"
-        step={props.step ?? "any"}
-        min="0"
-        required={props.required ?? true}
-        value={props.value}
-        onChange={props.onChange}
-        className="mt-1 w-full vp-input"
-      />
-    </label>
-  );
-}
-
 /** Builds the request, or returns a message naming the first problem. Never fills in a value. */
-export function toPbpkRequest(sex: "female" | "male", route: "iv_bolus" | "oral", v: Values): PbpkRequest | string {
+export function toPbpkRequest(
+  sex: "female" | "male",
+  route: "iv_bolus" | "oral",
+  v: Values,
+): PbpkRequest | string {
   const num = (raw: string, name: string): number | string => {
     const x = Number(raw);
     if (raw.trim() === "" || !Number.isFinite(x)) return `${name} is missing.`;
@@ -496,7 +707,12 @@ export function toPbpkRequest(sex: "female" | "male", route: "iv_bolus" | "oral"
     ["seed", "Random seed"],
   ];
   if (route === "oral") {
-    fields.push(["ka", "Absorption rate median"], ["kaCv", "Absorption rate variability"], ["fa", "Fraction absorbed"], ["fg", "Fraction escaping gut wall"]);
+    fields.push(
+      ["ka", "Absorption rate median"],
+      ["kaCv", "Absorption rate variability"],
+      ["fa", "Fraction absorbed"],
+      ["fg", "Fraction escaping gut wall"],
+    );
   }
   const g: Partial<Record<Field, number>> = {};
   for (const [f, name] of fields) {
@@ -512,7 +728,8 @@ export function toPbpkRequest(sex: "female" | "male", route: "iv_bolus" | "oral"
   }
   const hasLower = v.lower.trim() !== "";
   const hasUpper = v.upper.trim() !== "";
-  if (hasLower !== hasUpper) return "Give both target limits, or leave both empty.";
+  if (hasLower !== hasUpper)
+    return "Give both target limits, or leave both empty.";
   const n = g as Record<Field, number>;
   const q = (value: number, unit: string) => ({ value, unit });
   const pct = (x: number) => q(x / 100, "dimensionless");
@@ -523,8 +740,13 @@ export function toPbpkRequest(sex: "female" | "male", route: "iv_bolus" | "oral"
     drug: {
       fu: pct(n.fu),
       blood_plasma_ratio: q(n.bp, "dimensionless"),
-      kp: Object.fromEntries(TISSUES.map((t) => [t, q(kp[t]!, "dimensionless")])) as PbpkRequest["drug"]["kp"],
-      hepatic_intrinsic_clearance: { median: q(n.clint, "L/h"), cv: pct(n.clintCv) },
+      kp: Object.fromEntries(
+        TISSUES.map((t) => [t, q(kp[t]!, "dimensionless")]),
+      ) as PbpkRequest["drug"]["kp"],
+      hepatic_intrinsic_clearance: {
+        median: q(n.clint, "L/h"),
+        cv: pct(n.clintCv),
+      },
       renal_secretion: q(n.sec, "L/h"),
       fraction_reabsorbed: pct(n.reab),
     },
@@ -537,7 +759,11 @@ export function toPbpkRequest(sex: "female" | "male", route: "iv_bolus" | "oral"
     seed: n.seed,
   };
   if (route === "oral") {
-    req.oral = { absorption_rate: { median: q(n.ka, "1/h"), cv: pct(n.kaCv) }, fa: pct(n.fa), fg: pct(n.fg) };
+    req.oral = {
+      absorption_rate: { median: q(n.ka, "1/h"), cv: pct(n.kaCv) },
+      fa: pct(n.fa),
+      fg: pct(n.fg),
+    };
   }
   if (hasLower && hasUpper) {
     const lo = num(v.lower, "Target lower");

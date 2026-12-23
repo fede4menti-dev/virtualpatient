@@ -32,7 +32,12 @@ export function JobProgress({
   partial?: ReactNode;
 }) {
   return (
-    <div className="vp-panel space-y-3 p-4" role="status" aria-live="polite" data-testid="job-progress">
+    <div
+      className="vp-panel space-y-3 p-4"
+      role="status"
+      aria-live="polite"
+      data-testid="job-progress"
+    >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="font-semibold">{title}</p>
         {onCancel && (
@@ -49,22 +54,43 @@ export function JobProgress({
         aria-valuemax={100}
         aria-valuenow={percent ?? undefined}
       >
-        {percent === null ? <span /> : <span style={{ width: `${percent}%` }} />}
+        {percent === null ? (
+          <span />
+        ) : (
+          <span style={{ width: `${percent}%` }} />
+        )}
       </div>
       <p className="text-sm text-ink-2" data-testid="job-progress-time">
         {percent !== null && `${formatCount(percent)}% · `}
         {formatCount(elapsedS)} s so far
-        {etaS !== null ? ` · about ${formatCount(etaS)} s left` : " · no estimate yet"}
+        {etaS !== null
+          ? ` · about ${formatCount(etaS)} s left`
+          : " · no estimate yet"}
       </p>
       {stages.length > 0 && (
         <ol className="space-y-1 text-sm">
           {stages.map((s) => {
-            const Icon = s.state === "done" ? Check : s.state === "active" ? LoaderCircle : Circle;
+            const Icon =
+              s.state === "done"
+                ? Check
+                : s.state === "active"
+                  ? LoaderCircle
+                  : Circle;
             return (
-              <li key={s.name} className={`flex items-center gap-2 ${s.state === "pending" ? "text-ink-2" : ""}`}>
+              <li
+                key={s.name}
+                className={`flex items-center gap-2 ${s.state === "pending" ? "text-ink-2" : ""}`}
+              >
                 <Icon aria-hidden="true" size={14} strokeWidth={1.5} />
                 {s.name}
-                <span className="sr-only">: {s.state === "done" ? "done" : s.state === "active" ? "running" : "waiting"}</span>
+                <span className="sr-only">
+                  :{" "}
+                  {s.state === "done"
+                    ? "done"
+                    : s.state === "active"
+                      ? "running"
+                      : "waiting"}
+                </span>
               </li>
             );
           })}

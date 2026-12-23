@@ -6,7 +6,10 @@ export type Grade = "A" | "B" | "C" | "D";
 const META: Record<Grade, { icon: typeof Shield; word: string }> = {
   A: { icon: ShieldCheck, word: "validated in a similar population" },
   B: { icon: Shield, word: "validated, some extrapolation" },
-  C: { icon: ShieldHalf, word: "significant extrapolation or unverified values" },
+  C: {
+    icon: ShieldHalf,
+    word: "significant extrapolation or unverified values",
+  },
   D: { icon: ShieldAlert, word: "no validated model" },
 };
 
@@ -30,8 +33,16 @@ export function ConfidenceBadge({
   const { icon: Icon, word } = META[grade];
   const label = `Confidence grade ${grade}: ${word}`;
   const badge = (
-    <span data-grade={grade} className={`vp-grade ${size === "sm" ? "vp-grade-sm" : ""}`} data-testid="confidence-badge">
-      <Icon aria-hidden="true" size={size === "sm" ? 14 : 16} strokeWidth={1.5} />
+    <span
+      data-grade={grade}
+      className={`vp-grade ${size === "sm" ? "vp-grade-sm" : ""}`}
+      data-testid="confidence-badge"
+    >
+      <Icon
+        aria-hidden="true"
+        size={size === "sm" ? 14 : 16}
+        strokeWidth={1.5}
+      />
       Grade {grade}
     </span>
   );
@@ -40,7 +51,11 @@ export function ConfidenceBadge({
     <Tooltip.Provider delayDuration={150}>
       <Tooltip.Root>
         <Tooltip.Trigger asChild>
-          <button type="button" aria-label={`${label}. Why?`} className="rounded-sm">
+          <button
+            type="button"
+            aria-label={`${label}. Why?`}
+            className="rounded-sm"
+          >
             {badge}
           </button>
         </Tooltip.Trigger>

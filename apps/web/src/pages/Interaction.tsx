@@ -13,7 +13,7 @@ import {
   type OtherMedicineInput,
   type Ratio,
 } from "../sim/interactionApi";
-import { Num } from "./WholeBody";
+import { Num } from "../ui/Field";
 import { formatNumber, ismpText } from "../ui/format";
 
 /**

@@ -21,10 +21,9 @@ def _fields() -> dict[str, list[dict]]:
 
 
 def test_serum_creatinine_carries_both_sexes_with_their_source() -> None:
-    ranges = _fields()["serum_creatinine"]
+    ranges = [r for r in _fields()["serum_creatinine"] if r["kind"] == "reference"]
     assert {r["qualifier"] for r in ranges} == {"men", "women"}
     for r in ranges:
-        assert r["kind"] == "reference"
         assert r["unit"] == "umol/L"
         assert r["low"] < r["high"]
         assert r["source"]
@@ -34,14 +33,15 @@ def test_serum_creatinine_carries_both_sexes_with_their_source() -> None:
 def test_the_age_range_is_the_models_validity_not_a_usual_range() -> None:
     (age,) = _fields()["age"]
     assert age["kind"] == "validity"
-    assert age["unit"] == "year"
+    assert age["unit"] == "years"
     assert age["low"] <= age["high"]
 
 
 def test_weight_and_height_are_served_for_both_sexes() -> None:
     fields = _fields()
     for name in ("weight", "height"):
-        assert {r["qualifier"] for r in fields[name]} == {"men", "women"}
+        usual = [r for r in fields[name] if r["kind"] == "reference"]
+        assert {r["qualifier"] for r in usual} == {"men", "women"}
 
 
 def test_the_note_says_what_a_usual_range_is_and_is_not() -> None:
@@ -51,3 +51,9 @@ def test_the_note_says_what_a_usual_range_is_and_is_not() -> None:
 
 def test_nothing_is_served_for_a_field_with_no_sourced_range() -> None:
     assert "fraction_unbound" not in _fields()
+
+
+def test_a_mistyped_value_is_caught_by_a_limit_marked_as_the_apps_own() -> None:
+    (accepted,) = [r for r in _fields()["serum_creatinine"] if r["kind"] == "plausible"]
+    assert accepted["high"] < 999999  # the typo a tester actually made
+    assert "not a clinical range" in accepted["source"]
