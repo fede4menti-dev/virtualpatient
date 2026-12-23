@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import {
   useCallback,
+  useEffect,
   useRef,
   useState,
   type KeyboardEvent,
@@ -26,13 +27,14 @@ import { ShellProvider, useShell } from "../shell/ShellContext";
 import { ShortcutsDialog } from "../shell/ShortcutsDialog";
 import { usePrefs, useStored } from "../shell/usePrefs";
 import { useShortcuts } from "../shell/useShortcuts";
-import { NAV, type NavItem } from "../routes";
+import { NAV, pageName, type NavItem } from "../routes";
 import { setDensity } from "../theme";
 import { PatientBanner } from "../ui/PatientBanner";
 import { SafetyFooter } from "./SafetyFooter";
 import { ThemeToggle } from "./ThemeToggle";
 import { TraceMark } from "./TraceMark";
-import { Watermark } from "./Watermark";
+import { Watermark, WatermarkWash } from "./Watermark";
+import { ErrorBoundary } from "../ui/ErrorBoundary";
 import { ScenarioProvider } from "../state/scenarios";
 
 const PANEL_MIN = 280;
@@ -60,6 +62,12 @@ export function Layout() {
 function Shell() {
   const shell = useShell();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+  useEffect(() => {
+    // One tab title per screen: a clinician with several tabs open must be able to tell
+    // them apart, and a screen reader announces it on every navigation.
+    document.title = `${pageName(pathname)} - VirtualPatient`;
+  }, [pathname]);
   const [railed, setRailed] = useStored<boolean>("vp-nav-rail", false);
   const [panelOpen, setPanelOpen] = useStored<boolean>("vp-panel-open", true);
   const [panelW, setPanelW] = useStored<number>("vp-panel-width", 340);
@@ -100,7 +108,8 @@ function Shell() {
   );
 
   return (
-    <div className="flex min-h-svh flex-col bg-canvas text-ink">
+    <div className="relative flex min-h-svh flex-col bg-canvas text-ink">
+      <WatermarkWash />
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:rounded-sm focus:bg-surface focus:p-2"
@@ -119,14 +128,16 @@ function Shell() {
         />
         <PatientBanner patient={shell.patient} alerts={shell.alerts} />
       </header>
-      <div className="flex flex-1 flex-col md:flex-row">
+      <div className="relative z-10 flex flex-1 flex-col md:flex-row">
         <NavMenu railed={railed} onToggle={toggleNav} />
         <main
           id="main"
           className="min-w-0 flex-1 overflow-x-clip px-4 py-4 md:px-8 md:py-6"
         >
           <div className="max-w-6xl">
-            <Outlet />
+            <ErrorBoundary key={pathname} what={pageName(pathname)}>
+              <Outlet />
+            </ErrorBoundary>
           </div>
         </main>
         {shell.panelTitle !== null && (
@@ -167,6 +178,7 @@ function Shell() {
           </button>
         )}
       </div>
+      <PrintMarks />
       <SafetyFooter save={shell.save} />
       <CommandPalette
         open={palette}
@@ -451,4 +463,39 @@ function navClass({ isActive }: { isActive: boolean }): string {
   return isActive
     ? `${base} bg-accent-soft font-semibold before:absolute before:inset-y-2 before:left-0 before:w-1 before:rounded-full before:bg-accent`
     : base;
+}
+
+/**
+ * The lines every printed page must carry, whichever screen it came from.
+ *
+ * On screen these are already in the banner at the top and the footer at the bottom, so
+ * they are hidden here. In print the app chrome is stripped, which used to take both
+ * notices with it on every screen but Reports, and left pages 2 and beyond of a long report
+ * with nothing at all. Fixed positioning makes the browser repeat them on every sheet.
+ */
+function PrintMarks() {
+  const [printed, setPrinted] = useState("");
+  useEffect(() => {
+    const stamp = () =>
+      setPrinted(
+        new Intl.DateTimeFormat("en-GB", {
+          dateStyle: "long",
+          timeStyle: "short",
+        }).format(new Date()),
+      );
+    stamp();
+    window.addEventListener("beforeprint", stamp);
+    return () => window.removeEventListener("beforeprint", stamp);
+  }, []);
+  return (
+    <>
+      <div className="vp-print-only vp-print-header" data-testid="print-header">
+        Research use only. Not validated for clinical use.
+      </div>
+      <div className="vp-print-only vp-print-footer" data-testid="print-footer">
+        Decision support only. Not a prescription. The clinician decides.
+        Printed {printed}.
+      </div>
+    </>
+  );
 }

@@ -113,6 +113,16 @@ def _bins(keys: Iterable[str], sex: Sex) -> list[int]:
     return ages
 
 
+def age_bins_covered(keys: Iterable[str]) -> list[float]:
+    """The ages, in years, the reference physiology gives a body for, lowest first.
+
+    Both sexes are covered by the same bins in the bundle; a sex with no records contributes
+    nothing rather than raising, because this is only used to tell a screen what to show.
+    """
+    ages = {float(m["age"]) for k in keys if (m := _AGE_KEY.match(k))}
+    return sorted(ages)
+
+
 def _interp(lo: pint.Quantity, hi: pint.Quantity, w: float) -> pint.Quantity:
     return lo + (hi - lo) * w
 

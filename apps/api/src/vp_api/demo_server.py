@@ -27,6 +27,7 @@ def demo_settings(kb_drafts: Path) -> Settings:
         pgx_bundle=str(kb_drafts / "pgx_cyp2d6.json"),
         physiology_bundle=str(kb_drafts / "physiology_adult_reference.json"),
         drug_bundle=str(kb_drafts / "drug_midazolam.json"),
+        reference_bundle=str(kb_drafts / "reference_intervals.json"),
         evidence_bundles=tuple(str(p) for p in sorted(kb_drafts.glob("*.json"))),
     )
 

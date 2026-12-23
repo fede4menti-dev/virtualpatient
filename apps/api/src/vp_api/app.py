@@ -4,7 +4,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated
 
-from fastapi import Depends, FastAPI
+from fastapi import APIRouter, Depends, FastAPI
 from pydantic import BaseModel
 
 from vp_api.auth import (
@@ -91,6 +91,7 @@ def create_app(
             from vp_api.pbpk_demo import router as pbpk_router  # noqa: PLC0415
 
             app.include_router(pbpk_router(Path(settings.physiology_bundle)))
+            app.include_router(_ranges_router(settings))
             sim_engine = _clinician_engine(settings)
             if sim_engine is not None:
                 from vp_api.clinician import router as clinician_router  # noqa: PLC0415
@@ -135,3 +136,19 @@ def create_app(
         return me(principal)
 
     return app
+
+
+def _ranges_router(settings: Settings) -> "APIRouter":
+    """Input ranges for the screens: reference intervals, plus the ages the model covers."""
+    from vp_api.ranges import router as ranges_router  # noqa: PLC0415
+    from vp_evidence.drafts import load_bundle  # noqa: PLC0415
+    from vp_patient.reference_body import age_bins_covered  # noqa: PLC0415
+
+    assert settings.physiology_bundle is not None
+    physiology = load_bundle(Path(settings.physiology_bundle))
+    ages = age_bins_covered(r.key for r in physiology.records)
+    return ranges_router(
+        Path(settings.reference_bundle) if settings.reference_bundle else None,
+        ages,
+        "Reference physiology bundle in this build",
+    )

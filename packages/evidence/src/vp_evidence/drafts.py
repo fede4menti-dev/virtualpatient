@@ -62,6 +62,7 @@ class DraftRecord(BaseModel):
     entity_type: Literal[
         "equation_coefficient",
         "plausibility_range",
+        "reference_interval",
         "threshold",
         "enzyme",
         "organ",

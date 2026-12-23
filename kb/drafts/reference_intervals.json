@@ -1,0 +1,418 @@
+{
+ "bundle_id": "reference_intervals",
+ "extracted_by": "claude-assisted-draft",
+ "extraction_method": "assisted",
+ "sources": [
+  {
+   "key": "friscic_2026",
+   "kind": "doi",
+   "identifier": "10.11613/bm.2026.020706",
+   "pmid": "42299349",
+   "title": "Verification of harmonized reference intervals in Croatia: is it time for a change?",
+   "year": 2026,
+   "url": "https://doi.org/10.11613/bm.2026.020706",
+   "full_text_access": "Europe PMC PMC13262750, open access CC BY 4.0, read 2026-12-23"
+  },
+  {
+   "key": "fryar_2021_anthropometric",
+   "kind": "guideline",
+   "identifier": "NCHS Vital and Health Statistics Series 3, Number 46",
+   "title": "Anthropometric Reference Data for Children and Adults: United States, 2015-2018",
+   "year": 2021,
+   "url": "https://www.cdc.gov/nchs/data/series/sr_03/sr03-046-508.pdf",
+   "full_text_access": "CDC/NCHS report PDF, US public domain, read 2026-12-23"
+  }
+ ],
+ "records": [
+  {
+   "key": "creatinine_serum.reference_male_low",
+   "entity_type": "reference_interval",
+   "value": "64",
+   "unit": "umol/L",
+   "dimension": "[substance] / [length] ** 3",
+   "population": {
+    "age_group": "adult",
+    "country": "Croatia",
+    "setting": "harmonised laboratory reference intervals in routine use",
+    "sex": "male"
+   },
+   "source": "friscic_2026",
+   "source_locator": "Table 5 'Clinical chemistry reference interval verification results', row CREA, column 'Current RI', male partition. The paper's footnote marks this row as taken from its reference 12 (Flegar-Mestric Z, et al. Clin Chem Lab Med 2010;48:231-5), which tested common reference intervals in this population",
+   "check": "primary_text",
+   "dosing_critical": false,
+   "note": "Lower limit of the usual range in a healthy adult man. A patient outside it is ordinary clinical reality; this is for orientation, not a rule."
+  },
+  {
+   "key": "creatinine_serum.reference_male_high",
+   "entity_type": "reference_interval",
+   "value": "104",
+   "unit": "umol/L",
+   "dimension": "[substance] / [length] ** 3",
+   "population": {
+    "age_group": "adult",
+    "country": "Croatia",
+    "setting": "harmonised laboratory reference intervals in routine use",
+    "sex": "male"
+   },
+   "source": "friscic_2026",
+   "source_locator": "Table 5 'Clinical chemistry reference interval verification results', row CREA, column 'Current RI', male partition. The paper's footnote marks this row as taken from its reference 12 (Flegar-Mestric Z, et al. Clin Chem Lab Med 2010;48:231-5), which tested common reference intervals in this population",
+   "check": "primary_text",
+   "dosing_critical": false,
+   "note": "Upper limit of the usual range in a healthy adult man."
+  },
+  {
+   "key": "creatinine_serum.reference_female_low",
+   "entity_type": "reference_interval",
+   "value": "49",
+   "unit": "umol/L",
+   "dimension": "[substance] / [length] ** 3",
+   "population": {
+    "age_group": "adult",
+    "country": "Croatia",
+    "setting": "harmonised laboratory reference intervals in routine use",
+    "sex": "female"
+   },
+   "source": "friscic_2026",
+   "source_locator": "Table 5 'Clinical chemistry reference interval verification results', row CREA, column 'Current RI', female partition. The paper's footnote marks this row as taken from its reference 12 (Flegar-Mestric Z, et al. Clin Chem Lab Med 2010;48:231-5), which tested common reference intervals in this population",
+   "check": "primary_text",
+   "dosing_critical": false,
+   "note": "Lower limit of the usual range in a healthy adult woman."
+  },
+  {
+   "key": "creatinine_serum.reference_female_high",
+   "entity_type": "reference_interval",
+   "value": "90",
+   "unit": "umol/L",
+   "dimension": "[substance] / [length] ** 3",
+   "population": {
+    "age_group": "adult",
+    "country": "Croatia",
+    "setting": "harmonised laboratory reference intervals in routine use",
+    "sex": "female"
+   },
+   "source": "friscic_2026",
+   "source_locator": "Table 5 'Clinical chemistry reference interval verification results', row CREA, column 'Current RI', female partition. The paper's footnote marks this row as taken from its reference 12 (Flegar-Mestric Z, et al. Clin Chem Lab Med 2010;48:231-5), which tested common reference intervals in this population",
+   "check": "primary_text",
+   "dosing_critical": false,
+   "note": "Upper limit of the usual range in a healthy adult woman."
+  },
+  {
+   "key": "albumin_serum.reference_adult_low",
+   "entity_type": "reference_interval",
+   "value": "40.6",
+   "unit": "g/L",
+   "dimension": "[mass] / [length] ** 3",
+   "population": {
+    "age_group": "adult under 70 years",
+    "country": "Croatia",
+    "setting": "harmonised laboratory reference intervals in routine use"
+   },
+   "source": "friscic_2026",
+   "source_locator": "Table 5 'Clinical chemistry reference interval verification results', row Alb, partition 'All, < 70 y', column 'Current RI'",
+   "check": "primary_text",
+   "dosing_critical": false,
+   "note": "Serum albumin, usual range under 70 years."
+  },
+  {
+   "key": "albumin_serum.reference_adult_high",
+   "entity_type": "reference_interval",
+   "value": "51.4",
+   "unit": "g/L",
+   "dimension": "[mass] / [length] ** 3",
+   "population": {
+    "age_group": "adult under 70 years",
+    "country": "Croatia",
+    "setting": "harmonised laboratory reference intervals in routine use"
+   },
+   "source": "friscic_2026",
+   "source_locator": "Table 5 'Clinical chemistry reference interval verification results', row Alb, partition 'All, < 70 y', column 'Current RI'",
+   "check": "primary_text",
+   "dosing_critical": false,
+   "note": "Serum albumin, usual range under 70 years."
+  },
+  {
+   "key": "albumin_serum.reference_elderly_low",
+   "entity_type": "reference_interval",
+   "value": "39.6",
+   "unit": "g/L",
+   "dimension": "[mass] / [length] ** 3",
+   "population": {
+    "age_group": "adult 70 years and over",
+    "country": "Croatia",
+    "setting": "harmonised laboratory reference intervals in routine use"
+   },
+   "source": "friscic_2026",
+   "source_locator": "Table 5 'Clinical chemistry reference interval verification results', row Alb, partition 'All, >= 70 y', column 'Current RI'",
+   "check": "primary_text",
+   "dosing_critical": false,
+   "note": "Serum albumin, usual range at 70 years and over."
+  },
+  {
+   "key": "albumin_serum.reference_elderly_high",
+   "entity_type": "reference_interval",
+   "value": "48.4",
+   "unit": "g/L",
+   "dimension": "[mass] / [length] ** 3",
+   "population": {
+    "age_group": "adult 70 years and over",
+    "country": "Croatia",
+    "setting": "harmonised laboratory reference intervals in routine use"
+   },
+   "source": "friscic_2026",
+   "source_locator": "Table 5 'Clinical chemistry reference interval verification results', row Alb, partition 'All, >= 70 y', column 'Current RI'",
+   "check": "primary_text",
+   "dosing_critical": false,
+   "note": "Serum albumin, usual range at 70 years and over."
+  },
+  {
+   "key": "bilirubin_total.reference_low",
+   "entity_type": "reference_interval",
+   "value": "3",
+   "unit": "umol/L",
+   "dimension": "[substance] / [length] ** 3",
+   "population": {
+    "age_group": "adult",
+    "country": "Croatia",
+    "setting": "harmonised laboratory reference intervals in routine use"
+   },
+   "source": "friscic_2026",
+   "source_locator": "Table 5 'Clinical chemistry reference interval verification results', row TBIL, partition 'All', column 'Current RI'",
+   "check": "primary_text",
+   "dosing_critical": false,
+   "note": "Total bilirubin, usual adult range."
+  },
+  {
+   "key": "bilirubin_total.reference_high",
+   "entity_type": "reference_interval",
+   "value": "20",
+   "unit": "umol/L",
+   "dimension": "[substance] / [length] ** 3",
+   "population": {
+    "age_group": "adult",
+    "country": "Croatia",
+    "setting": "harmonised laboratory reference intervals in routine use"
+   },
+   "source": "friscic_2026",
+   "source_locator": "Table 5 'Clinical chemistry reference interval verification results', row TBIL, partition 'All', column 'Current RI'",
+   "check": "primary_text",
+   "dosing_critical": false,
+   "note": "Total bilirubin, usual adult range."
+  },
+  {
+   "key": "body_weight_adult.percentile_05_female",
+   "entity_type": "reference_interval",
+   "value": "49.8",
+   "unit": "kg",
+   "dimension": "[mass]",
+   "population": {
+    "age_group": "adult (20 years and over)",
+    "country": "United States",
+    "setting": "NHANES 2015-2018 examined persons, all race and Hispanic-origin groups",
+    "sex": "female"
+   },
+   "source": "fryar_2021_anthropometric",
+   "source_locator": "Table 3 'Weight in kilograms for adult females aged 20 and over', row '20 and over', all race and Hispanic-origin groups, 5th percentile column",
+   "check": "primary_text",
+   "dosing_critical": false,
+   "note": "5th percentile of adult weight: below it, check the value was typed correctly."
+  },
+  {
+   "key": "body_weight_adult.median_female",
+   "entity_type": "reference_interval",
+   "value": "73.1",
+   "unit": "kg",
+   "dimension": "[mass]",
+   "population": {
+    "age_group": "adult (20 years and over)",
+    "country": "United States",
+    "setting": "NHANES 2015-2018 examined persons, all race and Hispanic-origin groups",
+    "sex": "female"
+   },
+   "source": "fryar_2021_anthropometric",
+   "source_locator": "Table 3 'Weight in kilograms for adult females aged 20 and over', row '20 and over', all race and Hispanic-origin groups, 50th percentile column",
+   "check": "primary_text",
+   "dosing_critical": false,
+   "note": "Median adult weight, for orientation only."
+  },
+  {
+   "key": "body_weight_adult.percentile_95_female",
+   "entity_type": "reference_interval",
+   "value": "119.6",
+   "unit": "kg",
+   "dimension": "[mass]",
+   "population": {
+    "age_group": "adult (20 years and over)",
+    "country": "United States",
+    "setting": "NHANES 2015-2018 examined persons, all race and Hispanic-origin groups",
+    "sex": "female"
+   },
+   "source": "fryar_2021_anthropometric",
+   "source_locator": "Table 3 'Weight in kilograms for adult females aged 20 and over', row '20 and over', all race and Hispanic-origin groups, 95th percentile column",
+   "check": "primary_text",
+   "dosing_critical": false,
+   "note": "95th percentile of adult weight."
+  },
+  {
+   "key": "body_weight_adult.percentile_05_male",
+   "entity_type": "reference_interval",
+   "value": "61.7",
+   "unit": "kg",
+   "dimension": "[mass]",
+   "population": {
+    "age_group": "adult (20 years and over)",
+    "country": "United States",
+    "setting": "NHANES 2015-2018 examined persons, all race and Hispanic-origin groups",
+    "sex": "male"
+   },
+   "source": "fryar_2021_anthropometric",
+   "source_locator": "Table 5 'Weight in kilograms for adult males aged 20 and over', row '20 and over', all race and Hispanic-origin groups, 5th percentile column",
+   "check": "primary_text",
+   "dosing_critical": false,
+   "note": "5th percentile of adult weight: below it, check the value was typed correctly."
+  },
+  {
+   "key": "body_weight_adult.median_male",
+   "entity_type": "reference_interval",
+   "value": "87.4",
+   "unit": "kg",
+   "dimension": "[mass]",
+   "population": {
+    "age_group": "adult (20 years and over)",
+    "country": "United States",
+    "setting": "NHANES 2015-2018 examined persons, all race and Hispanic-origin groups",
+    "sex": "male"
+   },
+   "source": "fryar_2021_anthropometric",
+   "source_locator": "Table 5 'Weight in kilograms for adult males aged 20 and over', row '20 and over', all race and Hispanic-origin groups, 50th percentile column",
+   "check": "primary_text",
+   "dosing_critical": false,
+   "note": "Median adult weight, for orientation only."
+  },
+  {
+   "key": "body_weight_adult.percentile_95_male",
+   "entity_type": "reference_interval",
+   "value": "130.3",
+   "unit": "kg",
+   "dimension": "[mass]",
+   "population": {
+    "age_group": "adult (20 years and over)",
+    "country": "United States",
+    "setting": "NHANES 2015-2018 examined persons, all race and Hispanic-origin groups",
+    "sex": "male"
+   },
+   "source": "fryar_2021_anthropometric",
+   "source_locator": "Table 5 'Weight in kilograms for adult males aged 20 and over', row '20 and over', all race and Hispanic-origin groups, 95th percentile column",
+   "check": "primary_text",
+   "dosing_critical": false,
+   "note": "95th percentile of adult weight."
+  },
+  {
+   "key": "body_height_adult.percentile_05_female",
+   "entity_type": "reference_interval",
+   "value": "149.8",
+   "unit": "cm",
+   "dimension": "[length]",
+   "population": {
+    "age_group": "adult (20 years and over)",
+    "country": "United States",
+    "setting": "NHANES 2015-2018 examined persons, all race and Hispanic-origin groups",
+    "sex": "female"
+   },
+   "source": "fryar_2021_anthropometric",
+   "source_locator": "Table 9 'Height in centimeters for adult females aged 20 and over', row '20 and over', all race and Hispanic-origin groups, 5th percentile column",
+   "check": "primary_text",
+   "dosing_critical": false,
+   "note": "5th percentile of adult height."
+  },
+  {
+   "key": "body_height_adult.median_female",
+   "entity_type": "reference_interval",
+   "value": "161.3",
+   "unit": "cm",
+   "dimension": "[length]",
+   "population": {
+    "age_group": "adult (20 years and over)",
+    "country": "United States",
+    "setting": "NHANES 2015-2018 examined persons, all race and Hispanic-origin groups",
+    "sex": "female"
+   },
+   "source": "fryar_2021_anthropometric",
+   "source_locator": "Table 9 'Height in centimeters for adult females aged 20 and over', row '20 and over', all race and Hispanic-origin groups, 50th percentile column",
+   "check": "primary_text",
+   "dosing_critical": false,
+   "note": "Median adult height, for orientation only."
+  },
+  {
+   "key": "body_height_adult.percentile_95_female",
+   "entity_type": "reference_interval",
+   "value": "172.5",
+   "unit": "cm",
+   "dimension": "[length]",
+   "population": {
+    "age_group": "adult (20 years and over)",
+    "country": "United States",
+    "setting": "NHANES 2015-2018 examined persons, all race and Hispanic-origin groups",
+    "sex": "female"
+   },
+   "source": "fryar_2021_anthropometric",
+   "source_locator": "Table 9 'Height in centimeters for adult females aged 20 and over', row '20 and over', all race and Hispanic-origin groups, 95th percentile column",
+   "check": "primary_text",
+   "dosing_critical": false,
+   "note": "95th percentile of adult height."
+  },
+  {
+   "key": "body_height_adult.percentile_05_male",
+   "entity_type": "reference_interval",
+   "value": "162.8",
+   "unit": "cm",
+   "dimension": "[length]",
+   "population": {
+    "age_group": "adult (20 years and over)",
+    "country": "United States",
+    "setting": "NHANES 2015-2018 examined persons, all race and Hispanic-origin groups",
+    "sex": "male"
+   },
+   "source": "fryar_2021_anthropometric",
+   "source_locator": "Table 11 'Height in centimeters for adult males aged 20 and over', row '20 and over', all race and Hispanic-origin groups, 5th percentile column",
+   "check": "primary_text",
+   "dosing_critical": false,
+   "note": "5th percentile of adult height."
+  },
+  {
+   "key": "body_height_adult.median_male",
+   "entity_type": "reference_interval",
+   "value": "175.4",
+   "unit": "cm",
+   "dimension": "[length]",
+   "population": {
+    "age_group": "adult (20 years and over)",
+    "country": "United States",
+    "setting": "NHANES 2015-2018 examined persons, all race and Hispanic-origin groups",
+    "sex": "male"
+   },
+   "source": "fryar_2021_anthropometric",
+   "source_locator": "Table 11 'Height in centimeters for adult males aged 20 and over', row '20 and over', all race and Hispanic-origin groups, 50th percentile column",
+   "check": "primary_text",
+   "dosing_critical": false,
+   "note": "Median adult height, for orientation only."
+  },
+  {
+   "key": "body_height_adult.percentile_95_male",
+   "entity_type": "reference_interval",
+   "value": "187.4",
+   "unit": "cm",
+   "dimension": "[length]",
+   "population": {
+    "age_group": "adult (20 years and over)",
+    "country": "United States",
+    "setting": "NHANES 2015-2018 examined persons, all race and Hispanic-origin groups",
+    "sex": "male"
+   },
+   "source": "fryar_2021_anthropometric",
+   "source_locator": "Table 11 'Height in centimeters for adult males aged 20 and over', row '20 and over', all race and Hispanic-origin groups, 95th percentile column",
+   "check": "primary_text",
+   "dosing_critical": false,
+   "note": "95th percentile of adult height."
+  }
+ ]
+}

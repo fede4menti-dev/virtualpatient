@@ -4,7 +4,8 @@
  */
 
 /** Set at build time for the hosted review demo (deploy/space): warns against real data. */
-const HOSTED_DEMO = (import.meta.env.VITE_HOSTED_DEMO as string | undefined) === "1";
+const HOSTED_DEMO =
+  (import.meta.env.VITE_HOSTED_DEMO as string | undefined) === "1";
 
 export function Watermark() {
   return (
@@ -25,13 +26,23 @@ export function Watermark() {
       >
         Research use only. Not validated for clinical use.
       </p>
-      {/* Decorative repeat of the label above, drawn as an image so it is not text content
-          (axe flagged faint watermark text for contrast; the readable label carries the meaning). */}
-      <div
-        aria-hidden="true"
-        data-testid="watermark"
-        className="vp-watermark pointer-events-none fixed inset-0 z-50 opacity-[0.035] select-none"
-      />
     </>
+  );
+}
+
+/**
+ * The faint repeat of the label, drawn as an image so it is not text content (axe flagged
+ * faint watermark text for contrast; the readable label above carries the meaning).
+ *
+ * It sits behind everything rather than over it: painted on top it covered dialogs, charts
+ * and the clinician's own typing, which is both ugly and, over a number, unsafe.
+ */
+export function WatermarkWash() {
+  return (
+    <div
+      aria-hidden="true"
+      data-testid="watermark"
+      className="vp-watermark pointer-events-none fixed inset-0 z-0 select-none"
+    />
   );
 }

@@ -20,7 +20,9 @@
     font-variant-numeric: tabular-nums;
     -webkit-text-size-adjust: 100%;
     /* Focused or scrolled-to content lands below the sticky header, never under it. */
-    scroll-padding-top: calc(var(--vp-header-h, 0px) + var(--spacing) * 2); /* tokens-ok: fallback length */
+    scroll-padding-top: calc(
+      var(--vp-header-h, 0px) + var(--spacing) * 2
+    ); /* tokens-ok: fallback length */
   }
   body {
     background: var(--vp-canvas);
@@ -131,6 +133,45 @@
     }
   }
 
+  /* One labelled field: label, optional help, input, its ranges, then any problem. */
+  .vp-field {
+    display: flex;
+    flex-direction: column;
+    gap: calc(var(--spacing) * 1);
+  }
+  .vp-field-label {
+    font-weight: var(--font-weight-medium);
+  }
+  .vp-field-help,
+  .vp-field-hints,
+  .vp-field-message {
+    font-size: var(--text-xs);
+    line-height: var(--text-xs--line-height);
+  }
+  .vp-field-help {
+    color: var(--vp-ink-2);
+  }
+  .vp-field-hints {
+    display: flex;
+    flex-direction: column;
+    gap: calc(var(--spacing) * 0.5);
+    color: var(--vp-ink-2);
+  }
+  .vp-field-hint-label {
+    color: var(--vp-ink);
+    font-weight: var(--font-weight-medium);
+  }
+  .vp-field-source {
+    font-style: italic;
+  }
+  .vp-field-message {
+    color: var(--vp-warning);
+  }
+  .vp-field-message-blocking {
+    color: var(--vp-critical);
+    font-weight: var(--font-weight-medium);
+  }
+
   .vp-input {
     min-height: calc(var(--spacing) * 8);
     border: 1px solid var(--vp-line-strong);
@@ -151,6 +192,7 @@
 
   /* "Research use only" repeat (SPEC §12): an image mask filled with a token colour. */
   .vp-watermark {
+    opacity: 0.025; /* tokens-ok: a wash behind the page, read as texture not as text */
     background-color: var(--vp-ink-2);
     -webkit-mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22640%22%20height%3D%22320%22%3E%3Ctext%20x%3D%22320%22%20y%3D%22170%22%20text-anchor%3D%22middle%22%20transform%3D%22rotate%28-24%20320%20160%29%22%20font-family%3D%22sans-serif%22%20font-size%3D%2234%22%20font-weight%3D%22600%22%20fill%3D%22black%22%3ERESEARCH%20USE%20ONLY%3C%2Ftext%3E%3C%2Fsvg%3E");
     mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22640%22%20height%3D%22320%22%3E%3Ctext%20x%3D%22320%22%20y%3D%22170%22%20text-anchor%3D%22middle%22%20transform%3D%22rotate%28-24%20320%20160%29%22%20font-family%3D%22sans-serif%22%20font-size%3D%2234%22%20font-weight%3D%22600%22%20fill%3D%22black%22%3ERESEARCH%20USE%20ONLY%3C%2Ftext%3E%3C%2Fsvg%3E");
@@ -340,6 +382,45 @@
  */
 @media (prefers-reduced-motion: no-preference) {
   .vp-btn,
+  /* One labelled field: label, optional help, input, its ranges, then any problem. */
+  .vp-field {
+    display: flex;
+    flex-direction: column;
+    gap: calc(var(--spacing) * 1);
+  }
+  .vp-field-label {
+    font-weight: var(--font-weight-medium);
+  }
+  .vp-field-help,
+  .vp-field-hints,
+  .vp-field-message {
+    font-size: var(--text-xs);
+    line-height: var(--text-xs--line-height);
+  }
+  .vp-field-help {
+    color: var(--vp-ink-2);
+  }
+  .vp-field-hints {
+    display: flex;
+    flex-direction: column;
+    gap: calc(var(--spacing) * 0.5);
+    color: var(--vp-ink-2);
+  }
+  .vp-field-hint-label {
+    color: var(--vp-ink);
+    font-weight: var(--font-weight-medium);
+  }
+  .vp-field-source {
+    font-style: italic;
+  }
+  .vp-field-message {
+    color: var(--vp-warning);
+  }
+  .vp-field-message-blocking {
+    color: var(--vp-critical);
+    font-weight: var(--font-weight-medium);
+  }
+
   .vp-input {
     transition:
       background-color var(--vp-dur-fast) var(--vp-ease),
@@ -573,7 +654,8 @@
   grid-template-columns: max-content 1fr;
   column-gap: calc(var(--spacing) * 4);
   row-gap: calc(var(--spacing) * 1);
-  padding: calc(var(--spacing) * 2) calc(var(--spacing) * 4) calc(var(--spacing) * 3);
+  padding: calc(var(--spacing) * 2) calc(var(--spacing) * 4)
+    calc(var(--spacing) * 3);
   border-top: 1px solid var(--vp-line);
   font-size: var(--text-sm);
 }
@@ -692,7 +774,9 @@ button.vp-cell[aria-pressed="true"] {
     position: sticky;
     top: var(--vp-header-h, calc(var(--vp-topbar) + var(--vp-banner)));
     align-self: flex-start;
-    height: calc(100svh - var(--vp-header-h, calc(var(--vp-topbar) + var(--vp-banner))));
+    height: calc(
+      100svh - var(--vp-header-h, calc(var(--vp-topbar) + var(--vp-banner)))
+    );
     overflow-y: auto;
   }
   .vp-nav-rail {
@@ -704,7 +788,9 @@ button.vp-cell[aria-pressed="true"] {
   position: sticky;
   top: var(--vp-header-h, calc(var(--vp-topbar) + var(--vp-banner)));
   align-self: flex-start;
-  max-height: calc(100svh - var(--vp-header-h, calc(var(--vp-topbar) + var(--vp-banner))));
+  max-height: calc(
+    100svh - var(--vp-header-h, calc(var(--vp-topbar) + var(--vp-banner)))
+  );
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
@@ -850,7 +936,8 @@ button.vp-cell[aria-pressed="true"] {
   padding: calc(var(--spacing) * 1);
 }
 .vp-palette [cmdk-group-heading] {
-  padding: calc(var(--spacing) * 2) calc(var(--spacing) * 3) calc(var(--spacing) * 1);
+  padding: calc(var(--spacing) * 2) calc(var(--spacing) * 3)
+    calc(var(--spacing) * 1);
   font-size: var(--text-sm);
   color: var(--vp-ink-2);
 }
@@ -897,7 +984,36 @@ button.vp-cell[aria-pressed="true"] {
 .vp-paper h3 {
   break-after: avoid;
 }
+.vp-print-only {
+  display: none;
+}
+
 @media print {
+  /* The two safety lines repeat on every sheet, whichever screen was printed. */
+  .vp-print-only {
+    display: block;
+    position: fixed;
+    left: 0;
+    right: 0;
+    font-size: 9pt; /* tokens-ok: a printed point size, not a screen step */
+    text-align: center;
+    color: black; /* tokens-ok: paper */
+    background: white; /* tokens-ok: paper */
+  }
+  .vp-print-header {
+    top: 0;
+    font-weight: var(--font-weight-semibold);
+    border-bottom: 1px solid black; /* tokens-ok: paper */
+    padding-bottom: 2pt; /* tokens-ok: a printed point size */
+  }
+  .vp-print-footer {
+    bottom: 0;
+    border-top: 1px solid black; /* tokens-ok: paper */
+    padding-top: 2pt; /* tokens-ok: a printed point size */
+  }
+  @page {
+    margin: 16mm 12mm; /* tokens-ok: paper margins, room for the running header and footer */
+  }
   /* Only the sheet prints: no app chrome, no desk, no shadow. */
   header[aria-label="Patient safety banner"],
   nav,
