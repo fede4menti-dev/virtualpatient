@@ -1,4 +1,15 @@
-import { Activity, BookOpen, ChartScatter, Columns2, FileText, House, Pill, Settings, Users, type LucideIcon } from "lucide-react";
+import {
+  Activity,
+  BookOpen,
+  ChartScatter,
+  Columns2,
+  FileText,
+  House,
+  Pill,
+  Settings,
+  Users,
+  type LucideIcon,
+} from "lucide-react";
 
 import { NAV, type NavItem } from "../routes";
 
@@ -27,12 +38,29 @@ export const GO_KEYS: Record<string, string> = {
   a: "/admin",
 };
 
-export const HOME: NavItem = { path: "/", label: "Home", phase: "", status: "ready", purpose: "Recent work and system status." };
+export const HOME: NavItem = {
+  path: "/",
+  label: "Home",
+  phase: "",
+  status: "ready",
+  purpose: "Recent work and system status.",
+};
 
 export const GROUPS: { label: string; items: NavItem[] }[] = [
-  { label: "Work", items: NAV.filter((n) => ["/patients", "/regimens", "/simulate", "/compare"].includes(n.path)) },
-  { label: "Knowledge", items: NAV.filter((n) => ["/evidence", "/validate"].includes(n.path)) },
-  { label: "Records", items: NAV.filter((n) => ["/reports", "/admin"].includes(n.path)) },
+  {
+    label: "Work",
+    items: NAV.filter((n) =>
+      ["/patients", "/regimens", "/simulate", "/compare"].includes(n.path),
+    ),
+  },
+  {
+    label: "Knowledge",
+    items: NAV.filter((n) => ["/evidence", "/validate"].includes(n.path)),
+  },
+  {
+    label: "Records",
+    items: NAV.filter((n) => ["/reports", "/admin"].includes(n.path)),
+  },
 ];
 
 export function labelFor(path: string): string | null {

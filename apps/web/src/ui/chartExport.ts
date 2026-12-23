@@ -33,7 +33,9 @@ export function standaloneSvg(svg: SVGSVGElement): string {
     out.removeAttribute("class");
   });
   copy.setAttribute("xmlns", "http://www.w3.org/2000/svg");
-  const bg = getComputedStyle(svg.closest(".viz-root") ?? document.body).getPropertyValue("--viz-surface").trim();
+  const bg = getComputedStyle(svg.closest(".viz-root") ?? document.body)
+    .getPropertyValue("--viz-surface")
+    .trim();
   const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
   rect.setAttribute("width", "100%");
   rect.setAttribute("height", "100%");
@@ -54,11 +56,19 @@ export function saveBlob(blob: Blob, name: string) {
 }
 
 export function fileStem(title: string): string {
-  return title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "chart";
+  return (
+    title
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "") || "chart"
+  );
 }
 
 export function downloadSvg(svg: SVGSVGElement, title: string) {
-  saveBlob(new Blob([standaloneSvg(svg)], { type: "image/svg+xml" }), `${fileStem(title)}.svg`);
+  saveBlob(
+    new Blob([standaloneSvg(svg)], { type: "image/svg+xml" }),
+    `${fileStem(title)}.svg`,
+  );
 }
 
 /** PNG at twice the on-screen size, so it stays sharp in a printed report. */
@@ -74,7 +84,10 @@ export function downloadPng(svg: SVGSVGElement, title: string, scale = 2) {
     if (!ctx) return;
     ctx.scale(scale, scale);
     ctx.drawImage(img, 0, 0, w, h);
-    canvas.toBlob((b) => b && saveBlob(b, `${fileStem(title)}.png`), "image/png");
+    canvas.toBlob(
+      (b) => b && saveBlob(b, `${fileStem(title)}.png`),
+      "image/png",
+    );
   };
   img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(standaloneSvg(svg))}`;
 }
@@ -88,6 +101,13 @@ export function toCsv(header: string[], rows: (string | number)[][]): string {
   return [header, ...rows].map((r) => r.map(esc).join(",")).join("\n") + "\n";
 }
 
-export function downloadCsv(header: string[], rows: (string | number)[][], title: string) {
-  saveBlob(new Blob([toCsv(header, rows)], { type: "text/csv" }), `${fileStem(title)}.csv`);
+export function downloadCsv(
+  header: string[],
+  rows: (string | number)[][],
+  title: string,
+) {
+  saveBlob(
+    new Blob([toCsv(header, rows)], { type: "text/csv" }),
+    `${fileStem(title)}.csv`,
+  );
 }

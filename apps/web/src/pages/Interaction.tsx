@@ -15,6 +15,7 @@ import {
 } from "../sim/interactionApi";
 import { Num } from "../ui/Field";
 import { formatNumber, ismpText } from "../ui/format";
+import { inputStamp, StaleBanner } from "../ui/StaleResult";
 
 /**
  * Interactions (expert) screen, SPEC §8.3 and §11.3 items 4 and 5. The victim is a doctor-screen
@@ -191,6 +192,15 @@ export function InteractionSim() {
   const [isExample, setIsExample] = useState(false);
   const [run, setRun] = useState<Run>({ kind: "idle" });
   const abort = useRef<AbortController | null>(null);
+  // The inputs the shown result came from, so an edited field marks it out of date.
+  const [ranWith, setRanWith] = useState<string | null>(null);
+  const stamp = inputStamp([
+    sex,
+    JSON.stringify(victim),
+    JSON.stringify(enzymes),
+    JSON.stringify(medicines),
+  ]);
+  const stale = ranWith !== null && ranWith !== stamp;
 
   useEffect(() => {
     void listDrugs().then((o) => setDrugs(o.ok ? o.data : o.message));
@@ -352,6 +362,7 @@ export function InteractionSim() {
     const ctl = new AbortController();
     abort.current = ctl;
     setRun({ kind: "running" });
+    setRanWith(stamp);
     const out = await runInteraction(req, ctl.signal);
     if (ctl.signal.aborted) return;
     setRun(
@@ -623,7 +634,10 @@ export function InteractionSim() {
           {run.message}
         </p>
       )}
-      {run.kind === "done" && <InteractionResults data={run.data} />}
+      <StaleBanner ranWith={ranWith} now={stamp} />
+      {run.kind === "done" && (
+        <InteractionResults data={run.data} stale={stale} />
+      )}
     </div>
   );
 }
@@ -866,7 +880,13 @@ function MedicineFields({
 
 const range = (r: Ratio) => `${fmt(r.p05)}× to ${fmt(r.p95)}×`;
 
-function InteractionResults({ data }: { data: InteractionResponse }) {
+function InteractionResults({
+  data,
+  stale,
+}: {
+  data: InteractionResponse;
+  stale: boolean;
+}) {
   const r = data.auc_ratio;
   const s = data.static_check;
   const top = Math.max(...data.with_interaction.p95, ...data.without.p95);
@@ -875,7 +895,11 @@ function InteractionResults({ data }: { data: InteractionResponse }) {
     ? "the other medicines"
     : (data.medicines[0]?.name ?? "the other medicine");
   return (
-    <div className="space-y-4" data-testid="interaction-results">
+    <div
+      className={`space-y-4${stale ? " vp-stale" : ""}`}
+      data-testid="interaction-results"
+      data-stale={stale ? "true" : undefined}
+    >
       <div className="flex flex-wrap items-start gap-4">
         <span data-testid="interaction-grade" className="vp-grade">
           Confidence grade {data.grade}

@@ -1,7 +1,8 @@
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { HlaPanel } from "./HlaPanel";
 import { RegimenBuilder } from "./RegimenBuilder";
 import { Num } from "../ui/Field";
+import { inputStamp, StaleBanner } from "../ui/StaleResult";
 import { formatNumber } from "../ui/format";
 
 /**
@@ -146,6 +147,10 @@ export function toDdiRequest(
 
 export function Regimens() {
   const [v, setV] = useState<Values>(EMPTY);
+  // The numbers the shown answer was worked out from, and a counter so that a slow first
+  // reply cannot land after a fast second one and be shown for the newer inputs.
+  const [ranWith, setRanWith] = useState<string | null>(null);
+  const seq = useRef(0);
   const [m, setM] = useState<Mech>({
     reversible: false,
     tdi: false,
@@ -154,6 +159,15 @@ export function Regimens() {
   const [run, setRun] = useState<Run>({ kind: "idle" });
   const set = (k: Key) => (e: { target: { value: string } }) =>
     setV((o) => ({ ...o, [k]: e.target.value }));
+  const stamp = inputStamp([
+    ...Object.entries(v)
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([k, x]) => `${k}=${x}`),
+    `reversible=${m.reversible}`,
+    `tdi=${m.tdi}`,
+    `induction=${m.induction}`,
+  ]);
+  const stale = ranWith !== null && ranWith !== stamp;
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -163,6 +177,8 @@ export function Regimens() {
       return;
     }
     setRun({ kind: "running" });
+    setRanWith(stamp);
+    const mine = ++seq.current;
     try {
       const r = await fetch("/api/v1/demo/ddi/static", {
         method: "POST",
@@ -181,8 +197,11 @@ export function Regimens() {
           `The server refused the calculation (HTTP ${r.status}): ${typeof detail === "string" ? detail : JSON.stringify(detail)}`,
         );
       }
-      setRun({ kind: "done", data: (await r.json()) as DdiResponse });
+      const data = (await r.json()) as DdiResponse;
+      if (mine !== seq.current) return; // a newer press is in flight; this answer is old
+      setRun({ kind: "done", data });
     } catch (err) {
+      if (mine !== seq.current) return;
       setRun({
         kind: "error",
         message: err instanceof Error ? err.message : String(err),
@@ -368,7 +387,8 @@ export function Regimens() {
                 {run.message}
               </p>
             )}
-            {run.kind === "done" && <DdiResult data={run.data} />}
+            <StaleBanner ranWith={ranWith} now={stamp} what="This answer" />
+            {run.kind === "done" && <DdiResult data={run.data} stale={stale} />}
           </div>
         </div>
       </details>
@@ -377,10 +397,14 @@ export function Regimens() {
   );
 }
 
-function DdiResult({ data }: { data: DdiResponse }) {
+function DdiResult({ data, stale }: { data: DdiResponse; stale: boolean }) {
   const fmt = (x: number) => formatNumber(x);
   return (
-    <div className="space-y-3 vp-panel p-4" data-testid="ddi-result">
+    <div
+      className={`space-y-3 vp-panel p-4${stale ? " vp-stale" : ""}`}
+      data-testid="ddi-result"
+      data-stale={stale ? "true" : undefined}
+    >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <p className="text-lg">
           AUC ratio{" "}

@@ -45,8 +45,19 @@ export interface DoctorPrefill {
   dose: string;
   doses: string;
   interval: string;
-  duration: string;
+  /**
+   * How long each infusion runs, in MINUTES.
+   *
+   * The builder asks for hours and the doctor screen asks for minutes. The field used to be
+   * called `duration` and was passed straight across, so half an hour arrived as half a
+   * minute: a sixty-fold error in the peak level, with nothing on screen to show for it.
+   * The unit is in the name so neither screen can guess again.
+   */
+  durationMinutes: string;
 }
+
+/** Hours to minutes, for the one handover that crosses the two screens' units. */
+const MINUTES_PER_HOUR = 60;
 
 const SIMULABLE = new Set(["iv_bolus", "iv_infusion"]);
 
@@ -289,7 +300,10 @@ export function RegimenBuilder() {
       dose: l.dose,
       doses: l.doses,
       interval: l.interval,
-      duration: l.infusionHours,
+      durationMinutes:
+        l.infusionHours.trim() === ""
+          ? ""
+          : String(num(l.infusionHours) * MINUTES_PER_HOUR),
     };
     navigate("/simulate", { state: { prefill } });
   };

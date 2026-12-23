@@ -8,7 +8,11 @@ interface Health {
 
 /** Persistent footer (SPEC §11.1, §11.2, brief §5): decision-support notice, research use,
  * system state and whether there is unsaved work. */
-export function SafetyFooter({ save = { kind: "none" } }: { save?: SaveState }) {
+export function SafetyFooter({
+  save = { kind: "none" },
+}: {
+  save?: SaveState;
+}) {
   const [api, setApi] = useState<"checking" | "up" | "down">("checking");
 
   useEffect(() => {
@@ -23,11 +27,10 @@ export function SafetyFooter({ save = { kind: "none" } }: { save?: SaveState }) 
   }, []);
 
   return (
-    <footer
-      aria-label="Decision support notice"
-      className="vp-footer"
-    >
-      <strong data-testid="decision-support-notice">Decision support only. Not a prescription.</strong>
+    <footer aria-label="Decision support notice" className="vp-footer">
+      <strong data-testid="decision-support-notice">
+        Decision support only. Not a prescription.
+      </strong>
       <span className="text-ink-2">Research use</span>
       <span className="text-ink-2">KB snapshot: none</span>
       <span className="text-ink-2">Model: none</span>
@@ -35,16 +38,34 @@ export function SafetyFooter({ save = { kind: "none" } }: { save?: SaveState }) 
         <span
           aria-hidden="true"
           className={`inline-block h-2 w-2 rounded-full ${
-            api === "up" ? "bg-accent" : api === "down" ? "bg-warning" : "bg-line-strong"
+            api === "up"
+              ? "bg-accent"
+              : api === "down"
+                ? "bg-warning"
+                : "bg-line-strong"
           }`}
         />
         API:{" "}
-        <span data-testid="api-status" className={api === "down" ? "font-semibold text-warning" : ""}>
-          {api === "checking" ? "checking" : api === "up" ? "connected" : "not reachable"}
+        <span
+          data-testid="api-status"
+          className={api === "down" ? "font-semibold text-warning" : ""}
+        >
+          {api === "checking"
+            ? "checking"
+            : api === "up"
+              ? "connected"
+              : "not reachable"}
         </span>
       </span>
-      <span data-testid="save-status" className={`ml-auto ${save.kind === "dirty" ? "font-semibold text-warning" : "text-ink-2"}`}>
-        {save.kind === "dirty" ? "Unsaved changes" : save.kind === "saved" ? `Saved ${save.at ?? ""}`.trim() : "Nothing unsaved"}
+      <span
+        data-testid="save-status"
+        className={`ml-auto ${save.kind === "dirty" ? "font-semibold text-warning" : "text-ink-2"}`}
+      >
+        {save.kind === "dirty"
+          ? "Unsaved changes"
+          : save.kind === "saved"
+            ? `Saved ${save.at ?? ""}`.trim()
+            : "Nothing unsaved"}
       </span>
     </footer>
   );

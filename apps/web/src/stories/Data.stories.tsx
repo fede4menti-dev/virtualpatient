@@ -73,16 +73,40 @@ export const ChartWithNoSpread: StoryObj = {
         p05={c.p50}
         p50={c.p50}
         p95={c.p50}
-        single={{ name: "Typical patient", note: "One curve: the spread was not simulated for this run." }}
+        single={{
+          name: "Typical patient",
+          note: "One curve: the spread was not simulated for this run.",
+        }}
       />
     </div>
   ),
 };
 
 const LINES: TimelineLine[] = [
-  { name: "Midazolam", role: "victim", dose: "2 mg", route: "IV bolus", times: [0, 8, 16], infusion_hours: null },
-  { name: "Ketoconazole", role: "other", dose: "200 mg", route: "oral", times: [0, 24], infusion_hours: null },
-  { name: "Example infusion", role: "other", dose: "1 g", route: "IV infusion", times: [2, 14], infusion_hours: 1 },
+  {
+    name: "Midazolam",
+    role: "victim",
+    dose: "2 mg",
+    route: "IV bolus",
+    times: [0, 8, 16],
+    infusion_hours: null,
+  },
+  {
+    name: "Ketoconazole",
+    role: "other",
+    dose: "200 mg",
+    route: "oral",
+    times: [0, 24],
+    infusion_hours: null,
+  },
+  {
+    name: "Example infusion",
+    role: "other",
+    dose: "1 g",
+    route: "IV infusion",
+    times: [2, 14],
+    infusion_hours: 1,
+  },
 ];
 
 function EditableTimeline() {
@@ -96,7 +120,13 @@ function EditableTimeline() {
         end={48}
         onEditDose={(l, d) => setEdit(`${lines[l]!.name} dose ${d + 1}`)}
         onMoveDose={(l, d, t) =>
-          setLines((ls) => ls.map((x, i) => (i === l ? { ...x, times: x.times.map((y, j) => (j === d ? t : y)) } : x)))
+          setLines((ls) =>
+            ls.map((x, i) =>
+              i === l
+                ? { ...x, times: x.times.map((y, j) => (j === d ? t : y)) }
+                : x,
+            ),
+          )
         }
       />
       <p aria-live="polite">{edit ? `Editing ${edit}` : "No dose selected"}</p>
@@ -116,13 +146,19 @@ const MANY: TimelineLine[] = Array.from({ length: 15 }, (_, i) => ({
 }));
 
 export const TimelineFifteenDrugs: StoryObj = {
-  render: () => <RegimenTimeline title="Regimen with 15 medicines" lines={MANY} />,
+  render: () => (
+    <RegimenTimeline title="Regimen with 15 medicines" lines={MANY} />
+  ),
 };
 
 export const Matrix: StoryObj = {
   render: () => (
     <div className="max-w-4xl">
-      <InteractionMatrix title="Interactions (made-up example)" drugs={["Midazolam", "Ketoconazole", "Rifampicin", "Paracetamol"]} cells={PAIRS} />
+      <InteractionMatrix
+        title="Interactions (made-up example)"
+        drugs={["Midazolam", "Ketoconazole", "Rifampicin", "Paracetamol"]}
+        cells={PAIRS}
+      />
     </div>
   ),
 };
@@ -137,34 +173,81 @@ interface Row {
 }
 const ROWS: Row[] = Array.from({ length: 400 }, (_, i) => ({
   id: `VP-${String(i + 1).padStart(6, "0")}`,
-  name: i === 3 ? "A patient with an extremely long name that will not fit in its column" : `Patient ${i + 1}`,
+  name:
+    i === 3
+      ? "A patient with an extremely long name that will not fit in its column"
+      : `Patient ${i + 1}`,
   age: 18 + ((i * 37) % 80),
   egfr: i % 7 === 0 ? null : 30 + ((i * 13) % 90),
   flags: i % 5,
   grade: "D",
 }));
 const COLS: Column<Row>[] = [
-  { id: "id", header: "ID", cell: (r) => <span className="font-mono">{r.id}</span>, sortValue: (r) => r.id, width: 140 },
-  { id: "name", header: "Name", cell: (r) => r.name, sortValue: (r) => r.name, width: 220 },
-  { id: "age", header: "Age (years)", cell: (r) => r.age, sortValue: (r) => r.age, align: "right", width: 120 },
+  {
+    id: "id",
+    header: "ID",
+    cell: (r) => <span className="font-mono">{r.id}</span>,
+    sortValue: (r) => r.id,
+    width: 140,
+  },
+  {
+    id: "name",
+    header: "Name",
+    cell: (r) => r.name,
+    sortValue: (r) => r.name,
+    width: 220,
+  },
+  {
+    id: "age",
+    header: "Age (years)",
+    cell: (r) => r.age,
+    sortValue: (r) => r.age,
+    align: "right",
+    width: 120,
+  },
   {
     id: "egfr",
     header: "eGFR",
-    cell: (r) => (r.egfr === null ? <span className="text-ink-2">not recorded</span> : formatQuantity(r.egfr, "mL/min/1.73m^2")),
+    cell: (r) =>
+      r.egfr === null ? (
+        <span className="text-ink-2">not recorded</span>
+      ) : (
+        formatQuantity(r.egfr, "mL/min/1.73m^2")
+      ),
     sortValue: (r) => r.egfr ?? -1,
     csv: (r) => (r.egfr === null ? "" : String(r.egfr)),
     align: "right",
     width: 200,
   },
-  { id: "flags", header: "Risk flags", cell: (r) => r.flags, sortValue: (r) => r.flags, align: "right", width: 120 },
-  { id: "grade", header: "Grade", cell: (r) => <ConfidenceBadge grade={r.grade} size="sm" />, width: 140 },
+  {
+    id: "flags",
+    header: "Risk flags",
+    cell: (r) => r.flags,
+    sortValue: (r) => r.flags,
+    align: "right",
+    width: 120,
+  },
+  {
+    id: "grade",
+    header: "Grade",
+    cell: (r) => <ConfidenceBadge grade={r.grade} size="sm" />,
+    width: 140,
+  },
 ];
 
 function TableDemo({ rows }: { rows: Row[] }) {
   const [sel, setSel] = useState<string | null>(null);
   return (
     <div className="max-w-5xl">
-      <DataTable caption="Patients (made-up example)" columns={COLS} rows={rows} rowKey={(r) => r.id} onOpen={(r) => setSel(r.id)} selectedKey={sel} height={360} />
+      <DataTable
+        caption="Patients (made-up example)"
+        columns={COLS}
+        rows={rows}
+        rowKey={(r) => r.id}
+        onOpen={(r) => setSel(r.id)}
+        selectedKey={sel}
+        height={360}
+      />
     </div>
   );
 }

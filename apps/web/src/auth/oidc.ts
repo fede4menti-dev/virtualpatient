@@ -7,8 +7,10 @@
  * * If VITE_OIDC_AUTHORITY is not set (the local demo), login is simply not offered.
  */
 
-const AUTHORITY = (import.meta.env.VITE_OIDC_AUTHORITY as string | undefined) ?? "";
-const CLIENT_ID = (import.meta.env.VITE_OIDC_CLIENT_ID as string | undefined) ?? "";
+const AUTHORITY =
+  (import.meta.env.VITE_OIDC_AUTHORITY as string | undefined) ?? "";
+const CLIENT_ID =
+  (import.meta.env.VITE_OIDC_CLIENT_ID as string | undefined) ?? "";
 const TOKEN_KEY = "vp.auth.token";
 const PENDING_KEY = "vp.auth.pending";
 export const CALLBACK_PATH = "/auth/callback";
@@ -31,14 +33,18 @@ interface Pending {
   returnTo: string;
 }
 
-export const loginAvailable = (): boolean => AUTHORITY !== "" && CLIENT_ID !== "";
+export const loginAvailable = (): boolean =>
+  AUTHORITY !== "" && CLIENT_ID !== "";
 
 let discovery: Promise<Discovery> | null = null;
 function discover(): Promise<Discovery> {
-  discovery ??= fetch(`${AUTHORITY}/.well-known/openid-configuration`).then(async (r) => {
-    if (!r.ok) throw new Error(`login server not reachable (HTTP ${r.status})`);
-    return (await r.json()) as Discovery;
-  });
+  discovery ??= fetch(`${AUTHORITY}/.well-known/openid-configuration`).then(
+    async (r) => {
+      if (!r.ok)
+        throw new Error(`login server not reachable (HTTP ${r.status})`);
+      return (await r.json()) as Discovery;
+    },
+  );
   return discovery;
 }
 
@@ -53,7 +59,10 @@ function randomString(bytes = 32): string {
 }
 
 async function challenge(verifier: string): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier));
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(verifier),
+  );
   return base64url(new Uint8Array(digest));
 }
 
@@ -100,9 +109,13 @@ export async function completeLogin(search: string): Promise<string> {
   sessionStorage.removeItem(PENDING_KEY);
   if (!raw) throw new Error("no login in progress in this tab");
   const pending = JSON.parse(raw) as Pending;
-  if (params.get("error")) throw new Error(params.get("error_description") ?? params.get("error") ?? "login failed");
+  if (params.get("error"))
+    throw new Error(
+      params.get("error_description") ?? params.get("error") ?? "login failed",
+    );
   const code = params.get("code");
-  if (!code || params.get("state") !== pending.state) throw new Error("login response did not match this request");
+  if (!code || params.get("state") !== pending.state)
+    throw new Error("login response did not match this request");
   const d = await discover();
   const r = await fetch(d.token_endpoint, {
     method: "POST",
@@ -116,14 +129,20 @@ export async function completeLogin(search: string): Promise<string> {
     }),
   });
   if (!r.ok) throw new Error(`login failed (HTTP ${r.status})`);
-  const body = (await r.json()) as { access_token: string; id_token?: string; expires_in: number };
+  const body = (await r.json()) as {
+    access_token: string;
+    id_token?: string;
+    expires_in: number;
+  };
   const session: Session = {
     accessToken: body.access_token,
     idToken: body.id_token ?? null,
     expiresAt: Date.now() + body.expires_in * 1000,
   };
   sessionStorage.setItem(TOKEN_KEY, JSON.stringify(session));
-  return pending.returnTo.startsWith("/") && !pending.returnTo.startsWith("//") ? pending.returnTo : "/";
+  return pending.returnTo.startsWith("/") && !pending.returnTo.startsWith("//")
+    ? pending.returnTo
+    : "/";
 }
 
 export async function logout(): Promise<void> {
@@ -144,8 +163,12 @@ export async function logout(): Promise<void> {
 }
 
 /** fetch() for our own API: adds the bearer token when logged in. */
-export function apiFetch(input: string, init: RequestInit = {}): Promise<Response> {
-  if (!input.startsWith("/")) throw new Error("apiFetch is for same-origin API paths only");
+export function apiFetch(
+  input: string,
+  init: RequestInit = {},
+): Promise<Response> {
+  if (!input.startsWith("/"))
+    throw new Error("apiFetch is for same-origin API paths only");
   const s = currentSession();
   const headers = new Headers(init.headers);
   if (s) headers.set("Authorization", `Bearer ${s.accessToken}`);

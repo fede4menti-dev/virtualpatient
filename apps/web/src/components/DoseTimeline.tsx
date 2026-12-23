@@ -69,7 +69,10 @@ export function DoseTimeline({
   onMoveDose?: (line: number, dose: number, t: number) => void;
 }) {
   const [ref, width] = useChartWidth<HTMLDivElement>(520, MIN_WIDTH);
-  const last = Math.max(0, ...lines.flatMap((l) => l.times.map((t) => t + (l.infusion_hours ?? 0))));
+  const last = Math.max(
+    0,
+    ...lines.flatMap((l) => l.times.map((t) => t + (l.infusion_hours ?? 0))),
+  );
   const full = Math.max(end ?? last * 1.05, last, 1);
   const [view, setView] = useState<{ from: number; to: number } | null>(null);
   const from = view?.from ?? 0;
@@ -80,7 +83,10 @@ export function DoseTimeline({
   const tAt = (px: number) => from + ((px - pad) / (width - 2 * pad)) * span;
   const step = tickStep(span);
   const first = Math.ceil(from / step - 1e-9) * step;
-  const ticks = Array.from({ length: Math.floor((to - first) / step + 1e-9) + 1 }, (_, i) => +(first + i * step).toPrecision(12));
+  const ticks = Array.from(
+    { length: Math.floor((to - first) / step + 1e-9) + 1 },
+    (_, i) => +(first + i * step).toPrecision(12),
+  );
   const visible = (t: number, len = 0) => t + len >= from && t <= to;
   const editable = Boolean(onEditDose || onMoveDose);
   const zoom = (factor: number) => {
@@ -100,7 +106,11 @@ export function DoseTimeline({
     let moved = false;
     const onMove = (ev: globalThis.PointerEvent) => {
       moved = true;
-      onMoveDose(li, di, snap(tAt(((ev.clientX - box.left) / box.width) * width)));
+      onMoveDose(
+        li,
+        di,
+        snap(tAt(((ev.clientX - box.left) / box.width) * width)),
+      );
     };
     const onUp = () => {
       target.removeEventListener("pointermove", onMove);
@@ -110,29 +120,50 @@ export function DoseTimeline({
     target.addEventListener("pointermove", onMove);
     target.addEventListener("pointerup", onUp);
   };
-  const keys = (li: number, di: number, t: number) => (e: KeyboardEvent<SVGElement>) => {
-    if ((e.key === "Enter" || e.key === " ") && onEditDose) onEditDose(li, di);
-    else if (e.key === "ArrowRight" && onMoveDose) onMoveDose(li, di, snap(t + KEY_STEP));
-    else if (e.key === "ArrowLeft" && onMoveDose) onMoveDose(li, di, snap(t - KEY_STEP));
-    else return;
-    e.preventDefault();
-  };
+  const keys =
+    (li: number, di: number, t: number) => (e: KeyboardEvent<SVGElement>) => {
+      if ((e.key === "Enter" || e.key === " ") && onEditDose)
+        onEditDose(li, di);
+      else if (e.key === "ArrowRight" && onMoveDose)
+        onMoveDose(li, di, snap(t + KEY_STEP));
+      else if (e.key === "ArrowLeft" && onMoveDose)
+        onMoveDose(li, di, snap(t - KEY_STEP));
+      else return;
+      e.preventDefault();
+    };
 
   return (
     <figure className="vp-panel space-y-2 p-4" data-testid={testId}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <figcaption className="font-semibold">{title}</figcaption>
-        <div className="flex items-center gap-1 text-sm" role="group" aria-label="Zoom the timeline">
+        <div
+          className="flex items-center gap-1 text-sm"
+          role="group"
+          aria-label="Zoom the timeline"
+        >
           {view && (
-            <span className="mr-2 text-ink-2 tabular-nums" data-testid="timeline-window">
+            <span
+              className="mr-2 text-ink-2 tabular-nums"
+              data-testid="timeline-window"
+            >
               {+from.toPrecision(4)} to {+to.toPrecision(4)} h
             </span>
           )}
-          <button type="button" className="vp-btn vp-btn-ghost vp-btn-sm" onClick={() => zoom(1 / ZOOM)} disabled={span <= 1}>
+          <button
+            type="button"
+            className="vp-btn vp-btn-ghost vp-btn-sm"
+            onClick={() => zoom(1 / ZOOM)}
+            disabled={span <= 1}
+          >
             <ZoomIn aria-hidden="true" size={14} strokeWidth={1.5} />
             Zoom in
           </button>
-          <button type="button" className="vp-btn vp-btn-ghost vp-btn-sm" onClick={() => zoom(ZOOM)} disabled={!view}>
+          <button
+            type="button"
+            className="vp-btn vp-btn-ghost vp-btn-sm"
+            onClick={() => zoom(ZOOM)}
+            disabled={!view}
+          >
             <ZoomOut aria-hidden="true" size={14} strokeWidth={1.5} />
             Zoom out
           </button>
@@ -161,11 +192,19 @@ export function DoseTimeline({
                 viewBox={`0 0 ${width} ${LANE_H}`}
                 role={editable ? "group" : "img"}
                 aria-label={`${l.name}: ${l.dose} ${l.route}, ${when(l.times)}${
-                  l.infusion_hours ? `, each over ${hours(l.infusion_hours)}` : ""
+                  l.infusion_hours
+                    ? `, each over ${hours(l.infusion_hours)}`
+                    : ""
                 }`}
                 className={`block max-w-full ${view ? "overflow-hidden" : "overflow-visible"}`}
               >
-                <line x1={pad} x2={width - pad} y1={LANE_H / 2} y2={LANE_H / 2} className="viz-grid" />
+                <line
+                  x1={pad}
+                  x2={width - pad}
+                  y1={LANE_H / 2}
+                  y2={LANE_H / 2}
+                  className="viz-grid"
+                />
                 {l.times.map((t, i) => {
                   if (!visible(t, l.infusion_hours ?? 0)) return null;
                   const label = `${l.name} ${l.dose} ${l.route} at ${hours(t)}`;
@@ -183,8 +222,19 @@ export function DoseTimeline({
                   if (l.infusion_hours) {
                     const w = Math.max(MIN_BAR, x(t + l.infusion_hours) - x(t));
                     return (
-                      <rect key={i} x={x(t)} y={LANE_H / 2 - 5} width={w} height={10} rx={2} fill={mark} {...control}>
-                        {!editable && <title>{`${label}, over ${hours(l.infusion_hours)}`}</title>}
+                      <rect
+                        key={i}
+                        x={x(t)}
+                        y={LANE_H / 2 - 5}
+                        width={w}
+                        height={10}
+                        rx={2}
+                        fill={mark}
+                        {...control}
+                      >
+                        {!editable && (
+                          <title>{`${label}, over ${hours(l.infusion_hours)}`}</title>
+                        )}
                       </rect>
                     );
                   }
@@ -192,9 +242,23 @@ export function DoseTimeline({
                     <g key={i} {...control}>
                       {!editable && <title>{label}</title>}
                       {l.route.startsWith("IV") && (
-                        <line x1={x(t)} x2={x(t)} y1={6} y2={LANE_H - 6} stroke={mark} strokeWidth={2} />
+                        <line
+                          x1={x(t)}
+                          x2={x(t)}
+                          y1={6}
+                          y2={LANE_H - 6}
+                          stroke={mark}
+                          strokeWidth={2}
+                        />
                       )}
-                      <circle cx={x(t)} cy={LANE_H / 2} r={DOT_R} fill={mark} stroke="var(--viz-surface)" strokeWidth={2} />
+                      <circle
+                        cx={x(t)}
+                        cy={LANE_H / 2}
+                        r={DOT_R}
+                        fill={mark}
+                        stroke="var(--viz-surface)"
+                        strokeWidth={2}
+                      />
                     </g>
                   );
                 })}
@@ -205,15 +269,35 @@ export function DoseTimeline({
         <div className="grid gap-x-3 md:grid-cols-[12rem_minmax(0,1fr)]">
           <span aria-hidden="true" />
           <div ref={ref} className="min-w-0">
-            <svg width={width} height={AXIS_H} viewBox={`0 0 ${width} ${AXIS_H}`} aria-hidden="true" className="block max-w-full">
-              <line x1={pad} x2={width - pad} y1={1} y2={1} className="viz-axis" />
+            <svg
+              width={width}
+              height={AXIS_H}
+              viewBox={`0 0 ${width} ${AXIS_H}`}
+              aria-hidden="true"
+              className="block max-w-full"
+            >
+              <line
+                x1={pad}
+                x2={width - pad}
+                y1={1}
+                y2={1}
+                className="viz-axis"
+              />
               {ticks.map((t, i) => (
                 <g key={t}>
-                  <line x1={x(t)} x2={x(t)} y1={1} y2={6} className="viz-axis" />
+                  <line
+                    x1={x(t)}
+                    x2={x(t)}
+                    y1={1}
+                    y2={6}
+                    className="viz-axis"
+                  />
                   <text
                     x={x(t)}
                     y={21}
-                    textAnchor={i === 0 ? "start" : x(t) > width - 24 ? "end" : "middle"}
+                    textAnchor={
+                      i === 0 ? "start" : x(t) > width - 24 ? "end" : "middle"
+                    }
                     className="viz-tick"
                   >
                     {t.toLocaleString("en-GB")}
@@ -221,23 +305,36 @@ export function DoseTimeline({
                 </g>
               ))}
             </svg>
-            <p className="text-sm text-ink-2">Hours on the regimen clock (0 h is the first dose of any medicine)</p>
+            <p className="text-sm text-ink-2">
+              Hours on the regimen clock (0 h is the first dose of any medicine)
+            </p>
           </div>
         </div>
       </div>
       <details className="vp-fold">
-        <summary className="text-sm font-semibold">Show the doses as a table</summary>
+        <summary className="text-sm font-semibold">
+          Show the doses as a table
+        </summary>
         <table className="mt-2 w-full text-sm" data-testid="timeline-table">
           <thead>
             <tr className="text-left">
-              <th scope="col" className="py-1 pr-3">Medicine</th>
-              <th scope="col" className="py-1 pr-3">Each dose</th>
-              <th scope="col" className="py-1">Given at (h)</th>
+              <th scope="col" className="py-1 pr-3">
+                Medicine
+              </th>
+              <th scope="col" className="py-1 pr-3">
+                Each dose
+              </th>
+              <th scope="col" className="py-1">
+                Given at (h)
+              </th>
             </tr>
           </thead>
           <tbody>
             {lines.map((l) => (
-              <tr key={`${l.role}-${l.name}`} className="border-t border-line align-top">
+              <tr
+                key={`${l.role}-${l.name}`}
+                className="border-t border-line align-top"
+              >
                 <th scope="row" className="py-1 pr-3 text-left font-semibold">
                   {l.name}
                 </th>
@@ -245,7 +342,9 @@ export function DoseTimeline({
                   {l.dose} {l.route}
                   {l.infusion_hours ? ` over ${hours(l.infusion_hours)}` : ""}
                 </td>
-                <td className="py-1 tabular-nums">{l.times.map((t) => +t.toPrecision(4)).join(", ")}</td>
+                <td className="py-1 tabular-nums">
+                  {l.times.map((t) => +t.toPrecision(4)).join(", ")}
+                </td>
               </tr>
             ))}
           </tbody>

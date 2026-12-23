@@ -1,4 +1,12 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
 import { createPortal } from "react-dom";
 
 import type { AlertCounts, BannerPatient } from "../ui/PatientBanner";
@@ -37,7 +45,10 @@ export function ShellProvider({ children }: { children: ReactNode }) {
     panelEl: null,
     save: { kind: "none" },
   });
-  const set = useCallback((patch: Partial<ShellState>) => setState((s) => ({ ...s, ...patch })), []);
+  const set = useCallback(
+    (patch: Partial<ShellState>) => setState((s) => ({ ...s, ...patch })),
+    [],
+  );
   const value = useMemo(() => ({ ...state, set }), [state, set]);
   // Unsaved work is never lost silently (brief §5): the browser asks before leaving.
   useEffect(() => {
@@ -56,7 +67,10 @@ export function useShell(): Shell {
 }
 
 /** Show the patient (and alert counts) in the banner while the calling page is on screen. */
-export function useBannerPatient(patient: BannerPatient | null, alerts?: AlertCounts) {
+export function useBannerPatient(
+  patient: BannerPatient | null,
+  alerts?: AlertCounts,
+) {
   const { set } = useShell();
   const key = JSON.stringify([patient, alerts]);
   useEffect(() => {
@@ -78,7 +92,13 @@ export function useCrumb(crumb: string | null) {
  * Content for the right-hand context panel (alerts, evidence, the "Why?" trace). It renders
  * into the panel, which opens when content arrives; the panel empties when this unmounts.
  */
-export function ContextPanelContent({ title, children }: { title: string; children: ReactNode }) {
+export function ContextPanelContent({
+  title,
+  children,
+}: {
+  title: string;
+  children: ReactNode;
+}) {
   const { set, panelEl } = useShell();
   useEffect(() => {
     set({ panelTitle: title });

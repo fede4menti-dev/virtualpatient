@@ -13,7 +13,11 @@ import {
   saveRun,
   splitRequest,
 } from "../sim/patientsApi";
-import { SavingUnavailable, inputsSummary, useSavedPatients } from "./SavedPatients";
+import {
+  SavingUnavailable,
+  inputsSummary,
+  useSavedPatients,
+} from "./SavedPatients";
 
 /**
  * "Save this run" under a doctor-screen result (REQ-096). The server re-runs the request from
@@ -30,10 +34,23 @@ type Match =
 type Saving =
   | { kind: "idle" }
   | { kind: "saving" }
-  | { kind: "saved"; id: string; label: string; version: number; sameResult: boolean; snapshot: string }
+  | {
+      kind: "saved";
+      id: string;
+      label: string;
+      version: number;
+      sameResult: boolean;
+      snapshot: string;
+    }
   | { kind: "error"; message: string };
 
-export function SaveRun({ req, data }: { req: ClinicianRequest; data: ClinicianResponse }) {
+export function SaveRun({
+  req,
+  data,
+}: {
+  req: ClinicianRequest;
+  data: ClinicianResponse;
+}) {
   const [a, refresh] = useSavedPatients();
   const [target, setTarget] = useState<Target>({ kind: "new" });
   const [label, setLabel] = useState("");
@@ -41,7 +58,12 @@ export function SaveRun({ req, data }: { req: ClinicianRequest; data: ClinicianR
   const [note, setNote] = useState("");
   const [match, setMatch] = useState<Match>({ kind: "none" });
   const [saving, setSaving] = useState<Saving>({ kind: "idle" });
-  const ids = { label: useId(), labelHelp: useId(), note: useId(), pick: useId() };
+  const ids = {
+    label: useId(),
+    labelHelp: useId(),
+    note: useId(),
+    pick: useId(),
+  };
   const { inputs, regimen } = splitRequest(req);
 
   const existingId = target.kind === "existing" ? target.id : "";
@@ -49,13 +71,19 @@ export function SaveRun({ req, data }: { req: ClinicianRequest; data: ClinicianR
     if (!existingId) return setMatch({ kind: "none" });
     let live = true;
     setMatch({ kind: "loading" });
-    void Promise.all([getPatient(existingId), inputsHash(inputs)]).then(([p, h]) => {
-      if (!live) return;
-      if (!p.ok) return setMatch({ kind: "error", message: p.message });
-      if (!h.ok) return setMatch({ kind: "error", message: h.message });
-      const latest = latestVersion(p.data);
-      setMatch({ kind: "ready", p: p.data, same: latest.inputs_hash === h.data.inputs_hash });
-    });
+    void Promise.all([getPatient(existingId), inputsHash(inputs)]).then(
+      ([p, h]) => {
+        if (!live) return;
+        if (!p.ok) return setMatch({ kind: "error", message: p.message });
+        if (!h.ok) return setMatch({ kind: "error", message: h.message });
+        const latest = latestVersion(p.data);
+        setMatch({
+          kind: "ready",
+          p: p.data,
+          same: latest.inputs_hash === h.data.inputs_hash,
+        });
+      },
+    );
     return () => {
       live = false;
     };
@@ -76,7 +104,11 @@ export function SaveRun({ req, data }: { req: ClinicianRequest; data: ClinicianR
   const submit = async () => {
     setTouched(true);
     if (target.kind === "new" && labelError) return;
-    if (target.kind === "existing" && (match.kind !== "ready" || (needNote && !note.trim()))) return;
+    if (
+      target.kind === "existing" &&
+      (match.kind !== "ready" || (needNote && !note.trim()))
+    )
+      return;
     setSaving({ kind: "saving" });
     let id: string;
     let version: number;
@@ -120,14 +152,26 @@ export function SaveRun({ req, data }: { req: ClinicianRequest; data: ClinicianR
           Saved to {saving.label}, version {saving.version}.
         </p>
         {saving.sameResult ? (
-          <p>The stored result is the one on screen (snapshot {saving.snapshot.slice(0, 12)}).</p>
+          <p>
+            The stored result is the one on screen (snapshot{" "}
+            {saving.snapshot.slice(0, 12)}).
+          </p>
         ) : (
-          <p role="alert" className="vp-notice vp-tone-caution" data-urgency="Caution">
-            The stored result differs from the one on screen (snapshot {saving.snapshot.slice(0, 12)} against{" "}
-            {data.snapshot.snapshot_id.slice(0, 12)}). Open the saved run before relying on either.
+          <p
+            role="alert"
+            className="vp-notice vp-tone-caution"
+            data-urgency="Caution"
+          >
+            The stored result differs from the one on screen (snapshot{" "}
+            {saving.snapshot.slice(0, 12)} against{" "}
+            {data.snapshot.snapshot_id.slice(0, 12)}). Open the saved run before
+            relying on either.
           </p>
         )}
-        <Link to={`/patients?open=${saving.id}`} className="font-semibold underline underline-offset-4">
+        <Link
+          to={`/patients?open=${saving.id}`}
+          className="font-semibold underline underline-offset-4"
+        >
           Open {saving.label} in Saved patients
         </Link>
       </div>
@@ -149,7 +193,12 @@ export function SaveRun({ req, data }: { req: ClinicianRequest; data: ClinicianR
       <fieldset className="flex flex-wrap gap-x-6 gap-y-2">
         <legend className="sr-only">Save to</legend>
         <label className="flex items-center gap-2">
-          <input type="radio" name="save-target" checked={target.kind === "new"} onChange={() => setTarget({ kind: "new" })} />
+          <input
+            type="radio"
+            name="save-target"
+            checked={target.kind === "new"}
+            onChange={() => setTarget({ kind: "new" })}
+          />
           New patient
         </label>
         <label className="flex items-center gap-2">
@@ -158,7 +207,12 @@ export function SaveRun({ req, data }: { req: ClinicianRequest; data: ClinicianR
             name="save-target"
             disabled={a.patients.length === 0}
             checked={target.kind === "existing"}
-            onChange={() => setTarget({ kind: "existing", id: a.patients[0]?.patient_id ?? "" })}
+            onChange={() =>
+              setTarget({
+                kind: "existing",
+                id: a.patients[0]?.patient_id ?? "",
+              })
+            }
           />
           Add to a saved patient
         </label>
@@ -180,8 +234,8 @@ export function SaveRun({ req, data }: { req: ClinicianRequest; data: ClinicianR
             onBlur={() => setTouched(true)}
           />
           <p id={ids.labelHelp} className="text-sm text-ink-2">
-            For example "Bed 4 test". No names, NHS or hospital numbers, dates or e-mail addresses: identity stays in
-            the hospital record.
+            For example "Bed 4 test". No names, NHS or hospital numbers, dates
+            or e-mail addresses: identity stays in the hospital record.
           </p>
           {touched && labelError && (
             <p role="alert" className="text-sm font-semibold text-critical">
@@ -200,7 +254,9 @@ export function SaveRun({ req, data }: { req: ClinicianRequest; data: ClinicianR
             id={ids.pick}
             className="vp-input w-full"
             value={target.id}
-            onChange={(e) => setTarget({ kind: "existing", id: e.target.value })}
+            onChange={(e) =>
+              setTarget({ kind: "existing", id: e.target.value })
+            }
           >
             {a.patients.map((p) => (
               <option key={p.patient_id} value={p.patient_id}>
@@ -208,9 +264,15 @@ export function SaveRun({ req, data }: { req: ClinicianRequest; data: ClinicianR
               </option>
             ))}
           </select>
-          {match.kind === "loading" && <p role="status">Comparing with the saved version…</p>}
+          {match.kind === "loading" && (
+            <p role="status">Comparing with the saved version…</p>
+          )}
           {match.kind === "error" && (
-            <p role="alert" className="vp-notice vp-tone-danger" data-urgency="Action needed">
+            <p
+              role="alert"
+              className="vp-notice vp-tone-danger"
+              data-urgency="Action needed"
+            >
               {match.message}
             </p>
           )}
@@ -238,15 +300,29 @@ export function SaveRun({ req, data }: { req: ClinicianRequest; data: ClinicianR
         </div>
       )}
 
-      <p className="text-sm text-ink-2">Saves: {inputsSummary(inputs)}, with this regimen and its result.</p>
+      <p className="text-sm text-ink-2">
+        Saves: {inputsSummary(inputs)}, with this regimen and its result.
+      </p>
       <div className="flex flex-wrap items-center gap-3">
-        <button type="submit" className="vp-btn" disabled={saving.kind === "saving" || match.kind === "loading"}>
+        <button
+          type="submit"
+          className="vp-btn"
+          disabled={saving.kind === "saving" || match.kind === "loading"}
+        >
           {saving.kind === "saving" ? "Saving…" : "Save this run"}
         </button>
-        {saving.kind === "saving" && <span role="status">Saving and re-running from the saved inputs…</span>}
+        {saving.kind === "saving" && (
+          <span role="status">
+            Saving and re-running from the saved inputs…
+          </span>
+        )}
       </div>
       {saving.kind === "error" && (
-        <p role="alert" className="vp-notice vp-tone-danger" data-urgency="Action needed">
+        <p
+          role="alert"
+          className="vp-notice vp-tone-danger"
+          data-urgency="Action needed"
+        >
           Not saved: {saving.message}
         </p>
       )}
@@ -257,11 +333,13 @@ export function SaveRun({ req, data }: { req: ClinicianRequest; data: ClinicianR
 function VersionMatch({ m }: { m: Extract<Match, { kind: "ready" }> }) {
   const latest = latestVersion(m.p);
   return m.same ? (
-    <p data-testid="version-match">The inputs match version {latest.version}. The run is saved against it.</p>
+    <p data-testid="version-match">
+      The inputs match version {latest.version}. The run is saved against it.
+    </p>
   ) : (
     <p data-testid="version-match">
-      The inputs differ from version {latest.version} ({inputsSummary(latest.inputs)}). Saving adds version{" "}
-      {latest.version + 1}.
+      The inputs differ from version {latest.version} (
+      {inputsSummary(latest.inputs)}). Saving adds version {latest.version + 1}.
     </p>
   );
 }

@@ -89,7 +89,7 @@ export function DoctorSim() {
   const [route, setRoute] = useState<"iv_bolus" | "iv_infusion" | null>(
     prefill?.route ?? null,
   );
-  const [duration, setDuration] = useState(prefill?.duration ?? "");
+  const [duration, setDuration] = useState(prefill?.durationMinutes ?? "");
   const [dose, setDose] = useState(prefill?.dose ?? "");
   const [doses, setDoses] = useState(prefill?.doses ?? "1");
   const [interval, setInterval] = useState(prefill?.interval ?? "");
@@ -260,6 +260,14 @@ export function DoctorSim() {
         >
           The regimen below was filled in from the Regimen Builder. Check it,
           then enter the patient and answer the checklist.
+          {prefill.durationMinutes !== "" && (
+            <>
+              {" "}
+              The builder asks how long each infusion runs in hours; this screen
+              asks in minutes, so it was converted to{" "}
+              {formatNumber(Number(prefill.durationMinutes))} minutes.
+            </>
+          )}
         </p>
       )}
       {imported && (

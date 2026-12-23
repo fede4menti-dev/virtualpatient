@@ -25,7 +25,9 @@ const UNREACHABLE = (e: unknown) =>
 const OLD_SERVER =
   "The demo server that is running has no HLA check. Stop it (Ctrl+C in its window) and start it again with ./demo.sh";
 
-export async function listHla(): Promise<Outcome<{ drugs: string[]; alleles: string[] }>> {
+export async function listHla(): Promise<
+  Outcome<{ drugs: string[]; alleles: string[] }>
+> {
   let r: Response;
   try {
     r = await fetch("/api/v1/demo/hla/drugs");
@@ -34,7 +36,10 @@ export async function listHla(): Promise<Outcome<{ drugs: string[]; alleles: str
   }
   if (r.status === 404) return { ok: false, message: OLD_SERVER };
   if (!r.ok) return { ok: false, message: await errorDetail(r) };
-  return { ok: true, data: (await r.json()) as { drugs: string[]; alleles: string[] } };
+  return {
+    ok: true,
+    data: (await r.json()) as { drugs: string[]; alleles: string[] },
+  };
 }
 
 export async function assessHla(

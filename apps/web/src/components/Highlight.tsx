@@ -12,7 +12,11 @@ export function Highlight({ text, query }: { text: string; query: string }) {
   const needle = q.toLowerCase();
   const out: ReactNode[] = [];
   let from = 0;
-  for (let at = lower.indexOf(needle); at !== -1; at = lower.indexOf(needle, from)) {
+  for (
+    let at = lower.indexOf(needle);
+    at !== -1;
+    at = lower.indexOf(needle, from)
+  ) {
     if (at > from) out.push(text.slice(from, at));
     out.push(<mark key={at}>{text.slice(at, at + q.length)}</mark>);
     from = at + q.length;

@@ -4,7 +4,11 @@ import { useEffect, useRef } from "react";
 function typing(e: KeyboardEvent): boolean {
   const t = e.target as HTMLElement | null;
   if (!t) return false;
-  return t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName) || t.getAttribute("role") === "combobox";
+  return (
+    t.isContentEditable ||
+    ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName) ||
+    t.getAttribute("role") === "combobox"
+  );
 }
 
 const CHORD_MS = 1200;
@@ -31,7 +35,8 @@ export function useShortcuts(h: {
         k.palette();
         return;
       }
-      if (e.metaKey || e.ctrlKey || e.altKey || typing(e) || e.defaultPrevented) return;
+      if (e.metaKey || e.ctrlKey || e.altKey || typing(e) || e.defaultPrevented)
+        return;
       if (chord && Date.now() - chord < CHORD_MS) {
         chord = 0;
         if (k.go(e.key.toLowerCase())) e.preventDefault();

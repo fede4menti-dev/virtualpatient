@@ -5,6 +5,7 @@ import {
   type HlaResponse,
   type HlaResult,
 } from "../sim/hlaApi";
+import { inputStamp, StaleBanner } from "../ui/StaleResult";
 
 /**
  * HLA hypersensitivity pre-check (SPEC §8.5, REQ-045). Shows the CPIC guideline row for the
@@ -42,6 +43,15 @@ export function HlaPanel() {
   const [geno, setGeno] = useState<Record<string, HlaResult>>({});
   const [run, setRun] = useState<Run>({ kind: "idle" });
   const [listing, setListing] = useState<Listing>({ kind: "loading" });
+  // What the shown row was looked up for. A guideline row that contradicts the form on the
+  // same screen is worse than no row at all, so it is marked the moment they differ.
+  const [ranWith, setRanWith] = useState<string | null>(null);
+  const stamp = inputStamp([
+    drug,
+    ...Object.entries(geno)
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([a, r]) => `${a}=${r}`),
+  ]);
 
   useEffect(() => {
     void listHla().then((o) => {
@@ -67,6 +77,7 @@ export function HlaPanel() {
       return;
     }
     setRun({ kind: "running" });
+    setRanWith(stamp);
     const o = await assessHla(drug, geno);
     setRun(
       o.ok
@@ -146,15 +157,25 @@ export function HlaPanel() {
             {run.message}
           </p>
         )}
-        {run.kind === "done" && <HlaResult data={run.data} />}
+        <StaleBanner ranWith={ranWith} now={stamp} what="This guideline row" />
+        {run.kind === "done" && (
+          <HlaResult
+            data={run.data}
+            stale={ranWith !== null && ranWith !== stamp}
+          />
+        )}
       </div>
     </section>
   );
 }
 
-function HlaResult({ data }: { data: HlaResponse }) {
+function HlaResult({ data, stale }: { data: HlaResponse; stale: boolean }) {
   return (
-    <div className="vp-panel space-y-3 p-4" data-testid="hla-result">
+    <div
+      className={`vp-panel space-y-3 p-4${stale ? " vp-stale" : ""}`}
+      data-testid="hla-result"
+      data-stale={stale ? "true" : undefined}
+    >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <p className="font-semibold" data-testid="hla-status">
           {STATUS_LABEL[data.status]}

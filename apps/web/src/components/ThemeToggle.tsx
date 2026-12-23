@@ -15,7 +15,11 @@ export function ThemeToggle({ compact = false }: { compact?: boolean }) {
   const label = `Switch to ${next} mode`;
   if (!compact)
     return (
-      <button type="button" onClick={() => setTheme(next)} className="vp-btn vp-btn-sm w-full justify-start">
+      <button
+        type="button"
+        onClick={() => setTheme(next)}
+        className="vp-btn vp-btn-sm w-full justify-start"
+      >
         <Icon aria-hidden="true" size={16} strokeWidth={1.5} />
         {label}
       </button>
@@ -23,7 +27,12 @@ export function ThemeToggle({ compact = false }: { compact?: boolean }) {
   return (
     <Tooltip.Root>
       <Tooltip.Trigger asChild>
-        <button type="button" onClick={() => setTheme(next)} className="vp-btn vp-btn-ghost vp-btn-sm" aria-label={label}>
+        <button
+          type="button"
+          onClick={() => setTheme(next)}
+          className="vp-btn vp-btn-ghost vp-btn-sm"
+          aria-label={label}
+        >
           <Icon aria-hidden="true" size={16} strokeWidth={1.5} />
         </button>
       </Tooltip.Trigger>

@@ -6,7 +6,7 @@ is in and a test holds it there. Their ideas for the product are at the end.
 Severity: **critical** could make a clinician read a wrong number as a right one; **major**
 wastes time or hides meaning; **minor** is polish.
 
-## Critical (25)
+## Critical (37)
 
 ### F-001 A finished result stays on screen, presented as current, after the inputs are changed
 - **Where**: Doctor screen
@@ -14,7 +14,7 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: The whole results block is unchanged and unmarked. The heading still reads "Midazolam, intravenous: what to expect in a patient like this" and the headline cards still read 25.6 mcg/L / 0.173 mcg/L / 162 mcg·h/L — the answer for 5 mg in a female given a bolus — while the form above says 500 mg, male, infusion. Nothing on the page contains the words out of date, stale, changed, or re-run; I grepped the result region for them. Pressing Simulate at that point is additionally silent (see the blocked-submit finding), so the stale block can persist indefinitely.
 - **What should happen**: As soon as any field that feeds the request differs from the request that produced the shown result, the result must be visibly marked as no longer matching the inputs (dim it, overlay "Inputs changed — press Simulate", or clear it). A clinician must never be able to read a 5 mg answer off a screen whose dose box says 500 mg.
 - **Likely cause**: apps/web/src/pages/Doctor.tsx:583 — `{run.kind === "done" && <DoctorResults …/>}` renders unconditionally; no comparison is made between `run.req` and the current field state.
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-002 With measured levels, the top headline cards show the pre-update population numbers under "what to expect in a patient like this"
 - **Where**: Doctor screen
@@ -69,7 +69,7 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: Every result stays exactly as it was: AUC ratio "4.21× median, 90% of simulated patients: 3.44× to 4.38×", the static cross-check 5.73×, the interaction matrix, all band charts and the Kp/tissue table. Nothing greys out, nothing says the numbers no longer match the form. On the Interactions tab the "Planned doses" timeline above the button updates live to "999 mg" while the "Doses simulated" timeline below still says "2 mg" — two contradictory doses on one screen. The whole-body result echoes no dose at all, so there is no way to tell which dose produced 43 mg/L lung peak.
 - **What should happen**: Any edit to a field that feeds the run must immediately mark the shown result stale (dim it, badge it "Inputs changed since this run", or clear it), and every result block should echo the inputs it was computed from (drug, dose, schedule, samples, seed).
 - **Likely cause**: apps/web/src/pages/Interaction.tsx:613 and apps/web/src/pages/WholeBody.tsx:277 — `run` state is never invalidated by the `edited()`/`set()` handlers
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-009 Scrolling the page with the cursor over a focused number field silently changes the value
 - **Where**: Expert screens (whole body, interactions, simple model)
@@ -77,7 +77,7 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: Dose silently became 1 mg (2 → 1) and the page did not scroll at all — the wheel was swallowed by the input. Adipose Kp silently became 5 (6 → 5). No visual cue, no highlight, no undo. Every numeric field on both expert forms behaves this way, including dose, interval, number of doses, Ki, kinact, fm and all 11 Kp boxes.
 - **What should happen**: Number inputs must ignore the wheel (`onWheel={e => e.currentTarget.blur()}` or `onWheel={e => e.preventDefault()}`) so scrolling scrolls the page. On a form that produces doses this is a wrong-number hazard.
 - **Likely cause**: apps/web/src/pages/WholeBody.tsx:446-472 (the shared `Num` component used by both expert forms) and apps/web/src/pages/Simulate.tsx:349-377
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-010 A plausible typo in "Number of doses" replaces the whole app with a raw React stack trace and loses all typed work
 - **Where**: Expert screens (whole body, interactions, simple model)
@@ -141,7 +141,7 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: No warning at any point. The Doctor screen's "Serum creatinine" box is filled with 999999 and the run is ready to go. Via the API the same edit is logged as after: "1e+06 umol/L" (exponent notation in a clinical audit entry). The extraction path does have a range check (a CSV creatinine of -5 is blocked with "-5 is not > 0"), so the edit path is the only unchecked way in.
 - **What should happen**: An edited value must pass the same checks as an extracted one, plus a plausible-range warning (serum creatinine roughly 20-1500 umol/L), and must be refused or clearly flagged above that.
 - **Likely cause**: apps/web/src/pages/ImportReview.tsx:499-538 (edit inputs are untyped text with no validation) and the server's build endpoint, which only re-runs the extraction issues
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-018 Pressing E to edit puts the caret after the original number, so typing the correction concatenates it
 - **Where**: Import, review and patients
@@ -167,39 +167,135 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: /home/user/virtualpatient/apps/web/src/pages/WholeBody.tsx and pages/Simulate.tsx (Simple model) label strings vs pages/Doctor.tsx
 - **Fixed**: [ ]
 
-### F-021 App renders a permanently blank page when the browser blocks site data
+### F-021 HLA result stays on screen after the drug and the genotype are changed, contradicting both
+- **Where**: Regimen builder and regimens
+- **How to see it**: http://127.0.0.1:5173/regimens → HLA hypersensitivity check. Drug = carbamazepine, HLA-B*15:02 = Positive (carrier), press "Check HLA risk". Then change Drug to abacavir and HLA-B*15:02 to Negative and HLA-A*31:01 to Positive. Do not press the button again.
+- **What happens**: The result card still reads "Guideline row found: HLA-B*15:02 positive and any HLA-A*31:01 genotype… Greater risk of carbamazepine-induced SJS/TEN" and quotes "If patient is carbamazepine-naïve, do not use carbamazepine." — while the form above it says abacavir, B*15:02 Negative, A*31:01 Positive. Screenshot: /tmp/claude-0/s/757014597005/scratchpad/probe/reg_12_hla_stale.png
+- **What should happen**: Changing the drug or any allele radio must clear the result (or mark it "out of date — press Check HLA risk again"). A hypersensitivity recommendation that names a drug the user is no longer asking about is a direct clinical misread.
+- **Likely cause**: apps/web/src/pages/HlaPanel.tsx:35 — `run` is never reset when `drug` or `geno` change; setDrug/setGeno (lines 83, 103) only touch the inputs.
+- **Fixed**: [x]
+
+### F-022 Interaction AUC ratio stays on screen after the inputs are edited
+- **Where**: Regimen builder and regimens
+- **How to see it**: http://127.0.0.1:5173/regimens → open "Static interaction calculator (expert, numbers you type)" → "Fill in made-up example" → Calculate. Wait for the result, then change "fm: share of clearance through the affected enzyme" from 90 to 10.
+- **What happens**: The panel keeps showing "AUC ratio 4.58", the factor table (A liver 0.333, gut 0.0909) and the summary sentence, with no indication that fm is now 10%. Screenshot: /tmp/claude-0/s/757014597005/scratchpad/probe/reg_09_stale.png
+- **What should happen**: Any edit to fm, Fg, the inhibitor concentrations, a mechanism checkbox or a mechanism constant should clear the result or mark it stale before the user can read it as current.
+- **Likely cause**: apps/web/src/pages/Regimens.tsx:154-155 — `set()` only updates `v`; `run` keeps its `done` payload.
+- **Fixed**: [x]
+
+### F-023 Two Calculate presses race: the older answer can land last and be shown for the newer inputs
+- **Where**: Regimen builder and regimens
+- **How to see it**: Script /tmp/claude-0/s/757014597005/scratchpad/probe/reg_26_race.cjs. On /regimens, open the static calculator, use page.route to make the first POST to /api/v1/demo/ddi/static take 6 s and later ones 0.3 s. Fill the example, press Calculate, change fm to 10, press Calculate again.
+- **What happens**: The fast second answer appears (AUC ratio 1.01), then 6 s later the first answer overwrites it: the panel ends up showing "AUC ratio 99.9" next to fm = 10. The button is never disabled while a request is in flight (isDisabled() === false), so repeated clicks queue more requests.
+- **What should happen**: Disable Calculate while a request is in flight, or tag each request and ignore any response that is not the newest (AbortController / request id).
+- **Likely cause**: apps/web/src/pages/Regimens.tsx:164-189 — a bare `await fetch` with no abort and no sequence number; whichever response resolves last calls setRun.
+- **Fixed**: [x]
+
+### F-024 "Infusion runs (h)" in the builder is handed to the doctor screen as minutes — a 60× error
+- **Where**: Regimen builder and regimens
+- **How to see it**: http://127.0.0.1:5173/regimens → search "mid", pick Midazolam → Dose 7.5 mg, Route "Intravenous infusion (constant rate)", Number of doses 3, Every (h) 8, "Infusion runs (h)" = 0.5 → press "Simulate this regimen".
+- **What happens**: On /simulate the field "Infusion duration (each dose) (minutes)" is prefilled with 0.5. A 30-minute infusion becomes a 30-second infusion, and the doctor screen then posts {value: 0.5, unit: "min"} and reports peak levels for that. No warning is shown.
+- **What should happen**: Convert hours to minutes in the handoff (0.5 h → 30), or make both screens use the same unit. Nothing about the handoff tells the user a conversion happened.
+- **Likely cause**: apps/web/src/pages/RegimenBuilder.tsx:292 passes `duration: l.infusionHours` (hours); apps/web/src/pages/Doctor.tsx:170 sends it as `{ value: Number(duration), unit: "min" }`.
+- **Fixed**: [x]
+
+### F-025 A large "Number of doses" crashes the whole app to a raw stack trace with no way back
+- **Where**: Regimen builder and regimens
+- **How to see it**: http://127.0.0.1:5173/regimens → add Midazolam (Dose 5 mg, Intravenous bolus, Number of doses 3, Every 6) and add "Warfarin" as another medicine → then type 150000 into Midazolam's "Number of doses". (200000 does the same; 5000 renders but is sluggish.)
+- **What happens**: The whole page is replaced by "Unexpected Application Error! Maximum call stack size exceeded / RangeError … at DoseTimeline (…DoseTimeline.tsx:41:20)" plus the React Router developer note. Zero buttons or links remain (controls on crash screen: []), and the entire regimen is gone. Only a browser reload recovers, and that also discards the regimen.
+- **What should happen**: Cap the number of doses (and say so), and never let a typed value take down the route. The route needs an errorElement that keeps the user's work and offers a way back.
+- **Likely cause**: apps/web/src/components/DoseTimeline.tsx:72 — `Math.max(0, ...lines.flatMap(l => l.times.map(...)))` spreads one argument per dose and blows the call-stack limit; `doseTimes` in RegimenBuilder.tsx:67 builds the array with no upper bound.
+- **Fixed**: [ ]
+
+### F-026 Switching the dose unit writes a floating-point artefact into the dose box while the confirmation claims a clean number
+- **Where**: Regimen builder and regimens
+- **How to see it**: http://127.0.0.1:5173/regimens → add Midazolam → Dose = 1.005, unit mg, Route Intravenous bolus → change the unit select to mcg.
+- **What happens**: The Dose box now reads 1004.9999999999999 while the status line says "Converted 1.005 mg to 1,005 mcg, the same amount." and the timeline says "1,005 mcg". Three different renderings of one dose, and the editable box (the value that is actually sent) is the corrupted one. 360 of the 20,000 x.xxx mg values below 20 mg do this (1.001, 1.003, 1.005, 1.007 …).
+- **What should happen**: Round the converted value to a sensible dose precision before putting it back in the field, so the box, the status line and the timeline agree.
+- **Likely cause**: apps/web/src/pages/RegimenBuilder.tsx:253-254 — `const converted = unit === "mcg" ? x * 1000 : x / 1000; update(l.key, { unit, dose: String(converted) })`.
+- **Fixed**: [ ]
+
+### F-027 A dose below 0.0000005 mg is shown on the timeline as "0 mg", and converting it claims 0 mg equals 0.0001 mcg
+- **Where**: Regimen builder and regimens
+- **How to see it**: http://127.0.0.1:5173/regimens → add Midazolam → Dose = 0.0000001 → look at the timeline label; then switch the unit to mcg and read the status line; then switch back to mg.
+- **What happens**: Timeline reads "0 mg Intravenous bolus". The status line then reads "Converted 0 mg to 0.0001 mcg, the same amount." — which asserts 0 mg = 0.0001 mcg. Switching back puts the string "1e-7" (scientific notation) into the dose box.
+- **What should happen**: Never render a non-zero dose as 0. Show it in a form that cannot be read as zero, and never print a conversion sentence whose two sides are not equal as written.
+- **Likely cause**: apps/web/src/pages/RegimenBuilder.tsx:54-55 — `exactDose` uses toLocaleString with maximumFractionDigits: 6, so anything under 5e-7 formats as "0"; the same helper formats both sides of the message at line 256.
+- **Fixed**: [ ]
+
+### F-028 Result stays on screen as current after the inputs are changed (100-fold misread)
+- **Where**: Resilience and failure handling
+- **How to see it**: http://127.0.0.1:5173/simulate, Doctor screen tab. Female, Age 60, creatinine 80, Midazolam, Intravenous bolus, Dose 5, Number of doses 1, tick "None of these apply", press Simulate and wait for the result. Then type 500 into the Dose box (or switch the route radio from Intravenous bolus to Intravenous infusion). Do not press Simulate.
+- **What happens**: The whole result block stays visible and unchanged: headline "26.4 mcg/L median", "Total exposure 183 mcg·h/L", the chart, the body map and every organ level — all computed for 5 mg IV bolus — now sit directly under a Dose box reading 500 and/or an infusion radio. Nothing is dimmed, nothing says the result is out of date, and the result heading ("Midazolam, intravenous: what to expect in a patient like this") never states the dose, route, age or creatinine it was run with, so there is no way to check which inputs it belongs to. A "Showing the previous result until the new one is ready" banner exists, but only while a new run is in flight.
+- **What should happen**: As soon as any input that feeds the request changes, the shown result must be visibly marked out of date (dimmed with an "Out of date — press Simulate" overlay, or cleared), and the result heading should always echo the regimen and patient it was computed from (e.g. "Midazolam 5 mg IV bolus, single dose — female, 60 y, creatinine 80 micromol/L").
+- **Likely cause**: apps/web/src/pages/Doctor.tsx:583 — `run.kind === "done"` renders DoctorResults with no comparison between `run.req` and the current form state.
+- **Fixed**: [x]
+
+### F-029 One bad value in localStorage kills every page of the app with a raw stack trace and no way out
+- **Where**: Resilience and failure handling
+- **How to see it**: In the browser console (or any extension/earlier version that wrote the key): localStorage.setItem('vp-nav-rail','not-json'). Reload http://127.0.0.1:5173/ — or /simulate, /evidence, /reports; all behave the same.
+- **What happens**: Every route renders React Router's default error screen: "Unexpected Application Error! Unexpected token 'o', \"not-json\" is not valid JSON" followed by a 10-frame JavaScript stack trace and the developer note "Hey developer 👋 You can provide a way better UX than this ... ErrorBoundary or errorElement". The page contains 0 links and 0 buttons (counted), so there is no in-app recovery at all: no nav, no footer, and crucially none of the "Research use only. Not validated for clinical use." / "Decision support only. Not a prescription." safety notices. The only fix is devtools or clearing site data.
+- **What should happen**: A corrupt stored preference must be ignored and reset to the default. Separately, the router needs an errorElement/ErrorBoundary that keeps the shell and safety banners, shows a plain sentence, and offers "Reload" and "Reset saved settings".
+- **Likely cause**: apps/web/src/shell/usePrefs.ts:22 — `JSON.parse(raw)` with no try/catch, inside a useState initialiser; and apps/web/src/router.tsx has no `errorElement` on any route.
+- **Fixed**: [x]
+
+### F-030 App renders nothing at all (blank white page) when localStorage is unavailable
+- **Where**: Resilience and failure handling
+- **How to see it**: Open http://127.0.0.1:5173/ in a context where localStorage throws on access (Chrome "Block third-party cookies"/site-data blocked, some private/kiosk modes, enterprise policy). Reproduced by overriding window.localStorage with a throwing stub before load.
+- **What happens**: document.body has 0 characters of text. React never mounts. The only signal is an uncaught `localStorage disabled` page error in the console. The user sees a blank white screen with no message and nothing to click.
+- **What should happen**: Storage access must be wrapped so that a throwing localStorage degrades to in-memory defaults; at worst the app should still mount and show a note that preferences cannot be saved in this browser.
+- **Likely cause**: apps/web/src/theme.ts:32 and :36 (`localStorage.getItem`) called from apps/web/src/main.tsx:12 `initTheme()` before `createRoot(...).render(...)`; an exception there aborts the whole module.
+- **Fixed**: [x]
+
+### F-031 An unexpected field in a server response wipes the app and shows a raw stack trace, losing all typed inputs
+- **Where**: Resilience and failure handling
+- **How to see it**: Fill the Doctor screen normally and press Simulate while /api/v1/demo/clinician/simulate returns a 200 with valid JSON that is missing `kidney` (simulated with page.route; the same happens for any server/version skew that drops or renames a field).
+- **What happens**: The entire application is replaced by "Unexpected Application Error! Cannot read properties of undefined (reading 'egfr_ml_min_173')" plus a stack trace naming src/pages/Doctor.tsx:62. Nav, footer, the research-use banner and all typed patient data are gone; the only recovery is a reload that discards everything the user entered.
+- **What should happen**: A response that does not match the expected shape must be treated as a failed run: keep the form and its values, show "The server sent a result this version cannot read" in the normal error alert, and never show a stack trace to a clinical user.
+- **Likely cause**: apps/web/src/pages/Doctor.tsx:62 (unguarded `data.kidney.egfr_ml_min_173`); no errorElement in apps/web/src/router.tsx.
+- **Fixed**: [ ]
+
+### F-032 Physically impossible patient values and doses simulate silently, with no plausibility flag
+- **Where**: Resilience and failure handling
+- **How to see it**: Doctor screen: Female, Age 60, Serum creatinine 1000000000, Midazolam, IV bolus, Dose 5 mg, 1 dose, "None of these apply", Simulate. Repeat with creatinine 80 and Dose 1000000000.
+- **What happens**: Creatinine 1e9 micromol/L runs to completion. The patient banner states "eGFR 2.21 × 10⁻⁷ mL/min/1.73 m²" as a fact, and the headline numbers (26.5 mcg/L, 0.337 mcg/L, 184 mcg·h/L) are within 0.5% of the same patient with a normal creatinine of 80 — so a unit mix-up or a typo in the creatinine box produces a result that looks completely normal, with zero alerts. Dose 1e9 mg (one tonne of midazolam) also returns HTTP 200 in 7.5 s and prints "5,290,000,000 mcg/L median" with no warning. Age is bounded by the server (age 200 gives a clear 422 "reference physiology covers ages 30 to 100 years"), so the guard exists for age but not for creatinine or dose.
+- **What should happen**: Creatinine, dose and number of doses need plausibility bounds like age already has — refuse or hard-flag values outside a physiological range (e.g. creatinine 20 to 2000 micromol/L, dose above a stated per-dose ceiling), both as a `max` on the input with the normal range in the label and as a server-side 422 with a clear sentence.
+- **Likely cause**: apps/web/src/pages/Doctor.tsx:146-160 (`build()` checks only for emptiness) and the clinician request model in apps/api/src/vp_api/clinician.py, which bounds number_of_doses (<= 200) but not dose or creatinine.
+- **Fixed**: [x]
+
+### F-033 App renders a permanently blank page when the browser blocks site data
 - **Where**: Shell, navigation and safety notices
 - **How to see it**: Open http://127.0.0.1:5173/ in a context where localStorage access throws (browser set to block cookies/site data for the origin, Safari private mode, or the app embedded in a cross-site iframe). Reproduced with Playwright by defining window.localStorage to throw a SecurityError before navigation (/tmp/claude-0/s/757014597005/scratchpad/probe/shell-33-nostorage.cjs).
 - **What happens**: document.body.innerText is empty — a pure white page. No error text, no 'Research use only' banner, no 'Decision support only' footer, no way to recover. Only a pageerror in the console: 'Access is denied for this document.'
 - **What should happen**: Reading saved preferences must never be able to stop the app from mounting. Wrap the storage reads in try/catch and fall back to defaults; if preferences cannot be persisted, still render the app (optionally with a quiet note that layout choices will not be remembered).
 - **Likely cause**: apps/web/src/main.tsx:12 calls initTheme() before createRoot(...).render(), and apps/web/src/theme.ts:32-36 reads localStorage unguarded; apps/web/src/shell/usePrefs.ts:20 does the same inside the Shell.
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
-### F-022 Any render error replaces the entire app, safety notices included, with a raw stack trace
+### F-034 Any render error replaces the entire app, safety notices included, with a raw stack trace
 - **Where**: Shell, navigation and safety notices
 - **How to see it**: On any route run localStorage.setItem('vp-panel-width','not-json') in the console (a partial or corrupted write leaves exactly this state), then reload. Script: /tmp/claude-0/s/757014597005/scratchpad/probe/shell-10-crash.cjs; screenshot /tmp/claude-0/s/757014597005/scratchpad/probe/shell-crash-localstorage.png
 - **What happens**: Every route now shows React Router's default error page: 'Unexpected Application Error! / Unexpected token o, "not-json" is not valid JSON' followed by a full JavaScript stack trace with node_modules paths, and a note addressed to developers ('Hey developer 👋 ... provide your own ErrorBoundary'). The research-use banner, the patient banner and the 'Decision support only. Not a prescription.' footer are all gone. There is no link, button or reload that recovers it — the user must clear site data.
 - **What should happen**: An errorElement/ErrorBoundary that keeps the shell (and therefore both safety notices) on screen, states in plain words that something went wrong, offers 'Reload' and 'Reset saved layout', and never shows a stack trace to a clinical user. Separately, JSON.parse of stored prefs should be guarded so this particular error cannot happen at all.
 - **Likely cause**: apps/web/src/router.tsx:27-41 defines no errorElement; apps/web/src/shell/usePrefs.ts:22 calls JSON.parse(raw) unguarded inside a useState initializer.
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
-### F-023 Printing any screen other than Reports drops both safety notices
+### F-035 Printing any screen other than Reports drops both safety notices
 - **Where**: Shell, navigation and safety notices
 - **How to see it**: Open /evidence, /validate or /compare (or /simulate with a finished result) and print (Ctrl+P / Save as PDF). Checked by emulating print media and reading the resulting text: /tmp/claude-0/s/757014597005/scratchpad/probe/shell-30-print.cjs
 - **What happens**: The printed output contains neither 'Research use only. Not validated for clinical use.' nor 'Decision support only. Not a prescription.' — for /evidence 6,019 characters of content with zero safety marking. A printed sheet of predicted drug concentrations therefore carries nothing that identifies it as research output.
 - **What should happen**: The research-use marking and the decision-support notice must survive printing from every screen (SPEC §12). Print a compact header/footer line with both notices on every page instead of hiding the chrome wholesale; only the purpose-built report sheet (which carries its own notices at pages/Reports.tsx:143,151,323) should be exempt from the duplicate.
 - **Likely cause**: apps/web/src/index.css:900-908 hides header[aria-label="Patient safety banner"], .vp-footer and .vp-watermark with display:none !important in @media print.
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
-### F-024 Persistent patient banner keeps showing the previous run's patient after the form is edited
+### F-036 Persistent patient banner keeps showing the previous run's patient after the form is edited
 - **Where**: Shell, navigation and safety notices
 - **How to see it**: /simulate → Female, Age 40, creatinine 80, Midazolam, Intravenous bolus, Dose 5, tick 'None of these apply', press Simulate and wait for the result. Then change Age to 82 and do not press Simulate again. Script /tmp/claude-0/s/757014597005/scratchpad/probe/shell-23-run2.cjs; screenshot shell-stale-banner.png
 - **What happens**: The sticky banner at the top of every screen still reads 'Unsaved patient — 40 F — eGFR 82.3 mL/min/1.73 m²' while the form on the same screen reads 82. Nothing marks the banner as belonging to an earlier run; it looks like the current patient.
 - **What should happen**: The banner must either follow the form as it is edited, or be visibly marked stale the moment any input that fed it changes (e.g. greyed with 'from the last run — inputs have changed since'). A persistent patient identity strip that silently describes a different patient from the one on screen is a misread risk.
 - **Likely cause**: apps/web/src/pages/Doctor.tsx:96-112 — the banner is fed from `shown` (the last finished run, or the previous run while a new one is in flight), not from the current form state.
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
-### F-025 Typed work is discarded with no warning while the footer says "Nothing unsaved"
+### F-037 Typed work is discarded with no warning while the footer says "Nothing unsaved"
 - **Where**: Shell, navigation and safety notices
 - **How to see it**: /simulate → fill Age 63 and Serum creatinine 88, select Female. Read the footer. Then click 'Evidence' in the left nav, then press browser Back. Also try pressing F5 after filling the form. Script: /tmp/claude-0/s/757014597005/scratchpad/probe/shell-14-unsaved2.cjs
 - **What happens**: The footer reads 'Nothing unsaved' the whole time. Clicking a nav link produces no confirmation and Back returns an empty form (Age '', creatinine ''). Reloading produces no beforeunload prompt and loses everything. The shell has an unsaved-work guard, but it never engages.
@@ -207,9 +303,9 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: apps/web/src/shell/ShellContext.tsx:43-48 registers beforeunload only when save.kind === 'dirty', but no page anywhere ever calls set({save: ...}) — grep for `set({ save` returns nothing, so the state is permanently {kind:'none'}. The guard also covers only full-page unload, not client-side navigation.
 - **Fixed**: [ ]
 
-## Major (68)
+## Major (92)
 
-### F-026 The "Simulating…" label on the disabled button is invisible (1.04:1 contrast) for the whole 20-second run
+### F-038 The "Simulating…" label on the disabled button is invisible (1.04:1 contrast) for the whole 20-second run
 - **Where**: Doctor screen
 - **How to see it**: Doctor screen, fill a valid run, click Simulate and leave the pointer where it was — i.e. resting on the button, which is what actually happens after a click. Look at the button for the next ~20 s.
 - **What happens**: Computed styles on the running button: color rgb(71, 86, 97) on background rgb(0, 90, 105) = 1.04:1 contrast in light mode, and rgb(163, 177, 187) on rgb(134, 219, 227) = 1.39:1 in dark mode. The word "Simulating…" is effectively unreadable (confirmed in the screenshot). Move the pointer off the button and it becomes rgb(71,86,97) on rgb(248,250,252) = 7.24:1 and reads fine.
@@ -217,7 +313,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: apps/web/src/index.css:98-102 `.vp-btn:disabled { color: var(--vp-ink-2); background: var(--vp-surface-2); }` is overridden on background only by the later, equal-specificity `.vp-btn-primary:hover` at apps/web/src/index.css:108-110, so a hovered disabled primary button keeps the accent background and takes the muted disabled text colour. `.vp-btn-primary:disabled` (index.css:111-113) sets only border-color.
 - **Fixed**: [ ]
 
-### F-027 Pressing Simulate with a result on screen can do nothing at all, or leave a wrong, stale error message
+### F-039 Pressing Simulate with a result on screen can do nothing at all, or leave a wrong, stale error message
 - **Where**: Doctor screen
 - **How to see it**: (a) Doctor screen: Age 50, creatinine 80, Dose 5, choose Midazolam, choose Female, tick "None of these apply" and press Simulate — you get "Choose a route." Now tick "Intravenous infusion (constant rate)" (which reveals an empty required "Infusion duration" field) and press Simulate again. (b) Separately: run a successful simulation, then set Number of doses to 4 (revealing an empty "Time between doses") and press Simulate.
 - **What happens**: (a) The alert still reads "Choose a route." even though the route radio is now checked — the real problem is the empty infusion duration. I reproduced the same stale-message chain three times in one session: after entering age 1000000000 and getting "reference_body: … got 1000000000.0", setting age to 50.7 and doses to 2.5 and pressing Simulate left that age message on screen unchanged. (b) With a result present there is no alert at all, so pressing Simulate looks like a dead button: the result stays, nothing moves, no message appears. The only feedback is the browser's own tooltip, which vanishes in a few seconds and is off-screen if the empty field has scrolled away.
@@ -225,7 +321,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: apps/web/src/pages/Doctor.tsx:192-214 — `onSubmit` never runs when the browser blocks the submit, so the `{ kind: "error" }` state from the previous attempt is left untouched (rendered at Doctor.tsx:572-580).
 - **Fixed**: [ ]
 
-### F-028 Switching the model tab silently destroys the finished simulation and every field the clinician typed
+### F-040 Switching the model tab silently destroys the finished simulation and every field the clinician typed
 - **Where**: Doctor screen
 - **How to see it**: Doctor screen: fill the whole form (Female, 50, 80, Midazolam, IV bolus, 5 mg, 1 dose, "None of these apply"), press Simulate, wait ~22 s for the result. Click the "Simple model" tab at the top. Click "Doctor screen" again.
 - **What happens**: Everything is gone with no warning and no confirmation: `[data-testid=doctor-results]` count 0, the Dose box is empty, `input[name=doc-sex]:checked` count 0, the drug is back to "Choose…" and the checklist is unticked. The tab that does this sits two clicks from the active tab. A 22-second run and a dozen typed fields are lost to a misclick. (Scenario A, kept in a store, survives — so a user can be left comparing against a scenario they can no longer reproduce.)
@@ -233,7 +329,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: apps/web/src/pages/Simulate.tsx:110-120 — the panel is a conditional ternary (`mode === "doctor" ? <DoctorSim/> : …`), so leaving the tab unmounts DoctorSim and all its useState.
 - **Fixed**: [ ]
 
-### F-029 Serum creatinine 0 and tiny doses return a bare "Internal Server Error" and wipe the existing result
+### F-041 Serum creatinine 0 and tiny doses return a bare "Internal Server Error" and wipe the existing result
 - **Where**: Doctor screen
 - **How to see it**: Doctor screen, valid run except Serum creatinine = 0 (the field's own `min` is 0, so this is an allowed entry), press Simulate. Also: Dose = 0.000000001 mg. Confirmed server-side: `curl -s -X POST http://127.0.0.1:8000/api/v1/demo/clinician/simulate -H 'content-type: application/json' -d '{"sex":"female","age":{"value":50,"unit":"year"},"creatinine":{"value":0,"unit":"umol/L"},"exclusions":[],"confirmed_none":true,"drug":"midazolam","route":"iv_bolus","dose":{"value":5,"unit":"mg"},"number_of_doses":1}'` returns HTTP 500 with the plain-text body `Internal Server Error`.
 - **What happens**: The screen shows a red alert containing exactly the words "Internal Server Error" and nothing else — no field named, no suggested value, no retry. Any result already on screen disappears at the same moment, because the error state replaces the done state, so a 22-second run is lost to a typo in an unrelated field.
@@ -241,7 +337,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: The 500 body is not JSON, so `errorDetail` (apps/web/src/sim/demoApi.ts:98-100) falls through to `return r.statusText`; `runClinician` passes it straight to the alert (apps/web/src/sim/clinicianApi.ts:268). The error state replaces the done state at apps/web/src/pages/Doctor.tsx:209-213.
 - **Fixed**: [ ]
 
-### F-030 No number field has an upper bound, so out-of-range entries are only caught after a 20-second round trip, in developer language
+### F-042 No number field has an upper bound, so out-of-range entries are only caught after a 20-second round trip, in developer language
 - **Where**: Doctor screen
 - **How to see it**: Doctor screen. Enter Age 200 → Simulate. Then Age 1000000000 → Simulate. Then Number of doses 0 → Simulate. Then Number of doses 1000000000 with Time between doses 1 → Simulate.
 - **What happens**: Every number input is `min="0"` with no `max` (I enumerated all of them: Age, Serum creatinine, Dose, Number of doses, and the dynamically-added interval/duration/level fields). The label says "Age (30 to 100)" but 200 and 1e9 are accepted and sent. The alerts that come back are raw internals: "reference_body: reference physiology covers ages 30 to 100 years; got 200.0 (BLOCKED: no validated physiology outside that range)" and "number_of_doses: Input should be greater than or equal to 1" / "Input should be less than or equal to 200" — wire field names, a Pydantic message and an engine prefix, shown to a clinician. Number of doses even has `min="0"` while the server's floor is 1, so the form actively permits a value it knows will fail.
@@ -249,7 +345,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: apps/web/src/pages/WholeBody.tsx:446-472 (`Num`) hard-codes `min="0"` and offers no `max`; apps/web/src/pages/Doctor.tsx:301-441 passes no bounds.
 - **Fixed**: [ ]
 
-### F-031 Clinically impossible doses and infusion times are simulated and reported as fact with no plausibility check
+### F-043 Clinically impossible doses and infusion times are simulated and reported as fact with no plausibility check
 - **Where**: Doctor screen
 - **How to see it**: Doctor screen, Female 50, creatinine 80, Midazolam, Intravenous infusion, Infusion duration 30 min, "None of these apply", Dose = 1000000000 (one tonne of midazolam), 1 dose → Simulate. Then set Dose back to 5 and Infusion duration to 1000000000 minutes (about 1,900 years) → Simulate.
 - **What happens**: Both run to completion and render as ordinary results. The 1-tonne dose produces headline cards reading "4,240,000,000 mcg/L median", "90% of simulated patients: 2,630,000,000 to 6,840,000,000" and "Total exposure (AUC 0 to 24.5 h) 32,400,000,000 mcg·h/L". The only entries in the alerts region are the standing RANGE_NOT_STATED_IN_SOURCE note and "No safety checks for this drug yet". The 1,900-year infusion yields "5.11 × 10⁻⁶ mcg/L" and an "AUC 0 to 24.5 h" window that has no relation to the regimen.
@@ -257,7 +353,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: apps/web/src/pages/Doctor.tsx:145-190 — `build()` checks only for empty strings; no magnitude check anywhere, and the API accepts the values.
 - **Fixed**: [ ]
 
-### F-032 A slow or hung simulation leaves the user stuck forever: no cancel, button permanently disabled, and a progress line that says "usually a few seconds"
+### F-044 A slow or hung simulation leaves the user stuck forever: no cancel, button permanently disabled, and a progress line that says "usually a few seconds"
 - **Where**: Doctor screen
 - **How to see it**: Doctor screen, valid run, intercept `**/clinician/simulate` so it never responds (`page.route('**/clinician/simulate', async r => { await new Promise(res => setTimeout(res, 200000)); })`), press Simulate and wait. Separately, note the wording on any normal run.
 - **What happens**: After 45 s the line still reads "Simulating 1,000 virtual patients: 45 s so far, usually a few seconds." I searched for a cancel/stop/abort control: 0 found. The submit button stays disabled indefinitely. The only exit is a reload, which loses the whole form. Even on a healthy server the claim is wrong: my timed runs took 21.9 s, 24.2 s and 16.7 s (report), so "usually a few seconds" misdescribes every run I made.
@@ -265,7 +361,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: apps/web/src/pages/Doctor.tsx:553-571 — the submit button is `disabled={run.kind === "running"}` with no cancel control; `RunProgress` (Doctor.tsx:700-717) hard-codes "usually a few seconds".
 - **Fixed**: [ ]
 
-### F-033 "Download report (HTML)" has no busy guard: double-clicking fires three 17-second server runs and saves three duplicate files
+### F-045 "Download report (HTML)" has no busy guard: double-clicking fires three 17-second server runs and saves three duplicate files
 - **Where**: Doctor screen
 - **How to see it**: Run a simulation, then double-click "Download report (HTML)" in the result header (and click once more while it works, as an impatient user does when nothing visible happens).
 - **What happens**: The button stays enabled throughout. Each press starts a fresh 17-second server-side re-simulation. After my clicks the browser had saved three identical copies of virtualpatient-report-57692b8e925a.html. The only feedback is a small "Preparing the report…" line beside the button, easily missed. (Contrast with Simulate, which is correctly disabled while running — I triple-clicked it and only one POST was fired.)
@@ -273,7 +369,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: apps/web/src/pages/Doctor.tsx:593-612 — the onClick sets a text message but the button has no `disabled` state.
 - **Fixed**: [ ]
 
-### F-034 The Grade badge is a button that does nothing when clicked, and its explanation is unreachable on a phone
+### F-046 The Grade badge is a button that does nothing when clicked, and its explanation is unreachable on a phone
 - **Where**: Doctor screen
 - **How to see it**: Run a simulation. In the result header, click the "Grade D" badge (it is a real `<button>` with `aria-label="Confidence grade D: no validated model. Why?"`). Then repeat on a 390x844 touch viewport and tap it, twice.
 - **What happens**: Desktop click → `[role=tooltip]` count 0, nothing happens. Desktop hover → the tooltip opens correctly with "Grade D: no validated model" and the reasons. Phone tap → count 0; tap again → count 0. On touch the badge is permanently dead.
@@ -281,7 +377,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: apps/web/src/ui/ConfidenceBadge.tsx:40-64 — the badge is wrapped in a Radix `Tooltip.Trigger`, which opens on hover/focus only and closes on click; there is no Popover fallback for touch.
 - **Fixed**: [ ]
 
-### F-035 Table column resizing does nothing — drag and keyboard both dead
+### F-047 Table column resizing does nothing — drag and keyboard both dead
 - **Where**: Evidence, validation and reports
 - **How to see it**: /evidence → focus the thin handle at the right edge of the "Parameter" header (aria-label "Resize Parameter", reachable by Tab) and press ArrowLeft 12 times; then drag the same handle 300 px to the right with the mouse.
 - **What happens**: The <col> element's inline width changes (260px → 68px → 364px) but every rendered <th> keeps exactly the same width (313, 102, 161, 137, 149, 1319, 149 px) and the table stays 2329 px wide through all of it. Nothing on screen moves. The Source column alone takes 1319 px of a 678 px viewport slot, which is why the table needs 1651 px of horizontal scrolling.
@@ -289,7 +385,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: apps/web/src/ui/DataTable.tsx:175 — the <table> has class "table-fixed" but no width, so inside the shrink-to-fit overflow container at ui/DataTable.tsx:171 the fixed layout never engages and the colgroup widths at :179 are ignored.
 - **Fixed**: [ ]
 
-### F-036 Keyboard users need 535 Tab presses to cross the evidence table, and the focused row is invisible
+### F-048 Keyboard users need 535 Tab presses to cross the evidence table, and the focused row is invisible
 - **Where**: Evidence, validation and reports
 - **How to see it**: /evidence → click "Download CSV" to put focus there, then press Tab repeatedly and watch where focus goes.
 - **What happens**: 535 Tab presses are needed before focus leaves the table, and it then lands on <body>, never on the record detail panel to the right. Every one of the 520 rows contains its own focusable parameter button in addition to the row itself. Worse, the first Tab into the table body scrolls the table 1651 px to the right (the focused <tr> sits at x = −1410, i.e. completely off screen) so there is no visible focus indicator at all — the screenshot shows the Parameter column sitting next to "Kind of source" with Status, Value, Dosing-critical, Type and Source scrolled away, and no ring anywhere.
@@ -297,7 +393,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: apps/web/src/ui/DataTable.tsx:247 gives each row tabIndex, and apps/web/src/pages/Evidence.tsx:196 puts a <button> inside the first cell of every row.
 - **Fixed**: [ ]
 
-### F-037 Sorting the Value column puts negative numbers in the wrong order and mixes units
+### F-049 Sorting the Value column puts negative numbers in the wrong order and mixes units
 - **Where**: Evidence, validation and reports
 - **How to see it**: /evidence → click the "Value" column header once (ascending).
 - **What happens**: The first three rows are −0.241, −0.302, −1.200 — descending, not ascending. The sort then runs on across unrelated units, so "0.4 mL/min" sits between "0.001 (no unit)" and "0.5 (no unit)", and the top of the descending sort is "32338.6 g". The live region confidently announces "520 rows, sorted by Value (low to high)".
@@ -305,7 +401,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: apps/web/src/ui/DataTable.tsx:68 uses String(x).localeCompare(String(y), "en-GB", {numeric:true}), which ignores the leading minus; apps/web/src/pages/Evidence.tsx:248 passes the raw value string as sortValue.
 - **Fixed**: [ ]
 
-### F-038 Typing a long search term wipes the Evidence page and blames the server
+### F-050 Typing a long search term wipes the Evidence page and blames the server
 - **Where**: Evidence, validation and reports
 - **How to see it**: /evidence → paste 250 characters (e.g. "a" × 250) into the Search box and wait 2 s.
 - **What happens**: The record list, the "Drafts only" notice, the result count and the facet counts all disappear and the page shows a red alert "Action needed: Evidence service not available (HTTP 422)." The service is fine — GET /api/v1/evidence/records?q=<201 chars> returns 422 "String should have at most 200 characters". The user is told the server is down when they simply typed too much, and must delete characters to get the page back.
@@ -313,7 +409,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: apps/web/src/pages/Evidence.tsx:135 turns every non-ok status into "HTTP {status}" and Evidence.tsx:380 replaces the whole ready branch on an unavailable state.
 - **Fixed**: [ ]
 
-### F-039 A unit with a fourth power is garbled on screen and in the CSV export
+### F-051 A unit with a fourth power is garbled on screen and in the CSV export
 - **Where**: Evidence, validation and reports
 - **How to see it**: /evidence → look at the row bsa_mosteller.divisor; also click "Download CSV" and open evidence-records.csv.
 - **What happens**: The value reads "3600 cm·kg/m··4" on screen and "3600 cm·kg/m··4" in the CSV. The API sends unit "cm*kg/m**4"; the formatter rewrites only **2 and **3, then replaces each remaining * with ·, turning ** into ··.
@@ -321,7 +417,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: apps/web/src/pages/Evidence.tsx:85 unitLabel — .replace(/\*\*2\b/g,"²").replace(/\*\*3\b/g,"³").replace(/\s*\*\s*/g,"·").
 - **Fixed**: [ ]
 
-### F-040 The Type facet offers a type that has no records and hides one that has 52
+### F-052 The Type facet offers a type that has no records and hides one that has 52
 - **Where**: Evidence, validation and reports
 - **How to see it**: /evidence → open the "Type" dropdown and choose "plausibility range"; then try to find a type that matches the blood_distribution_* rows.
 - **What happens**: "plausibility range" always gives "0 records" and the "No records match" empty state — it is a dead option. Meanwhile 52 records have entity_type "population" (every blood_distribution_* and ref_* record) and that option is not in the dropdown at all, so those records cannot be filtered to. Counts in the API are organ 384, population 52, tissue 28, drug 20, equation_coefficient 18, threshold 9, enzyme 9.
@@ -329,7 +425,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: apps/web/src/pages/Evidence.tsx:75 — the TYPES array is hard-coded and out of step with the data.
 - **Fixed**: [ ]
 
-### F-041 Evidence values are shown and exported with trailing zeros
+### F-053 Evidence values are shown and exported with trailing zeros
 - **Where**: Evidence, validation and reports
 - **How to see it**: /evidence → first rows of the default list; also "Download CSV".
 - **What happens**: "6.00 percent", "18.00 percent", "-1.200 (no unit)", "1.10 g/cm³", "29600.0 g", "60.0 kg", "1357.0 g" — 60 of the 520 records display a trailing zero, and all of them are marked Dosing-critical: Yes. The same strings go into evidence-records.csv ("6.00 percent"). The project's own rule, which the Doctor screen and the printed report follow, is no trailing zero.
@@ -337,7 +433,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: apps/web/src/pages/Evidence.tsx:252 and :568 print r.value, the raw API string, with no formatting.
 - **Fixed**: [ ]
 
-### F-042 On a phone the Validation tables hide the pass/fail column and break text to one word per line
+### F-054 On a phone the Validation tables hide the pass/fail column and break text to one word per line
 - **Where**: Evidence, validation and reports
 - **How to see it**: Open /validate at 390 × 844.
 - **What happens**: In "Drug models" the table is clipped after GMFE — the "Within 2-fold" column, which is the actual acceptance criterion, is off screen with no scrollbar or hint. In "Coverage by route" the header reads "By moutl" and the blocked-route explanation wraps one word per line and is still cut off at the right: "absorbec / metaboli / midazola / are not ir / knowledg". The container scrolls horizontally but gives no affordance that it does.
@@ -345,7 +441,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: apps/web/src/pages/Validation.tsx:120 and :195 wrap the tables in a bare overflow-x-auto; Validation.tsx:216 sets max-w-[18rem] on the reason cell.
 - **Fixed**: [ ]
 
-### F-043 The printed clinical report carries internal codes, a ticket reference and a repo file path
+### F-055 The printed clinical report carries internal codes, a ticket reference and a repo file path
 - **Where**: Evidence, validation and reports
 - **How to see it**: /reports after any run → read the Alerts, Why this grade and Assumptions sections (on screen and in the print preview).
 - **What happens**: Alerts: "Check this result: RANGE_NOT_STATED_IN_SOURCE: the source gives no validity range; … (W-33, product owner to confirm)". Why this grade: "checked against one study of healthy volunteers so far; not validated (docs/VALIDATION.md)". Assumptions is a bulleted list of four bare codes — A-0025, A-0026, A-0027, A-0028 — with no text and no legend; on paper they mean nothing. Notes also carry "(A-0023)", "(A-0026)", "MODEL_ASSUMPTIONS A-0027".
@@ -353,7 +449,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: apps/web/src/pages/Reports.tsx:316 renders data.assumptions, which the API returns as bare codes; Reports.tsx:214 prints warning strings verbatim.
 - **Fixed**: [ ]
 
-### F-044 Leaving the Reports page and coming back loses the whole Doctor form and its result
+### F-056 Leaving the Reports page and coming back loses the whole Doctor form and its result
 - **Where**: Evidence, validation and reports
 - **How to see it**: Run a simulation on /simulate (takes 10–30 s), click "Reports" in the nav, then press the browser Back button.
 - **What happens**: The Doctor screen comes back completely blank: the Dose field is "" and so are sex, age, creatinine, drug, route and the checklist; the result is gone too. Everything typed plus the 30 s run has to be redone. Separately, reloading /reports drops the report entirely back to "No result to report yet" — the warning that results live only in the tab is shown only after the loss.
@@ -361,7 +457,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: apps/web/src/pages/Doctor.tsx:78-98 keeps every field in component state; apps/web/src/state/scenarios.tsx:36 keeps scenarios in memory only.
 - **Fixed**: [ ]
 
-### F-045 A 0 mg dose produces a complete, printable clinical report with no warning
+### F-057 A 0 mg dose produces a complete, printable clinical report with no warning
 - **Where**: Evidence, validation and reports
 - **How to see it**: Doctor screen → Female, 55, creatinine 80, Midazolam, Intravenous bolus, Dose 0, 1 dose, "None of these apply" → Simulate → /reports.
 - **What happens**: The server returns 200 and the app prints a full "Midazolam simulation report": Dose 0 mg, "Plasma level 1 h after the last dose: 0 mcg/L, 0 to 0 mcg/L", "Total exposure (AUC 0 to 24 h): 0 mcg·h/L", an empty chart, and the usual grade badge, citations and reproducibility snapshot. Nothing anywhere says the regimen is not a regimen. (Nearby, creatinine 0 and creatinine −5 make POST /api/v1/demo/clinician/simulate return a bare "Internal Server Error" 500 with no JSON detail, as does dose 1e-9 mg.)
@@ -369,7 +465,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: apps/web/src/pages/Doctor.tsx:145 build() only checks dose !== "", never that it is > 0.
 - **Fixed**: [ ]
 
-### F-046 Raw Pydantic validation dumps, including a pydantic.dev URL, are shown to the user as the error message
+### F-058 Raw Pydantic validation dumps, including a pydantic.dev URL, are shown to the user as the error message
 - **Where**: Expert screens (whole body, interactions, simple model)
 - **How to see it**: Interactions tab → example → set "Ki (unbound) (mg/L)" to 0 → "Run interaction". Also Whole body → example → "Fraction unbound in plasma (%)" = 150 → run.
 - **What happens**: The red alert reads verbatim: "1 validation error for Perpetration / Value error, Ki must be greater than zero [type=value_error, input_value={'enzyme': 'CYP3A (made-u...ax': None, 'ec50': None}, input_type=dict] / For further information visit https://errors.pydantic.dev/2.14/v/value_error". The whole-body one reads "The server refused the run (HTTP 422): simulation failed: 1 validation error for DrugDisposition Value error, fu must be within (0, 1], got 1.5 [type=value_error, input_value={'fu': Quantity(1.5, "dim…". Neither names the field as it is labelled on screen, so with four medicines × four enzymes there is no way to tell which Ki box is wrong.
@@ -377,7 +473,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: apps/web/src/sim/demoApi.ts:88-101 `errorDetail` returns `detail` verbatim and falls back to `JSON.stringify(body)`
 - **Fixed**: [ ]
 
-### F-047 Validation messages quote fractions for fields the screen labels in percent
+### F-059 Validation messages quote fractions for fields the screen labels in percent
 - **Where**: Expert screens (whole body, interactions, simple model)
 - **How to see it**: Whole body → example → "Fraction unbound in plasma (%)" = 150 → run. Interactions → example → enzyme 1 fm = 70, enzyme 2 fm = 60 → run.
 - **What happens**: "fu must be within (0, 1], got 1.5" after the user typed 150 into a box labelled (%). "the fractions through the enzymes add up to 1.3: they cannot be more than 1 (all of the victim's liver clearance)" after the user typed 70% and 60%. The numbers in the message (1.5, 1.3, 1) appear nowhere on the user's screen.
@@ -385,7 +481,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: apps/web/src/pages/Interaction.tsx:240-247 (`build()` never checks the fm sum) and apps/web/src/sim/demoApi.ts:88
 - **Fixed**: [ ]
 
-### F-048 Pressing Enter in any field starts an 80-second run that cannot be cancelled
+### F-060 Pressing Enter in any field starts an 80-second run that cannot be cancelled
 - **Where**: Expert screens (whole body, interactions, simple model)
 - **How to see it**: Interactions tab → example → click into the "Name" box of Enzyme 1, press End, press Enter.
 - **What happens**: A POST to /api/v1/demo/clinician/interaction fires immediately and the button locks to "Simulating 1,000 patients 4 ways…" for 80–110 s. There is no Cancel or Stop button anywhere, no progress indicator and no estimate; the only escape is switching tabs, which destroys the form (see above). With a 1e9 mg perpetrator dose the same run took 107 s.
@@ -393,7 +489,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: apps/web/src/pages/Interaction.tsx:355 `onSubmit` on a native form with no `onKeyDown` guard; no cancel control rendered
 - **Fixed**: [ ]
 
-### F-049 "Apply to all tissues" with an empty source box silently wipes all 11 Kp values, with no undo
+### F-061 "Apply to all tissues" with an empty source box silently wipes all 11 Kp values, with no undo
 - **Where**: Expert screens (whole body, interactions, simple model)
 - **How to see it**: Whole body → "Fill in made-up example" (Kp = 1.5, 3, 2.5, 3, 0.8, 2, 1.2, 6, 1.5, 1, 1) → leave "Set every tissue to" empty → click "Apply to all tissues".
 - **What happens**: All eleven Kp boxes become empty. No confirmation, no undo button, no way back except re-typing or clicking the example button (which also overwrites everything else). The button is fully enabled while its source field is blank.
@@ -401,7 +497,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: apps/web/src/pages/WholeBody.tsx:221-229 — the handler writes `allKp` ("") into every tissue unconditionally
 - **Fixed**: [ ]
 
-### F-050 Kp grid rows are ragged: the "Gut" input sits lower than the rest of its row
+### F-062 Kp grid rows are ragged: the "Gut" input sits lower than the rest of its row
 - **Where**: Expert screens (whole body, interactions, simple model)
 - **How to see it**: Whole body tab at 1440×900, 1280×800, 700×900 and in dark mode. Look at the "Tissue:plasma partition coefficients (Kp)" grid.
 - **What happens**: The label "Gut (GI, pancreas, spleen)" wraps to two lines, so the Gut input box is pushed ≈20 px below the Lung/Liver/Kidney/Brain/Heart boxes in the same row; the row of eleven boxes reads as broken. At 700 px it happens again in the 3-column layout. It is the only two-line label, so the misalignment looks like a rendering fault.
@@ -409,7 +505,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: apps/web/src/pages/WholeBody.tsx:231-235 (`grid gap-2 sm:grid-cols-3 lg:grid-cols-6` with variable-height labels)
 - **Fixed**: [ ]
 
-### F-051 No field carries a plausible or accepted range, even where the server enforces one
+### F-063 No field carries a plausible or accepted range, even where the server enforces one
 - **Where**: Expert screens (whole body, interactions, simple model)
 - **How to see it**: Whole body → example → set "Simulated patients" to 10 → run. Also look at "Serum creatinine (µmol/L)", "Enzyme turnover kdeg (1/h)", "Share of the victim's liver clearance through it (fm) (%)", "Ki (unbound) (mg/L)", "Blood:plasma ratio", "Random seed" on both tabs.
 - **What happens**: "The server refused the run (HTTP 422): samples: Input should be greater than or equal to 50" — the label is just "Simulated patients" with no hint that the accepted range is 50 to 2000. Only "Age (30 to 100)" carries a range anywhere on either tab. The inputs carry `min="0"` and nothing else, so creatinine 0, fm 400%, kdeg 0, Ki 1e-9 and seed 1e9 are all typed without a murmur and only bounce off the server (or run).
@@ -417,7 +513,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: apps/web/src/pages/WholeBody.tsx:446-472 (`Num` has no min/max/hint prop); ranges exist only in the server schema
 - **Fixed**: [ ]
 
-### F-052 "Number of doses" accepts 0 and decimals; 0 is only caught by the server, which answers with a wire field path
+### F-064 "Number of doses" accepts 0 and decimals; 0 is only caught by the server, which answers with a wire field path
 - **Where**: Expert screens (whole body, interactions, simple model)
 - **How to see it**: Interactions tab → example → set victim "Number of doses" to 0 → "Run interaction". Then try 2.5.
 - **What happens**: 0: a POST is sent, 422 comes back, and the alert reads "victim.number_of_doses: Input should be greater than or equal to 1" — the dotted wire path of the request body, not a field name the user can see. 2.5: the client sends 2.5 and the "Planned doses" timeline silently draws 2 doses, so the screen shows a schedule the user did not ask for.
@@ -425,7 +521,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: apps/web/src/pages/Interaction.tsx:219-237 `build()` checks only for blanks; `doseTimes` at :179 truncates via `Array.from({length: n})`
 - **Fixed**: [ ]
 
-### F-053 The Interactions tab has no Clear or Reset, unlike every other tab
+### F-065 The Interactions tab has no Clear or Reset, unlike every other tab
 - **Where**: Expert screens (whole body, interactions, simple model)
 - **How to see it**: Interactions tab → fill the example or type your own values. Look for a way to start over. Compare with "Whole body (expert)" and "Simple model", which both have a "Clear" button next to Run.
 - **What happens**: The only buttons are "Fill in made-up example", "Add an enzyme", "Add another medicine", per-row "Remove …" and "Run interaction". To empty a form of up to 4 medicines × 4 enzymes (over 60 inputs) the user must clear each box by hand or reload the page — and reloading drops back to the Doctor-screen tab, losing everything.
@@ -433,7 +529,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: apps/web/src/pages/Interaction.tsx:595-612 — no clear control is rendered
 - **Fixed**: [ ]
 
-### F-054 An unexpected API response destroys the whole app instead of showing an error
+### F-066 An unexpected API response destroys the whole app instead of showing an error
 - **Where**: Expert screens (whole body, interactions, simple model)
 - **How to see it**: With Playwright: `page.route('**/api/v1/demo/clinician/interaction', r => r.fulfill({status:200, contentType:'application/json', body:'{"drug":"X"}'}))`, then Interactions → example → Run. (A server version skew produces the same thing.)
 - **What happens**: "TypeError: Cannot read properties of undefined (reading 'p95') at InteractionResults" and the entire page is replaced by the React Router dev error screen; the shell, the tabs and all typed values are gone. `#tab-interaction` no longer exists in the document.
@@ -441,7 +537,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: apps/web/src/pages/Interaction.tsx:869+ `InteractionResults` trusts the payload shape; no `errorElement`/boundary on the route in apps/web/src/router.tsx
 - **Fixed**: [ ]
 
-### F-055 An absurd horizon is accepted and produces an empty chart with overlapping axis labels, presented as a valid result
+### F-067 An absurd horizon is accepted and produces an empty chart with overlapping axis labels, presented as a valid result
 - **Where**: Expert screens (whole body, interactions, simple model)
 - **How to see it**: Whole body → example → "Simulate up to (h)" = 1000000000 → "Run whole-body simulation" (27 s).
 - **What happens**: The run succeeds and grade D is shown. The plasma chart is completely blank with an x-axis running "0 … 1,000,000,000 Time (h)" (114,000 years), while the tissue table underneath still reports "Lung … peak 42.6 mg/L at 36 h" as if all were well. The "Median" series label is printed on top of the "0.01" y-axis tick, so both are unreadable. Nothing warns the horizon is implausible or that the curve is off-scale.
@@ -449,7 +545,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: apps/web/src/pages/WholeBody.tsx:210/494 (no bound on `horizon`); the label collision is in apps/web/src/components/BandChart.tsx
 - **Fixed**: [ ]
 
-### F-056 On a phone the Accept/Edit/Reject column is clipped off-screen and cannot be reached at all
+### F-068 On a phone the Accept/Edit/Reject column is clipped off-screen and cannot be reached at all
 - **Where**: Import, review and patients
 - **How to see it**: 390x844 viewport, http://127.0.0.1:5173/simulate, open the import panel, read any file, try to tap Accept on a row.
 - **What happens**: The table is 515-574 px wide inside a 324 px container; the radios sit at x=484-544 while the document scrollWidth stays 390 because <main> is overflow-x-clip. Playwright reports "element is outside of the viewport" after scrolling; a real user can read the values but can never accept, edit or reject one. The page cannot be scrolled sideways (window.scrollX stays 0 after a horizontal wheel).
@@ -457,7 +553,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: apps/web/src/pages/ImportReview.tsx:367 (bare <table class="w-full">, no scroll wrapper)
 - **Fixed**: [ ]
 
-### F-057 "Use reviewed values" is enabled on rows with a blocking check and on files with no values at all
+### F-069 "Use reviewed values" is enabled on rows with a blocking check and on files with no values at all
 - **Where**: Import, review and patients
 - **How to see it**: (a) Upload a CSV whose creatinine is -5 ("Blocking: -5 is not > 0"), tick Accept, press "Use reviewed values". (b) Upload {"resourceType":"Bundle","entry":[]} and press the button.
 - **What happens**: (a) The button is live and the only feedback is the raw alert "HTTP 422: not ready: c1 (creatinine) cannot be accepted as it is: -5 is not > 0"; the "Still open:" list never mentions the blocking check. (b) With 0 candidates the button is live and produces "Filled in from the reviewed file. Not in the file, enter by hand: sex, birth_date, creatinine." - it claims a fill-in from a file that gave nothing.
@@ -465,7 +561,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: apps/web/src/pages/ImportReview.tsx:139-151 (open[] checks only 'reviewed' and conflicts, never issue severity or cands.length)
 - **Fixed**: [ ]
 
-### F-058 A file with many observations builds an unusable page: 20 000 rows, 20 000 conflict buttons, 13 s per click
+### F-070 A file with many observations builds an unusable page: 20 000 rows, 20 000 conflict buttons, 13 s per click
 - **Where**: Import, review and patients
 - **How to see it**: Upload a 4.4 MB FHIR bundle with 20 000 creatinine Observations (valid FHIR, nothing exotic) and press "Read file".
 - **What happens**: 44 s with no progress indicator, then: "0 of 20000 reviewed", a conflicts panel containing 20 000 inline id buttons, a "Still open" list of 20 001 items, document height 2 064 351 px, and ticking one radio takes 13 013 ms. The review can never be completed, and nothing warns the user beforehand.
@@ -473,7 +569,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: apps/web/src/pages/ImportReview.tsx:391 (unvirtualised map over every candidate) and :306-336 (conflict ids rendered one button each)
 - **Fixed**: [ ]
 
-### F-059 Every server refusal reaches the clinician as a raw HTTP status and internal field names
+### F-071 Every server refusal reaches the clinician as a raw HTTP status and internal field names
 - **Where**: Import, review and patients
 - **How to see it**: In the import panel: type -5 in "Flag values older than"; then 0.5; then clear the Assessment date; then upload a 20 MB PDF; also type 41+ characters in the CYP2D6 box on /patients.
 - **What happens**: "HTTP 422: stale_after_days: Input should be greater than or equal to 0"; "HTTP 422: stale_after_days: Input should be a valid integer, got a number with a fractional part"; "HTTP 422: reference_date: Input should be a valid date or datetime, input is too short"; "HTTP 422: content: String should have at most 13333337 characters" (after 3.3 s of base64 and a 27 MB upload); "CYP2D6 translation unavailable: HTTP 422" with no reason at all.
@@ -481,7 +577,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: apps/web/src/sim/ingestApi.ts:104 (`HTTP ${r.status}: ...`), apps/web/src/components/Cyp2d6Panel.tsx:64, apps/web/src/pages/ImportReview.tsx:107-117 (no client validation)
 - **Fixed**: [ ]
 
-### F-060 Switching the Simulate tab, reloading or pressing Back silently discards the whole review
+### F-072 Switching the Simulate tab, reloading or pressing Back silently discards the whole review
 - **Where**: Import, review and patients
 - **How to see it**: Import a file and make decisions ("2 of 7 reviewed"), then (a) click the "Simple model" tab and back to "Doctor screen"; (b) press F5; (c) click Patients in the nav rail and press Back.
 - **What happens**: In all three cases the import panel is collapsed and empty, every decision is gone, and nothing is said about it. Case (c) lost 4 of 7 decisions after a single stray click.
@@ -489,7 +585,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: apps/web/src/pages/Simulate.tsx:110-120 (the tab panel unmounts DoctorSim, which owns ImportReview's state)
 - **Fixed**: [ ]
 
-### F-061 An edit is accepted with no reason, so the audit log records a changed clinical value with an empty justification
+### F-073 An edit is accepted with no reason, so the audit log records a changed clinical value with an empty justification
 - **Where**: Import, review and patients
 - **How to see it**: Import any file, set a row to Edit, change the value, leave "Reason for the change" empty, press "Use reviewed values".
 - **What happens**: Accepted. The returned log entry is {action: "edit", before: "0.9 mg/dL", after: "1e+06 umol/L", reason: ""}. Pressing E in the keyboard flow also marks a row "edited" (and counts it as reviewed) even if nothing is typed afterwards.
@@ -497,7 +593,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: apps/web/src/pages/ImportReview.tsx:205-212 (reason passed through unchecked) and :184-195
 - **Fixed**: [ ]
 
-### F-062 Patient Builder accepts 1e9 and prints BSA 16666666.67 m2 and BMI 100000000000.0 kg/m2 as graded values
+### F-074 Patient Builder accepts 1e9 and prints BSA 16666666.67 m2 and BMI 100000000000.0 kg/m2 as graded values
 - **Where**: Import, review and patients
 - **How to see it**: http://127.0.0.1:5173/patients, tick Female, type 1e9 (or 1000000000) into Age, Height, Weight, QT and RR. Also try age 200, weight 680 kg, creatinine 0.
 - **What happens**: "Body-surface area (Mosteller) Grade C 16666666.67 m2", "Body-mass index 0.0 kg/m2" (and 100000000000.0 kg/m2 with tiny inputs), "QTc 10000000 ms" - all with a confidence badge and a "How calculated" panel. Only Lean body weight is blocked. With age 200 / weight 680 kg it prints BSA 5.67 m2 and BMI 235.3 kg/m2 with no comment. The trailing zeros (0.0 kg/m2, 0.00 m2) also break the project's no-trailing-zero rule, and seven-digit numbers carry no separators.
@@ -505,7 +601,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: apps/web/src/pages/Patients.tsx:575-598 (Field has only min=0; no max, no plausible range)
 - **Fixed**: [ ]
 
-### F-063 Saved-patients CSV export has no formula-injection guard
+### F-075 Saved-patients CSV export has no formula-injection guard
 - **Where**: Import, review and patients
 - **How to see it**: With a saved-patients list available, create/see a patient whose reference starts with = (tested with =cmd|' /C calc'!A0), then press "Download CSV" on /patients.
 - **What happens**: saved-patients.csv contains the line `=cmd|' /C calc'!A0,3,0,dr.smith@example.test,...` verbatim. Opening it in Excel triggers the DDE prompt. The file also has no UTF-8 BOM, so "ünïcode café" is mangled in Excel.
@@ -513,7 +609,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: apps/web/src/ui/DataTable.tsx:136 (esc only handles quote, comma, newline)
 - **Fixed**: [ ]
 
-### F-064 One long patient reference pushes Version, Runs, Saved by and Saved out of the saved-patients table
+### F-076 One long patient reference pushes Version, Runs, Saved by and Saved out of the saved-patients table
 - **Where**: Import, review and patients
 - **How to see it**: /patients with a saved list where one reference is 90 characters (the UI allows up to 40, but the server list is rendered as given).
 - **What happens**: The Reference column grows from 175 px to 886 px and the table to 1382 px inside a 678 px scroller, so the other four columns are entirely off-view for every row with no visible scrollbar; the truncate class on the label button does not clamp because the column width is not enforced.
@@ -521,7 +617,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: apps/web/src/ui/DataTable.tsx:173-186 (colgroup widths are not enforced against long unbroken content)
 - **Fixed**: [ ]
 
-### F-065 The saved-patient record renders only when the list is NOT ready, so "saving is off" is shown above a full stored record
+### F-077 The saved-patient record renders only when the list is NOT ready, so "saving is off" is shown above a full stored record
 - **Where**: Import, review and patients
 - **How to see it**: Open /patients?open=p1 while GET /api/v1/patients returns 404 (demo mode) but GET /api/v1/patients/p1 returns a record.
 - **What happens**: The page shows "Saving patients is off here. It needs the hospital database and a login, so the demo never stores what you type." and immediately below it a full record: "Bed 4 test / Version 1: Female, 64 y, creatinine 82 µmol/L". The condition is inverted - the record is deliberately rendered only when the list is unavailable.
@@ -529,7 +625,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: apps/web/src/components/SavedPatients.tsx:138 (`open && a?.state !== "ready"`)
 - **Fixed**: [ ]
 
-### F-066 Internal engineering strings are printed inside clinician-facing warning boxes
+### F-078 Internal engineering strings are printed inside clinician-facing warning boxes
 - **Where**: Look, layout and typography
 - **How to see it**: Run the Doctor screen simulation above and read the amber "Warning: Check this result" box and the right-hand "Why this result" panel. Also http://127.0.0.1:5173/patients → type Height 170, Weight 72 and read the Body-surface area card. Also /evidence → click the first row and read the bottom of the detail panel.
 - **What happens**: The warning box body is "RANGE_NOT_STATED_IN_SOURCE: the source gives no validity range; in routine clinical use for adults, so shown as extrapolated rather than blocked (W-33, product owner to confirm)". The right panel ends "Modelling assumptions used: A-0025, A-0026, A-0027, A-0028." with no way to read them. The Patients BSA card repeats the same SHOUTY_SNAKE constant and the same "(W-33, product owner to confirm)" ticket note. The Evidence detail panel prints "(MODEL_ASSUMPTIONS A-0022)" and "JATS XML parsed by kb/scripts/build_reference_physiology.py".
@@ -537,7 +633,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: /home/user/virtualpatient/apps/web/src/pages/Doctor.tsx (warning rendering), ui/SeverityAlert.tsx
 - **Fixed**: [ ]
 
-### F-067 Evidence table is a 2329 px table squeezed into a 678 px scroller with 554 px of the page empty beside it
+### F-079 Evidence table is a 2329 px table squeezed into a 678 px scroller with 554 px of the page empty beside it
 - **Where**: Look, layout and typography
 - **How to see it**: http://127.0.0.1:5173/evidence at 1440x900. Look at the right edge of the table.
 - **What happens**: Measured in the DOM: table intrinsic width 2329 px, scroll container clientWidth 678 px, inside a <main> of 1232 px. The "Dosing-critical" header is cut mid-word as "Dosing-critica" at x=919, and the Type / Source / Kind-of-source columns are entirely off-screen behind a horizontal scrollbar. The "Source" column alone is 1319 px — wider than the whole visible area. To the right of the cut-off table sits 554 px of empty page, and a stray helper sentence ("Open a record (click it, or move with the arrow keys and press Enter)…") floating in that whitespace with nothing aligned to it.
@@ -545,7 +641,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: /home/user/virtualpatient/apps/web/src/ui/DataTable.tsx (no column max-width) and pages/Evidence.tsx
 - **Fixed**: [ ]
 
-### F-068 H2 is rendered at three different sizes, and parallel column headings differ by 9 px
+### F-080 H2 is rendered at three different sizes, and parallel column headings differ by 9 px
 - **Where**: Look, layout and typography
 - **How to see it**: Compare computed font sizes of h2 on /, /patients, /regimens and /validate at 1440x900.
 - **What happens**: H2 is 23 px on Home ("Recent patients"), Patients ("Derived physiology") and Regimens ("Medicines and doses"), but 19 px on Validation ("How a drug model passes", "Drug models", "Coverage by route", "Predicted against observed"), and the Regimens side panel uses an H2 at 14 px for "Pre-check" — a 14 px H2 on the same page as 23 px H2s. On /patients the two side-by-side column headings are "Demographics and body" at 14 px and "Derived physiology" at 23 px, so two peers look like a label and a section title.
@@ -553,7 +649,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: /home/user/virtualpatient/apps/web/src/pages/Validation.tsx, pages/Patients.tsx, pages/Regimens.tsx
 - **Fixed**: [ ]
 
-### F-069 The content column jumps 324 px sideways as you move between screens
+### F-081 The content column jumps 324 px sideways as you move between screens
 - **Where**: Look, layout and typography
 - **How to see it**: Navigate / → /patients → /simulate → /regimens at 1440x900 and watch the left edge of the content.
 - **What happens**: Measured content block widths: 1152 px on Home, Patients, Evidence, Validate, Compare and Reports; 1024 px on Simulate; 828 px on Regimens (because a 340 px aside is reserved). The body text column therefore changes width by up to 324 px between adjacent screens in the same nav group, and the content's right edge never lands in the same place twice.
@@ -561,7 +657,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: /home/user/virtualpatient/apps/web/src/pages/Simulate.tsx (max-w-5xl) vs other pages (max-w-6xl); components/Layout.tsx aside reservation
 - **Fixed**: [ ]
 
-### F-070 Regimens reserves a 340 px column for a 114 px box, for the whole page height
+### F-082 Regimens reserves a 340 px column for a 114 px box, for the whole page height
 - **Where**: Look, layout and typography
 - **How to see it**: http://127.0.0.1:5173/regimens at 1440x900 and at 1280x800.
 - **What happens**: The <aside> measures 340 px wide × 113.6 px tall at x=1100. Below it, roughly 790 px of the column is empty for the entire scroll of a 1046 px page, while the main content is compressed from 1152 px to 828 px — the "Medicines and doses" row, the dose timeline and the HLA section all lose a quarter of their width to serve a box the height of two lines of text.
@@ -569,7 +665,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: /home/user/virtualpatient/apps/web/src/components/Layout.tsx / pages/Regimens.tsx context-panel slot
 - **Fixed**: [ ]
 
-### F-071 Whole-body Kp grid: one wrapped label knocks its input out of the row
+### F-083 Whole-body Kp grid: one wrapped label knocks its input out of the row
 - **Where**: Look, layout and typography
 - **How to see it**: http://127.0.0.1:5173/simulate → "Whole body (expert)" tab → scroll to "Tissue:plasma partition coefficients (Kp)" at 1440x900.
 - **What happens**: "Gut (GI, pancreas, spleen)" wraps to two lines, so its input box sits ~20 px lower than the Lung, Liver, Kidney, Brain and Heart boxes in the same row. The second row then has 5 cells in a 6-column grid, leaving a hole. The result is a ragged, broken-looking grid of eleven numeric inputs.
@@ -577,7 +673,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: /home/user/virtualpatient/apps/web/src/pages/WholeBody.tsx (Kp grid)
 - **Fixed**: [ ]
 
-### F-072 Empty required fields fall back to the browser's own grey validation bubble; there is no inline error style anywhere
+### F-084 Empty required fields fall back to the browser's own grey validation bubble; there is no inline error style anywhere
 - **Where**: Look, layout and typography
 - **How to see it**: http://127.0.0.1:5173/simulate → pick Midazolam, leave "Time between doses (hours)" empty, press Simulate.
 - **What happens**: A native OS tooltip "⚠ Please fill out this field." pops out of the field in Chrome's own dark-grey chrome, overhanging the content area and vanishing on the next click. The field itself gets no error border, no error text, no error colour. I found no inline error treatment on any form in the app.
@@ -585,7 +681,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: /home/user/virtualpatient/apps/web/src/pages/Doctor.tsx (relies on HTML required + browser validation)
 - **Fixed**: [ ]
 
-### F-073 The "research use only" watermark paints over modal dialogs
+### F-085 The "research use only" watermark paints over modal dialogs
 - **Where**: Look, layout and typography
 - **How to see it**: Any screen → press Ctrl+K (command palette), then Escape, then ? (keyboard shortcuts). Look at the dialog surface, especially the top-right and bottom-left.
 - **What happens**: Faint diagonal "RESEARCH USE ONLY" text runs across the inside of both dialogs. The watermark element is `fixed inset-0 z-50`, above the dialog layer. It is also the fourth simultaneous copy of the same warning on every screen (amber top banner + per-page caution callout + footer "Research use" + watermark), and it is the only one of the four that degrades the legibility of data tables and charts.
@@ -593,7 +689,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: /home/user/virtualpatient/apps/web/src/components/Watermark.tsx:34
 - **Fixed**: [ ]
 
-### F-074 Unstyled native selects sit next to design-system inputs on every form
+### F-086 Unstyled native selects sit next to design-system inputs on every form
 - **Where**: Look, layout and typography
 - **How to see it**: Compare controls on /simulate (Drug), /regimens (HLA "Drug", the unlabelled dose-unit select in each medicine row) and /evidence (Status / Type / Kind of source).
 - **What happens**: Text inputs use the app's .vp-input style (teal focus ring, token border, 40 px height); every <select> is the raw platform control with a different border colour, a different height and the OS arrow. On /evidence the three filter selects are also three different widths (115 / 165 / 205 px) for no reason, and the "Dosing-critical only (468)" checkbox beside them is off the selects' centre line. On /regimens the dose unit select has no label at all, sitting bare beside "Dose".
@@ -601,7 +697,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: /home/user/virtualpatient/apps/web/src/pages/Evidence.tsx, pages/RegimenBuilder.tsx, pages/Doctor.tsx
 - **Fixed**: [ ]
 
-### F-075 Body map reads as a cartoon, and its colour scale points the eye at the lowest values
+### F-087 Body map reads as a cartoon, and its colour scale points the eye at the lowest values
 - **Where**: Look, layout and typography
 - **How to see it**: Run the Doctor screen simulation and scroll to "Levels in the organs", in both light and dark mode.
 - **What happens**: The figure is a thick magenta-outlined human silhouette with blue/green/yellow blobs for organs — in dark mode the skin outline and limb bars glow bright magenta and dominate the panel. The legend is a 5-step viridis ramp ("below 29.6" purple → "77.4 and above" yellow); the most saturated, most eye-catching swatch is the *lowest* band, so colour is pointing away from meaning. A third colour system fights it: the selected organ row (Liver) gets a teal highlight while its own swatch is purple.
@@ -609,7 +705,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: /home/user/virtualpatient/apps/web/src/components/BodyMap.tsx
 - **Fixed**: [ ]
 
-### F-076 Organ levels are unsorted, so the highest tissue concentration is ninth in the list
+### F-088 Organ levels are unsorted, so the highest tissue concentration is ninth in the list
 - **Where**: Look, layout and typography
 - **How to see it**: Doctor screen result → "Levels in the organs" list.
 - **What happens**: Order is anatomical: Brain, Lungs, Heart, Liver, Kidneys, Gut, Gonads, Muscle, Fat, Bone, Skin. Fat (adipose) at 107 mcg/L is the highest value by a wide margin and is ninth of eleven; Lungs 57.7 and Heart 55.7 are second and third but appear before Liver 32.9. There is no sort control and no visual ranking cue. Values are right-aligned with the "90% range …" sub-line also right-aligned, so the numeric column has a ragged left edge and cannot be scanned down.
@@ -617,7 +713,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: /home/user/virtualpatient/apps/web/src/components/BodyMap.tsx:255-278
 - **Fixed**: [ ]
 
-### F-077 An unlabelled bar under each headline number reads as a progress bar
+### F-089 An unlabelled bar under each headline number reads as a progress bar
 - **Where**: Look, layout and typography
 - **How to see it**: Doctor screen result → the three readout tiles.
 - **What happens**: Under "33.8 mcg/L median" there is a horizontal track, part teal part grey, with a small vertical tick. It has no end labels, no scale, no legend and no caption. At 1280 px it spans the full tile and looks exactly like a loading/progress bar or a disabled slider. The source comments it as "Decorative" — but it is the only graphic in the most important tile on the screen, and it is on a log scale, which nothing on screen says.
@@ -625,7 +721,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: /home/user/virtualpatient/apps/web/src/pages/Doctor.tsx:683 (RangeBar)
 - **Fixed**: [ ]
 
-### F-078 Charts are weakly labelled: no band legend, series label floats outside the plot, export links are bare 12 px words
+### F-090 Charts are weakly labelled: no band legend, series label floats outside the plot, export links are bare 12 px words
 - **Where**: Look, layout and typography
 - **How to see it**: Doctor screen result → "Midazolam plasma concentration" chart and the "Midazolam level in liver" chart below it.
 - **What happens**: The shaded 5th-95th percentile band has no legend entry at all — its meaning is only in a prose sentence below the chart. The single series label "Median" is printed outside the plot area at the right edge, floating against the panel border rather than in a legend. The x axis is labelled 0, 10, 20, 30 while the data runs to 36 h, so the curve and band end past the last tick with no terminal label. The export affordances are a download glyph and the bare words "PNG SVG CSV" at 12 px with no button, border or separators, next to a "Log scale" checkbox — hard to see and a small hit target.
@@ -633,7 +729,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: /home/user/virtualpatient/apps/web/src/components/BandChart.tsx, ui/chartExport.ts
 - **Fixed**: [ ]
 
-### F-079 The dose timeline degrades to a meaningless 0-1 h axis and a garbled row label
+### F-091 The dose timeline degrades to a meaningless 0-1 h axis and a garbled row label
 - **Where**: Look, layout and typography
 - **How to see it**: http://127.0.0.1:5173/regimens → type "mida" in "Find a drug with a model", press ArrowDown then Enter; then type "Warfarin 5 mg" in "Other medicine (no model)" and press "Add to timeline". Look at the "Every dose, 2 medicines" panel without entering any schedule.
 - **What happens**: The x axis renders 0, 0.2, 0.4, 0.6, 0.8, 1 "Hours on the regimen clock" with both medicines drawn as a single dot at t=0 — a one-hour axis with 12-minute ticks representing nothing. Zoom in / Zoom out buttons are live on this empty axis. Each row's caption wraps into "dose not entered route not chosen", which reads as one garbled phrase rather than two separate missing facts.
@@ -641,7 +737,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: /home/user/virtualpatient/apps/web/src/components/DoseTimeline.tsx
 - **Fixed**: [ ]
 
-### F-080 Evidence values carry trailing zeros and the micro prefix is spelled two ways in one product
+### F-092 Evidence values carry trailing zeros and the micro prefix is spelled two ways in one product
 - **Where**: Look, layout and typography
 - **How to see it**: http://127.0.0.1:5173/evidence, read the Value column; then open the first row's detail panel; then compare with the "Serum creatinine (µmol/L)" label on /patients and /simulate.
 - **What happens**: Values print as "6.00 percent", "18.00 percent", "-1.200", and the detail panel repeats "6.00 percent" as its hero value — trailing zeros, against the project's stated rule. The creatinine conversion row shows "88.4 umol/L/(mg/dL)" with a plain "u", while Patients and Simulate label the same quantity "µmol/L" with the micro sign. One row also shows a garbled unit, "3600 cm·kg/m··4" (doubled middot, orphan exponent).
@@ -649,7 +745,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: /home/user/virtualpatient/apps/web/src/pages/Evidence.tsx value rendering / ui/format.ts
 - **Fixed**: [ ]
 
-### F-081 No reference range is shown beside any input anywhere in the app
+### F-093 No reference range is shown beside any input anywhere in the app
 - **Where**: Look, layout and typography
 - **How to see it**: Walk /patients, /simulate (all four tabs) and /regimens and read every field label.
 - **What happens**: "Age (30 to 100) (years)" on Simulate is the only field in the entire product that states a range — and it states it twice-bracketed. Serum creatinine, Height, Weight, QT interval, RR interval, Dose (mg), Number of doses, Time between doses, Glomerular filtration rate, Fraction unbound in plasma, Blood:plasma ratio, Hepatic intrinsic clearance, CL/F, V/F, ka, fu, fm, kdeg and all eleven Kp boxes have no typical or plausible range at all. Nor do the derived outputs: the Patients page prints "1.84 m²" and "24.9 kg/m²" and the banner prints "eGFR 79.5 mL/min/1.73 m²" with no normal band, so nothing on screen says whether a number is ordinary or alarming.
@@ -657,7 +753,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: /home/user/virtualpatient/apps/web/src/pages/Patients.tsx, pages/Doctor.tsx, pages/WholeBody.tsx, pages/Interaction.tsx
 - **Fixed**: [ ]
 
-### F-082 Validation page stacks four different content widths, leaving a ragged right edge and half the screen empty
+### F-094 Validation page stacks four different content widths, leaving a ragged right edge and half the screen empty
 - **Where**: Look, layout and typography
 - **How to see it**: http://127.0.0.1:5173/validate at 1440x900.
 - **What happens**: On a 1152 px content area the bullet list ends at ~780 px, the "Drug models" table at ~780 px, the "Coverage by route" table at ~1000 px and the "Predicted against observed" box at ~1150 px — four right edges in one scroll. The "Coverage by route" table has one row whose "By mouth" cell holds a five-line paragraph, making the row ~130 px tall with "Midazolam" stranded at the top. The GMFE definition is rendered as ASCII monospace, "GMFE = 10^( (1/n) · Σ |log10(fold error)| )". The page's own subject — predicted vs observed — has no chart, only a dashed empty box.
@@ -665,7 +761,199 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: /home/user/virtualpatient/apps/web/src/pages/Validation.tsx
 - **Fixed**: [ ]
 
-### F-083 Collapsed nav rail renders a JavaScript function's source as its class attribute, so every icon looks like the current page
+### F-095 The whole unsaved regimen is destroyed by any navigation or reload, while the status bar says "Nothing unsaved"
+- **Where**: Regimen builder and regimens
+- **How to see it**: http://127.0.0.1:5173/regimens → add Midazolam, set Dose 5 mg and Route Intravenous bolus, add "Ceftriaxone" as a second medicine → click "Simulate" in the left nav → press browser Back. Separately: build the same regimen and press F5.
+- **What happens**: Back returns to /regimens showing "No medicines yet"; the reload does the same. No confirmation, no beforeunload prompt, no draft. Throughout, the status bar in the footer reads "Nothing unsaved" even with a two-drug regimen with doses on screen.
+- **What should happen**: Either keep the regimen (sessionStorage / router state) or warn before discarding it; at minimum the status bar must not claim "Nothing unsaved" when there is unsaved work.
+- **Likely cause**: apps/web/src/pages/RegimenBuilder.tsx:190 — `lines` is plain component state with no persistence and nothing feeding the shell's unsaved indicator.
+- **Fixed**: [ ]
+
+### F-096 Undo after two removals silently restores only one medicine
+- **Where**: Regimen builder and regimens
+- **How to see it**: http://127.0.0.1:5173/regimens → add "Amiodarone", "Bisoprolol", "Clopidogrel" as other medicines, type doses 100, 200, 300 → press Remove on Amiodarone, then Remove on Bisoprolol, then press Undo.
+- **What happens**: Only Bisoprolol (200) and Clopidogrel (300) are on screen; Amiodarone 100 mg is gone for good. The status says "Bisoprolol restored." and the Undo link disappears, so nothing tells the user a second medicine was lost. Adding any new medicine also silently drops the pending Undo.
+- **What should happen**: Either keep an undo stack, or state plainly that only the last removal can be undone. A prescribing screen must not drop a medicine with no trace.
+- **Likely cause**: apps/web/src/pages/RegimenBuilder.tsx:239-248 — each `remove` overwrites `undo` with a closure over the list as it was at that moment, so the second removal's snapshot already excludes the first removed row.
+- **Fixed**: [ ]
+
+### F-097 Moving one dose on the timeline silently re-times the entire course
+- **Where**: Regimen builder and regimens
+- **How to see it**: http://127.0.0.1:5173/regimens → Midazolam, Dose 5 mg, Intravenous bolus, Number of doses 4, Every 6 (doses at 0, 6, 12, 18 h) → focus the LAST dose on the timeline and press ArrowRight four times (or drag the 2nd dose to the right).
+- **What happens**: All four doses move together: 2, 8, 14, 20 h — "First dose at (h)" changed from 0 to 2. Each dose's own label says "Left and right arrows move it", implying only that dose moves. Dragging the 2nd dose 200 px right jumped the whole course to 9.25, 15.25, 21.25, 27.25 h.
+- **What should happen**: Either move only the dose being dragged, or label the control honestly ("moves the whole course") and say in the status line what changed.
+- **Likely cause**: apps/web/src/pages/RegimenBuilder.tsx:389-398 — onMoveDose always rewrites `start`, so every dose index shifts.
+- **Fixed**: [ ]
+
+### F-098 "B against A" says "Ranges overlap" when the dose was doubled and every result doubled
+- **Where**: Regimen builder and regimens
+- **How to see it**: Run Midazolam 5 mg IV bolus on /simulate (male, 55 years, creatinine 80), press "Keep as scenario A for comparison", change only the dose to 10 mg, Simulate again, then open /compare.
+- **What happens**: The table shows A 30.1 mcg/L vs B 60.2 mcg/L, A 152 mcg·h/L vs B 303 mcg·h/L — an exact doubling — and the "B against A" column says "Ranges overlap" for all three rows, each with an "=" (equals) icon. Screenshot: /tmp/claude-0/s/757014597005/scratchpad/probe/cmp_04_pair.png
+- **What should happen**: The verdict column should report the change in the medians (e.g. "median about 2× higher") and reserve "ranges overlap" for a separate, clearly secondary statement. As written, the column plus the equals icon reads as "no meaningful difference" for a doubled dose. The honest footnote is there but is below the table and in small grey text.
+- **Likely cause**: apps/web/src/pages/Compare.tsx:67-77 — overlap() only returns higher/lower when the 5th–95th bands are fully disjoint, which population variability makes nearly unreachable; OVERLAP_TEXT pairs the result with an Equal icon.
+- **Fixed**: [ ]
+
+### F-099 Unticking "Log scale (both charts)" on /compare makes both charts blank with no explanation
+- **Where**: Regimen builder and regimens
+- **How to see it**: On a /compare page with A and B present, untick "Log scale (both charts)".
+- **What happens**: Both plots become empty: the y-axis runs 0 to 10,000 mcg/L (driven by the first post-bolus point) while every clinically relevant value is under 100 mcg/L, so the median line lies flat on the x-axis and the band is invisible. The caption's log-scale explanation disappears and nothing replaces it. Screenshot: /tmp/claude-0/s/757014597005/scratchpad/probe/cmp_06_linear.png
+- **What should happen**: On linear scale either clip the axis to a readable range or say "the first minutes after the bolus put the rest of the curve below one pixel; use the log scale or the table". A checkbox that silently blanks both charts is a dead control.
+- **Likely cause**: apps/web/src/pages/Compare.tsx:122 `const top = Math.max(...a.data.plasma.p95, ...b.data.plasma.p95)` fed to `yTopAtLeast` at line 292; the code comment at line 126 shows the author knew.
+- **Fixed**: [ ]
+
+### F-100 Pressing Calculate with a negative value does nothing visible, and the app's own friendlier message is unreachable
+- **Where**: Regimen builder and regimens
+- **How to see it**: http://127.0.0.1:5173/regimens → open the static calculator → "Fill in made-up example" → set Ki to -1 → press Calculate.
+- **What happens**: Nothing happens in the page: the aria-live region is empty, no [role=alert] exists, no result appears. Only a native Chromium bubble ("Value must be greater than or equal to 0.") flashes, which is not in the live region and is invisible to a screen-reader user. The field is not styled as invalid.
+- **What should happen**: Show the author's own message ("Ki cannot be negative.") in the page's alert region, and mark the field. Today toDdiRequest's negative check at Regimens.tsx:112 can never run because native validation blocks submit first.
+- **Likely cause**: apps/web/src/pages/Regimens.tsx:467 — `min="0"` on the Num input stops form submission, so the onSubmit handler (line 157) never fires.
+- **Fixed**: [ ]
+
+### F-101 A failing server shows the user the literal word "undefined" and a raw HTTP status code
+- **Where**: Regimen builder and regimens
+- **How to see it**: Intercept POST /api/v1/demo/ddi/static and return 500 with a non-JSON body (script /tmp/claude-0/s/757014597005/scratchpad/probe/reg_25_fail2.cjs), then press Calculate.
+- **What happens**: The red alert reads: "The server refused the calculation (HTTP 500): undefined". With real 422s the user instead sees internal wording that does not match the form, e.g. typing 150 in a field labelled "(%)" gives "fm must be a fraction between 0 and 1, got 1.5" — the number quoted is the converted fraction, not what was typed.
+- **What should happen**: Never print "undefined". Validate the percentage range on the client in the form's own vocabulary ("fm must be between 0% and 100%"), and show a plain sentence rather than an HTTP code when the server fails.
+- **Likely cause**: apps/web/src/pages/Regimens.tsx:176-181 — when the body is not JSON, `detail` is undefined and `JSON.stringify(undefined)` returns undefined, which interpolates as "undefined"; toDdiRequest (lines 108-114) has no upper-bound check on fm/Fg.
+- **Fixed**: [ ]
+
+### F-102 Hiding the context panel removes every pre-check warning with no count, and the state survives a reload
+- **Where**: Regimen builder and regimens
+- **How to see it**: http://127.0.0.1:5173/regimens → add "Warfarin" twice via "Other medicine (no model)" → the Pre-check panel shows warnings including "Warfarin is listed 2 times" → click the "Hide the context panel" button in the panel header → reload the page.
+- **What happens**: Every warning vanishes from the screen; the main column never mentions "listed 2 times". The collapsed rail button is just the word "Pre-check" with no aria-label, no aria-expanded and no count or dot for the hidden warnings. After a reload the panel is still hidden, so a clinician who collapsed it once never sees the safety panel again until they happen to notice the rail.
+- **What should happen**: The rail button should carry the number of open warnings (and their highest severity) and a proper aria-label/aria-expanded, or warnings should also surface in the main column.
+- **Likely cause**: apps/web/src/pages/RegimenBuilder.tsx:418-464 — all checks live inside ContextPanelContent with nothing mirrored outside it.
+- **Fixed**: [ ]
+
+### F-103 The HLA panel offers allele radios that do nothing for half its drugs, and the alleles those drugs need cannot be entered
+- **Where**: Regimen builder and regimens
+- **How to see it**: http://127.0.0.1:5173/regimens → HLA check → Drug = abacavir (or allopurinol) → set HLA-B*15:02 and HLA-A*31:01 to any of the nine combinations → "Check HLA risk". Also: Drug = oxcarbazepine with only HLA-A*31:01 set.
+- **What happens**: All nine combinations give the identical "Rule not loaded yet" answer for abacavir/allopurinol — the radios are inert, and HLA-B*57:01 (abacavir) and HLA-B*58:01 (allopurinol) have no input at all. For oxcarbazepine, setting only HLA-A*31:01 gives "No HLA result entered"; the form gives no hint beforehand that A*31:01 is not used for that drug.
+- **What should happen**: Show only the alleles the selected drug's rule uses, name the allele the drug actually needs, and say before submission which entered results will be ignored.
+- **Likely cause**: apps/web/src/pages/HlaPanel.tsx:93-110 renders every allele from /hla/drugs for every drug, regardless of which the chosen drug's rule reads.
+- **Fixed**: [ ]
+
+### F-104 The headline HLA row asserts a genotype the user marked "Not tested"
+- **Where**: Regimen builder and regimens
+- **How to see it**: http://127.0.0.1:5173/regimens → HLA check → Drug = carbamazepine, HLA-B*15:02 = Not tested, HLA-A*31:01 = Negative → "Check HLA risk".
+- **What happens**: The bold headline reads "Guideline row found: HLA-B*15:02 negative and HLA-A*31:01 negative" and the body says "Normal risk of carbamazepine-induced SJS/TEN, DRESS, and MPE" — flatly contradicting the "Not tested" radio still selected on screen. The CPIC footnote that justifies assuming negative is several paragraphs lower in small text.
+- **What should happen**: The headline should state the assumption at the point of the claim, e.g. "HLA-B*15:02 not tested — assumed negative per CPIC footnote a; HLA-A*31:01 negative", so the row can never be read as a test result the patient does not have.
+- **Likely cause**: apps/web/src/pages/HlaPanel.tsx:132-139 prints `data.genotype_row` verbatim with no cross-check against the entered `geno`.
+- **Fixed**: [ ]
+
+### F-105 Duplicate medicines generate React duplicate-key errors in the pre-check list
+- **Where**: Regimen builder and regimens
+- **How to see it**: http://127.0.0.1:5173/regimens → add Midazolam twice from the drug search (or type the same name twice into "Other medicine").
+- **What happens**: The console fills with "Encountered two children with the same key … Non-unique keys may cause children to be duplicated and/or omitted" — 30+ occurrences in one session — because both rows produce a check titled "Midazolam: dose, route not entered yet". React may drop one of the two warnings.
+- **What should happen**: Key the alerts by the regimen line key, not by the human-readable title, so a per-medicine warning can never be omitted.
+- **Likely cause**: apps/web/src/pages/RegimenBuilder.tsx:434 and :453 use `key={c.title}`; preCheck (lines 88-124) builds identical titles for identical drug names.
+- **Fixed**: [ ]
+
+### F-106 The timeline can be zoomed into an empty window with no doses and no way to reset
+- **Where**: Regimen builder and regimens
+- **How to see it**: http://127.0.0.1:5173/regimens → Midazolam 5 mg IV bolus, 4 doses every 6 h (doses at 0, 6, 12, 18 h) → press "Zoom in" five times (it disables after that).
+- **What happens**: The visible window becomes 9.155 to 9.745 h, which contains no dose at all: the lane is blank with no "no doses in this window" note. There is no "Fit" or "Reset zoom" control — the only way back is six clicks of Zoom out.
+- **What should happen**: A reset/fit control, and a note in the lane when the current window holds no dose.
+- **Likely cause**: apps/web/src/components/DoseTimeline.tsx:85-92 — zoom() centres on the current midpoint with no awareness of where the doses are, and setView(null) is only reachable by zooming all the way out.
+- **Fixed**: [ ]
+
+### F-107 Negative and non-numeric doses are accepted and reported as "not entered"
+- **Where**: Regimen builder and regimens
+- **How to see it**: http://127.0.0.1:5173/regimens → add Midazolam → type "abc" into Dose, then "-5".
+- **What happens**: Both are kept in the field. The timeline label reads "dose not entered" and the pre-check says "Midazolam: dose … not entered yet / Nothing is filled in for you." — but a dose WAS entered, it is just invalid. No field-level error, no invalid styling, and the Simulate button's reason also says "Enter the dose."
+- **What should happen**: Reject or flag the value where it was typed ("a dose must be a positive number"), rather than telling the user nothing was entered when their typing is sitting in the box.
+- **Likely cause**: apps/web/src/pages/RegimenBuilder.tsx:512-519 is a plain text input with no validation; preCheck (line 112) collapses "invalid" into "not entered".
+- **Fixed**: [ ]
+
+### F-108 The drug search promises brand, class and code matching but only the generic name is searchable, and a load failure is reported as a spelling mistake
+- **Where**: Regimen builder and regimens
+- **How to see it**: http://127.0.0.1:5173/regimens → type "Hypnovel", "benzodiazepine" or an RxNorm code into "Find a drug with a model". Separately, make GET /api/v1/demo/clinician/drugs return 500 and then search for "mid".
+- **What happens**: The placeholder reads "Generic or brand name, class, or code" but every entry is built with brands: [], drugClass: "" and codes: [], so only the generic matches. When the drug list fails to load, the dropdown says "No drug matches \"mid\". Check the spelling, or search by brand or class." — blaming the user's typing for a server failure. The catalogue also contains exactly one drug (midazolam), with no "1 of 1" or "more drugs coming" indication.
+- **What should happen**: Either populate brands/class/codes or drop them from the placeholder; and when the catalogue failed to load, say so in the dropdown instead of suggesting a spelling check.
+- **Likely cause**: apps/web/src/pages/RegimenBuilder.tsx:207-215 builds DrugEntry with empty brands/class/codes; apps/web/src/ui/DrugSearch.tsx:106-109 has one no-match message with no knowledge of load state.
+- **Fixed**: [ ]
+
+### F-109 "Recent patients" spins forever on a malformed response, with an uncaught page error
+- **Where**: Resilience and failure handling
+- **How to see it**: Load http://127.0.0.1:5173/ while /api/v1/patients returns 200 with a non-JSON body (e.g. `{bad`). Wait 15 s or longer.
+- **What happens**: The Home page "Recent patients" section shows "Loading saved patients…" indefinitely — still there after 15 s — and two uncaught page errors (`Expected property name or '}' in JSON at position 1`) are thrown. The section never reaches an error state because the promise rejects rather than resolving.
+- **What should happen**: The JSON parse must be inside the same try/catch as the fetch so the failure becomes "Saved patients could not be loaded", and the loading state must have a terminal failure branch so the spinner can never be permanent.
+- **Likely cause**: apps/web/src/sim/patientsApi.ts:102 — `return { ok: true, data: (await r.json()) as T }` sits outside the try block; apps/web/src/components/SavedPatients.tsx:53 — `void savedPatients().then(...)` with no `.catch`.
+- **Fixed**: [ ]
+
+### F-110 Footer claims "API: connected" while every API call is failing
+- **Where**: Resilience and failure handling
+- **How to see it**: Load any page, then take the API away (browser offline, or page.route failing every /api/** with 500). Look at the footer. Also reproduced during the offline-mid-run test and the mobile/dark offline sweep.
+- **What happens**: The footer indicator stays green and reads "API: connected" while every request on the page is returning 500 or ERR_FAILED and the screens above it are showing "could not be reached" messages. It is only correct if the API is already down at page load (then it correctly reads "not reachable"). If /health merely hangs, it stays on "checking" forever (still "checking" after 25 s).
+- **What should happen**: The health check should re-run on an interval and after any failed API call, and should time out; the indicator must reflect the current state, not the state at mount. A system-state badge that lies is worse than none in a clinical tool.
+- **Likely cause**: apps/web/src/components/SafetyFooter.tsx:14-23 — one `fetch("/health")` in a `useEffect` with `[]` deps, no interval, no timeout.
+- **Fixed**: [ ]
+
+### F-111 A slow or hung run sticks on "Simulating…" forever, with no cancel and a reassurance that is false
+- **Where**: Resilience and failure handling
+- **How to see it**: Start a Doctor screen run and then make the response never arrive (browser offline mid-run, or page.route holding /clinician/simulate open). Wait.
+- **What happens**: After 190 s the page still reads "Simulating 1,000 virtual patients: 190 s so far, usually a few seconds." The submit button is a disabled "Simulating…" and there is no Cancel/Stop button anywhere on the screen (searched for cancel/stop/abort — 0 matches). There is no request timeout, so the state never resolves. The only escape is a reload, which (see next finding) destroys every typed input.
+- **What should happen**: Every run needs a timeout (and the fetch already has an AbortController wired in), a visible Cancel button, and progress text that stops claiming "usually a few seconds" once it is clearly not — e.g. "Still running after 60 s. Cancel and try again?".
+- **Likely cause**: apps/web/src/pages/Doctor.tsx:540-570 — the action bar has only the submit button and RunProgress; `runClinician` in apps/web/src/sim/clinicianApi.ts has no timeout, and `abort.current?.abort()` can only be reached from a new submit, which the disabled button prevents.
+- **Fixed**: [ ]
+
+### F-112 Switching sub-tab, navigating away, or reloading silently destroys all typed inputs and the finished result
+- **Where**: Resilience and failure handling
+- **How to see it**: (a) Doctor screen: fill the form, Simulate, wait for the result; click the "Simple model" tab, then click "Doctor screen" again. (b) With a result on screen, click "Compare" in the nav, then press browser Back. (c) Start a run and press F5 1.5 s in.
+- **What happens**: In all three cases the result is gone (0 result blocks) and every field is blank again — sex, age, creatinine, drug, route, dose, number of doses, measured levels. A 20-40 s simulation plus all the patient data entered by hand is lost with no confirmation, no warning and no way to get it back. Throughout, the footer keeps saying "Nothing unsaved". The shared scenario store does keep the run (the Compare page says "Your latest run is …"), so the doctor screen is throwing away state the app still holds.
+- **What should happen**: Form state and the last result must survive tab switching and in-app navigation (lift into the existing scenario context or sessionStorage), and the footer's "Nothing unsaved" must not be shown while there is an unsaved run or unsaved typed input; a reload or navigation that would discard a run should warn first.
+- **Likely cause**: apps/web/src/pages/Simulate.tsx:110-118 — the tab panel unmounts DoctorSim entirely, and all of its state lives in component-local useState (apps/web/src/pages/Doctor.tsx:79 onwards).
+- **Fixed**: [ ]
+
+### F-113 Server 500s are shown to the clinician as the bare words "Internal Server Error"
+- **Where**: Resilience and failure handling
+- **How to see it**: Doctor screen: Female, Age 60, Serum creatinine 0, Midazolam, IV bolus, Dose 5, 1 dose, "None of these apply", Simulate. Also: with a result on screen, click "Download report (HTML)" while the report endpoint returns 500.
+- **What happens**: A red alert appears containing only "Internal Server Error" (for the report button: "HTTP 500: Internal Server Error"). It does not say what went wrong, which input caused it, whether the user can fix it, or whether to retry. The user's actual mistake — entering 0 for creatinine — is never mentioned.
+- **What should happen**: The client should translate any 5xx into a plain sentence with a next step ("The server could not finish this run. Check the serum creatinine, or try again."), and the server should return a 422 naming the field instead of a 500 (see the next finding).
+- **Likely cause**: apps/web/src/sim/demoApi.ts errorDetail() falls back to `r.statusText` when the body is not JSON; apps/web/src/sim/clinicianApi.ts runClinician passes that straight to the alert.
+- **Fixed**: [ ]
+
+### F-114 API returns 500 with a plain-text body for several reachable bad inputs that deserve a 422
+- **Where**: Resilience and failure handling
+- **How to see it**: curl -s -X POST http://127.0.0.1:8000/api/v1/demo/clinician/simulate -H 'content-type: application/json' -d '{"sex":"female","age":{"value":60,"unit":"yr"},"creatinine":{"value":0,"unit":"umol/L"},"exclusions":[],"confirmed_none":true,"drug":"midazolam","route":"iv_bolus","dose":{"value":5,"unit":"mg"},"number_of_doses":1}' — and the same body with dose value NaN, Infinity, -Infinity or 1e400 (all legal to Python's JSON parser).
+- **What happens**: All five return `HTTP 500` with `content-type: text/plain` and the 21-byte body `Internal Server Error`. Contrast: age 200 correctly returns 422 with "reference physiology covers ages 30 to 100 years; got 200.0 (BLOCKED: ...)". Because the body is not JSON, the web client's errorDetail() cannot extract anything and falls back to the status text, which is what produces the useless alert above.
+- **What should happen**: Reject creatinine <= 0 and non-finite quantity values in the request model with a 422 and a message naming the field, so the error is both correct HTTP semantics and something the UI can show.
+- **Likely cause**: apps/api/src/vp_api/clinician.py — the Quantity validator accepts float('nan')/float('inf') and creatinine is not bounded below; the eGFR computation then raises.
+- **Fixed**: [ ]
+
+### F-115 Values of 0 or less typed into the Patient Builder are silently discarded and reported as "not entered"
+- **Where**: Resilience and failure handling
+- **How to see it**: http://127.0.0.1:5173/patients. Female, Age 60, Height 170, Weight 70. Type 0 into "Serum creatinine". Then type 400 into "QT interval" and 0 into "RR interval".
+- **What happens**: With 0 sitting visibly in the creatinine box, the eGFR row reads "Needs: creatinine, acute care. Nothing is filled in for you." With 400 and 0 in the ECG boxes, the QTc row reads "Needs: RR. Nothing is filled in for you." The app tells the user a field is empty while their own typed value is on screen in that field. Negative values behave the same way.
+- **What should happen**: A value the user typed must never be dropped without a word. Either refuse it inline ("Serum creatinine must be greater than 0") or send it and let the server say why it cannot be used.
+- **Likely cause**: apps/web/src/pages/Patients.tsx:79-82 — `if (v !== null && Number.isFinite(v) && v > 0) out[k] = ...`, so 0, negatives and non-finite values are omitted from the request entirely.
+- **Fixed**: [ ]
+
+### F-116 Empty drug list leaves the Doctor screen with no explanation and a button that does nothing visible
+- **Where**: Resilience and failure handling
+- **How to see it**: Load http://127.0.0.1:5173/simulate with /api/v1/demo/clinician/drugs returning `[]`. Press Simulate.
+- **What happens**: The Drug select contains only "Choose…" and the page says nothing about why there are no medicines — it looks identical to a page that is about to work. Pressing Simulate produces no request, no alert, no message and no change anywhere on the page (the submit is stopped by native HTML validation whose bubble is attached to a control the user may not even be looking at). The same dead-feeling press happens for any invalid field, e.g. Dose -5: no alert region text, nothing appended to [role="alert"].
+- **What should happen**: An empty drug list should render a message where the select is ("No medicines with a model are available on this server") and disable Simulate with a reason. Invalid-field submits should produce the app's own inline error summary next to the button, not rely only on the native bubble.
+- **Likely cause**: apps/web/src/pages/Doctor.tsx — the drugs listing has a loading branch ("Loading medicines…") and an error branch but no empty-array branch; validation in build() is only reached after native validation passes.
+- **Fixed**: [ ]
+
+### F-117 "6800000.0 kg/m²" shown as "Exact (definition)" — trailing zero, no thousands separator, no plausibility flag
+- **Where**: Resilience and failure handling
+- **How to see it**: http://127.0.0.1:5173/patients. Female, Age 60, Height 1 (cm), Weight 680 (kg). Read the "Derived physiology" panel.
+- **What happens**: Body-mass index reads "6800000.0 kg/m²" and is badged "Exact (definition)" with an empty grade-reasons list — no out-of-range flag at all, even though the sibling rows do flag it (BSA is marked "Extrapolated, not validated" and lean body weight is "Blocked: outside the equation's validated range ... BMI_ABOVE_VALIDATED_RANGE"). The number itself breaks three of the project's own ISMP rules at once: a trailing zero (REQ-099, "6.00 read as 600"), no thousands separator, and it is presented as exact.
+- **What should happen**: BMI needs the same domain check as its neighbours (blocked or flagged above a plausible ceiling), and must go through the shared formatter: "6,800,000 kg/m²" at most, and ideally no value at all for an impossible body.
+- **Likely cause**: apps/api/src/vp_api/derive.py — the bmi item carries no domain rule and its value string is built with raw pint formatting rather than the display rules in apps/web/src/ui/format.ts.
+- **Fixed**: [ ]
+
+### F-118 A 50 MB request body is accepted and the whole 50 MB of user input is echoed back in the error message
+- **Where**: Resilience and failure handling
+- **How to see it**: curl -X POST http://127.0.0.1:8000/api/v1/demo/clinician/simulate -H 'content-type: application/json' --data-binary @big.json where big.json is a valid request whose `drug` field is 50,000,000 'm' characters.
+- **What happens**: HTTP 422 with a response of 50,000,033 bytes: the error detail is `no drug model for 'mmmm…'` containing the entire 50 MB string. There is no request body size limit, and unbounded user input is reflected verbatim. The web client would hand that string straight to `<p role="alert">`.
+- **What should happen**: Cap the request body size (reject oversize bodies with 413), and truncate any user-supplied value echoed in an error message to a short excerpt.
+- **Likely cause**: apps/api/src/vp_api/clinician.py — the unknown-drug HTTPException interpolates the raw `drug` value; no body-size middleware in apps/api/src/vp_api/app.py.
+- **Fixed**: [ ]
+
+### F-119 Collapsed nav rail renders a JavaScript function's source as its class attribute, so every icon looks like the current page
 - **Where**: Shell, navigation and safety notices
 - **How to see it**: Go to /evidence (or any page), click 'Collapse menu' at the bottom of the left nav, then inspect the rail. Scripts: /tmp/claude-0/s/757014597005/scratchpad/probe/shell-28-railbg.cjs and shell-29-why.cjs; screenshot shell-rail-active-zoom.png
 - **What happens**: In the rail, all nine links compute to backgroundColor rgb(227,243,245) and font-weight 600 — the 'current page' styling — even though only Evidence carries aria-current="page". The DOM class attribute is literally the stringified source of navClass: `function navClass({ isActive }) { const base = "relative flex ... hover:bg-accent-soft"; return isActive ? `${base} bg-accent-soft font-semibold before:absolute ...` : base; }`. Space-splitting that string hands every link both the base and the active utility classes plus junk tokens such as `hover:bg-accent-soft";`. In the expanded menu the same links behave correctly (only the active one is highlighted).
@@ -673,7 +961,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: apps/web/src/components/Layout.tsx:368 (`className={navClass}` on the NavLink) combined with apps/web/src/components/Layout.tsx:386-387 (`<Tooltip.Trigger asChild>{link}</Tooltip.Trigger>` in the railed branch).
 - **Fixed**: [ ]
 
-### F-084 Footer keeps claiming "API: connected" after the API has gone away
+### F-120 Footer keeps claiming "API: connected" after the API has gone away
 - **Where**: Shell, navigation and safety notices
 - **How to see it**: Load any route with the API up (footer shows 'API: connected'), then make the API unreachable (here: page.route('**/health') and '**/api/**' set to abort). Navigate between Evidence, Reports and Compare and wait. Script: /tmp/claude-0/s/757014597005/scratchpad/probe/shell-12-api.cjs case B
 - **What happens**: The footer still reads 'API: connected' with the green dot, indefinitely, across three client-side navigations and 5+ extra seconds, while every API request is failing.
@@ -681,7 +969,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: apps/web/src/components/SafetyFooter.tsx:14-23 — the fetch('/health') runs once in a useEffect with an empty dependency array and is never repeated.
 - **Fixed**: [ ]
 
-### F-085 Left nav slides under the sticky header when the page scrolls, clipping the top menu item
+### F-121 Left nav slides under the sticky header when the page scrolls, clipping the top menu item
 - **Where**: Shell, navigation and safety notices
 - **How to see it**: Open http://127.0.0.1:5173/ at 1440x900 and scroll down. Script: /tmp/claude-0/s/757014597005/scratchpad/probe/shell-06-sticky.cjs; screenshots shell-sticky-scrolled.png and shell-dark-footer.png
 - **What happens**: The header occupies 0–109 px and sets --vp-header-h: 109px, but after scrolling the nav's getBoundingClientRect().top is 79.4 px — 30 px above the header's bottom edge. The 'Home' entry is sliced horizontally in half by the patient banner and its upper half is unclickable; on /evidence the same happens (navTop 79.7).
@@ -689,7 +977,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: apps/web/src/index.css:687-697 — `.vp-nav` is position:sticky with top:var(--vp-header-h) but also height:calc(100svh - var(--vp-header-h)); on short pages that height exceeds what the containing flex item can offer, so the sticky box clamps and is dragged up under the z-30 header.
 - **Fixed**: [ ]
 
-### F-086 Layout collapses at 768–1023 px whenever a page supplies context-panel content
+### F-122 Layout collapses at 768–1023 px whenever a page supplies context-panel content
 - **Where**: Shell, navigation and safety notices
 - **How to see it**: Open /regimens and set the window to 820 px wide (also broken at 900 and 1010). Script: /tmp/claude-0/s/757014597005/scratchpad/probe/shell-18-tablet.cjs; screenshot shell-tablet-820.png
 - **What happens**: At 820 px the nav keeps 208 px and the context panel keeps 377 px, leaving the main column 235 px. Headings break one word per line ('Regimen / builder', 'Find a drug / with a / model'), the 'Other medicine (' field label is cut off mid-word and the 'Add to timeline' button is clipped by the panel edge. The page is effectively unusable on a tablet or a half-screen laptop window.
@@ -697,7 +985,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: apps/web/src/index.css:716-724 stacks the panel only under @media (max-width: 63.99rem) using `width:auto !important`, which does not take it out of the flex row started at md (768 px) by apps/web/src/components/Layout.tsx:122 `md:flex-row`.
 - **Fixed**: [ ]
 
-### F-087 Single-key shortcuts fire through open modal dialogs
+### F-123 Single-key shortcuts fire through open modal dialogs
 - **Where**: Shell, navigation and safety notices
 - **How to see it**: On /evidence press ? to open Keyboard shortcuts. With the dialog open press [ , then press g then p. Script: /tmp/claude-0/s/757014597005/scratchpad/probe/shell-10-crash.cjs; screenshot shell-modal-nav-leak.png
 - **What happens**: [ collapses the left menu behind the modal (data-railed goes false → true). g p navigates the app to /patients while the Keyboard-shortcuts dialog stays open on top — the user ends up on a different screen with a modal still covering it, and the page behind the dialog has silently changed.
@@ -705,7 +993,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: apps/web/src/shell/useShortcuts.ts:34 — the guard only skips text fields (typing()) and defaultPrevented events; it has no notion of an open modal.
 - **Fixed**: [ ]
 
-### F-088 Focus is dumped on <body> after closing the command palette or the shortcuts dialog
+### F-124 Focus is dumped on <body> after closing the command palette or the shortcuts dialog
 - **Where**: Shell, navigation and safety notices
 - **How to see it**: Four variants, all reproduced in /tmp/claude-0/s/757014597005/scratchpad/probe/shell-11-focus2.cjs: (A) click Search, press Esc; (B) focus the Evidence nav link, press Ctrl+K, press Esc; (C) click the keyboard-shortcuts button, press Esc; (D) focus the Reports nav link, press ?, press Esc.
 - **What happens**: In all four cases document.activeElement is BODY after Esc. A keyboard-only user loses their place entirely and has to Tab from the top of the document again.
@@ -713,7 +1001,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: apps/web/src/shell/CommandPalette.tsx:31 (cmdk Command.Dialog) and apps/web/src/shell/ShortcutsDialog.tsx:26 (Radix Dialog.Content) — neither supplies onCloseAutoFocus / a stored trigger ref, and the palette has no trigger element at all when opened via Ctrl+K.
 - **Fixed**: [ ]
 
-### F-089 Patient banner prints the age raw: no unit, no bounds, no thousands separator
+### F-125 Patient banner prints the age raw: no unit, no bounds, no thousands separator
 - **Where**: Shell, navigation and safety notices
 - **How to see it**: /patients → tick Female, then type each of these into Age in turn and read the banner: 41, 200, -7, 1e9, 41.5. Script: /tmp/claude-0/s/757014597005/scratchpad/probe/shell-21-stale.cjs
 - **What happens**: The persistent banner shows 'Age and sex: 41 F', then '200 F', '-7 F', '1000000000 F', '41.5 F'. The age never carries a unit, a negative age and a billion-year-old patient are displayed as fact, and 1e9 prints as 1000000000 with no separators — while the neighbouring weight and eGFR in the same banner do go through formatQuantity.
@@ -721,7 +1009,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: apps/web/src/ui/PatientBanner.tsx:89-91 renders `{p.ageYears} {p.sex}` directly instead of using formatQuantity, and nothing validates ageYears.
 - **Fixed**: [ ]
 
-### F-090 Footer provenance fields are hardcoded to "none" even after a run
+### F-126 Footer provenance fields are hardcoded to "none" even after a run
 - **Where**: Shell, navigation and safety notices
 - **How to see it**: Complete a simulation on /simulate (Female, 40, creatinine 80, Midazolam, IV bolus, 5 mg, 'None of these apply') and read the footer once the result and the 'Why this result' panel appear. Script: /tmp/claude-0/s/757014597005/scratchpad/probe/shell-23-run2.cjs
 - **What happens**: The footer still reads 'KB snapshot: none' and 'Model: none' with a result on screen that was produced by a specific knowledge-base snapshot and model.
@@ -729,7 +1017,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: apps/web/src/components/SafetyFooter.tsx:32-33 — both are literal strings, never wired to any state.
 - **Fixed**: [ ]
 
-### F-091 At 200% browser zoom the menu is pushed far below the header and its lower half needs two screens of scrolling
+### F-127 At 200% browser zoom the menu is pushed far below the header and its lower half needs two screens of scrolling
 - **Where**: Shell, navigation and safety notices
 - **How to see it**: 1440x900, open /simulate, set document.body.style.zoom='2' (equivalent to 200% browser zoom). Scripts: shell-07-viewports.cjs and shell-25-misc2.cjs; screenshots shell-vp-zoom200.png and shell-zoom200-bottom.png
 - **What happens**: The nav's first item starts 470 device px (235 CSS px) down the page, leaving a large empty grey block between the header and 'Home'. 'Reports' sits at 1192 px, 'Admin' at 1264 px and 'Collapse menu' at 1720 px, so reaching them requires scrolling to y=1811 — nearly two full screens — even though the nav's own scrollHeight equals its clientHeight (681 px), so its internal overflow never engages.
@@ -737,14 +1025,14 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: Same as the sticky-clipping fault — apps/web/src/index.css:687-697 sizes .vp-nav with height:calc(100svh - header) rather than max-height, so the box is taller than the zoomed viewport and the sticky position clamps.
 - **Fixed**: [ ]
 
-### F-092 The browser tab title is identical on every route, including the 404 page
+### F-128 The browser tab title is identical on every route, including the 404 page
 - **Where**: Shell, navigation and safety notices
 - **How to see it**: Visit /, /patients, /regimens, /simulate, /compare, /evidence, /validate, /reports, /admin and /nonsense and read document.title each time. Script: /tmp/claude-0/s/757014597005/scratchpad/probe/shell-01-routes.cjs
 - **What happens**: document.title is 'VirtualPatient (research use only)' on all eleven routes, the not-found page included. There is no per-route title anywhere in apps/web/src (no document.title assignment, no title hook).
 - **What should happen**: 'Simulate — VirtualPatient (research use only)' etc., and 'Page not found — …' for the 404. With several tabs of the same tool open — exactly how this gets used — they are currently indistinguishable in the tab strip, in browser history and in bookmarks, and a screen reader announces the same page name after every navigation.
 - **Fixed**: [ ]
 
-### F-093 Browser Back after switching a tab on /simulate leaves the application entirely
+### F-129 Browser Back after switching a tab on /simulate leaves the application entirely
 - **Where**: Shell, navigation and safety notices
 - **How to see it**: Open /simulate fresh, click the 'Whole body (expert)' tab, then press browser Back. Script: /tmp/claude-0/s/757014597005/scratchpad/probe/shell-13-unsaved.cjs
 - **What happens**: Clicking the tab leaves the URL at http://127.0.0.1:5173/simulate (unchanged) and no history entry is created, so Back navigates away from the app (to about:blank in a fresh tab; to whatever the user was on before, in real use), destroying any typed inputs and results. There is also no way to deep-link or bookmark a particular tab.
@@ -752,9 +1040,9 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: Tabs are local component state; apps/web/src/shell/ShellContext.tsx:69 useCrumb is defined but has zero callers, so the third breadcrumb level is dead code.
 - **Fixed**: [ ]
 
-## Minor (51)
+## Minor (59)
 
-### F-094 Headline and TDM range lines drop their unit
+### F-130 Headline and TDM range lines drop their unit
 - **Where**: Doctor screen
 - **How to see it**: Run any simulation and read the third line of each headline card, and the same lines in the "Measured levels" tab.
 - **What happens**: "Plasma level 1 h after the last dose / 25.6 mcg/L median / 90% of simulated patients: 16.3 to 39.8" — the range carries no unit. Same for "Total exposure (AUC 0 to 24 h) / 162 mcg·h/L median / 90% of simulated patients: 109 to 279" and for every card in the TDM tab. By contrast the body-map organ rows and the Compare table do carry units on their ranges ("90% range 10.7 to 51.4 mcg/L", "25.6 mcg/L (16.3 to 39.8)").
@@ -762,21 +1050,21 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: apps/web/src/pages/Doctor.tsx:676-678 — `90% of simulated patients: {fmt(m.p05)} to {fmt(m.p95)}` omits `showUnit(m.unit)`.
 - **Fixed**: [ ]
 
-### F-095 Internal codes and ticket references are shown to the clinician as warnings
+### F-131 Internal codes and ticket references are shown to the clinician as warnings
 - **Where**: Doctor screen
 - **How to see it**: Run any simulation and read the yellow "Check this result" alert, and the "How it was worked out" tab.
 - **What happens**: The warning body is "RANGE_NOT_STATED_IN_SOURCE: the source gives no validity range; in routine clinical use for adults, so shown as extrapolated rather than blocked (W-33, product owner to confirm)". A SCREAMING_SNAKE_CASE code and an internal ticket id with an unresolved action item ("product owner to confirm") are presented as clinical safety text.
 - **What should happen**: Show the sentence only; keep the code and the ticket in the reproducibility detail or the audit trail.
 - **Fixed**: [ ]
 
-### F-096 Only one medicine exists, so the drug picker and most of the route block are decorative
+### F-132 Only one medicine exists, so the drug picker and most of the route block are decorative
 - **Where**: Doctor screen
 - **How to see it**: Doctor screen, open the Drug select.
 - **What happens**: The options are exactly ["Choose…", "Midazolam"]. `GET /api/v1/demo/clinician/drugs` returns a single entry. Of 23 routes, 2 are modelled, 1 (oral) is blocked for every drug, and a disclosure reads "Other routes (21 not modelled yet)". So every run on this screen is the same drug by one of two routes.
 - **What should happen**: For a screen framed as the main clinical workflow, a single-drug picker needs either more drugs or an explicit statement at the top of the Medicine fieldset that one drug model exists so far.
 - **Fixed**: [ ]
 
-### F-097 "Report saved as …" confirmation keeps claiming success after the inputs change
+### F-133 "Report saved as …" confirmation keeps claiming success after the inputs change
 - **Where**: Doctor screen
 - **How to see it**: Run a simulation, press "Download report (HTML)", wait for the confirmation, then change Dose to 999 and look at the message.
 - **What happens**: The status line still reads "Report saved as virtualpatient-report-57692b8e925a.html." next to a form that no longer matches the file. Same staleness family as the result block.
@@ -784,21 +1072,21 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: apps/web/src/pages/Doctor.tsx:120 — `report` state is never reset on input change or on a new run.
 - **Fixed**: [ ]
 
-### F-098 Escape does not close the "Why this result" side panel
+### F-134 Escape does not close the "Why this result" side panel
 - **Where**: Doctor screen
 - **How to see it**: Run a simulation (the "Why this result" panel opens on the right and narrows the main column). Press Escape.
 - **What happens**: The panel stays open. By contrast Ctrl+K opens the command palette and Escape closes it correctly, so the inconsistency is within the same screen.
 - **What should happen**: Escape should close any dismissible panel, or the panel should carry a visible close control in the main column where the user is looking.
 - **Fixed**: [ ]
 
-### F-099 Compare reports "Ranges overlap" with an equals-like glyph for every row when the dose is doubled
+### F-135 Compare reports "Ranges overlap" with an equals-like glyph for every row when the dose is doubled
 - **Where**: Doctor screen
 - **How to see it**: Run 5 mg, press "Keep as scenario A for comparison", change Dose to 10, Simulate.
 - **What happens**: The comparison table shows A 25.6 mcg/L (16.3 to 39.8) vs B 51.3 mcg/L (32.7 to 79.7) — an exact doubling — and the verdict column reads "≡ Ranges overlap" on all three rows. A reader scanning the verdict column sees a repeated equals symbol and "overlap", which reads as "no real difference". The explanatory caveat is in small text below.
 - **What should happen**: Either drop the verdict column or word it so it cannot be read as "no difference" ("the population ranges overlap; the medians differ by 2.0x").
 - **Fixed**: [ ]
 
-### F-100 Unit and formula typography is inconsistent within the same paragraph
+### F-136 Unit and formula typography is inconsistent within the same paragraph
 - **Where**: Doctor screen
 - **How to see it**: Run a simulation, open "How it was worked out", read the Kidney function block and the "Drug values" table.
 - **What happens**: "eGFR 77.4 mL/min/1.73 m²" (correct) sits one line above "GFR = eGFR x BSA / 1.73 m2" — ASCII "x" for multiply and "m2" instead of m² — and the formula mixes μ, κ with ^a1/^a2 rather than superscripts. The drug-values table prints the raw wire unit "19.3 L / kg / min" with spaces around the slashes, because the cell renders `v.unit` directly instead of passing it through the formatter.
@@ -806,14 +1094,14 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: apps/web/src/pages/Doctor.tsx:1084 — `{v.value} {v.unit === "dimensionless" ? "" : v.unit}` bypasses `showUnit`, which every other unit on the page uses.
 - **Fixed**: [ ]
 
-### F-101 The full-bleed "RESEARCH USE ONLY" watermark tiles across the form and the results
+### F-137 The full-bleed "RESEARCH USE ONLY" watermark tiles across the form and the results
 - **Where**: Doctor screen
 - **How to see it**: Open /simulate at 1440x900 and look at the checklist text and the drug-values table; it is fixed-position so it also sits over the result numbers.
 - **What happens**: A repeating diagonal "RESEARCH USE ONLY" is painted over the whole viewport at opacity 0.035 (`.vp-watermark … position: fixed`), crossing the checklist labels, the source citations and the result cards. It duplicates a message already given three times: the brown bar at the top of the window, the yellow "Caution: Research demo" notice, and the footer "Decision support only. Not a prescription. Research use".
 - **What should happen**: Keep the explicit banners and drop or confine the tiled watermark; on this screen the information it carries is already unavoidable and it only reduces legibility of dense source text.
 - **Fixed**: [ ]
 
-### F-102 "Download the server's HTML report" has no busy state and repeated clicks queue repeated 30 s simulations
+### F-138 "Download the server's HTML report" has no busy state and repeated clicks queue repeated 30 s simulations
 - **Where**: Evidence, validation and reports
 - **How to see it**: /reports after a run → click "Download the server's HTML report"; immediately check the button; then double-click it.
 - **What happens**: The button stays enabled, has no spinner and no aria-busy; the only feedback is the words "Preparing the file…" in a small paragraph below a long explanatory block. The endpoint re-runs the whole simulation: curl timed POST /api/v1/demo/clinician/report at 28.8 s. A double-click fires it twice. When it fails the message "Could not make the file: HTTP 500: internal" appears in the same grey text and the same role="status" as the success message "Saved as virtualpatient-report-….html." — at a glance they look identical.
@@ -821,7 +1109,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: apps/web/src/pages/Reports.tsx:364 download() sets a status string but keeps no busy flag; the <p role="status"> at Reports.tsx:419 is used for both outcomes.
 - **Fixed**: [ ]
 
-### F-103 Printing /reports with no run produces an unmarked sheet with a button on it
+### F-139 Printing /reports with no run produces an unmarked sheet with a button on it
 - **Where**: Evidence, validation and reports
 - **How to see it**: Open http://127.0.0.1:5173/reports directly in a fresh tab (or reload after a run) and print it.
 - **What happens**: The printed page is the empty state: the heading "Reports", "No result to report yet", the sentence about results being tab-only, and a solid teal "Go to Simulate" button rendered on paper. The app's "Research use only. Not validated for clinical use." banner is hidden by the print stylesheet and the sheet's own banner does not exist, so the printed sheet carries no research-use or not-a-prescription wording at all, and no @page size rule is emitted.
@@ -829,7 +1117,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: apps/web/src/pages/Reports.tsx:340 returns early before the <style>{pageRule(...)}</style> at Reports.tsx:392 and before any print:hidden wrapper.
 - **Fixed**: [ ]
 
-### F-104 Evidence filters and the open record are not in the URL; Back leaves the page
+### F-140 Evidence filters and the open record are not in the URL; Back leaves the page
 - **Where**: Evidence, validation and reports
 - **How to see it**: /evidence → type "kidney" in Search and set Type to "organ" (32 records) → press browser Back; then Forward; then open http://127.0.0.1:5173/evidence?q=kidney&status=verified directly.
 - **What happens**: The URL stays http://127.0.0.1:5173/evidence throughout. Back jumps right out to "/" instead of undoing the filter, Forward returns an unfiltered 520-record page with an empty search box, and ?q=/&status= in a deep link are ignored. The opened record is not in the URL either, so the page's core promise — pointing someone at the exact source for a number — cannot be sent to anyone.
@@ -837,7 +1125,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: apps/web/src/pages/Evidence.tsx:296-302 holds all filter state in useState with no router sync.
 - **Fixed**: [ ]
 
-### F-105 The record drawer keeps showing a record the active filter has excluded
+### F-141 The record drawer keeps showing a record the active filter has excluded
 - **Where**: Evidence, validation and reports
 - **How to see it**: /evidence → click the "Dosing-critical" column header to sort, open the top row (midazolam.fraction_excreted_unchanged_max, Dosing-critical: No), then tick "Dosing-critical only".
 - **What happens**: The count changes to "468 of 520 records" and the row disappears from the table, but the detail panel on the right still shows midazolam.fraction_excreted_unchanged_max with no indication that it is excluded by the filter now in force. Conversely, typing a search that excludes the open record silently closes the panel back to the "Open a record…" placeholder with no message about what happened.
@@ -845,7 +1133,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: apps/web/src/pages/Evidence.tsx:313 computes `current` from `loaded` (server-filtered) while the table renders `items` (additionally page-filtered).
 - **Fixed**: [ ]
 
-### F-106 Escape closes the record drawer only when focus is already inside it
+### F-142 Escape closes the record drawer only when focus is already inside it
 - **Where**: Evidence, validation and reports
 - **How to see it**: /evidence → click a row (the drawer opens and focus moves to its heading) → Escape closes it, correct. Now click a row, then click the row again or Tab back into the table, and press Escape.
 - **What happens**: Nothing happens; the drawer stays open. Escape is handled by an onKeyDown on the <aside> itself, so it only works while focus happens to be inside the panel — which is the case right after opening and not afterwards.
@@ -853,7 +1141,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: apps/web/src/pages/Evidence.tsx:527 — the Escape handler is bound to the aside, not to the document.
 - **Fixed**: [ ]
 
-### F-107 /admin is a dead end that cites a phase that has already shipped, and the 404 page offers no way out
+### F-143 /admin is a dead end that cites a phase that has already shipped, and the 404 page offers no way out
 - **Where**: Evidence, validation and reports
 - **How to see it**: Click "Admin" in the left nav (it carries a "later" badge but is a live link); then open http://127.0.0.1:5173/nope-not-a-page.
 - **What happens**: /admin shows "Admin — Users, roles, audit log, knowledge base snapshots. / Not built yet. Planned for Phase 0." — Phase 0 is already delivered (the Evidence library itself is P0-18), so the promise is stale. There is no link to anywhere. /nope-not-a-page shows a bare "Page not found" heading and nothing else: no explanation, no link home, no mention of the path. Both /Admin and /admin/ also resolve to the Admin placeholder.
@@ -861,7 +1149,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: apps/web/src/pages/NotBuilt.tsx:20 prints item.phase from routes.ts:19; apps/web/src/router.tsx:43 NotFound() renders only an <h1>.
 - **Fixed**: [ ]
 
-### F-108 Validation shows header-only tables when the drug list comes back empty
+### F-144 Validation shows header-only tables when the drug list comes back empty
 - **Where**: Evidence, validation and reports
 - **How to see it**: Intercept GET /api/v1/demo/clinician/drugs and return [] (page.route), then load /validate.
 - **What happens**: "Drug models" renders a header row (Drug / Status / Studies compared / GMFE / Within 2-fold) with nothing under it, and "Coverage by route" renders a lone "Drug" header. No message, no empty state — it is indistinguishable from a page that is still loading or from a page that failed. The error and loading states are handled well; only the empty one is not.
@@ -869,7 +1157,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: apps/web/src/pages/Validation.tsx:106 DrugTable and :160 Coverage map over an empty array with no zero-length branch.
 - **Fixed**: [ ]
 
-### F-109 Three clicks on "Print or save as PDF" open three print dialogs
+### F-145 Three clicks on "Print or save as PDF" open three print dialogs
 - **Where**: Evidence, validation and reports
 - **How to see it**: /reports after a run → click "Print or save as PDF" three times quickly (instrumented window.print to count calls).
 - **What happens**: window.print() was called 3 times; in a real browser that stacks three print dialogs the user has to dismiss one by one. The button has no debounce and no disabled window.
@@ -877,7 +1165,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: apps/web/src/pages/Reports.tsx:425 onClick={() => window.print()} with no guard.
 - **Fixed**: [ ]
 
-### F-110 Micro is written "u" on Evidence but "µ" on the Doctor screen and report
+### F-146 Micro is written "u" on Evidence but "µ" on the Doctor screen and report
 - **Where**: Evidence, validation and reports
 - **How to see it**: /evidence → search "creatinine_conversion" and read the value; then compare with the Serum creatinine field on the Doctor screen and the Patient row of the report.
 - **What happens**: Evidence shows "88.4 umol/L/(mg/dL)"; the Doctor screen labels the field "Serum creatinine (µmol/L)" and the report prints "80 µmol/L". The same quantity is spelled two ways in one app, and "u" for micro is exactly the substitution the project's mcg rule exists to prevent.
@@ -885,7 +1173,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: apps/web/src/pages/Evidence.tsx:85 unitLabel does not handle the "u" micro prefix.
 - **Fixed**: [ ]
 
-### F-111 Two different row counts sit two lines apart on Evidence, one of them wrong when the list is partial
+### F-147 Two different row counts sit two lines apart on Evidence, one of them wrong when the list is partial
 - **Where**: Evidence, validation and reports
 - **How to see it**: /evidence (default view); then intercept the records endpoint and raise total to 7000 while returning 520 items.
 - **What happens**: Normally the page says "520 records" and the table says "520 rows" directly beneath — the same number twice. When the list is partial the page says "Showing the first 520 of 7000 records: search or filter to narrow the list" while the table's own live region still announces a flat "520 rows", which reads as the complete answer. Screen-reader users hear both.
@@ -893,7 +1181,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: apps/web/src/pages/Evidence.tsx:398 (evidence-count) and apps/web/src/ui/DataTable.tsx:156 both render a count.
 - **Fixed**: [ ]
 
-### F-112 "Dosing interval" is required on Whole body even for a single dose
+### F-148 "Dosing interval" is required on Whole body even for a single dose
 - **Where**: Expert screens (whole body, interactions, simple model)
 - **How to see it**: Whole body → example → "Number of doses" = 1 → clear "Dosing interval (h)" → "Run whole-body simulation".
 - **What happens**: The browser blocks the submit and focuses "Dosing interval (h)" with "Please fill out this field". The Interactions tab gets this right — its "Time between doses" only appears when doses > 1.
@@ -901,7 +1189,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: apps/web/src/pages/WholeBody.tsx:492 — `["interval", "Dosing interval"]` is always in the required list, and the input is always rendered with `required`
 - **Fixed**: [ ]
 
-### F-113 Two medicines or two enzymes with the same name produce repeated React duplicate-key console errors
+### F-149 Two medicines or two enzymes with the same name produce repeated React duplicate-key console errors
 - **Where**: Expert screens (whole body, interactions, simple model)
 - **How to see it**: Interactions tab → example → set both medicine "Name" boxes to "Same Name" and both enzyme "Name" boxes to "CYPX".
 - **What happens**: Six+ console errors: "Encountered two children with the same key … Non-unique keys may cause children to be duplicated and/or omitted — the behavior is unsupported". The planned-doses timeline then draws only one row for the two medicines. Submitting gives "each enzyme can be listed once" for enzymes, but duplicate medicine names are never flagged.
@@ -909,7 +1197,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: apps/web/src/components/DoseTimeline.tsx:147 and :240 use `key={`${l.role}-${l.name}`}`
 - **Fixed**: [ ]
 
-### F-114 The dose shown in the planned-doses timeline breaks the project's own number rules
+### F-150 The dose shown in the planned-doses timeline breaks the project's own number rules
 - **Where**: Expert screens (whole body, interactions, simple model)
 - **How to see it**: Interactions tab → example → set victim "Dose (mg)" to 0.0000001, then to 12500, and read the victim row of the "Planned doses" timeline.
 - **What happens**: "Victim drug, 1e-7 mg IV bolus" — JavaScript exponent notation as a dose designation. And "Victim drug, 12500 mg IV bolus" — no thousands separator, where the project's own formatter gives "12,500 mg" and "1 × 10⁻⁷ mg".
@@ -917,7 +1205,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: apps/web/src/pages/Interaction.tsx:654 and :675 — `` dose: `${Number(victim.dose)} mg` ``
 - **Fixed**: [ ]
 
-### F-115 No status is announced during 27–110 s runs on the Interactions tab, and the result never gets focus
+### F-151 No status is announced during 27–110 s runs on the Interactions tab, and the result never gets focus
 - **Where**: Expert screens (whole body, interactions, simple model)
 - **How to see it**: Interactions tab → example → Run, with a screen reader or by inspecting `[aria-live]`. Also watch the scroll position when the result lands.
 - **What happens**: There are zero `aria-live` regions on the Interactions tab (the Whole body tab does have one). A screen-reader user gets no announcement that an 80 s run started, is running or has finished. Sighted users see nothing move either: `scrollY` stays at 0 when the result appears far below the fold, so after waiting 80 s you must hunt for it.
@@ -925,7 +1213,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: apps/web/src/pages/Interaction.tsx:595-614 — no live region, no focus management
 - **Fixed**: [ ]
 
-### F-116 The tabs do not follow the ARIA tabs keyboard pattern, are not in the URL, and reset on reload
+### F-152 The tabs do not follow the ARIA tabs keyboard pattern, are not in the URL, and reset on reload
 - **Where**: Expert screens (whole body, interactions, simple model)
 - **How to see it**: Focus "Doctor screen" with the keyboard and press ArrowRight. Then open the Interactions tab, note the URL, and reload.
 - **What happens**: ArrowRight does nothing — selection and focus stay on "Doctor screen"; all four tabs have `tabindex` null, so they all sit in the Tab order instead of a roving tabindex, which is what `role="tablist"`/`role="tab"` promises assistive tech. The URL stays http://127.0.0.1:5173/simulate whatever tab is open, so an expert tab cannot be bookmarked, shared or deep-linked, and a reload (or browser Back) always lands on "Doctor screen" with every typed value gone.
@@ -933,7 +1221,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: apps/web/src/pages/Simulate.tsx:76-101 — plain buttons with tab roles and local `useState` only
 - **Fixed**: [ ]
 
-### F-117 Grade reason codes are dumped as raw SCREAMING_SNAKE identifiers in an unstyled block
+### F-153 Grade reason codes are dumped as raw SCREAMING_SNAKE identifiers in an unstyled block
 - **Where**: Expert screens (whole body, interactions, simple model)
 - **How to see it**: Whole body → example → run. Look directly below the "Confidence grade D" badge.
 - **What happens**: Four lines of bare monospace text with no panel, bullets or spacing: "DEMO_USER_PARAMETERS: drug values and GFR typed by the user, not from the evidence base / REFERENCE_BODY_UNVERIFIED: … / REFERENCE_INDIVIDUAL_NOT_SCALED: … / MODEL_NOT_VALIDATED: no validated drug model is involved". At 700 px it becomes a wall of text. The Interactions tab shows the same block without codes, so the two tabs disagree on presentation.
@@ -941,7 +1229,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: apps/web/src/pages/WholeBody.tsx:298-304 (`<span className="font-mono">{r.code}</span>: {r.message}`) vs apps/web/src/pages/Interaction.tsx:879-884
 - **Fixed**: [ ]
 
-### F-118 The dose timeline can be zoomed into a window containing no doses, with no way to pan back
+### F-154 The dose timeline can be zoomed into a window containing no doses, with no way to pan back
 - **Where**: Expert screens (whole body, interactions, simple model)
 - **How to see it**: Interactions tab → example → click "Zoom in" on the "Planned doses" timeline 12 times.
 - **What happens**: The header reads "56.26 to 57.14 h" and all three lanes are empty — three named medicines with zero marks and no explanation. There is no pan control (no drag, no scrollbar, no arrow keys on the lane), so the only way out of an empty window is to click "Zoom out" repeatedly.
@@ -949,7 +1237,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: apps/web/src/components/DoseTimeline.tsx:89 — the zoom window is centred on the midpoint with no dose-aware clamping and no pan handler
 - **Fixed**: [ ]
 
-### F-119 Negative or zero measurements are dropped in silence on the Patient Builder
+### F-155 Negative or zero measurements are dropped in silence on the Patient Builder
 - **Where**: Import, review and patients
 - **How to see it**: /patients: type -5 into Height and Weight, 0 into Serum creatinine.
 - **What happens**: The boxes keep showing -5 and 0 while the right-hand panel says "Needs: height, weight. Nothing is filled in for you." and "Needs: creatinine" - as if the fields were empty. No message explains that the value was ignored.
@@ -957,7 +1245,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: apps/web/src/pages/Patients.tsx:78-82 (put() drops any value <= 0 with no feedback)
 - **Fixed**: [ ]
 
-### F-120 The review table shows umol/L while the rest of the app shows µmol/L, and the "Where" column shows raw PDF point boxes
+### F-156 The review table shows umol/L while the rest of the app shows µmol/L, and the "Where" column shows raw PDF point boxes
 - **Where**: Import, review and patients
 - **How to see it**: Import either example and read the Value and Where columns.
 - **What happens**: "72 umol/L" and "80 umol/L" in the review table and in the conflicts banner, while the Doctor form right below says "Serum creatinine (µmol/L)" and the saved-patient record says "82 µmol/L". The Where column reads "page 1, box (104,220,340,230)" - four unlabelled numbers in PDF points.
@@ -965,7 +1253,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: apps/web/src/pages/ImportReview.tsx:429 and the locator string from the ingest API
 - **Fixed**: [ ]
 
-### F-121 Assessment date and staleness threshold accept absurd values that silently disable the staleness check
+### F-157 Assessment date and staleness threshold accept absurd values that silently disable the staleness check
 - **Where**: Import, review and patients
 - **How to see it**: Import panel: set "Flag values older than" to 1e9 or 999999999999 and read a file; then set the Assessment date to 9999-12-31 and read again.
 - **What happens**: 999999999999 days is accepted with no comment and every staleness warning disappears; 9999-12-31 is accepted and the row reads "Warning: 2912108 days old (older than the 30 days you set)". A 0-day threshold produces the odd phrase "older than the 0 days you set" on every row.
@@ -973,7 +1261,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: apps/web/src/pages/ImportReview.tsx:275-285 (min=0/step=1 only, no max, no date bounds)
 - **Fixed**: [ ]
 
-### F-122 Closing a patient record drops keyboard focus to <body>
+### F-158 Closing a patient record drops keyboard focus to <body>
 - **Where**: Import, review and patients
 - **How to see it**: /patients with a saved list: open a record from the Reference column, then press the X ("Close patient record") or Escape.
 - **What happens**: document.activeElement becomes BODY, so a keyboard user is thrown back to the top of the page ("Skip to main content").
@@ -981,7 +1269,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: apps/web/src/components/SavedPatients.tsx:433-440 (onClose does not restore focus)
 - **Fixed**: [ ]
 
-### F-123 A row dropped by the importer is only mentioned inside a collapsed disclosure below the table
+### F-159 A row dropped by the importer is only mentioned inside a collapsed disclosure below the table
 - **Where**: Import, review and patients
 - **How to see it**: Upload a CSV with two creatinine rows where one has date "not-a-date", threshold 30, "Read file".
 - **What happens**: Only one row appears in the review table; the dropped lab value is reported only as "Not used from this file (1)" in a closed <details> underneath, with no severity and nothing next to the table caption.
@@ -989,7 +1277,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: apps/web/src/pages/ImportReview.tsx:546-557
 - **Fixed**: [ ]
 
-### F-124 Escape does nothing inside the edit fields, and /patients logs two 404s on every load
+### F-160 Escape does nothing inside the edit fields, and /patients logs two 404s on every load
 - **Where**: Import, review and patients
 - **How to see it**: (a) Press E on a row, then Escape in the New value box. (b) Load /patients with devtools open.
 - **What happens**: (a) Focus stays in the box, the edit decision stays set; there is no way to cancel an edit from the keyboard. (b) Two console errors: 404 for http://127.0.0.1:5173/api/v1/patients (the saved-patients probe), which looks like a fault to anyone inspecting the page.
@@ -997,7 +1285,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: apps/web/src/pages/ImportReview.tsx:499-538; apps/web/src/sim/patientsApi.ts:108-111
 - **Fixed**: [ ]
 
-### F-125 The same concept has three different defaults across one screen's tabs, and a developer control is exposed
+### F-161 The same concept has three different defaults across one screen's tabs, and a developer control is exposed
 - **Where**: Look, layout and typography
 - **How to see it**: http://127.0.0.1:5173/simulate — read "1,000 simulated patients" in the Doctor screen result, then the "Simulated patients" field on the "Whole body (expert)" tab, then on "Simple model".
 - **What happens**: Doctor screen reports 1,000; Whole body defaults to 300; Simple model defaults to 500. The Home page's step 3 card says "300 virtual patients". Both expert tabs also expose a "Random seed" field (default 1) in the clinician-facing form, and place a destructive "Clear" button immediately beside the primary "Run…" button with identical outline styling to "Fill in made-up example".
@@ -1005,7 +1293,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: /home/user/virtualpatient/apps/web/src/pages/WholeBody.tsx, pages/Simulate.tsx, pages/Home.tsx:10
 - **Fixed**: [ ]
 
-### F-126 On Regimens the page's main action is styled weaker than a side check
+### F-162 On Regimens the page's main action is styled weaker than a side check
 - **Where**: Look, layout and typography
 - **How to see it**: http://127.0.0.1:5173/regimens, compare the "Simulate this regimen" button with "Check HLA risk" lower on the same page.
 - **What happens**: "Simulate this regimen" — the reason the screen exists — is an outline/secondary button with grey helper text beside it, while "Check HLA risk", a narrow optional pre-check, is the only filled teal button on the page. Blocking and non-blocking states also get identical weight: "Model available" (fine) and "No model yet: cannot simulate" (blocking) are both plain grey 14 px text beside the medicine name.
@@ -1013,7 +1301,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: /home/user/virtualpatient/apps/web/src/pages/RegimenBuilder.tsx
 - **Fixed**: [ ]
 
-### F-127 At 390 px the result heading is clipped under the sticky patient banner and the breadcrumb is cut mid-word
+### F-163 At 390 px the result heading is clipped under the sticky patient banner and the breadcrumb is cut mid-word
 - **Where**: Look, layout and typography
 - **How to see it**: 390x844 viewport, run the Doctor screen simulation, then look at the top of the result.
 - **What happens**: The sticky chrome is amber banner + logo row + a three-line patient banner (~130 px). The result heading "Midazolam, intravenous: what to expect in a patient like this" has its first line sliced horizontally by the "Allergies not recorded / Details" row sitting over it. In the header the breadcrumb renders as "Simul" with no ellipsis, cut by the search box. The three readout bars become full-width blue rules that read even more like progress bars than on desktop.
@@ -1021,7 +1309,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: /home/user/virtualpatient/apps/web/src/ui/PatientBanner.tsx, components/Layout.tsx
 - **Fixed**: [ ]
 
-### F-128 Command palette's input looks like a heading, and it shows the word "placeholder" to the user
+### F-164 Command palette's input looks like a heading, and it shows the word "placeholder" to the user
 - **Where**: Look, layout and typography
 - **How to see it**: Any screen → Ctrl+K.
 - **What happens**: The top row reads "Go to a screen or run an action" with no border, no search icon and no visible caret, so it reads as the dialog title rather than a field you type into. The Admin row's status column prints the literal word "placeholder". The first three Actions rows (New simulation, Switch to dark mode, Switch to compact density) have no key chip while every other row does, leaving a ragged right column. There is no visible close control.
@@ -1029,7 +1317,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: /home/user/virtualpatient/apps/web/src/shell/CommandPalette.tsx
 - **Fixed**: [ ]
 
-### F-129 Page titles and detail-panel labels mix sentence case and Title Case
+### F-165 Page titles and detail-panel labels mix sentence case and Title Case
 - **Where**: Look, layout and typography
 - **How to see it**: Read the H1 of each screen in turn, then open any record on /evidence and read the left-hand labels.
 - **What happens**: "Patient Builder (preview)" and "Evidence Library" are Title Case; "Regimen builder", "Simulate (demo)", "Compare", "Validation", "Reports" are sentence case. Inside the Evidence detail panel one definition list runs "Type", "sex", "age", "Applies to", "Extracted", "Checked", "Version" — two of seven lowercase. Above the Evidence table the same count is printed twice in two styles, "520 records" then "520 rows", on consecutive lines, and a "Unpin first column" button is offered before the user has pinned anything.
@@ -1037,7 +1325,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: /home/user/virtualpatient/apps/web/src/pages/Patients.tsx, pages/Evidence.tsx, ui/EvidencePopover.tsx, ui/DataTable.tsx
 - **Fixed**: [ ]
 
-### F-130 Empty inputs are painted with the "missing data" hatch, so a blank form looks disabled
+### F-166 Empty inputs are painted with the "missing data" hatch, so a blank form looks disabled
 - **Where**: Look, layout and typography
 - **How to see it**: http://127.0.0.1:5173/patients with nothing entered; then type Height 170 and Weight 72 and watch the fields change.
 - **What happens**: Six empty text inputs plus the CYP2D6 field carry .vp-hatched — diagonal grey stripes through the box. On first load the whole left column is a stack of striped boxes that read as unavailable rather than awaiting input, and the five "Derived physiology" cards are striped too, giving a page that looks greyed out. The hatch clears on typing, so it is doing the job of a placeholder with the appearance of a disabled state.
@@ -1045,7 +1333,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: /home/user/virtualpatient/apps/web/src/index.css:527 (.vp-hatched) applied to inputs in pages/Patients.tsx
 - **Fixed**: [ ]
 
-### F-131 Header icon buttons have no visible tooltip, and the 404 page is a dead end
+### F-167 Header icon buttons have no visible tooltip, and the 404 page is a dead end
 - **Where**: Look, layout and typography
 - **How to see it**: Hover each of the three icon-only buttons at the top right of any screen. Then open http://127.0.0.1:5173/nonsense.
 - **What happens**: The three buttons (keyboard shortcuts, density, theme) carry aria-labels but their title attribute is null, so a sighted mouse user hovering gets nothing — three unexplained glyphs. /nonsense renders a single H1 "Page not found" with no body text, no link home and no search: the entire content area is empty below it.
@@ -1053,7 +1341,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: /home/user/virtualpatient/apps/web/src/components/Layout.tsx (icon buttons), router.tsx:40-47 (NotFound)
 - **Fixed**: [ ]
 
-### F-132 "+/-" and "±" appear in the same sentence on the Doctor screen
+### F-168 "+/-" and "±" appear in the same sentence on the Doctor screen
 - **Where**: Look, layout and typography
 - **How to see it**: Doctor screen result → scroll to the bottom "Check against real patients" tab.
 - **What happens**: "Measured in 33 healthy volunteers (26 female, 7 male, 28 +/- 8 years (mean +/- SD)): 31 ± 9.9 L/h (mean ± SD, as published)." ASCII "+/-" twice and the real "±" twice in one sentence, plus a nested-parenthesis pile-up "(… (mean +/- SD))".
@@ -1061,7 +1349,71 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: /home/user/virtualpatient/kb/drafts/drug_midazolam.json:201 (population.age string, rendered verbatim by pages/Doctor.tsx:1021 area)
 - **Fixed**: [ ]
 
-### F-133 404 page is a bare heading with no explanation and no way forward
+### F-169 A long free-text medicine name is accepted whole and wrecks the timeline and every panel
+- **Where**: Regimen builder and regimens
+- **How to see it**: http://127.0.0.1:5173/regimens → paste a ~220-character string into "Other medicine (no model)" and press Enter.
+- **What happens**: The name is repeated verbatim in the status line, the row heading, the timeline lane label (where it takes roughly half the chart width and squashes the plot into a sliver), the pre-check warning and the Simulate-button reason. Screenshot: /tmp/claude-0/s/757014597005/scratchpad/probe/reg_02_longname.png. (HTML is correctly escaped — no injection.)
+- **What should happen**: Cap the name length on entry and truncate with an ellipsis and a title attribute in the timeline lane.
+- **Likely cause**: apps/web/src/pages/RegimenBuilder.tsx:217-236 — `add(other.trim(), null)` with no length limit; the timeline lane label has no truncation.
+- **Fixed**: [ ]
+
+### F-170 "Number of doses" of 01 enables an "Every (h)" box that has no effect
+- **Where**: Regimen builder and regimens
+- **How to see it**: http://127.0.0.1:5173/regimens → add any medicine → set Number of doses to "01" → look at "Every (h)".
+- **What happens**: With "1" the interval box is correctly disabled; with "01" it becomes editable, but doseTimes still returns a single dose, so whatever is typed there changes nothing on the timeline. Also, going from 3 doses back to 1 leaves the stale value "6" sitting visible in the now-disabled box.
+- **What should happen**: Compare the parsed number, not the raw string, and clear the interval when it stops applying.
+- **Likely cause**: apps/web/src/pages/RegimenBuilder.tsx:588 — `disabled={l.doses.trim() === "1"}` is a string comparison.
+- **Fixed**: [ ]
+
+### F-171 The route dropdown's "Choose a route" placeholder is disabled, so a route can never be unset
+- **Where**: Regimen builder and regimens
+- **How to see it**: http://127.0.0.1:5173/regimens → add a medicine → pick any route → try to go back to "Choose a route".
+- **What happens**: The placeholder option is disabled (verified: {v:"", d:true}), so once a route is picked the only way back to "no route chosen" is to remove the medicine and add it again.
+- **What should happen**: Allow clearing the route, or offer an explicit "clear" affordance on the row.
+- **Likely cause**: apps/web/src/pages/RegimenBuilder.tsx:539-541.
+- **Fixed**: [ ]
+
+### F-172 "Simulate this regimen" is visually indistinguishable from an enabled button when disabled
+- **Where**: Regimen builder and regimens
+- **How to see it**: Open http://127.0.0.1:5173/regimens with no medicines and look at the "Simulate this regimen" button.
+- **What happens**: Computed style while disabled: color rgb(71,86,97) on rgb(248,250,252) with opacity 1 and a solid rgb(101,117,129) border — roughly 6:1 contrast, the same weight as a live secondary button. Only `cursor: not-allowed` on hover distinguishes it. Screenshot: /tmp/claude-0/s/757014597005/scratchpad/probe/reg_01_initial.png
+- **What should happen**: Give the disabled state a distinct, muted treatment, and point the reason text at the button with aria-describedby so keyboard and screen-reader users get the "Add a medicine first." explanation.
+- **Likely cause**: apps/web/src/pages/RegimenBuilder.tsx:403-416 — the `vp-btn vp-btn-primary` class carries no disabled variant.
+- **Fixed**: [ ]
+
+### F-173 On a 390 px phone the Remove button on a dose row wraps its icon above its label
+- **Where**: Regimen builder and regimens
+- **How to see it**: http://127.0.0.1:5173/regimens at 390×844 with two medicines in the list.
+- **What happens**: The trash icon and the word "Remove" stack on two lines, making the button a tall two-row box that crowds the medicine name beside it. Screenshot: /tmp/claude-0/s/757014597005/scratchpad/probe/reg_30_mobile.png (first row). No horizontal overflow otherwise (scrollWidth === clientWidth === 390).
+- **What should happen**: Keep icon and label on one line (whitespace-nowrap / shrink-0) or drop to an icon-only button with its existing aria-label at narrow widths.
+- **Likely cause**: apps/web/src/pages/RegimenBuilder.tsx:498-506.
+- **Fixed**: [ ]
+
+### F-174 A reachable server that sends bad JSON is reported as unreachable, with a raw parser message
+- **Where**: Resilience and failure handling
+- **How to see it**: Load http://127.0.0.1:5173/simulate with /api/v1/demo/clinician/drugs returning 200 and the body `{"this is not json`.
+- **What happens**: The Medicine column shows "Could not reach the demo server (Unterminated string in JSON at position 18 (line 1 column 19))." The server was reached and answered; the diagnosis sends the user to check their connection or restart the server for a problem that is neither. Four uncaught page errors accompany it on other screens.
+- **What should happen**: Distinguish "could not reach" from "answered with something unreadable": "The server sent a reply this page could not read. Try again, or restart the demo server." — and never surface the JSON parser's own wording.
+- **Likely cause**: apps/web/src/sim/clinicianApi.ts listDrugs() — the `r.json()` parse is inside the same try/catch as the fetch, so a parse failure is reported with the network-failure wording.
+- **Fixed**: [ ]
+
+### F-175 Developer-facing strings and framework internals leak into user-visible messages
+- **Where**: Resilience and failure handling
+- **How to see it**: (a) 502 from the API: /simulate shows the Medicine area message. (b) /evidence with the network cut. (c) Import a .json file containing `}}}not json{{{` with "Flag values older than (days)" set to -1. (d) curl the clinician endpoint with dose value -5.
+- **What happens**: (a) "HTTP 502: Bad Gateway". (b) "Evidence service not available (Failed to fetch)." — `Failed to fetch` is the browser's internal string. (c) "HTTP 422: stale_after_days: Input should be greater than or equal to 0" — the raw field name and pydantic's wording. (d) the API returns `simulation failed: 1 validation error for Bolus\n  Value error, dose amount must be >= 0, got -5.0 milligram [type=value_error, input_value={'time': Quantity(0.0, "h...rtment': 'venous_blood'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error`, and the web client renders `detail` verbatim in the red alert.
+- **What should happen**: Map status codes and known validation failures to plain clinical English ("The evidence service is not responding", "Enter a number of days of 0 or more", "The dose must be 0 mg or more"); never print HTTP numbers, internal field names, pydantic reprs or a pydantic.dev link to a clinician.
+- **Likely cause**: apps/web/src/sim/demoApi.ts errorDetail() returns `body.detail` unchanged; apps/api/src/vp_api/clinician.py wraps the engine's exception text into the detail.
+- **Fixed**: [ ]
+
+### F-176 Import panel's required "Flag values older than (days)" field is unmarked and has no default
+- **Where**: Resilience and failure handling
+- **How to see it**: http://127.0.0.1:5173/simulate, expand "Import from a patient file", choose any file, press "Read file" without filling the days box.
+- **What happens**: Nothing visibly happens at the button; the message "Enter how old a value can be before it is flagged." appears lower down. The field has no default, no asterisk, no stated range and no hint of what a sensible number is, so the first press of the button always fails for a first-time user.
+- **What should happen**: Give the field a sensible default (e.g. 90 days), mark it required, and state the range next to it as the other inputs now do.
+- **Likely cause**: apps/web/src/pages/ImportReview.tsx — stale_after_days starts as an empty string with no default.
+- **Fixed**: [ ]
+
+### F-177 404 page is a bare heading with no explanation and no way forward
 - **Where**: Shell, navigation and safety notices
 - **How to see it**: Open http://127.0.0.1:5173/nonsense or /NONSENSE/deep/path. Screenshot: /tmp/claude-0/s/757014597005/scratchpad/probe/shell-route_nonsense.png
 - **What happens**: A single h1 'Page not found' on an otherwise empty page. The requested path is not echoed, there is no sentence of explanation, no 'Go home' or 'Search' link, the breadcrumb shows only 'Home' with no current-page crumb, and the tab title is unchanged.
@@ -1069,7 +1421,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: apps/web/src/router.tsx:43-51.
 - **Fixed**: [ ]
 
-### F-134 The command palette can be opened on top of the shortcuts dialog, stacking two modals
+### F-178 The command palette can be opened on top of the shortcuts dialog, stacking two modals
 - **Where**: Shell, navigation and safety notices
 - **How to see it**: Press ? to open Keyboard shortcuts, then press Ctrl+K. Screenshot: /tmp/claude-0/s/757014597005/scratchpad/probe/shell-help-plus-palette.png
 - **What happens**: Both overlays are open at once; the palette's scrim completely hides the shortcuts dialog, which is still mounted. One Esc closes the palette and the forgotten dialog reappears; a second Esc is needed to get back to the page. (Ctrl+K pressed while the palette itself is open is a no-op rather than a toggle.)
@@ -1077,7 +1429,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: apps/web/src/components/Layout.tsx:66-81 keeps `palette` and `help` as two independent booleans with no mutual exclusion.
 - **Fixed**: [ ]
 
-### F-135 Admin is reachable from the desktop menu and the palette but missing from the phone menu
+### F-179 Admin is reachable from the desktop menu and the palette but missing from the phone menu
 - **Where**: Shell, navigation and safety notices
 - **How to see it**: At 390x844 open any route and list the links in the nav row; compare with 1280x800 and with the Ctrl+K palette. Script: /tmp/claude-0/s/757014597005/scratchpad/probe/shell-07-viewports.cjs
 - **What happens**: Phone shows 8 links (Home…Reports); desktop shows 9 including Admin, and the palette lists Admin with the g a shortcut. A phone user who follows a link to /admin can open it but cannot navigate back to it.
@@ -1085,7 +1437,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: apps/web/src/components/Layout.tsx:315 — the phone list filters with `NAV.filter((n) => n.status !== "later")` while the desktop groups do not.
 - **Fixed**: [ ]
 
-### F-136 Nav link accessible name runs words together: "Adminlater"
+### F-180 Nav link accessible name runs words together: "Adminlater"
 - **Where**: Shell, navigation and safety notices
 - **How to see it**: Open any route at ≥768 px and read the accessible name of the Admin nav link (or tab to it with a screen reader). Seen in shell-04-focus.cjs output, entry 15.
 - **What happens**: The link's text content is 'Adminlater' — the 'later' status badge is concatenated straight onto the label with no separator, so it is announced as one word.
@@ -1093,7 +1445,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: apps/web/src/components/Layout.tsx:378-380.
 - **Fixed**: [ ]
 
-### F-137 On a phone the current page name in the breadcrumb is cut off mid-word
+### F-181 On a phone the current page name in the breadcrumb is cut off mid-word
 - **Where**: Shell, navigation and safety notices
 - **How to see it**: At 390x844 open /simulate and read the breadcrumb. Script: /tmp/claude-0/s/757014597005/scratchpad/probe/shell-15-phone.cjs; screenshot shell-vp-phone.png
 - **What happens**: The breadcrumb ol has scrollWidth 115 against clientWidth 97, so 'Home > Simulate' is clipped to 'Home > Simul' right at the Search button, with no visible ellipsis. On longer page names the current screen becomes unidentifiable.
@@ -1101,7 +1453,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: apps/web/src/components/Layout.tsx:203-233 — `truncate` is applied to the whole ol, so the last (current) crumb is the first thing lost.
 - **Fixed**: [ ]
 
-### F-138 Phone menu links are 32 px tall, below the 44 px touch target the project sets for its own buttons
+### F-182 Phone menu links are 32 px tall, below the 44 px touch target the project sets for its own buttons
 - **Where**: Shell, navigation and safety notices
 - **How to see it**: Load any route in a touch context (Playwright devices['iPhone 13'] or viewport 390x844 with isMobile/hasTouch) and measure the nav links. Script: /tmp/claude-0/s/757014597005/scratchpad/probe/shell-16-coarse.cjs
 - **What happens**: matchMedia('(pointer: coarse)') is true and the header buttons correctly grow to 44 px, but the eight primary navigation links — the main way to move around on a phone — measure 62x32 px.
@@ -1109,7 +1461,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: apps/web/src/index.css:123-131 raises only .vp-btn/.vp-btn-sm and radio/checkbox labels under (pointer: coarse); the nav links use the Tailwind class min-h-8 from apps/web/src/components/Layout.tsx:450 and are not covered.
 - **Fixed**: [ ]
 
-### F-139 The context-panel resizer stays focusable and covers the panel's full height on phones, where it does nothing
+### F-183 The context-panel resizer stays focusable and covers the panel's full height on phones, where it does nothing
 - **Where**: Shell, navigation and safety notices
 - **How to see it**: At 390x844 open /regimens and inspect .vp-resizer. Script: /tmp/claude-0/s/757014597005/scratchpad/probe/shell-15-phone.cjs
 - **What happens**: The resizer is still rendered at left -4 px, 8 px wide and 844 px tall, with tabIndex 0, role=separator, aria-label 'Resize the context panel', cursor col-resize and touch-action:none — on a layout where the panel is forced to width:auto !important so resizing has no effect. It is a keyboard stop that changes nothing and a full-height touch-action:none strip over the panel's left edge.
@@ -1117,7 +1469,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: apps/web/src/components/Layout.tsx:139 renders Resizer unconditionally; apps/web/src/index.css:767-775 has no narrow-viewport rule.
 - **Fixed**: [ ]
 
-### F-140 The header landmark is announced as "Patient safety banner" although it contains the whole top bar
+### F-184 The header landmark is announced as "Patient safety banner" although it contains the whole top bar
 - **Where**: Shell, navigation and safety notices
 - **How to see it**: Inspect the banner landmark on any route with a screen reader or the accessibility tree.
 - **What happens**: <header aria-label="Patient safety banner"> wraps the research-use label, the logo, the breadcrumb, the Search button, the shortcuts/density/theme buttons and the patient banner. The landmark name describes only one of its children.
@@ -1125,7 +1477,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: apps/web/src/components/Layout.tsx:110-121.
 - **Fixed**: [ ]
 
-### F-141 Every visit to / and /patients logs a 404 console error for /api/v1/patients
+### F-185 Every visit to / and /patients logs a 404 console error for /api/v1/patients
 - **Where**: Shell, navigation and safety notices
 - **How to see it**: Open http://127.0.0.1:5173/ or /patients with the console open; curl -i http://127.0.0.1:5173/api/v1/patients. Script: /tmp/claude-0/s/757014597005/scratchpad/probe/shell-02-404res.cjs
 - **What happens**: Two failed requests to /api/v1/patients per page load, each producing 'Failed to load resource: the server responded with a status of 404 (Not Found)'. The UI handles it gracefully ('Saving patients is off here…'), but the app asks for an endpoint it knows is absent in demo mode and fills the console with errors that mask real ones.
@@ -1133,7 +1485,7 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: apps/web/src/components/SavedPatients.tsx via apps/web/src/sim/patientsApi.ts, rendered from the Home and Patients pages.
 - **Fixed**: [ ]
 
-### F-142 /auth/callback opened directly is a dead end with a developer-flavoured message
+### F-186 /auth/callback opened directly is a dead end with a developer-flavoured message
 - **Where**: Shell, navigation and safety notices
 - **How to see it**: Open http://127.0.0.1:5173/auth/callback and http://127.0.0.1:5173/auth/callback?code=abc&state=xyz. Script: /tmp/claude-0/s/757014597005/scratchpad/probe/shell-32-hist.cjs
 - **What happens**: Both show 'Logging in' then 'Login did not complete: no login in progress in this tab' with no explanation of what to do and no link onward — in a demo build where login is not configured at all, so the route can only ever fail.
@@ -1141,14 +1493,14 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: apps/web/src/pages/AuthCallback.tsx, routed at apps/web/src/router.tsx:37.
 - **Fixed**: [ ]
 
-### F-143 The shortcuts dialog is offered on phones and its content is clipped mid-sentence
+### F-187 The shortcuts dialog is offered on phones and its content is clipped mid-sentence
 - **Where**: Shell, navigation and safety notices
 - **How to see it**: At 390x844 tap the keyboard icon in the top bar. Screenshot: /tmp/claude-0/s/757014597005/scratchpad/probe/shell-phone-help.png
 - **What happens**: A full keyboard-shortcut table is shown on a touch device with no keyboard. The dialog scrolls (scrollHeight 637 vs clientHeight 589) but the final paragraph is sliced horizontally through the middle of a line of text with no scrollbar, fade or other hint that more follows.
 - **What should happen**: Hide the shortcuts button where (pointer: coarse) and (hover: none), or at least give the dialog a visible scroll affordance so content is not cut mid-letter.
 - **Fixed**: [ ]
 
-### F-144 Navigating via the palette to the page you are already on pushes a duplicate history entry
+### F-188 Navigating via the palette to the page you are already on pushes a duplicate history entry
 - **Where**: Shell, navigation and safety notices
 - **How to see it**: On /evidence press Ctrl+K, type 'evidence', press Enter, then press browser Back. Script: /tmp/claude-0/s/757014597005/scratchpad/probe/shell-32-hist.cjs
 - **What happens**: history.length goes 4 → 5 and Back returns to /evidence again, so the Back button appears broken for one press.
@@ -1235,6 +1587,30 @@ wastes time or hides meaning; **minor** is polish.
 - (Evidence, validation and reports) Admin: either hide the nav entry until it exists, or ship the cheap half now — the KB snapshot list, the evidence verification queue and a read-only audit log of runs are all already in the data the demo API returns.
 - (Evidence, validation and reports) DataTable: add a density toggle that is honoured, a "fit columns to width" action, and sticky column headers that stay legible when the table scrolls horizontally; fixing the table-layout bug first would remove the 2329 px scroll that causes most of the complaints above.
 - (Evidence, validation and reports) Add a global "what changed" line to Evidence: the bundle hash and record count the current engine is pinned to, shown next to the drafts banner, so a user can tell whether the library they are reading is the one that produced their report.
+- (Regimen builder and regimens) Clear every result the moment its inputs change. The static calculator, the HLA panel and any future pre-check should move to a single pattern: hash the inputs with the result, and when the current input hash differs, either blank the result or overlay it with "inputs changed — press Calculate again". This one change kills three of the critical findings.
+- (Regimen builder and regimens) Make the builder→doctor handoff carry units, not bare numbers. Pass {value, unit} quantities (0.5 h) and let the receiver convert, so the 60× infusion error becomes impossible by construction; add a test that round-trips every builder field through the doctor screen's request.
+- (Regimen builder and regimens) Give the pre-check teeth where the data exists: maximum single and daily dose per drug from the label (midazolam IV bolus 2.5–5 mg in an adult, titrated), a minimum sensible dosing interval, and an age/renal flag. Each one as a sourced rule with its own grade so the "no dose-limit checks yet" note can start shrinking.
+- (Regimen builder and regimens) Put a normal range under every number box in the area: Ki, KI, kinact, kdeg, Emax, EC50 and d all have typical in-vitro ranges; fm and Fg are 0–100%; "Every (h)" is 4–24 h for most schedules. The static calculator currently gives a clinician twelve bare boxes with no sense of what a plausible value looks like.
+- (Regimen builder and regimens) Add an "Every N hours" preset row (q4h, q6h, q8h, q12h, daily) and a doses cap with a stated maximum, which also removes the crash input entirely.
+- (Regimen builder and regimens) Persist the regimen in sessionStorage with an explicit "Unsaved regimen — restored from this tab" banner, wire the real unsaved state into the status bar, and add a beforeunload guard. A prescribing draft should survive an accidental reload.
+- (Regimen builder and regimens) Replace the single-step Undo with a short removal history ("Amiodarone, Bisoprolol removed · Undo all · Undo last") and keep removed rows visible as struck-through for a few seconds.
+- (Regimen builder and regimens) On /compare, lead the verdict column with the median ratio ("B median 2.0× A") and show the band-overlap statement as a secondary line; add a paired-run mode (same seeds for A and B) so the per-patient difference can be stated honestly rather than disclaimed.
+- (Regimen builder and regimens) Give /compare a "what to change" shortcut: a button that returns to Simulate with scenario A's inputs prefilled, so the "change one thing and run again" instruction is actually followable without retyping the whole form.
+- (Regimen builder and regimens) Let the HLA panel ask only for the alleles the chosen drug uses, add HLA-B*57:01 and HLA-B*58:01 inputs, and show a per-drug "what this check covers / what it does not" line before submission. Extend the same panel shape to the other CPIC HLA pairs (phenytoin/HLA-B*15:02, dapsone/HLA-B*13:01) as the rules are read in.
+- (Regimen builder and regimens) Add a route errorElement for the app so a render crash keeps the shell, the regimen and a "something went wrong, your regimen is still here" message instead of a raw React Router stack trace.
+- (Regimen builder and regimens) Add a "Print / export this regimen" action from the builder (medicines, doses, routes, schedule, the full pre-check list including the not-checked notes, and the timeline) so the draft can leave the tab as a record rather than only as a simulation.
+- (Resilience and failure handling) Add an errorElement/ErrorBoundary to every route in apps/web/src/router.tsx that keeps the shell, the nav and both safety notices, shows one plain sentence, and offers "Try again", "Go to Home" and "Reset saved settings" (the last clearing the vp-* localStorage keys). No clinical user should ever see a JavaScript stack trace.
+- (Resilience and failure handling) Wrap all localStorage access in a tiny safeStorage module with try/catch on both get and set, validating each value against its allowed set before use, so neither corrupt values nor blocked storage can stop the app from mounting.
+- (Resilience and failure handling) Put every response parse inside the same try/catch as its fetch, across patientsApi, clinicianApi, demoApi, hlaApi, ingestApi, interactionApi and pbpkApi, and give every loading state a terminal failure branch so no spinner can be permanent. A shared `safeJson(r)` helper would cover all of them at once.
+- (Resilience and failure handling) Stamp each result with the request hash it came from and compare it against the live form on every keystroke; when they differ, dim the result and overlay "These numbers are for the previous inputs — press Simulate". Also print the regimen and patient in the result heading ("Midazolam 5 mg IV bolus, single dose — female, 60 y, creatinine 80 micromol/L") so the numbers can always be traced to their inputs.
+- (Resilience and failure handling) Give every run a timeout (60 s soft, 180 s hard) plus a visible Cancel button wired to the AbortController that already exists, and change the progress wording once past the expected duration instead of repeating "usually a few seconds" at 190 s.
+- (Resilience and failure handling) Make the footer's API indicator live: poll /health on an interval with a timeout, mark it down after any failed API call, and show a "last checked HH:MM" timestamp so a stale badge can never read as current.
+- (Resilience and failure handling) Add plausibility bounds to creatinine, dose, number of doses, weight, height, QT and RR on both sides — min/max on the inputs with the normal range in the label (the pattern already started with "Age (30 to 100)"), and 422s from the API naming the field, matching the good behaviour age already has.
+- (Resilience and failure handling) Never silently drop a typed value: in Patients.tsx send what the user typed and let the server explain, or show an inline "must be greater than 0" under the field. The current "Needs: RR" beside a box containing 0 is the kind of mismatch that erodes trust in everything else on the screen.
+- (Resilience and failure handling) Preserve the Doctor screen's form and last result across sub-tab switches and in-app navigation (lift into the existing ScenarioProvider or sessionStorage), warn before a reload that would discard a run, and stop the footer saying "Nothing unsaved" while unsaved input or an unsaved run exists.
+- (Resilience and failure handling) Add a single user-facing error mapper on the client that turns status codes and known detail patterns into clinical English, and strip HTTP numbers, pydantic reprs and browser internals from everything rendered in a [role=alert].
+- (Resilience and failure handling) Cap the API request body size and truncate any echoed user input in error details to ~100 characters; reject non-finite numbers in the Quantity validator with a 422 so NaN/Infinity can never reach the solver.
+- (Resilience and failure handling) Add an empty-state branch wherever a list can legitimately come back empty (drugs, routes, evidence records, saved patients) saying what is missing and what the user can do, and disable the action that depends on it with the reason attached rather than leaving a button that appears to do nothing.
 - (Shell, navigation and safety notices) Per-route document titles ('Simulate — VirtualPatient (research use only)') plus an aria-live page-change announcement, so tabs, history, bookmarks and screen readers can tell the screens apart.
 - (Shell, navigation and safety notices) A real ErrorBoundary/errorElement that keeps the research-use banner and the decision-support footer on screen, explains the failure in one sentence, and offers 'Reload' and 'Reset saved layout' — with every localStorage read and write wrapped in try/catch so blocked site data degrades to defaults instead of a blank page.
 - (Shell, navigation and safety notices) Make the shell's save indicator real: a useDirty() hook pages call when a form is touched and when a run is saved, which drives 'Unsaved changes' / 'Saved 14:02', arms the existing beforeunload guard, and prompts before an in-app route change. Pair it with session-level draft persistence so a reload does not erase a half-built patient.

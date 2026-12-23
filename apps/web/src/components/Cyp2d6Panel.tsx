@@ -60,13 +60,19 @@ export function Cyp2d6Panel() {
         signal: ctl.signal,
       })
         .then(async (r) => {
-          if (r.status === 404) throw new Error("the demo server is not running (start it with: uv run vp-api-demo)");
+          if (r.status === 404)
+            throw new Error(
+              "the demo server is not running (start it with: uv run vp-api-demo)",
+            );
           if (!r.ok) throw new Error(`HTTP ${r.status}`);
           setState({ kind: "ready", data: (await r.json()) as PgxResponse });
         })
         .catch((e: unknown) => {
           if (ctl.signal.aborted) return;
-          setState({ kind: "error", message: e instanceof Error ? e.message : String(e) });
+          setState({
+            kind: "error",
+            message: e instanceof Error ? e.message : String(e),
+          });
         });
     }, 250);
     return () => {
@@ -76,14 +82,20 @@ export function Cyp2d6Panel() {
   }, [text]);
 
   return (
-    <section aria-labelledby="pgx-title" className="grid gap-6 lg:grid-cols-[minmax(0,22rem)_1fr]">
+    <section
+      aria-labelledby="pgx-title"
+      className="grid gap-6 lg:grid-cols-[minmax(0,22rem)_1fr]"
+    >
       <div className="space-y-2">
         <h2 id="pgx-title" className="text-xl font-semibold">
           Pharmacogenomics
         </h2>
         <label className="block">
           <span className="block text-sm">
-            CYP2D6 diplotype <span className="text-ink-2">(star alleles, e.g. *1/*10 or *2/*2xN)</span>
+            CYP2D6 diplotype{" "}
+            <span className="text-ink-2">
+              (star alleles, e.g. *1/*10 or *2/*2xN)
+            </span>
           </span>
           <input
             type="text"
@@ -97,18 +109,24 @@ export function Cyp2d6Panel() {
           />
         </label>
         <p className="text-xs text-ink-2">
-          Alleles on record: *1, *2, *3, *4, *5, *6, *9, *10, *41. Others are refused until their values are sourced.
+          Alleles on record: *1, *2, *3, *4, *5, *6, *9, *10, *41. Others are
+          refused until their values are sourced.
         </p>
       </div>
       <div aria-live="polite" data-testid="pgx-result">
         {state.kind === "idle" && (
           <p className="vp-hatched vp-panel p-4 text-sm">
-            Not given: no phenotype is assumed. Unknown CYP2D6 status widens every prediction for drugs it metabolises.
+            Not given: no phenotype is assumed. Unknown CYP2D6 status widens
+            every prediction for drugs it metabolises.
           </p>
         )}
         {state.kind === "loading" && <p role="status">Translating...</p>}
         {state.kind === "error" && (
-          <p role="alert" className="vp-notice vp-tone-danger" data-urgency="Action needed">
+          <p
+            role="alert"
+            className="vp-notice vp-tone-danger"
+            data-urgency="Action needed"
+          >
             CYP2D6 translation unavailable: {state.message}
           </p>
         )}
@@ -123,9 +141,14 @@ function Result({ data }: { data: PgxResponse }) {
     return (
       <div
         data-testid="pgx-refused"
-        className="vp-notice vp-tone-caution vp-hatched" data-urgency="Check"
+        className="vp-notice vp-tone-caution vp-hatched"
+        data-urgency="Check"
       >
-        <p className="font-semibold">{data.status === "unknown_allele" ? "No phenotype assigned" : "Not a diplotype I can read"}</p>
+        <p className="font-semibold">
+          {data.status === "unknown_allele"
+            ? "No phenotype assigned"
+            : "Not a diplotype I can read"}
+        </p>
         <p className="text-sm">{data.message}</p>
       </div>
     );
@@ -136,17 +159,18 @@ function Result({ data }: { data: PgxResponse }) {
         <p className="text-xl" data-testid="pgx-phenotype">
           {data.phenotype ? sentence(data.phenotype) : "Indeterminate"}
         </p>
-        <span className="vp-grade">
-          Grade {data.grade}
-        </span>
+        <span className="vp-grade">Grade {data.grade}</span>
       </div>
       <p className="text-sm">
-        {data.diplotype}: activity score <strong data-testid="pgx-score">{data.activity_score}</strong>
-        {!data.score_is_exact && " (copy number unknown, so this is the lowest possible score)"}
+        {data.diplotype}: activity score{" "}
+        <strong data-testid="pgx-score">{data.activity_score}</strong>
+        {!data.score_is_exact &&
+          " (copy number unknown, so this is the lowest possible score)"}
       </p>
       {data.phenotype === null && (
         <p className="text-sm" data-testid="pgx-possible">
-          Could be: {data.possible.join(", ")}. Confirm the copy number to decide.
+          Could be: {data.possible.join(", ")}. Confirm the copy number to
+          decide.
         </p>
       )}
       <details className="vp-fold">
@@ -155,7 +179,10 @@ function Result({ data }: { data: PgxResponse }) {
           <p className="font-mono" data-testid="pgx-working">
             {data.working}
           </p>
-          <p>Phenotype bands: PM AS = 0; IM 0 &lt; AS &lt; 1.25; NM 1.25 to 2.25; UM above 2.25.</p>
+          <p>
+            Phenotype bands: PM AS = 0; IM 0 &lt; AS &lt; 1.25; NM 1.25 to 2.25;
+            UM above 2.25.
+          </p>
           <p>Source: {data.citation}</p>
           <ul className="list-disc pl-4">
             {data.grade_reasons.map((r) => (

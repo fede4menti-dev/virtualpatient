@@ -61,10 +61,15 @@ export interface SensitivityItem {
   total_ci: [number, number];
 }
 
-export type DemoOutcome = { ok: true; data: DemoResponse } | { ok: false; message: string };
+export type DemoOutcome =
+  | { ok: true; data: DemoResponse }
+  | { ok: false; message: string };
 
 /** Never throws: a failed run becomes a message the page shows as it is. */
-export async function runDemo(req: DemoRequest, signal?: AbortSignal): Promise<DemoOutcome> {
+export async function runDemo(
+  req: DemoRequest,
+  signal?: AbortSignal,
+): Promise<DemoOutcome> {
   let r: Response;
   try {
     r = await fetch("/api/v1/demo/simulate", {
@@ -74,13 +79,23 @@ export async function runDemo(req: DemoRequest, signal?: AbortSignal): Promise<D
       signal,
     });
   } catch (e) {
-    return { ok: false, message: `Could not reach the demo server (${e instanceof Error ? e.message : String(e)}).` };
+    return {
+      ok: false,
+      message: `Could not reach the demo server (${e instanceof Error ? e.message : String(e)}).`,
+    };
   }
   if (r.status === 404) {
-    return { ok: false, message: "The demo server is not running. Start it with: uv run vp-api-demo" };
+    return {
+      ok: false,
+      message:
+        "The demo server is not running. Start it with: uv run vp-api-demo",
+    };
   }
   if (!r.ok) {
-    return { ok: false, message: `The server refused the run (HTTP ${r.status}): ${await errorDetail(r)}` };
+    return {
+      ok: false,
+      message: `The server refused the run (HTTP ${r.status}): ${await errorDetail(r)}`,
+    };
   }
   return { ok: true, data: (await r.json()) as DemoResponse };
 }
@@ -91,7 +106,10 @@ export async function errorDetail(r: Response): Promise<string> {
     if (typeof body.detail === "string") return body.detail;
     if (Array.isArray(body.detail)) {
       return body.detail
-        .map((d: { loc?: unknown[]; msg?: string }) => `${(d.loc ?? []).slice(1).join(".")}: ${d.msg ?? ""}`)
+        .map(
+          (d: { loc?: unknown[]; msg?: string }) =>
+            `${(d.loc ?? []).slice(1).join(".")}: ${d.msg ?? ""}`,
+        )
         .join("; ");
     }
     return JSON.stringify(body);

@@ -10,6 +10,7 @@ import {
 } from "../sim/pbpkApi";
 import { Num } from "../ui/Field";
 import { formatNumber } from "../ui/format";
+import { inputStamp, StaleBanner } from "../ui/StaleResult";
 
 /**
  * Whole-body PBPK demo. The body is the sourced reference adult (organ volumes and blood flows
@@ -135,6 +136,17 @@ export function WholeBodySim() {
   const [allKp, setAllKp] = useState("");
   const [run, setRun] = useState<Run>({ kind: "idle" });
   const abort = useRef<AbortController | null>(null);
+  // The inputs the shown result came from, so an edited field marks it out of date.
+  const [ranWith, setRanWith] = useState<string | null>(null);
+  const stamp = inputStamp([
+    sex,
+    route,
+    allKp,
+    ...Object.entries(v)
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([k, x]) => `${k}=${typeof x === "string" ? x : JSON.stringify(x)}`),
+  ]);
+  const stale = ranWith !== null && ranWith !== stamp;
 
   const set = (f: Field) => (e: { target: { value: string } }) =>
     setV((o) => ({ ...o, [f]: e.target.value }));
@@ -152,6 +164,7 @@ export function WholeBodySim() {
     const ctl = new AbortController();
     abort.current = ctl;
     setRun({ kind: "running" });
+    setRanWith(stamp);
     const out = await runPbpk(req, ctl.signal);
     if (ctl.signal.aborted) return;
     setRun(
@@ -450,22 +463,35 @@ export function WholeBodySim() {
             {run.message}
           </p>
         )}
+        <StaleBanner ranWith={ranWith} now={stamp} />
         {run.kind === "done" && (
-          <PbpkResults data={run.data} req={run.request} />
+          <PbpkResults data={run.data} req={run.request} stale={stale} />
         )}
       </div>
     </div>
   );
 }
 
-function PbpkResults({ data, req }: { data: PbpkResponse; req: PbpkRequest }) {
+function PbpkResults({
+  data,
+  req,
+  stale,
+}: {
+  data: PbpkResponse;
+  req: PbpkRequest;
+  stale: boolean;
+}) {
   const [tissue, setTissue] = useState<Tissue>("liver");
   const b = data.body;
   const peak = Math.max(...data.tissues.map((t) => t.median_cmax_mg_per_l));
   const shown = data.tissues.find((t) => t.name === tissue) ?? data.tissues[0]!;
   const [lo, hi] = b.interpolated_between;
   return (
-    <div className="space-y-4" data-testid="pbpk-results">
+    <div
+      className={`space-y-4${stale ? " vp-stale" : ""}`}
+      data-testid="pbpk-results"
+      data-stale={stale ? "true" : undefined}
+    >
       <div className="flex flex-wrap items-start gap-4">
         <div data-testid="pbpk-grade" className="vp-grade">
           Confidence grade {data.grade}

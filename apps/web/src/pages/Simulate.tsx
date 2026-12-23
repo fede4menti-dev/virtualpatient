@@ -1,4 +1,5 @@
 import { useRef, useState, type FormEvent } from "react";
+import { inputStamp, StaleBanner } from "../ui/StaleResult";
 import { Num } from "../ui/Field";
 
 import { BandChart } from "../components/BandChart";
@@ -134,6 +135,15 @@ function SimpleSim() {
   const [v, setV] = useState<Values>(EMPTY);
   const [run, setRun] = useState<Run>({ kind: "idle" });
   const abort = useRef<AbortController | null>(null);
+  // The inputs the shown result came from, so an edited field marks it out of date.
+  const [ranWith, setRanWith] = useState<string | null>(null);
+  const stamp = inputStamp([
+    route,
+    ...Object.entries(v)
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([k, x]) => `${k}=${x}`),
+  ]);
+  const stale = ranWith !== null && ranWith !== stamp;
 
   const set = (f: Field) => (e: { target: { value: string } }) =>
     setV((o) => ({ ...o, [f]: e.target.value }));
@@ -149,6 +159,7 @@ function SimpleSim() {
     const ctl = new AbortController();
     abort.current = ctl;
     setRun({ kind: "running" });
+    setRanWith(stamp);
     const out = await runDemo(req, ctl.signal);
     if (ctl.signal.aborted) return;
     setRun(
@@ -340,16 +351,31 @@ function SimpleSim() {
             {run.message}
           </p>
         )}
-        {run.kind === "done" && <Results data={run.data} req={run.request} />}
+        <StaleBanner ranWith={ranWith} now={stamp} />
+        {run.kind === "done" && (
+          <Results data={run.data} req={run.request} stale={stale} />
+        )}
       </div>
     </div>
   );
 }
 
-function Results({ data, req }: { data: DemoResponse; req: DemoRequest }) {
+function Results({
+  data,
+  req,
+  stale,
+}: {
+  data: DemoResponse;
+  req: DemoRequest;
+  stale: boolean;
+}) {
   const c = data.concentration;
   return (
-    <div className="space-y-4" data-testid="demo-results">
+    <div
+      className={`space-y-4${stale ? " vp-stale" : ""}`}
+      data-testid="demo-results"
+      data-stale={stale ? "true" : undefined}
+    >
       <div className="flex flex-wrap items-start gap-4">
         <div data-testid="grade-badge" className="vp-grade">
           Confidence grade {data.grade}

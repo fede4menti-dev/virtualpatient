@@ -123,7 +123,10 @@ export async function runInteraction(
       signal,
     });
   } catch (e) {
-    return { ok: false, message: `Could not reach the demo server (${e instanceof Error ? e.message : String(e)}).` };
+    return {
+      ok: false,
+      message: `Could not reach the demo server (${e instanceof Error ? e.message : String(e)}).`,
+    };
   }
   if (r.status === 404)
     return {

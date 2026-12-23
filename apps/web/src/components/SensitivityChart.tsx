@@ -45,7 +45,9 @@ export function SensitivityChart(props: SensitivityChartProps) {
   const [box, W] = useChartWidth<HTMLDivElement>(720, 300);
   const narrow = W < NARROW;
   const ROW = narrow ? 58 : 40;
-  const M = narrow ? { top: 8, right: 56, bottom: 36, left: 12 } : { top: 8, right: 184, bottom: 36, left: 176 };
+  const M = narrow
+    ? { top: 8, right: 56, bottom: 36, left: 12 }
+    : { top: 8, right: 184, bottom: 36, left: 176 };
   const PW = W - M.left - M.right;
   const H = M.top + items.length * ROW + M.bottom;
   const lo = Math.min(0, ...items.map((i) => i.total_ci[0]));
@@ -74,22 +76,54 @@ export function SensitivityChart(props: SensitivityChartProps) {
       </figcaption>
       {top && (
         <p className="text-sm" data-testid="sensitivity-summary">
-          The spread in {props.metric.split(" (")[0]} comes mainly from <strong>{top.parameter}</strong> (total
-          index {pct(top.total)}, 95% interval {range(top.total_ci)}).
+          The spread in {props.metric.split(" (")[0]} comes mainly from{" "}
+          <strong>{top.parameter}</strong> (total index {pct(top.total)}, 95%
+          interval {range(top.total_ci)}).
         </p>
       )}
       <div className="relative" ref={box}>
-        <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} role="list" aria-labelledby={titleId} className="block max-w-full">
+        <svg
+          viewBox={`0 0 ${W} ${H}`}
+          width={W}
+          height={H}
+          role="list"
+          aria-labelledby={titleId}
+          className="block max-w-full"
+        >
           {ticks.map((t) => (
             <g key={t} aria-hidden="true">
-              <line className="viz-grid" x1={x(t)} x2={x(t)} y1={M.top} y2={H - M.bottom} />
-              <text className="viz-tick" x={x(t)} y={H - M.bottom + 18} textAnchor="middle">
+              <line
+                className="viz-grid"
+                x1={x(t)}
+                x2={x(t)}
+                y1={M.top}
+                y2={H - M.bottom}
+              />
+              <text
+                className="viz-tick"
+                x={x(t)}
+                y={H - M.bottom + 18}
+                textAnchor="middle"
+              >
                 {pct(t)}
               </text>
             </g>
           ))}
-          <line aria-hidden="true" className="viz-axis" x1={x(0)} x2={x(0)} y1={M.top} y2={H - M.bottom} />
-          <text aria-hidden="true" className="viz-axis-label" x={M.left + PW / 2} y={H - 4} textAnchor="middle">
+          <line
+            aria-hidden="true"
+            className="viz-axis"
+            x1={x(0)}
+            x2={x(0)}
+            y1={M.top}
+            y2={H - M.bottom}
+          />
+          <text
+            aria-hidden="true"
+            className="viz-axis-label"
+            x={M.left + PW / 2}
+            y={H - 4}
+            textAnchor="middle"
+          >
             Share of the output variance (Sobol total index)
           </text>
           {items.map((it, i) => {
@@ -109,7 +143,14 @@ export function SensitivityChart(props: SensitivityChartProps) {
                 onBlur={() => setActive(null)}
                 className="viz-row outline-none"
               >
-                <rect x={0} y={M.top + i * ROW} width={W} height={ROW} fill="transparent" stroke="none" />
+                <rect
+                  x={0}
+                  y={M.top + i * ROW}
+                  width={W}
+                  height={ROW}
+                  fill="transparent"
+                  stroke="none"
+                />
                 <text
                   className="viz-label-strong viz-tick"
                   x={narrow ? M.left : M.left - 12}
@@ -119,11 +160,35 @@ export function SensitivityChart(props: SensitivityChartProps) {
                   {it.parameter}
                 </text>
                 <path className="viz-bar" d={bar(it.total, yc)} />
-                <line className="viz-whisker" x1={x(a)} x2={x(b)} y1={yc} y2={yc} />
-                <line className="viz-whisker" x1={x(a)} x2={x(a)} y1={yc - 6} y2={yc + 6} />
-                <line className="viz-whisker" x1={x(b)} x2={x(b)} y1={yc - 6} y2={yc + 6} />
-                <text className="viz-label" x={x(Math.max(b, it.total)) + 10} y={yc + 4}>
-                  {narrow ? pct(it.total) : `${pct(it.total)} (${range(it.total_ci)})`}
+                <line
+                  className="viz-whisker"
+                  x1={x(a)}
+                  x2={x(b)}
+                  y1={yc}
+                  y2={yc}
+                />
+                <line
+                  className="viz-whisker"
+                  x1={x(a)}
+                  x2={x(a)}
+                  y1={yc - 6}
+                  y2={yc + 6}
+                />
+                <line
+                  className="viz-whisker"
+                  x1={x(b)}
+                  x2={x(b)}
+                  y1={yc - 6}
+                  y2={yc + 6}
+                />
+                <text
+                  className="viz-label"
+                  x={x(Math.max(b, it.total)) + 10}
+                  y={yc + 4}
+                >
+                  {narrow
+                    ? pct(it.total)
+                    : `${pct(it.total)} (${range(it.total_ci)})`}
                 </text>
               </g>
             );
@@ -137,18 +202,20 @@ export function SensitivityChart(props: SensitivityChartProps) {
           >
             <p className="font-semibold">{items[active].parameter}</p>
             <p>
-              Total: {pct(items[active].total)} (95% interval {range(items[active].total_ci)})
+              Total: {pct(items[active].total)} (95% interval{" "}
+              {range(items[active].total_ci)})
             </p>
             <p>
-              First-order (alone): {pct(items[active].first_order)} (95% interval{" "}
-              {range(items[active].first_order_ci)})
+              First-order (alone): {pct(items[active].first_order)} (95%
+              interval {range(items[active].first_order_ci)})
             </p>
           </div>
         )}
       </div>
       <p className="text-xs text-ink-2">
-        Output: {props.metric}. {props.method}; {props.rowsPerMatrix} rows per matrix, {props.evaluations} extra
-        simulations. Small values below 0% or above 100% are sampling noise; the interval shows how much.
+        Output: {props.metric}. {props.method}; {props.rowsPerMatrix} rows per
+        matrix, {props.evaluations} extra simulations. Small values below 0% or
+        above 100% are sampling noise; the interval shows how much.
       </p>
       <details className="vp-fold text-sm">
         <summary>Show as a table</summary>
@@ -157,7 +224,9 @@ export function SensitivityChart(props: SensitivityChartProps) {
             <tr>
               <th className="border-b px-2 py-1">Parameter</th>
               <th className="border-b px-2 py-1">Total index (95% interval)</th>
-              <th className="border-b px-2 py-1">First-order index (95% interval)</th>
+              <th className="border-b px-2 py-1">
+                First-order index (95% interval)
+              </th>
             </tr>
           </thead>
           <tbody>

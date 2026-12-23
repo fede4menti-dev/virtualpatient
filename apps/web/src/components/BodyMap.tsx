@@ -14,8 +14,21 @@ type Shape =
   | { kind: "ellipse"; cx: number; cy: number; rx: number; ry: number }
   | { kind: "rect"; x: number; y: number; w: number; h: number; r: number };
 
-const e = (cx: number, cy: number, rx: number, ry: number): Shape => ({ kind: "ellipse", cx, cy, rx, ry });
-const r = (x: number, y: number, w: number, h: number, rr: number): Shape => ({ kind: "rect", x, y, w, h, r: rr });
+const e = (cx: number, cy: number, rx: number, ry: number): Shape => ({
+  kind: "ellipse",
+  cx,
+  cy,
+  rx,
+  ry,
+});
+const r = (x: number, y: number, w: number, h: number, rr: number): Shape => ({
+  kind: "rect",
+  x,
+  y,
+  w,
+  h,
+  r: rr,
+});
 
 /** The body outline. Skin is shown as this outline's band. */
 const SILHOUETTE: Shape[] = [
@@ -31,21 +44,57 @@ const SILHOUETTE: Shape[] = [
 /** Patient's right is the viewer's left, as on a chest film. Order = drawing order. */
 const ORGANS: { tissue: string; name: string; shapes: Shape[] }[] = [
   { tissue: "brain", name: "Brain", shapes: [e(100, 37, 18, 14)] },
-  { tissue: "lung", name: "Lungs", shapes: [e(83, 112, 14, 25), e(117, 112, 14, 25)] },
+  {
+    tissue: "lung",
+    name: "Lungs",
+    shapes: [e(83, 112, 14, 25), e(117, 112, 14, 25)],
+  },
   { tissue: "heart", name: "Heart", shapes: [e(103, 128, 10, 11)] },
   { tissue: "liver", name: "Liver", shapes: [e(84, 160, 22, 12)] },
-  { tissue: "kidney", name: "Kidneys", shapes: [e(72, 186, 7, 11), e(128, 186, 7, 11)] },
-  { tissue: "gut", name: "Gut, pancreas, spleen", shapes: [r(82, 178, 36, 46, 12)] },
+  {
+    tissue: "kidney",
+    name: "Kidneys",
+    shapes: [e(72, 186, 7, 11), e(128, 186, 7, 11)],
+  },
+  {
+    tissue: "gut",
+    name: "Gut, pancreas, spleen",
+    shapes: [r(82, 178, 36, 46, 12)],
+  },
   { tissue: "gonads", name: "Gonads", shapes: [e(100, 240, 9, 6)] },
-  { tissue: "muscle", name: "Muscle", shapes: [r(34, 98, 14, 62, 7), r(152, 98, 14, 62, 7)] },
-  { tissue: "adipose", name: "Fat (adipose)", shapes: [e(71, 262, 7, 20), e(129, 262, 7, 20)] },
-  { tissue: "bone", name: "Bone", shapes: [r(83, 250, 8, 96, 4), r(109, 250, 8, 96, 4)] },
+  {
+    tissue: "muscle",
+    name: "Muscle",
+    shapes: [r(34, 98, 14, 62, 7), r(152, 98, 14, 62, 7)],
+  },
+  {
+    tissue: "adipose",
+    name: "Fat (adipose)",
+    shapes: [e(71, 262, 7, 20), e(129, 262, 7, 20)],
+  },
+  {
+    tissue: "bone",
+    name: "Bone",
+    shapes: [r(83, 250, 8, 96, 4), r(109, 250, 8, 96, 4)],
+  },
 ];
 const SKIN = { tissue: "skin", name: "Skin (body outline)" };
 const NAMES: Record<string, string> = Object.fromEntries(
   [...ORGANS, SKIN].map((o) => [o.tissue, o.name]),
 );
-const ORDER = ["brain", "lung", "heart", "liver", "kidney", "gut", "gonads", "muscle", "adipose", "bone", "skin"];
+const ORDER = [
+  "brain",
+  "lung",
+  "heart",
+  "liver",
+  "kidney",
+  "gut",
+  "gonads",
+  "muscle",
+  "adipose",
+  "bone",
+  "skin",
+];
 
 const BINS = 5;
 const PLAY_STEP_MS = 120;
@@ -61,7 +110,10 @@ export function binEdges(values: number[]): number[] | null {
   const lo = Math.log10(Math.min(...pos));
   const hi = Math.log10(Math.max(...pos));
   if (hi - lo < 1e-6) return null;
-  return Array.from({ length: BINS + 1 }, (_, i) => 10 ** (lo + ((hi - lo) * i) / BINS));
+  return Array.from(
+    { length: BINS + 1 },
+    (_, i) => 10 ** (lo + ((hi - lo) * i) / BINS),
+  );
 }
 
 /** 1 (lowest) to 5. Values beyond the scale go in the end bins, whose legend says so. */
@@ -71,7 +123,10 @@ export function binOf(v: number, edges: number[] | null): number {
   return BINS;
 }
 
-function ShapeEl({ s, ...rest }: { s: Shape } & React.SVGProps<SVGEllipseElement & SVGRectElement>) {
+function ShapeEl({
+  s,
+  ...rest
+}: { s: Shape } & React.SVGProps<SVGEllipseElement & SVGRectElement>) {
   return s.kind === "ellipse" ? (
     <ellipse cx={s.cx} cy={s.cy} rx={s.rx} ry={s.ry} {...rest} />
   ) : (
@@ -90,15 +145,21 @@ export function BodyMap({ data }: { data: ClinicianResponse }) {
     return [...known, ...other];
   }, [tissues]);
   const lastEarly = tissues.early.lastIndexOf(true);
-  const [ti, setTi] = useState(lastEarly >= 0 && lastEarly + 1 < n ? lastEarly + 1 : 0);
+  const [ti, setTi] = useState(
+    lastEarly >= 0 && lastEarly + 1 < n ? lastEarly + 1 : 0,
+  );
   const [scale, setScale] = useState<"now" | "run">("now");
   // "now": organs compared with each other at this time (the scale moves with the slider).
   // "run": one scale for the whole run, outside the first hour after each dose.
   const runEdges = useMemo(
-    () => binEdges(levels.flatMap((l) => l.band.p50.filter((_, i) => !tissues.early[i]))),
+    () =>
+      binEdges(
+        levels.flatMap((l) => l.band.p50.filter((_, i) => !tissues.early[i])),
+      ),
     [levels, tissues.early],
   );
-  const edges = scale === "run" ? runEdges : binEdges(levels.map((l) => l.band.p50[ti]!));
+  const edges =
+    scale === "run" ? runEdges : binEdges(levels.map((l) => l.band.p50[ti]!));
   const [playing, setPlaying] = useState(false);
   const [selected, setSelected] = useState("liver");
 
@@ -120,7 +181,9 @@ export function BodyMap({ data }: { data: ClinicianResponse }) {
   const at = (t: string) => levels.find((l) => l.tissue === t);
   const fill = (t: string) => {
     const l = at(t);
-    return l ? `var(--color-seq-${binOf(l.band.p50[ti]!, edges)})` : "var(--vp-body)";
+    return l
+      ? `var(--color-seq-${binOf(l.band.p50[ti]!, edges)})`
+      : "var(--vp-body)";
   };
   const describe = (t: string) => {
     const l = at(t);
@@ -138,7 +201,11 @@ export function BodyMap({ data }: { data: ClinicianResponse }) {
   const chosen = at(selected);
 
   return (
-    <section aria-labelledby={ids.title} className="vp-panel space-y-4 p-4 md:p-4" data-testid="body-map">
+    <section
+      aria-labelledby={ids.title}
+      className="vp-panel space-y-4 p-4 md:p-4"
+      data-testid="body-map"
+    >
       <h3 id={ids.title} className="text-lg font-semibold">
         Levels in the organs
       </h3>
@@ -173,35 +240,67 @@ export function BodyMap({ data }: { data: ClinicianResponse }) {
           aria-valuetext={`${hours(times[ti]!)} ${data.times_unit}`}
           className="min-w-40 flex-1"
         />
-        <output htmlFor={ids.time} className="font-mono tabular-nums" aria-live={playing ? "off" : "polite"} data-testid="body-map-time">
+        <output
+          htmlFor={ids.time}
+          className="font-mono tabular-nums"
+          aria-live={playing ? "off" : "polite"}
+          data-testid="body-map-time"
+        >
           {hours(times[ti]!)} {data.times_unit}
         </output>
       </div>
       {early && (
-        <p className="vp-notice vp-tone-caution" data-urgency="Caution" data-testid="body-map-early">
-          Within an hour of a dose. The model mixes each dose instantly, so organ levels at this time are not
-          representative ({ref}).
+        <p
+          className="vp-notice vp-tone-caution"
+          data-urgency="Caution"
+          data-testid="body-map-early"
+        >
+          Within an hour of a dose. The model mixes each dose instantly, so
+          organ levels at this time are not representative ({ref}).
         </p>
       )}
 
       <fieldset className="flex flex-wrap items-center gap-x-4 gap-y-1">
-        <legend className="float-left mr-4 font-semibold">Shade compares</legend>
+        <legend className="float-left mr-4 font-semibold">
+          Shade compares
+        </legend>
         <label className="flex items-center gap-2">
-          <input type="radio" name={`${ids.legend}-scale`} checked={scale === "now"} onChange={() => setScale("now")} />
+          <input
+            type="radio"
+            name={`${ids.legend}-scale`}
+            checked={scale === "now"}
+            onChange={() => setScale("now")}
+          />
           Organs at this time
         </label>
         <label className="flex items-center gap-2">
-          <input type="radio" name={`${ids.legend}-scale`} checked={scale === "run"} onChange={() => setScale("run")} />
+          <input
+            type="radio"
+            name={`${ids.legend}-scale`}
+            checked={scale === "run"}
+            onChange={() => setScale("run")}
+          />
           The whole run
         </label>
       </fieldset>
 
       <div className="grid gap-6 md:grid-cols-[minmax(0,15rem)_1fr]">
         <figure className="mx-auto w-full max-w-60">
-          <svg viewBox="0 0 200 420" role="group" aria-label="Schematic body, organs shaded by level" className="h-auto w-full">
+          <svg
+            viewBox="0 0 200 420"
+            role="group"
+            aria-label="Schematic body, organs shaded by level"
+            className="h-auto w-full"
+          >
             <g aria-hidden="true">
               {SILHOUETTE.map((s, i) => (
-                <ShapeEl key={`o${i}`} s={s} fill="none" stroke="var(--vp-organ-line)" strokeWidth={9} />
+                <ShapeEl
+                  key={`o${i}`}
+                  s={s}
+                  fill="none"
+                  stroke="var(--vp-organ-line)"
+                  strokeWidth={9}
+                />
               ))}
               {SILHOUETTE.map((s, i) => (
                 <ShapeEl
@@ -234,7 +333,11 @@ export function BodyMap({ data }: { data: ClinicianResponse }) {
                     key={i}
                     s={s}
                     fill={fill(o.tissue)}
-                    stroke={selected === o.tissue ? "var(--vp-accent)" : "var(--vp-organ-line)"}
+                    stroke={
+                      selected === o.tissue
+                        ? "var(--vp-accent)"
+                        : "var(--vp-organ-line)"
+                    }
                     strokeWidth={selected === o.tissue ? 3 : 1.25}
                     paintOrder="stroke"
                   />
@@ -266,7 +369,9 @@ export function BodyMap({ data }: { data: ClinicianResponse }) {
                     className="size-4 shrink-0 rounded-sm border border-organ-line"
                     style={{ background: fill(l.tissue) }}
                   />
-                  <span className="flex-1 font-semibold">{NAMES[l.tissue] ?? l.tissue}</span>
+                  <span className="flex-1 font-semibold">
+                    {NAMES[l.tissue] ?? l.tissue}
+                  </span>
                   <span className="text-right tabular-nums">
                     {fmt(l.band.p50[ti]!)} {unit}
                     <span className="block text-sm text-ink-2">
@@ -298,7 +403,17 @@ export function BodyMap({ data }: { data: ClinicianResponse }) {
   );
 }
 
-function Legend({ edges, unit, id, scale }: { edges: number[] | null; unit: string; id: string; scale: "now" | "run" }) {
+function Legend({
+  edges,
+  unit,
+  id,
+  scale,
+}: {
+  edges: number[] | null;
+  unit: string;
+  id: string;
+  scale: "now" | "run";
+}) {
   if (!edges)
     return (
       <p id={id} className="text-sm text-ink-2">
@@ -315,9 +430,14 @@ function Legend({ edges, unit, id, scale }: { edges: number[] | null; unit: stri
     <div id={id} className="space-y-1">
       <p className="text-sm font-semibold">
         Shade = median level ({unit}), log steps,{" "}
-        {scale === "now" ? "from the lowest to the highest organ at this time" : "over the whole run"}
+        {scale === "now"
+          ? "from the lowest to the highest organ at this time"
+          : "over the whole run"}
       </p>
-      <ol className="flex flex-wrap gap-x-4 gap-y-1 text-sm" data-testid="body-map-legend">
+      <ol
+        className="flex flex-wrap gap-x-4 gap-y-1 text-sm"
+        data-testid="body-map-legend"
+      >
         {Array.from({ length: BINS }, (_, i) => (
           <li key={i} className="flex items-center gap-2">
             <span

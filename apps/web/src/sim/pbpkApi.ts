@@ -30,7 +30,11 @@ export interface PbpkRequest {
     fraction_reabsorbed: Quantity;
   };
   route: "iv_bolus" | "oral";
-  oral?: { absorption_rate: { median: Quantity; cv: Quantity }; fa: Quantity; fg: Quantity };
+  oral?: {
+    absorption_rate: { median: Quantity; cv: Quantity };
+    fa: Quantity;
+    fg: Quantity;
+  };
   dose: Quantity;
   interval: Quantity;
   number_of_doses: number;
@@ -88,10 +92,15 @@ export interface PbpkResponse {
   worst_numerical_error: number;
 }
 
-export type PbpkOutcome = { ok: true; data: PbpkResponse } | { ok: false; message: string };
+export type PbpkOutcome =
+  | { ok: true; data: PbpkResponse }
+  | { ok: false; message: string };
 
 /** Never throws: a failed run becomes a message the page shows as it is. */
-export async function runPbpk(req: PbpkRequest, signal?: AbortSignal): Promise<PbpkOutcome> {
+export async function runPbpk(
+  req: PbpkRequest,
+  signal?: AbortSignal,
+): Promise<PbpkOutcome> {
   let r: Response;
   try {
     r = await fetch("/api/v1/demo/pbpk", {
@@ -101,10 +110,16 @@ export async function runPbpk(req: PbpkRequest, signal?: AbortSignal): Promise<P
       signal,
     });
   } catch (e) {
-    return { ok: false, message: `Could not reach the demo server (${e instanceof Error ? e.message : String(e)}).` };
+    return {
+      ok: false,
+      message: `Could not reach the demo server (${e instanceof Error ? e.message : String(e)}).`,
+    };
   }
   if (r.status === 404) {
-    const serverUp = await fetch("/health").then((h) => h.ok, () => false);
+    const serverUp = await fetch("/health").then(
+      (h) => h.ok,
+      () => false,
+    );
     return {
       ok: false,
       message: serverUp
@@ -113,7 +128,10 @@ export async function runPbpk(req: PbpkRequest, signal?: AbortSignal): Promise<P
     };
   }
   if (!r.ok) {
-    return { ok: false, message: `The server refused the run (HTTP ${r.status}): ${await errorDetail(r)}` };
+    return {
+      ok: false,
+      message: `The server refused the run (HTTP ${r.status}): ${await errorDetail(r)}`,
+    };
   }
   return { ok: true, data: (await r.json()) as PbpkResponse };
 }

@@ -1,7 +1,13 @@
 import { useEffect, useState } from "react";
 import { useLocation } from "react-router";
 
-import { apiFetch, currentSession, login, loginAvailable, logout } from "./oidc";
+import {
+  apiFetch,
+  currentSession,
+  login,
+  loginAvailable,
+  logout,
+} from "./oidc";
 
 interface Me {
   username: string;
@@ -49,7 +55,11 @@ export function AuthStatus() {
         >
           Log in
         </button>
-        {error && <p role="alert" className="mt-1 text-critical">{error}</p>}
+        {error && (
+          <p role="alert" className="mt-1 text-critical">
+            {error}
+          </p>
+        )}
       </div>
     );
   }
@@ -58,8 +68,16 @@ export function AuthStatus() {
       <p>
         Logged in as <strong>{me?.username ?? "..."}</strong>
       </p>
-      {me && <p className="text-xs text-ink-2">Roles: {me.roles.join(", ") || "none"}</p>}
-      {error && <p role="alert" className="text-critical">{error}</p>}
+      {me && (
+        <p className="text-xs text-ink-2">
+          Roles: {me.roles.join(", ") || "none"}
+        </p>
+      )}
+      {error && (
+        <p role="alert" className="text-critical">
+          {error}
+        </p>
+      )}
       <button type="button" className={button} onClick={() => void logout()}>
         Log out
       </button>
