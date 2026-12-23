@@ -21,6 +21,8 @@ class Dimension(StrEnum):
     MASS_CONCENTRATION = "[mass] / [length] ** 3"
     MOLAR_CONCENTRATION = "[substance] / [length] ** 3"
     VOLUMETRIC_FLOW = "[length] ** 3 / [time]"
+    MASS_CONCENTRATION_TIME = "[mass] * [time] / [length] ** 3"
+    """e.g. an area under the concentration-time curve in mg*h/L."""
     MASS_RATE = "[mass] / [time]"
     AMOUNT_RATE = "[substance] / [time]"
     RATE = "1 / [time]"
