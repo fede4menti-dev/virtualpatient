@@ -25,6 +25,8 @@ from vp_units.registry import check_quantity
 
 Vec = NDArray[np.float64]
 
+MIN_SAMPLES = 2  # literal-ok: two points are the fewest a window can be read from
+
 
 def _grid(t: pint.Quantity, c: pint.Quantity) -> tuple[Vec, Vec]:
     tt: Vec = np.asarray(
@@ -36,7 +38,7 @@ def _grid(t: pint.Quantity, c: pint.Quantity) -> tuple[Vec, Vec]:
     )
     if tt.shape != cc.shape:
         raise ValueError(f"times and concentrations differ in length: {tt.shape} vs {cc.shape}")
-    if tt.size < 2:  # noqa: PLR2004 - two points are the fewest a window can be read from
+    if tt.size < MIN_SAMPLES:
         raise ValueError("at least two samples are needed")
     if not np.all(np.diff(tt) > 0):
         raise ValueError("times must be strictly increasing")

@@ -52,7 +52,10 @@ PERIPHERAL = "peripheral"
 DEPOT = "depot"
 """Name of the absorption site for an extravascular dose."""
 
-_LN2 = math.log(2)
+ONE_COMPARTMENT = 1  # literal-ok: a count of compartments, not a measurement
+TWO_COMPARTMENTS = 2  # literal-ok: a count of compartments, not a measurement
+
+_LN2 = math.log(2)  # literal-ok: the 2 of a half-life, part of the definition
 
 
 def _positive(q: pint.Quantity, dim: Dimension, what: str) -> pint.Quantity:
@@ -112,7 +115,7 @@ class CompartmentalParameters(BaseModel):
     @property
     def compartments(self) -> int:
         """1 or 2: how many disposition compartments this parameter set describes."""
-        return 1 if self.peripheral_volume is None else 2
+        return ONE_COMPARTMENT if self.peripheral_volume is None else TWO_COMPARTMENTS
 
     @property
     def has_depot(self) -> bool:

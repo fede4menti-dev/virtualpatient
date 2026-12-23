@@ -35,6 +35,9 @@ from vp_evidence.drafts import DraftBundle, DraftRecord
 from vp_units import Dimension
 from vp_units.registry import check_quantity
 
+ONE_COMPARTMENT = 1  # literal-ok: a count of compartments, not a measurement
+TWO_COMPARTMENTS = 2  # literal-ok: a count of compartments, not a measurement
+
 
 class Covariate(StrEnum):
     """A patient characteristic a published model scales a parameter by."""
@@ -161,7 +164,7 @@ class PopulationPkSpec:
 
     @property
     def compartments(self) -> int:
-        return 1 if self.peripheral_volume is None else 2
+        return ONE_COMPARTMENT if self.peripheral_volume is None else TWO_COMPARTMENTS
 
 
 @dataclass(frozen=True)

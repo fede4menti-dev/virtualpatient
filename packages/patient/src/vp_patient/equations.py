@@ -33,7 +33,7 @@ from vp_core import (
     grade_ceiling,
 )
 from vp_patient.coefficients import Coefficient, CoefficientSource
-from vp_units import Dimension, check_quantity
+from vp_units import Dimension, check_quantity, quantity
 
 Sex = Literal["female", "male"]
 SQUARE_ROOT = 0.5  # literal-ok: functional form of a square root, not a coefficient
@@ -87,6 +87,10 @@ TABLES: dict[str, DomainRuleTable] = {
     # it is BLOCKED (Q5: if in doubt, blocked). Listing a gap here is a reviewed decision.
     "ffm_janmahasatian_2005": _rules("ffm_janmahasatian_2005", "1"),
     "ckd_epi_2021_cr": _rules("ckd_epi_2021_cr", "1"),
+    # The label states no validity range for Cockcroft-Gault, and it is used for renal dosing
+    # in adults every day, so a missing range is extrapolated rather than blocked, as for the
+    # other range-less equations above.
+    "cockcroft_gault": _rules("cockcroft_gault", "1", RANGE_NOT_STATED),
 }
 
 
@@ -114,6 +118,12 @@ EQUATIONS = {
             "ckd_epi_2021_cr",
             "eGFR = μ · min(Scr/κ,1)^a1 · max(Scr/κ,1)^a2 · c^Age · d[female]",
             "Inker LA, et al. N Engl J Med 2021;385:1737-49 (Table 2)",
+        ),
+        _Equation(
+            "cockcroft_gault",
+            "CLcr = (140 - Age) * W / (72 * Scr) * 0.85[female]",
+            "Cockcroft-Gault, as printed in the FDA label for levetiracetam tablets "
+            "(SPL 01aef7f7-6092-4e39-8451-dc02d8db9254, effective 2025-11-21)",
         ),
         _Equation(
             "qtc_fridericia",
@@ -238,6 +248,55 @@ def ffm_janmahasatian(
     ffm = check_quantity((n.value * w / denominator).to("kg"), Dimension.MASS)
     inputs = {"height": height, "weight": w, "age": a, "sex": sex, "BMI": b}
     return run.finish("fat_free_mass", ffm, inputs)
+
+
+def creatinine_clearance_cockcroft_gault(
+    creatinine: pint.Quantity,
+    age: pint.Quantity,
+    weight: pint.Quantity,
+    sex: Sex,
+    src: CoefficientSource,
+) -> Derived:
+    """Estimated creatinine clearance, Cockcroft-Gault, as printed in an FDA label.
+
+    Citation: FDA Structured Product Label for levetiracetam tablets, set id
+    01aef7f7-6092-4e39-8451-dc02d8db9254, effective 2025-11-21, Dosage and Administration,
+    "Adjustments in Adult Patients with Renal Impairment". Public-domain text (openFDA, CC0).
+    Equation: CLcr = [140 - Age(years)] x Weight(kg) / (72 x Scr(mg/dL)), multiplied by 0.85
+    for female patients. The equation is written in those units and gives mL/min; the inputs
+    are converted to them first and the result is labelled mL/min (A-0044).
+    Validity: the label states no range; flagged RANGE_NOT_STATED_IN_SOURCE (extrapolated).
+    Age above the age constant would give a negative clearance, so it is refused.
+    Units: creatinine [mass]/[length]**3 or [substance]/[length]**3, age [time],
+    weight [mass] -> mL/min. This is NOT the same quantity as a BSA-indexed eGFR: it is the
+    whole patient's estimated clearance, which is what dosing equations are built on.
+    """
+    run = _Run("cockcroft_gault", src)
+    a = _positive("age", age, Dimension.TIME)
+    w = _positive("weight", weight, Dimension.MASS)
+    if not isinstance(creatinine, pint.Quantity):
+        raise TypeError("creatinine must be a pint Quantity with units")
+    if creatinine.check(Dimension.MOLAR_CONCENTRATION.value):
+        scr_molar = _positive("creatinine", creatinine, Dimension.MOLAR_CONCENTRATION)
+        conv = run.get("creatinine_conversion", Dimension.AMOUNT_PER_MASS)
+        scr = check_quantity((scr_molar / conv.value).to("mg/dL"), Dimension.MASS_CONCENTRATION)
+    else:
+        scr = _positive("creatinine", creatinine, Dimension.MASS_CONCENTRATION).to("mg/dL")
+    constant = run.get("age_constant", Dimension.TIME)
+    divisor = _number(run.get("divisor", Dimension.DIMENSIONLESS))
+    run.gaps.append("RANGE_NOT_STATED_IN_SOURCE")
+    years = float(constant.value.to("year").magnitude) - float(a.to("year").magnitude)
+    if years <= 0:
+        raise ValueError(
+            f"Cockcroft-Gault cannot be used at age {a:~P}: the equation subtracts the age "
+            f"from {constant.value:~P}, so it gives nothing at or above that age"
+        )
+    value = years * float(w.to("kg").magnitude) / (divisor * float(scr.magnitude))
+    if sex == "female":
+        value *= _number(run.get("female_factor", Dimension.DIMENSIONLESS))
+    clcr = check_quantity(quantity(value, "mL/min"), Dimension.VOLUMETRIC_FLOW)
+    inputs = {"creatinine": creatinine, "creatinine_mg_dl": scr, "age": a, "weight": w, "sex": sex}
+    return run.finish("creatinine_clearance", clcr, inputs)
 
 
 def _number(c: Coefficient) -> float:

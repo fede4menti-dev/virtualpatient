@@ -21,6 +21,7 @@ from vp_patient.equations import (
     OutsideValidityError,
     bmi,
     bsa_mosteller,
+    creatinine_clearance_cockcroft_gault,
     egfr_ckd_epi_2021_cr,
     ffm_janmahasatian,
     qtc_fridericia,
@@ -266,3 +267,58 @@ def test_qtc_equals_qt_at_60_bpm_and_moves_the_right_way(qt: float, rr: float) -
     assert at_1s == pytest.approx(qt, rel=1e-12)
     d = qtc_fridericia(q(qt, "ms"), q(rr, "s"), SRC).value.to("ms").magnitude
     assert (d > qt) == (rr < 1) or rr == 1
+
+
+def test_cockcroft_gault_matches_the_label_arithmetic() -> None:
+    """CLcr = (140 - 60) x 70 / (72 x 1) = 77.8 mL/min for a man; 0.85 of that for a woman.
+
+    Covers: REQ-101
+    """
+    man = creatinine_clearance_cockcroft_gault(
+        q(1.0, "mg/dL"), q(60, "year"), q(70, "kg"), "male", SRC
+    )
+    assert man.value.to("mL/min").magnitude == pytest.approx((140 - 60) * 70 / (72 * 1.0))
+    woman = creatinine_clearance_cockcroft_gault(
+        q(1.0, "mg/dL"), q(60, "year"), q(70, "kg"), "female", SRC
+    )
+    assert woman.value.to("mL/min").magnitude == pytest.approx(
+        man.value.to("mL/min").magnitude * 0.85
+    )
+
+
+def test_cockcroft_gault_converts_micromoles_with_the_recorded_factor() -> None:
+    """88.4 umol/L is 1 mg/dL, so both forms must give the same answer.
+
+    Covers: REQ-101
+    """
+    si = creatinine_clearance_cockcroft_gault(
+        q(88.4, "umol/L"), q(60, "year"), q(70, "kg"), "male", SRC
+    )
+    conventional = creatinine_clearance_cockcroft_gault(
+        q(1.0, "mg/dL"), q(60, "year"), q(70, "kg"), "male", SRC
+    )
+    assert si.value.to("mL/min").magnitude == pytest.approx(
+        conventional.value.to("mL/min").magnitude
+    )
+
+
+def test_cockcroft_gault_refuses_an_age_the_equation_cannot_take() -> None:
+    """At or above the age constant the equation gives zero or less, so it is refused.
+
+    Covers: REQ-101
+    """
+    with pytest.raises(ValueError, match="gives nothing at or above that age"):
+        creatinine_clearance_cockcroft_gault(
+            q(1.0, "mg/dL"), q(140, "year"), q(70, "kg"), "male", SRC
+        )
+
+
+def test_cockcroft_gault_says_where_every_number_came_from() -> None:
+    """Covers: REQ-101"""
+    out = creatinine_clearance_cockcroft_gault(
+        q(1.0, "mg/dL"), q(60, "year"), q(70, "kg"), "male", SRC
+    )
+    assert out.equation_id == "cockcroft_gault"
+    assert "levetiracetam" in out.citation
+    assert len(out.records) >= 2
+    assert out.ceiling.grade is not None

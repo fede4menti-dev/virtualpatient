@@ -41,7 +41,10 @@ class DraftSource(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     key: str = Field(pattern=r"^[a-z][a-z0-9_]*$")
-    kind: Literal["doi", "pmid", "guideline", "book"]
+    kind: Literal["doi", "pmid", "guideline", "book", "label"]
+    """How the source is identified. "label" is a medicines regulator's approved product
+    information, identified by its document id (for an FDA Structured Product Label, the
+    set id), which is public-domain text a value can be quoted from."""
     identifier: str = Field(min_length=1)
     pmid: str | None = None
     title: str = Field(min_length=1)
