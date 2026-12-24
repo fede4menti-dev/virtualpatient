@@ -1,6 +1,7 @@
 /** Wire types for POST /api/v1/demo/pbpk (apps/api/src/vp_api/pbpk_demo.py). */
 
 import { errorDetail, type GradeReason, type Quantity } from "./demoApi";
+import { firstBadField, wrongShapeMessage } from "./shape";
 
 export const TISSUES = [
   "lung",
@@ -97,6 +98,15 @@ export type PbpkOutcome =
   | { ok: false; message: string };
 
 /** Never throws: a failed run becomes a message the page shows as it is. */
+/** The fields the whole-body screen reads before it draws anything. */
+const PBPK_SHAPE = {
+  times: "number[]",
+  times_unit: "string",
+  "plasma.p50": "number[]",
+  "body.age_years": "number",
+  tissues: "array",
+} as const;
+
 export async function runPbpk(
   req: PbpkRequest,
   signal?: AbortSignal,
@@ -133,5 +143,9 @@ export async function runPbpk(
       message: `The server refused the run (HTTP ${r.status}): ${await errorDetail(r)}`,
     };
   }
-  return { ok: true, data: (await r.json()) as PbpkResponse };
+  const body: unknown = await r.json();
+  const bad = firstBadField(body, PBPK_SHAPE);
+  if (bad !== null)
+    return { ok: false, message: wrongShapeMessage(bad, "whole-body result") };
+  return { ok: true, data: body as PbpkResponse };
 }

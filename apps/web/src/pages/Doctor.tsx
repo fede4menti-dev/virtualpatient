@@ -37,7 +37,7 @@ import { ContextPanelContent, useBannerPatient } from "../shell/ShellContext";
 import { ConfidenceBadge, type Grade } from "../ui/ConfidenceBadge";
 import { SeverityAlert } from "../ui/SeverityAlert";
 import { Tabs } from "../ui/Tabs";
-import { formatNumber } from "../ui/format";
+import { formatNumber, formatQuantity, formatSpan } from "../ui/format";
 
 /**
  * Doctor screen (SPEC §11.3 items 4 and 5, simplified). The clinician enters only what a
@@ -71,6 +71,8 @@ type Run =
 
 /** ISMP form, 3 significant figures, never a trailing zero (brief §6.3). */
 const fmt = (x: number) => formatNumber(x);
+/** Plasma clearance is reported in litres per hour throughout the engine. */
+const CLEARANCE_UNIT = "L/h";
 
 export function DoctorSim() {
   const ranges = useRanges();
@@ -712,7 +714,7 @@ function Headline({ m }: { m: Metric }) {
       </p>
       <RangeBar m={m} />
       <p className="text-sm text-ink-2">
-        90% of simulated patients: {fmt(m.p05)} to {fmt(m.p95)}
+        90% of simulated patients: {formatSpan(m.p05, m.p95, m.unit)}
       </p>
     </div>
   );
@@ -770,9 +772,10 @@ function TdmSection({
         {tdm.n_levels === 1 ? "" : "s"} (Bayesian update)
       </h3>
       <p data-testid="tdm-clearance">
-        Plasma clearance before: {fmt(b.p50)} L/h (90% range {fmt(b.p05)} to{" "}
-        {fmt(b.p95)}). After: most likely {fmt(a.most_likely ?? a.p50)} L/h (90%
-        range {fmt(a.p05)} to {fmt(a.p95)}).
+        Plasma clearance before: {formatQuantity(b.p50, CLEARANCE_UNIT)} (90%
+        range {formatSpan(b.p05, b.p95, CLEARANCE_UNIT)}). After: most likely{" "}
+        {formatQuantity(a.most_likely ?? a.p50, CLEARANCE_UNIT)} (90% range{" "}
+        {formatSpan(a.p05, a.p95, CLEARANCE_UNIT)}).
       </p>
       {tdm.warnings.length > 0 && (
         <ul className="space-y-1 text-warning" data-testid="tdm-warnings">
@@ -927,7 +930,10 @@ function DoctorResults({
             tabIndex={-1}
             className="text-xl font-semibold"
           >
-            {data.drug}, {route}: what to expect in a patient like this
+            {data.drug}, {route}:{" "}
+            {data.tdm
+              ? "what to expect in this patient, after the measured levels"
+              : "what to expect in a patient like this"}
           </h2>
           {actions}
         </div>
@@ -968,10 +974,26 @@ function DoctorResults({
         className="vp-panel vp-readout-grid grid gap-px overflow-hidden md:grid-cols-3"
         data-testid={tid("doctor-headline")}
       >
-        {data.headline.map((m) => (
+        {(data.tdm ? data.tdm.headline_after : data.headline).map((m) => (
           <Headline key={m.name} m={m} />
         ))}
       </div>
+      {data.tdm && (
+        // The cards above used to show the population numbers even when the patient's own
+        // measured levels had moved them, under a heading that said "a patient like this".
+        // Whichever set is on top, the other is named and kept, never dropped.
+        <details className="text-sm" data-testid={tid("headline-before")}>
+          <summary>
+            Before the measured levels were used (a patient like this, not this
+            patient)
+          </summary>
+          <div className="vp-panel vp-readout-grid mt-2 grid gap-px overflow-hidden md:grid-cols-3">
+            {data.headline.map((m) => (
+              <Headline key={m.name} m={m} />
+            ))}
+          </div>
+        </details>
+      )}
       <p className="text-sm text-ink-2">{data.peak_note}</p>
 
       <section
@@ -1061,8 +1083,9 @@ function DoctorResults({
           >
             <p>
               Predicted plasma clearance for this patient:{" "}
-              {fmt(c.predicted_p50)} L/h (90% of simulated patients{" "}
-              {fmt(c.predicted_p05)} to {fmt(c.predicted_p95)}).
+              {formatQuantity(c.predicted_p50, CLEARANCE_UNIT)} (90% of
+              simulated patients{" "}
+              {formatSpan(c.predicted_p05, c.predicted_p95, CLEARANCE_UNIT)}).
             </p>
             <p>
               Measured in {c.observed_population.n} healthy volunteers (

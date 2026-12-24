@@ -2,7 +2,7 @@ import { type KeyboardEvent, useEffect, useId, useMemo, useState } from "react";
 
 import { type ClinicianResponse, showUnit } from "../sim/clinicianApi";
 import { BandChart } from "./BandChart";
-import { formatNumber } from "../ui/format";
+import { formatNumber, formatSpan } from "../ui/format";
 
 /**
  * Body map (SPEC §11.3 item 5): each organ shaded by its median level at the chosen time, on a
@@ -188,7 +188,7 @@ export function BodyMap({ data }: { data: ClinicianResponse }) {
   const describe = (t: string) => {
     const l = at(t);
     if (!l) return `${NAMES[t] ?? t}: not simulated`;
-    return `${NAMES[t] ?? t}: ${fmt(l.band.p50[ti]!)} ${unit}, 90% range ${fmt(l.band.p05[ti]!)} to ${fmt(l.band.p95[ti]!)}`;
+    return `${NAMES[t] ?? t}: ${fmt(l.band.p50[ti]!)} ${unit}, 90% range ${formatSpan(l.band.p05[ti]!, l.band.p95[ti]!, l.band.unit)}`;
   };
   const choose = (t: string) => (ev: KeyboardEvent) => {
     if (ev.key === "Enter" || ev.key === " ") {
@@ -375,7 +375,12 @@ export function BodyMap({ data }: { data: ClinicianResponse }) {
                   <span className="text-right tabular-nums">
                     {fmt(l.band.p50[ti]!)} {unit}
                     <span className="block text-sm text-ink-2">
-                      90% range {fmt(l.band.p05[ti]!)} to {fmt(l.band.p95[ti]!)}
+                      90% range{" "}
+                      {formatSpan(
+                        l.band.p05[ti]!,
+                        l.band.p95[ti]!,
+                        l.band.unit,
+                      )}
                     </span>
                   </span>
                 </button>

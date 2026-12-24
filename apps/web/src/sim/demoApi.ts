@@ -1,5 +1,7 @@
 /** Wire types for POST /api/v1/demo/simulate (apps/api/src/vp_api/demo.py). */
 
+import { firstBadField, wrongShapeMessage } from "./shape";
+
 export interface Quantity {
   value: number;
   unit: string;
@@ -66,6 +68,16 @@ export type DemoOutcome =
   | { ok: false; message: string };
 
 /** Never throws: a failed run becomes a message the page shows as it is. */
+/** The fields the simple-model screen reads before it draws anything. */
+const SIMPLE_SHAPE = {
+  times: "number[]",
+  times_unit: "string",
+  "concentration.p50": "number[]",
+  grade: "string",
+  grade_reasons: "array",
+  samples: "number",
+} as const;
+
 export async function runDemo(
   req: DemoRequest,
   signal?: AbortSignal,
@@ -97,7 +109,11 @@ export async function runDemo(
       message: `The server refused the run (HTTP ${r.status}): ${await errorDetail(r)}`,
     };
   }
-  return { ok: true, data: (await r.json()) as DemoResponse };
+  const body: unknown = await r.json();
+  const bad = firstBadField(body, SIMPLE_SHAPE);
+  if (bad !== null)
+    return { ok: false, message: wrongShapeMessage(bad, "simulation result") };
+  return { ok: true, data: body as DemoResponse };
 }
 
 export async function errorDetail(r: Response): Promise<string> {

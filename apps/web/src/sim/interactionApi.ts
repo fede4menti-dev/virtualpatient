@@ -1,4 +1,5 @@
 import { errorDetail } from "./demoApi";
+import { firstBadField, wrongShapeMessage } from "./shape";
 import type { ClinicianRequest, Outcome } from "./clinicianApi";
 
 /** Wire types for POST /api/v1/demo/clinician/interaction (apps/api/src/vp_api/clinician.py). */
@@ -110,6 +111,17 @@ export interface InteractionResponse {
   seed: number;
 }
 
+/** The fields the interaction screen reads before it draws anything. */
+const INTERACTION_SHAPE = {
+  drug: "string",
+  times: "number[]",
+  "without.p50": "number[]",
+  "with_interaction.p50": "number[]",
+  medicines: "array",
+  enzymes: "array",
+  "auc_ratio.p50": "number",
+} as const;
+
 export async function runInteraction(
   req: InteractionRequest,
   signal?: AbortSignal,
@@ -135,5 +147,9 @@ export async function runInteraction(
         "The demo server that is running has no interactions screen. Stop it (Ctrl+C in its window) and start it again with ./demo.sh",
     };
   if (!r.ok) return { ok: false, message: await errorDetail(r) };
-  return { ok: true, data: (await r.json()) as InteractionResponse };
+  const body: unknown = await r.json();
+  const bad = firstBadField(body, INTERACTION_SHAPE);
+  if (bad !== null)
+    return { ok: false, message: wrongShapeMessage(bad, "interaction result") };
+  return { ok: true, data: body as InteractionResponse };
 }

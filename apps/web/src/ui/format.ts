@@ -100,6 +100,25 @@ export function formatRange(
   return `${formatQuantity(median, unit, sig)} (${formatNumber(low, sig)} to ${formatNumber(high, sig)})`;
 }
 
+/**
+ * "21 to 57.4 mcg/L": a range that carries its unit.
+ *
+ * A tester read "90% of simulated patients: 21 to 57.4" under a headline in one unit, beside
+ * a chart in another, and could not tell which the pair was in. A range without a unit is not
+ * a measurement, so there is one way to write one.
+ */
+export function formatSpan(
+  low: number,
+  high: number,
+  unit: string,
+  sig: number = DEFAULT_SIG,
+): string {
+  const u = formatUnit(unit);
+  const text = `${formatNumber(low, sig)} to ${formatNumber(high, sig)}`;
+  if (!u) return text;
+  return u === "%" ? `${text}%` : `${text} ${u}`;
+}
+
 /** "5 mg/kg → 340 mg": a weight-based dose with the dose for this patient. */
 export function formatPerWeight(
   dosePerKg: number,

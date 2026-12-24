@@ -1,4 +1,5 @@
 import { errorDetail } from "./demoApi";
+import { firstBadField, wrongShapeMessage } from "./shape";
 import type { PbpkResponse } from "./pbpkApi";
 import { formatUnit } from "../ui/format";
 
@@ -246,6 +247,21 @@ export async function downloadReport(
   }
 }
 
+/** The fields the doctor screen reads before it draws anything. */
+const SIMULATE_SHAPE = {
+  drug: "string",
+  grade: "string",
+  grade_reasons: "array",
+  headline: "array",
+  times: "number[]",
+  times_unit: "string",
+  "plasma.p50": "number[]",
+  "kidney.egfr_ml_min_173": "number",
+  "snapshot.snapshot_id": "string",
+  assumptions: "string[]",
+  citations: "array",
+} as const;
+
 export async function runClinician(
   req: ClinicianRequest,
   signal?: AbortSignal,
@@ -266,5 +282,9 @@ export async function runClinician(
   }
   if (r.status === 404) return { ok: false, message: await notRunning() };
   if (!r.ok) return { ok: false, message: await errorDetail(r) };
-  return { ok: true, data: (await r.json()) as ClinicianResponse };
+  const body: unknown = await r.json();
+  const bad = firstBadField(body, SIMULATE_SHAPE);
+  if (bad !== null)
+    return { ok: false, message: wrongShapeMessage(bad, "simulation result") };
+  return { ok: true, data: body as ClinicianResponse };
 }

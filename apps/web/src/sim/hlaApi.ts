@@ -1,4 +1,5 @@
 import { errorDetail } from "./demoApi";
+import { firstBadField, wrongShapeMessage } from "./shape";
 import type { Outcome } from "./clinicianApi";
 
 /** Wire types for /api/v1/demo/hla (apps/api/src/vp_api/hla_api.py). */
@@ -42,6 +43,16 @@ export async function listHla(): Promise<
   };
 }
 
+/** The fields the HLA check reads before it draws anything. */
+const HLA_SHAPE = {
+  drug: "string",
+  status: "string",
+  recommendations: "array",
+  reactions: "string[]",
+  notes: "string[]",
+  grade: "string",
+} as const;
+
 export async function assessHla(
   drug: string,
   genotypes: Record<string, HlaResult>,
@@ -58,5 +69,9 @@ export async function assessHla(
   }
   if (r.status === 404) return { ok: false, message: OLD_SERVER };
   if (!r.ok) return { ok: false, message: await errorDetail(r) };
-  return { ok: true, data: (await r.json()) as HlaResponse };
+  const body: unknown = await r.json();
+  const bad = firstBadField(body, HLA_SHAPE);
+  if (bad !== null)
+    return { ok: false, message: wrongShapeMessage(bad, "HLA answer") };
+  return { ok: true, data: body as HlaResponse };
 }

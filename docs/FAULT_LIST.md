@@ -22,7 +22,7 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: Top cards (directly under the heading "Midazolam, intravenous: what to expect in a patient like this", in the largest type on the page, with no qualifier of any kind): 25.6 mcg/L at 1 h and AUC 162 mcg·h/L. The Bayesian-updated, patient-specific answer in the tab below: 60.2 mcg/L and AUC 639 mcg·h/L — about 4x the exposure. The plasma chart underneath is correctly captioned "before using the measured levels", but the headline cards are not, so the first and largest numbers a reader sees are the ones that ignore the patient's own measured level.
 - **What should happen**: Once a TDM update exists it is the answer for this patient: either the headline cards must show the updated values, or they must be labelled "before the measured levels" as emphatically as the chart is, with the updated numbers given equal or greater prominence rather than being one click away behind a tab.
 - **Likely cause**: apps/web/src/pages/Doctor.tsx:924-932 renders `data.headline` with no "before" qualifier, while apps/web/src/pages/Doctor.tsx:956-957 does qualify the chart title; the updated set `data.tdm.headline_after` is only rendered inside the tab (Doctor.tsx:746-750).
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-003 A malformed API reply replaces the whole app with a raw stack trace and no way to recover
 - **Where**: Doctor screen
@@ -30,7 +30,7 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: The entire page is replaced by React Router's default error screen: "Unexpected Application Error! Cannot read properties of undefined (reading 'egfr_ml_min_173')" followed by a raw TypeError stack trace naming src/pages/Doctor.tsx and react-dom internals. `document.querySelector('main')` and `('form')` are both null; I counted 0 buttons and 0 links on the page. Every patient field, checklist answer and regimen the clinician typed is lost, and the only escape is typing a URL or reloading.
 - **What should happen**: The response should be validated before use, and the screen should show a plain-language failure ("The server sent a reply this version cannot read — the form below is still as you left it") inside an error boundary that keeps the shell, the form contents and a Try again control. A clinical tool must never show a JavaScript stack trace.
 - **Likely cause**: apps/web/src/pages/Doctor.tsx:98-113 — `useBannerPatient({ … egfr: { value: shown.data.kidney.egfr_ml_min_173 … } })` dereferences `data.kidney` with no guard; `runClinician` (apps/web/src/sim/clinicianApi.ts:268-269) casts the body with `as ClinicianResponse` without validating it, and there is no route-level error boundary.
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-004 The downloadable HTML report writes "ug/L" and trailing zeros, breaking the project's own ISMP rules, and the button carries no warning
 - **Where**: Doctor screen
@@ -253,7 +253,7 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: The entire application is replaced by "Unexpected Application Error! Cannot read properties of undefined (reading 'egfr_ml_min_173')" plus a stack trace naming src/pages/Doctor.tsx:62. Nav, footer, the research-use banner and all typed patient data are gone; the only recovery is a reload that discards everything the user entered.
 - **What should happen**: A response that does not match the expected shape must be treated as a failed run: keep the form and its values, show "The server sent a result this version cannot read" in the normal error alert, and never show a stack trace to a clinical user.
 - **Likely cause**: apps/web/src/pages/Doctor.tsx:62 (unguarded `data.kidney.egfr_ml_min_173`); no errorElement in apps/web/src/router.tsx.
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-032 Physically impossible patient values and doses simulate silently, with no plausibility flag
 - **Where**: Resilience and failure handling
@@ -311,7 +311,7 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: Computed styles on the running button: color rgb(71, 86, 97) on background rgb(0, 90, 105) = 1.04:1 contrast in light mode, and rgb(163, 177, 187) on rgb(134, 219, 227) = 1.39:1 in dark mode. The word "Simulating…" is effectively unreadable (confirmed in the screenshot). Move the pointer off the button and it becomes rgb(71,86,97) on rgb(248,250,252) = 7.24:1 and reads fine.
 - **What should happen**: The primary control's busy label must stay legible (at least 4.5:1) whether or not the pointer is over it.
 - **Likely cause**: apps/web/src/index.css:98-102 `.vp-btn:disabled { color: var(--vp-ink-2); background: var(--vp-surface-2); }` is overridden on background only by the later, equal-specificity `.vp-btn-primary:hover` at apps/web/src/index.css:108-110, so a hovered disabled primary button keeps the accent background and takes the muted disabled text colour. `.vp-btn-primary:disabled` (index.css:111-113) sets only border-color.
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-039 Pressing Simulate with a result on screen can do nothing at all, or leave a wrong, stale error message
 - **Where**: Doctor screen

@@ -107,11 +107,16 @@
     background: var(--vp-accent);
     color: var(--vp-on-accent);
   }
-  .vp-btn-primary:hover {
+  .vp-btn-primary:hover:not(:disabled) {
     background: var(--vp-accent-hover);
   }
+  /* A running button says "Simulating..." for twenty seconds. It used to say it in ink-2 on
+     the accent colour, 1.04:1, which is no text at all. Both halves are set here so no later
+     rule can leave one of them behind. */
   .vp-btn-primary:disabled {
     border-color: var(--vp-line-strong);
+    background: var(--vp-surface-2);
+    color: var(--vp-ink);
   }
   .vp-btn-ghost {
     border-color: transparent;
