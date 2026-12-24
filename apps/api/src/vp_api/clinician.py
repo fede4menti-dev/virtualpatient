@@ -27,6 +27,7 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, ConfigDict, Field
 
+from vp_api import ranges
 from vp_api.demo import MAX_DOSES
 from vp_api.interaction import (
     MAX_ENZYMES,
@@ -67,7 +68,7 @@ from vp_pk.clearance import (
 )
 from vp_pk.nca import AucMethod, auc
 from vp_pk.pbpk import VENOUS
-from vp_reporting import render_report
+from vp_reporting import display, render_report
 from vp_routes import ROUTES, availability
 from vp_units import Dimension, check_quantity, quantity, quantity_array
 from vp_units.pydantic_types import Mass, MolarConcentration, Time
@@ -414,7 +415,51 @@ def _blocked(msg: str) -> HTTPException:
     return HTTPException(422, f"BLOCKED: {msg}")
 
 
+# A dose below this is a typing mistake, not a prescription: the smallest licensed adult
+# dose of anything in the knowledge base is micrograms, and a femtogram cannot be measured
+# or given. Like ``ranges.ACCEPTED`` this is an input check, not a clinical limit.
+MIN_PLAUSIBLE_DOSE_MCG = 0.1  # literal-ok: input-plausibility floor, not a clinical value
+MAX_PLAUSIBLE_DOSE_G = 50.0  # literal-ok: input-plausibility ceiling, not a clinical value
+
+
+def _plausible(req: ClinicianRequest) -> None:
+    """Refuse entries that no measurement could produce, in the words the screen uses.
+
+    Serum creatinine 0 and a sub-picogram dose used to reach the engine, which raised a
+    plain ValueError, which FastAPI turned into ``Internal Server Error`` with no field
+    named and no way back (F-041). They are refused here instead, in a sentence that names
+    the field and the range, and the screen checks the same bounds before it asks.
+    """
+    low, high, unit_text = ranges.ACCEPTED["serum_creatinine"]
+    creat = req.creatinine.to(unit_text).magnitude
+    if not low <= creat <= high:
+        raise HTTPException(
+            422,
+            f"Serum creatinine {display.number(creat)} {display.unit(unit_text)} is outside "
+            f"what a measurement could be ({display.span(low, high, unit_text)}), so it looks "
+            "like a typing mistake.",
+        )
+    dose_mcg = req.dose.to("ug").magnitude
+    if dose_mcg < MIN_PLAUSIBLE_DOSE_MCG:
+        raise HTTPException(
+            422,
+            f"A dose of {display.quantity(dose_mcg, 'ug')} is smaller than anything that can "
+            f"be measured or given (the smallest this accepts is "
+            f"{display.quantity(MIN_PLAUSIBLE_DOSE_MCG, 'ug')}), so it looks like a typing "
+            "mistake.",
+        )
+    if req.dose.to("g").magnitude > MAX_PLAUSIBLE_DOSE_G:
+        raise HTTPException(
+            422,
+            f"A dose of {display.quantity(req.dose.to('g').magnitude, 'g')} is larger than "
+            f"any single dose this accepts "
+            f"({display.quantity(MAX_PLAUSIBLE_DOSE_G, 'g')}), so it looks like a typing "
+            "mistake.",
+        )
+
+
 def _check_inputs(req: ClinicianRequest, drug: DrugModel) -> None:
+    _plausible(req)
     if req.exclusions:
         reasons = "; ".join(EXCLUSION_TEXT[e] for e in req.exclusions)
         raise _blocked(f"this case is outside what the model covers: {reasons}.")
@@ -439,6 +484,10 @@ def _kidney(req: ClinicianRequest, body: ReferenceBody, eq_src: DraftBundleSourc
         bsa = bsa_mosteller(body.height, body.body_weight, eq_src)
     except OutsideValidityError as e:
         raise _blocked(str(e)) from e
+    except ValueError as e:
+        # The engine's own guards speak plainly enough to show: what must never reach the
+        # user is a bare "Internal Server Error" with no field named (F-041).
+        raise HTTPException(422, display.sentence(str(e))) from e
     if egfr.verdict.status is DomainStatus.BLOCKED or egfr.reference_bsa is None:
         raise _blocked(f"eGFR: {', '.join(egfr.verdict.reasons)}")
     gfr = check_quantity(

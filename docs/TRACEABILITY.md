@@ -68,9 +68,10 @@ the tests. Do not edit by hand; CI checks that it is current.
 | REQ-101 Population-PK (compartmental) drugs: one- and two-compartment plasma models built from published parameters with their covariate scaling, between-subject variability, the covariate ranges of the source population and the published exposure targets; plasma only, no tissue levels | Partial | 1 | `packages/drug/tests/test_population.py`<br>`packages/pk/tests/test_compartmental.py`<br>`packages/pk/tests/test_exposure.py` |
 | REQ-102 Every input screen shows, beside the box, what a usual value is for a healthy adult, what range of patients the model behind the screen was built from, and where each range came from; the two are never merged, and a field with no sourced range shows none | Done | 1 | `apps/api/tests/test_ranges.py` |
 | REQ-103 A saved or printed report writes every number and unit exactly as the screen does, carries the same safety text, and says when it was written | Done | 1 | `packages/reporting/tests/test_display.py` |
+| REQ-104 A typed number that no measurement could produce is refused in the words the screen uses, naming the field and the range it accepts, before any simulation runs, and the engine never answers a screen with a bare server error | Done | 1 | `apps/api/tests/test_clinician_plausibility.py` |
 
 ## Summary
 
-Done: 28, Partial: 29, Planned: 5, Process: 1. Total: 63.
+Done: 29, Partial: 29, Planned: 5, Process: 1. Total: 64.
 
 Requirements with no test yet (4): REQ-030, REQ-043, REQ-046, REQ-092.

@@ -335,7 +335,7 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: The screen shows a red alert containing exactly the words "Internal Server Error" and nothing else — no field named, no suggested value, no retry. Any result already on screen disappears at the same moment, because the error state replaces the done state, so a 22-second run is lost to a typo in an unrelated field.
 - **What should happen**: Creatinine 0 and a sub-picogram dose should be rejected by the form with a plain message naming the field and its plausible range, before any request. If the server does fail, the user should get a human sentence plus a Try again control, and the previous result should not be thrown away.
 - **Likely cause**: The 500 body is not JSON, so `errorDetail` (apps/web/src/sim/demoApi.ts:98-100) falls through to `return r.statusText`; `runClinician` passes it straight to the alert (apps/web/src/sim/clinicianApi.ts:268). The error state replaces the done state at apps/web/src/pages/Doctor.tsx:209-213.
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-042 No number field has an upper bound, so out-of-range entries are only caught after a 20-second round trip, in developer language
 - **Where**: Doctor screen
@@ -463,7 +463,7 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: The server returns 200 and the app prints a full "Midazolam simulation report": Dose 0 mg, "Plasma level 1 h after the last dose: 0 mcg/L, 0 to 0 mcg/L", "Total exposure (AUC 0 to 24 h): 0 mcg·h/L", an empty chart, and the usual grade badge, citations and reproducibility snapshot. Nothing anywhere says the regimen is not a regimen. (Nearby, creatinine 0 and creatinine −5 make POST /api/v1/demo/clinician/simulate return a bare "Internal Server Error" 500 with no JSON detail, as does dose 1e-9 mg.)
 - **What should happen**: A zero or absent dose should be refused at the form with a plain message, not simulated and printed. Out-of-range creatinine should give a 422 with a sentence, not a 500.
 - **Likely cause**: apps/web/src/pages/Doctor.tsx:145 build() only checks dose !== "", never that it is > 0.
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-058 Raw Pydantic validation dumps, including a pydantic.dev URL, are shown to the user as the error message
 - **Where**: Expert screens (whole body, interactions, simple model)

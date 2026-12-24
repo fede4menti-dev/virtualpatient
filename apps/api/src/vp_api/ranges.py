@@ -119,7 +119,12 @@ _REFERENCE: dict[str, tuple[str, str | None, str, str]] = {
 # extreme patient is not. They are labelled as the app's own check wherever they are shown,
 # never as a source. A field is listed here only when a mistyped value could change a result
 # without being obvious on screen.
-_ACCEPTED: dict[str, tuple[float, float, str]] = {
+# The widest value each measurement could physically take. These are NOT clinical ranges and
+# say nothing about health: they exist so that a slipped keystroke is caught in the form
+# instead of after a twenty-second simulation, and so that the screen and the engine agree
+# about what counts as a typing mistake (F-041, F-042). ``clinician._plausible`` reads the
+# same table, so there is one definition and not two.
+ACCEPTED: dict[str, tuple[float, float, str]] = {
     "serum_creatinine": (1.0, 5000.0, "umol/L"),
     "weight": (2.0, 400.0, "kg"),
     "height": (30.0, 280.0, "cm"),
@@ -167,7 +172,7 @@ def _reference_ranges(bundle: DraftBundle) -> list[FieldRanges]:
                 source_locator=low.source_locator,
             )
         )
-    for field, (accepted_low, accepted_high, accepted_unit) in _ACCEPTED.items():
+    for field, (accepted_low, accepted_high, accepted_unit) in ACCEPTED.items():
         if field not in by_field:
             continue
         by_field[field].append(

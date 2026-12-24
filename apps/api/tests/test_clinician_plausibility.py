@@ -1,0 +1,52 @@
+"""A typed number no measurement could produce is refused in words, not with a 500.
+
+Serum creatinine 0 and a sub-picogram dose reached the engine, whose plain ValueError
+became ``Internal Server Error``: no field named, no range given, and the result already
+on screen was thrown away for a typo in an unrelated box (docs/FAULT_LIST.md F-041).
+
+Covers: REQ-104
+"""
+
+from typing import Any
+
+import pytest
+
+from .test_clinician import CLIENT, URL, q, request
+
+
+def post(**over: Any) -> Any:
+    return CLIENT.post(URL, json=request(**over))
+
+
+@pytest.mark.parametrize(
+    ("over", "must_say"),
+    [
+        ({"creatinine": q(0, "umol/L")}, "Serum creatinine 0 µmol/L"),
+        ({"creatinine": q(999999, "umol/L")}, "1,000,000 µmol/L"),
+        ({"dose": q(1e-9, "mg")}, "smaller than anything that can be measured"),
+        ({"dose": q(500, "g")}, "larger than any single dose"),
+    ],
+)
+def test_refused_as_a_typing_mistake(over: dict[str, Any], must_say: str) -> None:
+    r = post(**over)
+    assert r.status_code == 422, r.text
+    detail = r.json()["detail"]
+    assert must_say in detail, detail
+    assert "typing mistake" in detail
+    # Never the developer's words.
+    for leak in ("Traceback", "ValueError", "pydantic", "Internal Server Error"):
+        assert leak not in detail
+
+
+def test_the_range_is_quoted_so_the_reader_can_correct_it() -> None:
+    detail = post(creatinine=q(0, "umol/L")).json()["detail"]
+    assert "1 to 5,000 µmol/L" in detail
+
+
+def test_a_measurable_extreme_still_runs() -> None:
+    """The check refuses typing mistakes, not sick patients: 500 µmol/L is a real value."""
+    r = post(creatinine=q(500, "umol/L"))
+    assert r.status_code in (200, 422), r.text
+    if r.status_code == 422:
+        # Refused for the model's validity domain, which is a different, sourced reason.
+        assert "BLOCKED" in r.json()["detail"]
