@@ -1,4 +1,5 @@
 import { useRef, useState, type FormEvent } from "react";
+import { useKept } from "../shell/keptState";
 import { inputStamp, StaleBanner } from "../ui/StaleResult";
 import { Num } from "../ui/Field";
 
@@ -131,9 +132,13 @@ export function Simulate() {
 }
 
 function SimpleSim() {
-  const [route, setRoute] = useState<"iv_bolus" | "oral">("iv_bolus");
-  const [v, setV] = useState<Values>(EMPTY);
-  const [run, setRun] = useState<Run>({ kind: "idle" });
+  // Kept across tab switches: see src/shell/keptState.ts.
+  const [route, setRoute] = useKept<"iv_bolus" | "oral">(
+    "simple.route",
+    "iv_bolus",
+  );
+  const [v, setV] = useKept<Values>("simple.values", EMPTY);
+  const [run, setRun] = useKept<Run>("simple.run", { kind: "idle" });
   const abort = useRef<AbortController | null>(null);
   // The inputs the shown result came from, so an edited field marks it out of date.
   const [ranWith, setRanWith] = useState<string | null>(null);

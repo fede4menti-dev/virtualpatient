@@ -16,6 +16,14 @@ import { PdfPages } from "../ui/PdfPages";
  * field has a decision and each conflict keeps at most one value; the server checks again.
  */
 
+/** The decisions, as text, so a change after an apply can be noticed. */
+function decisionStamp(choices: Record<string, Choice>): string {
+  return Object.entries(choices)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([id, c]) => `${id}:${c.action}:${c.value}:${c.unit}:${c.reason}`)
+    .join("|");
+}
+
 const LABEL: Record<string, string> = {
   sex: "Sex",
   birth_date: "Date of birth",
@@ -87,11 +95,26 @@ export function ImportReview({
   const [message, setMessage] = useState<string | null>(null);
   const [focusRow, setFocusRow] = useState(0);
   const rows = useRef(new Map<number, HTMLTableRowElement>());
+  // One read at a time, and only the newest answer counts. Pressing Read file twice used to
+  // start two reads, and whichever finished last was shown, newer or not.
+  const [reading, setReading] = useState(false);
+  const readSeq = useRef(0);
+  // The decisions the applied patient was built from, so a changed decision marks it stale.
+  const [builtWith, setBuiltWith] = useState<string | null>(null);
 
   const load = (name: string, content: string) => {
+    const reviewed = Object.keys(choices).length;
+    if (
+      reviewed > 0 &&
+      !window.confirm(
+        `Discard ${reviewed} reviewed value${reviewed === 1 ? "" : "s"} and read ${name} instead?`,
+      )
+    )
+      return;
     setFile({ name, kind: kindOf(name), content });
     setResult(null);
     setChoices({});
+    setBuiltWith(null);
     setMessage(null);
   };
 
@@ -108,6 +131,7 @@ export function ImportReview({
     if (!file) return setMessage("Choose a file first.");
     if (stale === "")
       return setMessage("Enter how old a value can be before it is flagged.");
+    if (reading) return;
     const req: ImportRequest = {
       filename: file.name,
       kind: file.kind,
@@ -115,10 +139,16 @@ export function ImportReview({
       reference_date: refDate,
       stale_after_days: Number(stale),
     };
+    const mine = ++readSeq.current;
+    setReading(true);
+    setMessage(`Reading ${file.name}...`);
     const out = await importDocument(req);
+    if (mine !== readSeq.current) return; // a newer read is in flight
+    setReading(false);
     if (!out.ok) return setMessage(out.message);
     setResult({ req, data: out.data });
     setChoices({});
+    setBuiltWith(null);
     setMessage(null);
   };
 
@@ -189,10 +219,14 @@ export function ImportReview({
       goRow(i + 1);
     } else if (k === "e") {
       set(c, { action: "edit" });
-      window.setTimeout(
-        () => document.getElementById(`edit-value-${c.id}`)?.focus(),
-        0,
-      );
+      window.setTimeout(() => {
+        const box = document.getElementById(`edit-value-${c.id}`);
+        if (!(box instanceof HTMLInputElement)) return;
+        box.focus();
+        // select, not just focus: the caret landed after the number, so a typed correction
+        // was appended to the value being corrected.
+        box.select();
+      }, 0);
     } else return;
     e.preventDefault();
   };
@@ -213,6 +247,7 @@ export function ImportReview({
     const out = await buildPatient(result.req, ds);
     if (!out.ok) return setMessage(out.message);
     setMessage(null);
+    setBuiltWith(decisionStamp(choices));
     onBuilt(out.data);
   };
 
@@ -286,9 +321,11 @@ export function ImportReview({
           <button
             type="button"
             className="vp-btn vp-btn-primary"
+            disabled={reading}
+            aria-busy={reading || undefined}
             onClick={() => void onImport()}
           >
-            Read file
+            {reading ? "Reading file..." : "Read file"}
           </button>
         </div>
         {file && <p className="text-sm">Loaded: {file.name}</p>}
@@ -562,13 +599,29 @@ export function ImportReview({
                 ))}
               </ul>
             )}
+            {builtWith !== null && builtWith !== decisionStamp(choices) && (
+              <p
+                role="status"
+                className="vp-notice vp-tone-caution"
+                data-urgency="Caution"
+                data-testid="import-decisions-changed"
+              >
+                <strong>
+                  A decision has changed since these values were used.
+                </strong>{" "}
+                The patient fields still hold what was applied before. Press
+                "Use reviewed values" again to apply the current decisions.
+              </p>
+            )}
             <button
               type="button"
               disabled={open.length > 0}
               className="vp-btn vp-btn-primary"
               onClick={() => void onBuild()}
             >
-              Use reviewed values
+              {builtWith === null
+                ? "Use reviewed values"
+                : "Use reviewed values again"}
             </button>
           </div>
         )}

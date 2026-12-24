@@ -12,7 +12,7 @@ import {
 } from "../sim/clinicianApi";
 import { DrugSearch, type DrugEntry } from "../ui/DrugSearch";
 import { EmptyState } from "../ui/EmptyState";
-import { tallMan } from "../ui/format";
+import { formatCount, formatNumber, tallMan } from "../ui/format";
 import { SeverityAlert, type Severity } from "../ui/SeverityAlert";
 
 /**
@@ -61,16 +61,57 @@ const MINUTES_PER_HOUR = 60;
 
 const SIMULABLE = new Set(["iv_bolus", "iv_infusion"]);
 
-/** A dose exactly as entered: never rounded, leading zero, thousands separators (ISMP). */
-export const exactDose = (x: number) =>
-  x.toLocaleString("en-GB", { maximumFractionDigits: 6 });
+/** Micrograms in a milligram: the one conversion the dose box offers. */
+const MCG_PER_MG = 1000;
+/** Decimal places a dose is written to. Below this a dose is written in micrograms. */
+const DOSE_PLACES = 6;
+
+/**
+ * A dose exactly as entered: never rounded away, leading zero, thousands separators (ISMP).
+ *
+ * A tester typed a dose under half a microgram and the timeline drew it as "0 mg", then a
+ * conversion line claimed 0 mg was 0.0001 mcg. A dose is never written as zero unless it is
+ * zero: anything smaller than the places shown is written in full instead.
+ */
+export const exactDose = (x: number) => {
+  if (!Number.isFinite(x)) return "not a number";
+  const text = x.toLocaleString("en-GB", { maximumFractionDigits: DOSE_PLACES });
+  if (x !== 0 && Number(text.replace(/,/g, "")) === 0) return formatNumber(x, 3);
+  return text;
+};
+
+/**
+ * A dose converted between mg and mcg, without the floating-point tail.
+ *
+ * 0.1 mg became 99.99999999999999 mcg in the box while the message said 100 mcg. Doses are
+ * decimal amounts, so the conversion is done on the decimal text.
+ */
+export function convertDose(value: number, to: DoseUnit): number {
+  const scaled = to === "mcg" ? value * MCG_PER_MG : value / MCG_PER_MG;
+  return Number(scaled.toPrecision(DOSE_PLACES + 6));
+}
 const num = (s: string) => (s.trim() === "" ? NaN : Number(s));
 
 /** Dose times on the regimen clock, or null while the schedule is incomplete. */
+/**
+ * The most doses one line may hold.
+ *
+ * The same number the server accepts (vp_api.demo.MAX_DOSES). The screen used to build the
+ * whole array whatever was typed, so a slipped keystroke in "Number of doses" built a
+ * million-element timeline and crashed the app.
+ */
+export const MAX_DOSES = 200;
+
 export function doseTimes(l: RegimenLine): number[] | null {
   const n = num(l.doses);
   const start = l.start.trim() === "" ? 0 : num(l.start);
-  if (!Number.isInteger(n) || n < 1 || !Number.isFinite(start) || start < 0)
+  if (
+    !Number.isInteger(n) ||
+    n < 1 ||
+    n > MAX_DOSES ||
+    !Number.isFinite(start) ||
+    start < 0
+  )
     return null;
   if (n === 1) return [start];
   const every = num(l.interval);
@@ -119,6 +160,12 @@ export function preCheck(
           "No absorption model for this route yet, so it cannot be simulated.",
       });
     }
+    if (num(l.doses) > MAX_DOSES)
+      out.push({
+        severity: "critical",
+        title: `${name}: ${formatCount(num(l.doses))} doses is more than this can simulate`,
+        reason: `The engine takes up to ${formatCount(MAX_DOSES)} doses in one regimen. Enter a shorter course.`,
+      });
     const missing = [
       !(num(l.dose) > 0) && "dose",
       !l.route && "route",
@@ -261,7 +308,7 @@ export function RegimenBuilder() {
     if (unit === l.unit) return;
     const x = num(l.dose);
     if (!Number.isFinite(x)) return update(l.key, { unit });
-    const converted = unit === "mcg" ? x * 1000 : x / 1000;
+    const converted = convertDose(x, unit);
     update(l.key, { unit, dose: String(converted) });
     setNote(
       `Converted ${exactDose(x)} ${l.unit} to ${exactDose(converted)} ${unit}, the same amount.`,

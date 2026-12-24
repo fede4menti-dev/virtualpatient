@@ -66,6 +66,21 @@ export function useShell(): Shell {
   return s;
 }
 
+/**
+ * Tell the shell whether this screen holds typed work that has not been simulated or saved.
+ *
+ * The footer used to read "Nothing unsaved" whatever was on the form, and the guard that
+ * warns before leaving was therefore never armed: a tester filled a form, pressed reload,
+ * and lost it without being asked.
+ */
+export function useUnsavedWork(dirty: boolean) {
+  const { set } = useShell();
+  useEffect(() => {
+    set({ save: { kind: dirty ? "dirty" : "none" } });
+  }, [dirty, set]);
+  useEffect(() => () => set({ save: { kind: "none" } }), [set]);
+}
+
 /** Show the patient (and alert counts) in the banner while the calling page is on screen. */
 export function useBannerPatient(
   patient: BannerPatient | null,

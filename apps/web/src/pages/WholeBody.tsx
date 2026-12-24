@@ -1,4 +1,5 @@
 import { useRef, useState, type FormEvent } from "react";
+import { useKept } from "../shell/keptState";
 
 import { BandChart } from "../components/BandChart";
 import {
@@ -130,11 +131,15 @@ type Run =
   | { kind: "done"; data: PbpkResponse; request: PbpkRequest };
 
 export function WholeBodySim() {
-  const [sex, setSex] = useState<"female" | "male">("female");
-  const [route, setRoute] = useState<"iv_bolus" | "oral">("iv_bolus");
-  const [v, setV] = useState<Values>(EMPTY);
-  const [allKp, setAllKp] = useState("");
-  const [run, setRun] = useState<Run>({ kind: "idle" });
+  // Kept across tab switches: see src/shell/keptState.ts.
+  const [sex, setSex] = useKept<"female" | "male">("whole.sex", "female");
+  const [route, setRoute] = useKept<"iv_bolus" | "oral">(
+    "whole.route",
+    "iv_bolus",
+  );
+  const [v, setV] = useKept<Values>("whole.values", EMPTY);
+  const [allKp, setAllKp] = useKept("whole.allKp", "");
+  const [run, setRun] = useKept<Run>("whole.run", { kind: "idle" });
   const abort = useRef<AbortController | null>(null);
   // The inputs the shown result came from, so an edited field marks it out of date.
   const [ranWith, setRanWith] = useState<string | null>(null);

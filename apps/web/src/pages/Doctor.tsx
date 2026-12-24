@@ -31,9 +31,14 @@ import { Num } from "../ui/Field";
 import { inputStamp, StaleBanner } from "../ui/StaleResult";
 import { forSex } from "../sim/rangesApi";
 import { useRanges } from "../shell/useRanges";
+import { useKept } from "../shell/keptState";
 import { Link, useLocation } from "react-router";
 import type { DoctorPrefill } from "./RegimenBuilder";
-import { ContextPanelContent, useBannerPatient } from "../shell/ShellContext";
+import {
+  ContextPanelContent,
+  useBannerPatient,
+  useUnsavedWork,
+} from "../shell/ShellContext";
 import { ConfidenceBadge, type Grade } from "../ui/ConfidenceBadge";
 import { SeverityAlert } from "../ui/SeverityAlert";
 import { Tabs } from "../ui/Tabs";
@@ -82,22 +87,29 @@ export function DoctorSim() {
     ?.prefill;
   const [drugs, setDrugs] = useState<DrugInfo[] | string | null>(null);
   const [allRoutes, setAllRoutes] = useState<RouteListing[]>([]);
-  const [sex, setSex] = useState<"female" | "male" | null>(null);
-  const [age, setAge] = useState("");
-  const [creat, setCreat] = useState("");
-  const [excl, setExcl] = useState<Exclusion[]>([]);
-  const [none, setNone] = useState(false);
-  const [drug, setDrug] = useState(prefill?.drug ?? "");
+  // Kept across tab switches and navigation: see src/shell/keptState.ts. In memory only.
+  const [sex, setSex] = useKept<"female" | "male" | null>("doctor.sex", null);
+  const [age, setAge] = useKept("doctor.age", "");
+  const [creat, setCreat] = useKept("doctor.creat", "");
+  const [excl, setExcl] = useKept<Exclusion[]>("doctor.excl", []);
+  const [none, setNone] = useKept("doctor.none", false);
+  const [drug, setDrug] = useKept("doctor.drug", prefill?.drug ?? "");
   const [route, setRoute] = useState<"iv_bolus" | "iv_infusion" | null>(
     prefill?.route ?? null,
   );
   const [duration, setDuration] = useState(prefill?.durationMinutes ?? "");
-  const [dose, setDose] = useState(prefill?.dose ?? "");
-  const [doses, setDoses] = useState(prefill?.doses ?? "1");
-  const [interval, setInterval] = useState(prefill?.interval ?? "");
-  const [levels, setLevels] = useState<{ t: string; c: string }[]>([]);
-  const [assayCv, setAssayCv] = useState("");
-  const [assaySd, setAssaySd] = useState("");
+  const [dose, setDose] = useKept("doctor.dose", prefill?.dose ?? "");
+  const [doses, setDoses] = useKept("doctor.doses", prefill?.doses ?? "1");
+  const [interval, setInterval] = useKept(
+    "doctor.interval",
+    prefill?.interval ?? "",
+  );
+  const [levels, setLevels] = useKept<{ t: string; c: string }[]>(
+    "doctor.levels",
+    [],
+  );
+  const [assayCv, setAssayCv] = useKept("doctor.assayCv", "");
+  const [assaySd, setAssaySd] = useKept("doctor.assaySd", "");
   const [run, setRun] = useState<Run>({ kind: "idle" });
   // The inputs the shown result was worked out from. Compared with the form on every render,
   // so an edited field marks the result stale instead of leaving it looking current.
@@ -119,6 +131,24 @@ export function DoctorSim() {
     assaySd,
   ]);
   const stale = ranWith !== null && ranWith !== stamp;
+  // Typed work the shown result does not account for yet.
+  const emptyStamp = inputStamp([
+    null,
+    "",
+    "",
+    "",
+    null,
+    "",
+    "",
+    "1",
+    "",
+    false,
+    "",
+    "",
+    "",
+    "",
+  ]);
+  useUnsavedWork(stamp !== emptyStamp && stamp !== ranWith);
   const shown =
     run.kind === "done" ? run : run.kind === "running" ? run.prev : undefined;
   useBannerPatient(
@@ -147,9 +177,12 @@ export function DoctorSim() {
   const [imported, setImported] = useState<ReviewedPatient | null>(null);
   const onBuilt = (p: ReviewedPatient) => {
     setImported(p);
-    if (p.sex) setSex(p.sex);
-    if (p.age_years !== null) setAge(String(p.age_years));
-    if (p.creatinine_umol_l !== null) setCreat(String(p.creatinine_umol_l));
+    // Every field the file covers is replaced, and every field it does not is cleared. A
+    // second file used to leave the first patient's values in the boxes while the panel
+    // said those fields were not in the file.
+    setSex(p.sex);
+    setAge(p.age_years === null ? "" : String(p.age_years));
+    setCreat(p.creatinine_umol_l === null ? "" : String(p.creatinine_umol_l));
   };
   const abort = useRef<AbortController | null>(null);
 
@@ -284,7 +317,8 @@ export function DoctorSim() {
           </p>
           {imported.missing.length > 0 && (
             <p>
-              Not in the file, enter by hand: {imported.missing.join(", ")}.
+              Not in the file and now empty, enter by hand:{" "}
+              {imported.missing.join(", ")}.
             </p>
           )}
           {imported.allergies.length > 0 && (

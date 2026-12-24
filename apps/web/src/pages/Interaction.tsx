@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useKept } from "../shell/keptState";
 
 import { BandChart } from "../components/BandChart";
 import { DoseTimeline, type TimelineLine } from "../components/DoseTimeline";
@@ -183,14 +184,21 @@ const doseTimes = (start: number, n: number, tau: number) =>
 export function InteractionSim() {
   const [drugs, setDrugs] = useState<DrugInfo[] | string | null>(null);
   const [drug, setDrug] = useState("");
-  const [sex, setSex] = useState<"female" | "male" | null>(null);
-  const [victim, setVictim] = useState<Victim>(VICTIM);
-  const [enzymes, setEnzymes] = useState<EnzymeForm[]>(() => [emptyEnzyme()]);
-  const [medicines, setMedicines] = useState<MedicineForm[]>(() => [
-    emptyMedicine(),
+  // Kept across tab switches: see src/shell/keptState.ts.
+  const [sex, setSex] = useKept<"female" | "male" | null>(
+    "interaction.sex",
+    null,
+  );
+  const [victim, setVictim] = useKept<Victim>("interaction.victim", VICTIM);
+  const [enzymes, setEnzymes] = useKept<EnzymeForm[]>("interaction.enzymes", [
+    emptyEnzyme(),
   ]);
-  const [isExample, setIsExample] = useState(false);
-  const [run, setRun] = useState<Run>({ kind: "idle" });
+  const [medicines, setMedicines] = useKept<MedicineForm[]>(
+    "interaction.medicines",
+    [emptyMedicine()],
+  );
+  const [isExample, setIsExample] = useKept("interaction.isExample", false);
+  const [run, setRun] = useKept<Run>("interaction.run", { kind: "idle" });
   const abort = useRef<AbortController | null>(null);
   // The inputs the shown result came from, so an edited field marks it out of date.
   const [ranWith, setRanWith] = useState<string | null>(null);

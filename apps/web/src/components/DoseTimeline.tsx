@@ -69,9 +69,12 @@ export function DoseTimeline({
   onMoveDose?: (line: number, dose: number, t: number) => void;
 }) {
   const [ref, width] = useChartWidth<HTMLDivElement>(520, MIN_WIDTH);
-  const last = Math.max(
+  // reduce, not Math.max(0, ...array): a thousand doses spread as a thousand arguments
+  // overflowed the call stack and took the whole app down with it.
+  const last = lines.reduce(
+    (acc, l) =>
+      l.times.reduce((a, t) => Math.max(a, t + (l.infusion_hours ?? 0)), acc),
     0,
-    ...lines.flatMap((l) => l.times.map((t) => t + (l.infusion_hours ?? 0))),
   );
   const full = Math.max(end ?? last * 1.05, last, 1);
   const [view, setView] = useState<{ from: number; to: number } | null>(null);
