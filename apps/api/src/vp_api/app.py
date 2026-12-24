@@ -4,9 +4,13 @@ from functools import lru_cache
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated
 
-from fastapi import APIRouter, Depends, FastAPI
+from fastapi import APIRouter, Depends, FastAPI, Request
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
+from vp_api import messages
 from vp_api.auth import (
     KeyResolver,
     Permission,
@@ -53,6 +57,9 @@ def _cached_engine(physiology: str, equations: str, drug: str) -> "ClinicianEngi
     return build_engine(Path(physiology), Path(equations), Path(drug))
 
 
+CANNOT_READ = "The server could not read that request."
+
+
 def create_app(
     settings: Settings | None = None,
     resolve_key: KeyResolver | None = None,
@@ -65,6 +72,25 @@ def create_app(
     app = FastAPI(title="VirtualPatient API", version="0.0.0", description=DISCLAIMER)
     app.state.settings = settings
     app.state.resolve_key = resolve_key or jwks_key_resolver(settings.oidc_jwks_url)
+
+    @app.exception_handler(RequestValidationError)
+    async def _plain_validation(_r: Request, exc: RequestValidationError) -> JSONResponse:
+        """A refused request reads as a sentence, never as a pydantic dump.
+
+        The reader used to be shown the library's own apparatus, Python repr and a
+        pydantic.dev URL included, with the field named as the server spells it rather
+        than as the screen labels it (docs/FAULT_LIST.md F-058). The structured errors are
+        kept alongside, so a client that wants the field path still has it.
+        """
+        said = [messages.plain(str(e.get("msg", ""))) for e in exc.errors()]
+        return JSONResponse(
+            status_code=422,
+            content={
+                "detail": " ".join(s for s in said if s)
+                or "The server could not read that request.",
+                "fields": jsonable_encoder(exc.errors()),
+            },
+        )
 
     if settings.demo_mode:
         from vp_api.demo import router as demo_router  # noqa: PLC0415

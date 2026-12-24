@@ -36,6 +36,7 @@ import pint
 from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from vp_api import messages
 from vp_api.demo import DEMO_SOLVER, DEMO_WORKERS, MAX_DOSES, OUTPUT_POINTS
 from vp_api.pbpk_demo import (
     EARLY_POINTS,
@@ -69,6 +70,7 @@ from vp_pk import (
     simulate,
 )
 from vp_pk.pbpk import LIVER, VENOUS
+from vp_reporting import display
 from vp_uncertainty import LogNormal, MonteCarloResult, run_monte_carlo, simulate_samples
 from vp_units import Dimension, quantity, quantity_array
 from vp_units.pydantic_types import (
@@ -93,6 +95,7 @@ AUC_CAPTURE = 0.99  # literal-ok: share of the slowest patients' exposure the wi
 SLOW_QUANTILE = 0.05  # literal-ok: size the window on the 5th-percentile (slowest) clearance
 _UG = "ug/L"
 MAX_OTHER = 4  # literal-ok: other medicines per run (each adds one paired Monte Carlo run)
+PERCENT = 100  # literal-ok: fraction to percent, for messages that speak the screen's units
 MAX_ENZYMES = 4  # literal-ok: enzymes per run (CYP3A, 2C9, 2C19, 2D6 is the usual screening set)
 
 
@@ -322,19 +325,30 @@ class _Plan:
     """Per enzyme (request order): (medicine index, its perpetration) for each medicine on it."""
 
 
+def _pct(fraction: float) -> str:
+    """A fraction as the screen writes it: 1.3 -> "130%"."""
+    return f"{display.number(fraction * PERCENT)}%"
+
+
 def _plan(setup: InteractionSetup) -> _Plan:
     """Refuse what the run cannot represent, with a reason the user can act on (422)."""
     names = [e.name.casefold() for e in setup.enzymes]
     if len(set(names)) != len(names):
         raise HTTPException(422, "each enzyme can be listed once")
     fms = [float(e.fm.to("").magnitude) for e in setup.enzymes]
+    # The screen labels these boxes in percent, so the refusal is written in percent too: a
+    # message quoting 1.3 when the reader typed 70 and 60 names a number that is nowhere on
+    # their screen (docs/FAULT_LIST.md F-059).
     if any(not 0 < f <= 1 for f in fms):
-        raise HTTPException(422, "fm must be above 0 and at most 1 for every enzyme")
+        raise HTTPException(
+            422,
+            "the share of liver clearance through each enzyme must be above 0% and at most 100%",
+        )
     if sum(fms) > 1:
         raise HTTPException(
             422,
-            f"the fractions through the enzymes add up to {sum(fms):.3g}: they cannot "
-            "be more than 1 (all of the victim's liver clearance)",
+            f"the shares through the enzymes add up to {_pct(sum(fms))}: together they cannot "
+            "be more than 100%, which is all of the victim's liver clearance",
         )
     meds = [m.name.casefold() for m in setup.medicines]
     if len(set(meds)) != len(meds):
@@ -451,7 +465,7 @@ def _simulate(
             for f in factors
         ]
     except (ArithmeticError, ValueError) as e:
-        raise HTTPException(422, f"simulation failed: {e}") from e
+        raise HTTPException(422, messages.plain(f"simulation failed: {e}")) from e
     return without, with_
 
 

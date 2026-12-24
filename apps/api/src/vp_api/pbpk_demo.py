@@ -19,6 +19,7 @@ import pint
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
+from vp_api import messages
 from vp_api.demo import (
     DEMO_SOLVER,
     DEMO_WORKERS,
@@ -443,7 +444,7 @@ def run_pbpk(req: PbpkRequest, body: ReferenceBody) -> PbpkRun:
             workers=DEMO_WORKERS,
         )
     except (ArithmeticError, ValueError) as e:
-        raise HTTPException(422, f"simulation failed: {e}") from e
+        raise HTTPException(422, messages.plain(f"simulation failed: {e}")) from e
     bp = float(req.drug.blood_plasma_ratio.to("dimensionless").magnitude)
     plasma = quantity_array(
         mc.concentrations[VENOUS].to("mg/L").magnitude / bp,

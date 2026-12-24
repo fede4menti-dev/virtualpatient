@@ -69,9 +69,10 @@ the tests. Do not edit by hand; CI checks that it is current.
 | REQ-102 Every input screen shows, beside the box, what a usual value is for a healthy adult, what range of patients the model behind the screen was built from, and where each range came from; the two are never merged, and a field with no sourced range shows none | Done | 1 | `apps/api/tests/test_ranges.py` |
 | REQ-103 A saved or printed report writes every number and unit exactly as the screen does, carries the same safety text, and says when it was written | Done | 1 | `packages/reporting/tests/test_display.py` |
 | REQ-104 A typed number that no measurement could produce is refused in the words the screen uses, naming the field and the range it accepts, before any simulation runs, and the engine never answers a screen with a bare server error | Done | 1 | `apps/api/tests/test_clinician_plausibility.py` |
+| REQ-105 Every refusal the server sends a screen is a sentence in the screen's own units and labels: no Python repr, library name, type tag or documentation URL, and no fraction quoted for a field the screen labels in percent | Done | 1 | `apps/api/tests/test_plain_messages.py` |
 
 ## Summary
 
-Done: 29, Partial: 29, Planned: 5, Process: 1. Total: 64.
+Done: 30, Partial: 29, Planned: 5, Process: 1. Total: 65.
 
 Requirements with no test yet (4): REQ-030, REQ-043, REQ-046, REQ-092.

@@ -16,6 +16,7 @@ import pint
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
+from vp_api import messages
 from vp_audit.sim_snapshot import SolverMethod, SolverSettings
 from vp_core import Grade, GradeReason
 from vp_pk import (
@@ -309,7 +310,7 @@ def router() -> APIRouter:
                 workers=DEMO_WORKERS,
             )
         except (ArithmeticError, ValueError) as e:
-            raise HTTPException(422, f"simulation failed: {e}") from e
+            raise HTTPException(422, messages.plain(f"simulation failed: {e}")) from e
         bands = mc.percentiles("central", [5, 50, 95])
         c = mc.concentrations["central"].to("mg/L").magnitude
         t = times.magnitude

@@ -215,14 +215,14 @@ def test_inducer_lowers_exposure() -> None:
                 INHIBITOR,
                 enzyme={"name": "CYP3A", "kdeg": q(0.03, "1/h"), "fm": q(0, "dimensionless")},
             ),
-            "fm must be above 0",
+            "must be above 0% and at most 100%",
         ),
         (
             request(
                 INHIBITOR,
                 enzyme={"name": "CYP3A", "kdeg": q(0.03, "1/h"), "fm": q(1.5, "dimensionless")},
             ),
-            "fm must be above 0",
+            "must be above 0% and at most 100%",
         ),
         (request(perpetrator()), "at least one mechanism"),
         (request(INHIBITOR, victim_start=q(-1, "h")), "before time 0"),

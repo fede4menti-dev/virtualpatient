@@ -471,7 +471,7 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: The red alert reads verbatim: "1 validation error for Perpetration / Value error, Ki must be greater than zero [type=value_error, input_value={'enzyme': 'CYP3A (made-u...ax': None, 'ec50': None}, input_type=dict] / For further information visit https://errors.pydantic.dev/2.14/v/value_error". The whole-body one reads "The server refused the run (HTTP 422): simulation failed: 1 validation error for DrugDisposition Value error, fu must be within (0, 1], got 1.5 [type=value_error, input_value={'fu': Quantity(1.5, "dim…". Neither names the field as it is labelled on screen, so with four medicines × four enzymes there is no way to tell which Ki box is wrong.
 - **What should happen**: Map server validation errors to the on-screen field ("Other medicine 1, effect on CYP3A: Ki must be greater than 0 mg/L"), focus it, and never render Python repr, type tags or library URLs.
 - **Likely cause**: apps/web/src/sim/demoApi.ts:88-101 `errorDetail` returns `detail` verbatim and falls back to `JSON.stringify(body)`
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-059 Validation messages quote fractions for fields the screen labels in percent
 - **Where**: Expert screens (whole body, interactions, simple model)
@@ -479,7 +479,7 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: "fu must be within (0, 1], got 1.5" after the user typed 150 into a box labelled (%). "the fractions through the enzymes add up to 1.3: they cannot be more than 1 (all of the victim's liver clearance)" after the user typed 70% and 60%. The numbers in the message (1.5, 1.3, 1) appear nowhere on the user's screen.
 - **What should happen**: Speak the user's units: "Fraction unbound must be between 0% and 100%; you entered 150%" and "The fm values add up to 130%; they cannot exceed 100%". The fm sum should also be checked and shown live under the enzyme panel rather than after a server round trip.
 - **Likely cause**: apps/web/src/pages/Interaction.tsx:240-247 (`build()` never checks the fm sum) and apps/web/src/sim/demoApi.ts:88
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-060 Pressing Enter in any field starts an 80-second run that cannot be cancelled
 - **Where**: Expert screens (whole body, interactions, simple model)
