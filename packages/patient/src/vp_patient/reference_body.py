@@ -113,7 +113,7 @@ def _bins(keys: Iterable[str], sex: Sex) -> list[int]:
     return ages
 
 
-def age_bins_covered(keys: Iterable[str]) -> list[float]:
+def age_bins_covered(keys: Iterable[str]) -> list[float]:  # units-ok: ages in years, for a screen
     """The ages, in years, the reference physiology gives a body for, lowest first.
 
     Both sexes are covered by the same bins in the bundle; a sex with no records contributes

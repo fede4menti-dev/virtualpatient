@@ -4,9 +4,11 @@ Only copies what the run already holds; it works nothing out, so the report can 
 number the screen did not.
 """
 
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
 from vp_reporting import Band, Citation, Range, Report
+from vp_reporting.display import number, quantity, span
 
 if TYPE_CHECKING:
     from vp_api.clinician import ClinicianRequest, ClinicianResponse
@@ -18,8 +20,16 @@ ROUTE_NAMES = {
 }
 
 
+# Said on the screen's own report sheet, and missing from the saved file until a tester
+# compared the two. An alert section that lists nothing reads as "nothing to worry about".
+NO_SAFETY_CHECKS = (
+    "No safety checks for this drug yet: QT, organ toxicity and dose-limit checks are not "
+    "built, so no safety alert does not mean the regimen is safe."
+)
+
+
 def _q(v: float, unit: str) -> str:  # units-ok: display formatting, unit given alongside
-    return f"{v:g} {unit}"
+    return quantity(v, unit)
 
 
 def to_report(req: "ClinicianRequest", res: "ClinicianResponse") -> Report:
@@ -39,7 +49,7 @@ def to_report(req: "ClinicianRequest", res: "ClinicianResponse") -> Report:
         ("Sex", req.sex),
         ("Age", f"{req.age:~P}"),
         ("Serum creatinine", f"{req.creatinine:~P}"),
-        ("eGFR", f"{_q(round(k.egfr_ml_min_173), 'mL/min/1.73 m²')} ({k.formula})"),
+        ("eGFR", f"{_q(k.egfr_ml_min_173, 'mL/min/1.73m^2')} ({k.formula})"),
         ("Checklist", "none of the exclusions apply (confirmed by the user)"),
         ("Body used", res.body_note),
     ]
@@ -51,11 +61,13 @@ def to_report(req: "ClinicianRequest", res: "ClinicianResponse") -> Report:
         res.renal_note,
         k.note,
         *k.flags,
-        f"Clearance check: predicted {cc.predicted_p50:.3g} L/h "
-        f"(5th to 95th percentile {cc.predicted_p05:.3g} to {cc.predicted_p95:.3g}); observed "
-        f"{cc.observed_mean:g} ± {cc.observed_sd:g} L/h (mean ± SD) in {cc.observed_source}.",
+        f"Clearance check: predicted {_q(cc.predicted_p50, 'L/h')} "
+        f"(5th to 95th percentile {span(cc.predicted_p05, cc.predicted_p95, 'L/h')}); observed "
+        f"{number(cc.observed_mean)} ± {_q(cc.observed_sd, 'L/h')} (mean ± SD) in "
+        f"{cc.observed_source}.",
     ]
-    extra: list[tuple[str, list[str]]] = []
+    alerts = [f"Check this result: {w}" for w in (*k.flags, *(res.tdm.warnings if res.tdm else ()))]
+    extra: list[tuple[str, list[str]]] = [("Alerts", [*alerts, NO_SAFETY_CHECKS])]
     if res.tdm is not None:
         t = res.tdm
         b, a = t.clearance_before, t.clearance_after
@@ -64,10 +76,11 @@ def to_report(req: "ClinicianRequest", res: "ClinicianResponse") -> Report:
                 "Update with measured levels",
                 [
                     f"{t.n_levels} measured level(s); method: {t.method}.",
-                    f"Clearance before: {b.p50:.3g} L/h ({b.p05:.3g} to {b.p95:.3g}).",
-                    f"Clearance after: {a.p50:.3g} L/h ({a.p05:.3g} to {a.p95:.3g}).",
+                    f"Clearance before: {_q(b.p50, 'L/h')} ({span(b.p05, b.p95, 'L/h')}).",
+                    f"Clearance after: {_q(a.p50, 'L/h')} ({span(a.p05, a.p95, 'L/h')}).",
                     *(
-                        f"After update, {m.name}: {m.p50:.3g} {m.unit} ({m.p05:.3g} to {m.p95:.3g})"
+                        f"After update, {m.name}: {_q(m.p50, m.unit)} "
+                        f"({span(m.p05, m.p95, m.unit)})"
                         for m in t.headline_after
                     ),
                     *t.warnings,
@@ -85,6 +98,8 @@ def to_report(req: "ClinicianRequest", res: "ClinicianResponse") -> Report:
         ("Solver", s.solver),
         ("Random seed", str(s.seed)),
         ("Simulated patients", str(s.samples)),
+        # When the file was made. A saved report with no date cannot be placed in time later.
+        ("Report written", datetime.now(UTC).strftime("%d %B %Y, %H:%M UTC")),
     ]
     return Report(
         title=f"VirtualPatient simulation: {res.drug}",

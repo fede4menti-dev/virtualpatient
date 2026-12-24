@@ -32,8 +32,10 @@ def test_has_banners_grade_ranges_sources_and_snapshot() -> None:
     assert "Decision support only. Not a prescription." in html
     assert "Confidence grade D" in html
     assert "Drug model unverified" in html
-    assert "15 ug/L" in html
-    assert "10 to 22 ug/L" in html
+    # The report writes micrograms as mcg, exactly as the screen does (ISMP).
+    assert "15 mcg/L" in html
+    assert "ug/L" not in html
+    assert "10 to 22 mcg/L" in html
     assert "doi:10.1111/x" in html
     assert "abc123" in html
     assert "A-0028, A-0035" in html

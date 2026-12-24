@@ -31,8 +31,8 @@ class RangeOut(BaseModel):
 
     kind: RangeKind
     label: str
-    low: float | None
-    high: float | None
+    low: float | None  # units-ok: display value, its unit is the ``unit`` field
+    high: float | None  # units-ok: display value, its unit is the ``unit`` field
     unit: str
     qualifier: str | None
     source: str
@@ -167,16 +167,16 @@ def _reference_ranges(bundle: DraftBundle) -> list[FieldRanges]:
                 source_locator=low.source_locator,
             )
         )
-    for field, (low, high, unit) in _ACCEPTED.items():
+    for field, (accepted_low, accepted_high, accepted_unit) in _ACCEPTED.items():
         if field not in by_field:
             continue
         by_field[field].append(
             RangeOut(
                 kind="plausible",
                 label=_ACCEPTED_LABEL,
-                low=low,
-                high=high,
-                unit=unit,
+                low=accepted_low,
+                high=accepted_high,
+                unit=accepted_unit,
                 qualifier=None,
                 source=_ACCEPTED_SOURCE,
                 source_locator=_ACCEPTED_LOCATOR,
@@ -203,8 +203,10 @@ def _age_validity(low: float, high: float, source: str) -> FieldRanges:
     )
 
 
-def build_response(
-    reference_bundle: Path | None, age_bins: Iterable[float], physiology_source: str
+def build_response(  # units-ok: age_bins are years, named in the response's ``unit``
+    reference_bundle: Path | None,
+    age_bins: Iterable[float],
+    physiology_source: str,
 ) -> RangesResponse:
     fields: list[FieldRanges] = []
     if reference_bundle is not None:
@@ -215,8 +217,10 @@ def build_response(
     return RangesResponse(fields=tuple(sorted(fields, key=lambda f: f.field)), note=NOTE)
 
 
-def router(
-    reference_bundle: Path | None, age_bins: Iterable[float], physiology_source: str
+def router(  # units-ok: age_bins are years, named in the response's ``unit``
+    reference_bundle: Path | None,
+    age_bins: Iterable[float],
+    physiology_source: str,
 ) -> APIRouter:
     """Read-only ranges for the input screens. Nothing patient-specific passes through here."""
     response = build_response(reference_bundle, age_bins, physiology_source)

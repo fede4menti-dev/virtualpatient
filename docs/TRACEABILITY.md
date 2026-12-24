@@ -67,9 +67,10 @@ the tests. Do not edit by hand; CI checks that it is current.
 | REQ-100 App shell: 44 px top bar with breadcrumbs, search and settings; sticky patient banner; menu that collapses to an icon rail; resizable context panel; footer with the decision-support notice and save status; command palette (Ctrl or Cmd+K); keyboard shortcuts with a "?" list; layout remembered per browser | Partial | 0 | `apps/web/e2e/app-shell.spec.ts`<br>`apps/web/e2e/regimen-builder.spec.ts`<br>`apps/web/e2e/results-workspace.spec.ts` |
 | REQ-101 Population-PK (compartmental) drugs: one- and two-compartment plasma models built from published parameters with their covariate scaling, between-subject variability, the covariate ranges of the source population and the published exposure targets; plasma only, no tissue levels | Partial | 1 | `packages/drug/tests/test_population.py`<br>`packages/pk/tests/test_compartmental.py`<br>`packages/pk/tests/test_exposure.py` |
 | REQ-102 Every input screen shows, beside the box, what a usual value is for a healthy adult, what range of patients the model behind the screen was built from, and where each range came from; the two are never merged, and a field with no sourced range shows none | Done | 1 | `apps/api/tests/test_ranges.py` |
+| REQ-103 A saved or printed report writes every number and unit exactly as the screen does, carries the same safety text, and says when it was written | Done | 1 | `packages/reporting/tests/test_display.py` |
 
 ## Summary
 
-Done: 27, Partial: 29, Planned: 5, Process: 1. Total: 62.
+Done: 28, Partial: 29, Planned: 5, Process: 1. Total: 63.
 
 Requirements with no test yet (4): REQ-030, REQ-043, REQ-046, REQ-092.

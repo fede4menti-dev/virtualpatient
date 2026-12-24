@@ -37,7 +37,7 @@ wastes time or hides meaning; **minor** is polish.
 - **How to see it**: Run any simulation on the Doctor screen, then press "Download report (HTML)" in the result header and open the saved file. (Same content via `curl -s -X POST http://127.0.0.1:8000/api/v1/demo/clinician/report -H 'content-type: application/json' -d '{"sex":"female","age":{"value":50,"unit":"year"},"creatinine":{"value":80,"unit":"umol/L"},"exclusions":[],"confirmed_none":true,"drug":"midazolam","route":"iv_bolus","dose":{"value":5,"unit":"mg"},"number_of_doses":1}'`.)
 - **What happens**: The 16,864-byte file contains 5 occurrences of `ug/L` and zero occurrences of `mcg`: `<td>25.6 ug/L`, `<td>162 ug*h/L`, `<td>16.3 to 39.8 ug/L`. It also carries trailing zeros and abbreviations the screen forbids: `<td>5.0 mg`, `<td>50.0 yr`, `<td>80.0 µmol/L`. The Doctor screen's button is labelled only "Download report (HTML)" with no caveat; the admission that this file breaks the rules is buried on a different page (/reports: "micrograms are not written as mcg, and some numbers keep a trailing zero").
 - **What should happen**: The exported file must obey the same formatter as the screen (mcg, mcg·h/L, 5 mg, 50 years). "ug" is on the ISMP error-prone list precisely because it is misread as "mg" — a 1000-fold error — and this is the artefact a clinician prints and passes on. Until the server is fixed, the button itself must carry the warning, not a page the user may never visit.
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-005 Downloaded server HTML report drops safety text that the printed report carries
 - **Where**: Evidence, validation and reports
@@ -45,7 +45,7 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: The saved file has no "Alerts" section at all. The sentence "No safety checks for this drug yet: QT, organ toxicity and dose-limit checks are not built, so no safety alert does not mean the regimen is safe." is absent (grep count 0 in the file, 1 on screen), as is the sub-heading "Decision support only. Not a prescription. The clinician decides." Both artefacts carry the same snapshot ID f027659e7e6d… and the same numbers, so they look interchangeable, yet only one warns that an empty alert list does not mean safe.
 - **What should happen**: Two renderings of the same run must carry the same safety wording. The server report should reproduce the Alerts block verbatim, including the "no safety checks exist yet" sentence, or the download should be withheld until it does.
 - **Likely cause**: apps/web/src/pages/Reports.tsx:214 builds the Alerts list in the browser only; the server template (POST /api/v1/demo/clinician/report) has no equivalent.
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-006 Downloaded server HTML report breaks the project's own unit and number rules
 - **Where**: Evidence, validation and reports
@@ -53,7 +53,7 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: The file reads "26 ug/L", "17 to 39.5 ug/L", "172 ug*h/L", "Dose 5.0 mg", "Age 55.0 yr", "Serum creatinine 80.0 µmol/L". The screen sheet for the same run reads "26 mcg/L", "172 mcg·h/L", "Dose 5 mg", "55 years", "80 µmol/L". The only warning is a paragraph on the Reports screen; it is not inside the file, so once the file is saved, mailed or printed the reader sees "ug" and "5.0 mg" with nothing telling them the rules were broken.
 - **What should happen**: "mcg" never "ug", no trailing zero (5 mg, 55 years, 80 µmol/L), "mcg·h/L" not "ug*h/L". If the server cannot yet comply, the generated file must carry the warning in its own banner rather than only on the screen that produced it.
 - **Likely cause**: apps/web/src/pages/Reports.tsx:412 (report-server-note) acknowledges the defect but the file still ships; the formatting lives only in apps/web/src/ui/format.ts and sim/clinicianApi.ts showUnit().
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-007 The printed report has no date and pages 2+ carry no patient, drug or safety banner
 - **Where**: Evidence, validation and reports
@@ -61,7 +61,7 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: Nowhere on the report is there a date or time of the run, nor who produced it. Page 1 carries the "Research use only. Not validated for clinical use." banner, the drug, the patient and the grade; pages 2 and 3 carry none of these and no page numbers — page 2 opens mid-sentence with "brief spike at each dose…" and page 3 opens with "A-0027 / A-0028". A loose page 2 or 3 is unidentifiable and unmarked.
 - **What should happen**: A running head on every printed page with drug, patient summary, snapshot ID and "Research use only / not a prescription", a "Page n of m" footer, and a generated-on timestamp in the Patient or header block.
 - **Likely cause**: apps/web/src/pages/Reports.tsx:100 (ReportSheet) emits one flat article; apps/web/src/index.css:900 @media print hides chrome but adds no repeated header/footer.
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-008 Results stay on screen unchanged after the inputs are edited, with nothing marking them out of date
 - **Where**: Expert screens (whole body, interactions, simple model)
@@ -157,7 +157,7 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: Tile 1: "33.8 mcg/L median" then "90% of simulated patients: 21 to 57.4" — no unit. Tile 2: "0.432 mcg/L median" / "90% of simulated patients: 0.0959 to 2.84". Tile 3: "539 mcg·h/L median" / "363 to 929". The organ list repeats it 11 times ("38.6 mcg/L" then "90% range 24.2 to 65"), and the clearance line reads "27.8 L/h (90% of simulated patients 15.8 to 41.5)". Three tiles sit side by side in one row with wildly different scales (33.8, 0.432, 539), so a bare "21 to 57.4" under one of them and "0.0959 to 2.84" under the next is exactly the layout in which a magnitude misread happens.
 - **What should happen**: Every range carries the same unit as the median it belongs to, e.g. "90% of simulated patients: 21 to 57.4 mcg/L". The median already uses showUnit(); the range should too.
 - **Likely cause**: /home/user/virtualpatient/apps/web/src/pages/Doctor.tsx:677 (also Doctor.tsx:735, Doctor.tsx:1021, components/BodyMap.tsx:273)
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-020 Three tabs of the Simulate screen use three different unit systems for the same quantities
 - **Where**: Look, layout and typography

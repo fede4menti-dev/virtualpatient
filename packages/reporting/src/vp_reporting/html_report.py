@@ -12,6 +12,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from html import escape
 
+from vp_reporting.display import number, quantity, span, unit
+
 RESEARCH_BANNER = "Research use only. Not validated for clinical use."
 DECISION_SUPPORT = "Decision support only. Not a prescription."
 
@@ -67,9 +69,8 @@ class Report:
 
 
 def _fmt(x: float) -> str:  # units-ok: display formatting only
-    if x == 0:
-        return "0"
-    return f"{x:.3g}"
+    """The screen's own number rules; see vp_reporting.display."""
+    return number(x)
 
 
 def _rows(pairs: Sequence[tuple[str, str]]) -> str:
@@ -96,8 +97,8 @@ def _chart(b: Band) -> str:
         f"{x(t):.1f},{y(c):.1f}" for t, c in reversed(list(zip(b.times, b.p05, strict=True)))
     )
     median = " ".join(f"{x(t):.1f},{y(c):.1f}" for t, c in zip(b.times, b.p50, strict=True))
-    unit = escape(b.unit)
-    tu = escape(b.time_unit)
+    axis_unit = escape(unit(b.unit))
+    tu = escape(unit(b.time_unit))
     base = height - pad
     return (
         f'<svg role="img" aria-label="Plasma concentration over time: median and 5th to 95th '
@@ -112,7 +113,7 @@ def _chart(b: Band) -> str:
         f"{_fmt(t1)} {tu}</text>"
         f'<text x="{pad - 6}" y="{pad + 4}" font-size="12" text-anchor="end">{_fmt(top)}</text>'
         f'<text x="{pad - 6}" y="{base}" font-size="12" text-anchor="end">0</text>'
-        f'<text x="{pad}" y="{pad - 12}" font-size="12">Plasma ({unit}). Line: median. '
+        f'<text x="{pad}" y="{pad - 12}" font-size="12">Plasma ({axis_unit}). Line: median. '
         "Shaded: 5th to 95th percentile of simulated patients.</text>"
         "</svg>"
     )
@@ -132,8 +133,8 @@ footer{border-top:2px solid #111;margin-top:1rem;padding-top:.5rem;font-weight:6
 def render_report(r: Report) -> str:
     """Return the report as one HTML document (UTF-8, no scripts, no external resources)."""
     headline = "".join(
-        f"<tr><td>{escape(m.name)}</td><td>{_fmt(m.p50)} {escape(m.unit)}</td>"
-        f"<td>{_fmt(m.p05)} to {_fmt(m.p95)} {escape(m.unit)}</td>"
+        f"<tr><td>{escape(m.name)}</td><td>{escape(quantity(m.p50, m.unit))}</td>"
+        f"<td>{escape(span(m.p05, m.p95, m.unit))}</td>"
         f"<td>{escape(m.explanation)}</td></tr>"
         for m in r.headline
     )

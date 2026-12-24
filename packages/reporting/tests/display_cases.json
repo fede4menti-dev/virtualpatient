@@ -1,0 +1,36 @@
+{
+  "note": "The cases the report's Python formatter and the screen's TypeScript formatter must agree on. Read by packages/reporting/tests/test_display.py and by apps/web/e2e-storybook/format-agreement.spec.ts.",
+  "number": [
+    [0, "0"],
+    [5, "5"],
+    [5.0, "5"],
+    [0.5, "0.5"],
+    [25.6, "25.6"],
+    [162.0, "162"],
+    [10000, "10,000"],
+    [0.0959, "0.0959"],
+    [1234.567, "1,230"],
+    [55.0, "55"],
+    [0.432, "0.432"],
+    [2.84, "2.84"],
+    [929.0, "929"],
+    [0.00001, "1 × 10⁻⁵"]
+  ],
+  "unit": [
+    ["ug/L", "mcg/L"],
+    ["ug*h/L", "mcg·h/L"],
+    ["umol/L", "µmol/L"],
+    ["mL/min/1.73m^2", "mL/min/1.73 m²"],
+    ["percent", "%"],
+    ["mg", "mg"],
+    ["L/h", "L/h"],
+    ["1/h", "/h"]
+  ],
+  "quantity": [
+    [5.0, "mg", "5 mg"],
+    [25.6, "ug/L", "25.6 mcg/L"],
+    [162.0, "ug*h/L", "162 mcg·h/L"],
+    [12.0, "percent", "12%"],
+    [80.0, "umol/L", "80 µmol/L"]
+  ]
+}
