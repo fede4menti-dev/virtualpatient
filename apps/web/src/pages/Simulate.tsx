@@ -1,4 +1,5 @@
 import { useRef, useState, type FormEvent } from "react";
+import { runDeadline, runTimeoutMessage, runTimeoutMs } from "../sim/runLimit";
 import { useKept } from "../shell/keptState";
 import { inputStamp, StaleBanner } from "../ui/StaleResult";
 import { ErrorBoundary } from "../ui/ErrorBoundary";
@@ -166,7 +167,13 @@ function SimpleSim() {
     abort.current = ctl;
     setRun({ kind: "running" });
     setRanWith(stamp);
+    const deadline = runDeadline(ctl);
     const out = await runDemo(req, ctl.signal);
+    deadline.clear();
+    if (deadline.timedOut()) {
+      setRun({ kind: "error", message: runTimeoutMessage(runTimeoutMs()) });
+      return;
+    }
     if (ctl.signal.aborted) return;
     setRun(
       out.ok

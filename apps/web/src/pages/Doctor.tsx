@@ -6,6 +6,7 @@ import {
   type ReactNode,
 } from "react";
 
+import { runDeadline, runTimeoutMessage, runTimeoutMs } from "../sim/runLimit";
 import { BandChart } from "../components/BandChart";
 import { BodyMap } from "../components/BodyMap";
 import { isPair, useScenarios } from "../state/scenarios";
@@ -115,10 +116,29 @@ export function DoctorSim() {
   );
   const [assayCv, setAssayCv] = useKept("doctor.assayCv", "");
   const [assaySd, setAssaySd] = useKept("doctor.assaySd", "");
-  const [run, setRun] = useState<Run>({ kind: "idle" });
+  // The result survives leaving the screen, like the inputs: switching to the Simple model tab
+  // and back used to throw away a finished run of 1,000 patients with no warning
+  // (docs/FAULT_LIST.md F-112). In memory only, never on disk (SPEC §12).
+  const [run, setRun] = useKept<Run>("doctor.run", { kind: "idle" });
   // The inputs the shown result was worked out from. Compared with the form on every render,
   // so an edited field marks the result stale instead of leaving it looking current.
-  const [ranWith, setRanWith] = useState<string | null>(null);
+  const [ranWith, setRanWith] = useKept<string | null>("doctor.ranWith", null);
+  // A run that was in flight when the screen went away has no controller to come back to, so
+  // it cannot be waited for: it is reported as interrupted rather than left spinning.
+  useEffect(() => {
+    setRun((r) =>
+      r.kind === "running" && abort.current === null
+        ? {
+            kind: "error",
+            message:
+              "The run was interrupted when you left this screen, so there is no result for these inputs. Press Simulate to run it again.",
+            prev: r.prev,
+          }
+        : r,
+    );
+    // Once, on mount: this is about what the screen came back to, not about later runs.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const stamp = inputStamp([
     sex,
     age,
@@ -238,6 +258,22 @@ export function DoctorSim() {
       levels.length > 0 &&
         (assayCv === "" || assaySd === "") &&
         "Enter your laboratory's assay error (CV and SD) to use measured levels.",
+      // A number that is typed but not usable was not "missing", so pressing Simulate with
+      // -5 in the dose box did nothing at all (docs/FAULT_LIST.md F-116).
+      ...(
+        [
+          ["Age", age],
+          ["Serum creatinine", creat],
+          ["Dose", dose],
+          ["Number of doses", doses],
+          ["Infusion time", duration],
+          ["Time between doses", interval],
+        ] as const
+      ).map(([what, text]) =>
+        text.trim() !== "" && !(Number(text) > 0)
+          ? `${what} must be a number greater than 0. "${text.trim()}" cannot be used.`
+          : false,
+      ),
     ].filter((x): x is string => typeof x === "string");
     if (missing.length > 0) return missing;
     if (sex === null || !chosen || route === null) return missing; // for the type checker
@@ -306,7 +342,17 @@ export function DoctorSim() {
       prev: r.kind === "done" ? { data: r.data, req: r.req } : undefined,
     }));
     setRanWith(stamp);
+    const deadline = runDeadline(ctl);
     const out = await runClinician(req, ctl.signal);
+    deadline.clear();
+    if (deadline.timedOut()) {
+      setRun((r) => ({
+        kind: "error",
+        message: runTimeoutMessage(runTimeoutMs()),
+        prev: r.kind === "running" ? r.prev : undefined,
+      }));
+      return;
+    }
     if (ctl.signal.aborted) return;
     setRun((r) =>
       out.ok
@@ -419,6 +465,7 @@ export function DoctorSim() {
             </div>
             <Num
               label="Age"
+              positive
               unit="years"
               value={age}
               hints={ranges.age}
@@ -426,6 +473,7 @@ export function DoctorSim() {
             />
             <Num
               label="Serum creatinine"
+              positive
               unit="umol/L"
               value={creat}
               hints={forSex(ranges.serum_creatinine, sex)}
@@ -441,7 +489,21 @@ export function DoctorSim() {
                 {drugs}
               </p>
             )}
-            {Array.isArray(drugs) && (
+            {/* A server with no drug model looked exactly like one that was about to work:
+                the select held only "Choose…" and Simulate did nothing visible
+                (docs/FAULT_LIST.md F-116). */}
+            {Array.isArray(drugs) && drugs.length === 0 && (
+              <p
+                role="status"
+                className="vp-notice vp-tone-caution text-sm"
+                data-testid="no-drugs"
+              >
+                No medicine with a model is available on this server, so nothing
+                can be simulated here. The drug library is loaded from the
+                evidence knowledge base; a server started without it lists none.
+              </p>
+            )}
+            {Array.isArray(drugs) && drugs.length > 0 && (
               <div>
                 <label htmlFor="doc-drug" className="block text-sm">
                   Drug
@@ -533,6 +595,7 @@ export function DoctorSim() {
             <legend className="font-semibold">Regimen</legend>
             <Num
               label="Dose"
+              positive
               unit="mg"
               value={dose}
               hints={ranges.dose}
@@ -884,20 +947,35 @@ function RangeBar({ m }: { m: Metric }) {
 }
 
 /** U9 Doherty threshold: the run shows movement within the first frame and counts seconds. */
+/** Past this, a run is not "a few seconds" any more and the text stops saying so. */
+const SLOW_RUN_S = 20;
+
+/** The browser tests shorten it; nothing in the app writes it. */
+function slowRunS(): number {
+  const override = (window as unknown as { __vpSlowRunS?: unknown })
+    .__vpSlowRunS;
+  return typeof override === "number" && override > 0 ? override : SLOW_RUN_S;
+}
+
 function RunProgress({ started, what }: { started: number; what: string }) {
   const [now, setNow] = useState(started);
   useEffect(() => {
     const id = window.setInterval(() => setNow(performance.now()), 250);
     return () => window.clearInterval(id);
   }, []);
+  const seconds = (now - started) / 1000;
   return (
     <div className="mt-2 space-y-1" data-testid="run-progress">
       <div className="vp-progress" aria-hidden="true">
         <span />
       </div>
+      {/* The text used to promise "usually a few seconds" however long it had been running
+          (docs/FAULT_LIST.md F-111). Past SLOW_RUN_S it says what is actually true. */}
       <p className="text-sm text-ink-2" role="status">
-        {what}: {((now - started) / 1000).toFixed(0)} s so far, usually a few
-        seconds.
+        {what}: {seconds.toFixed(0)} s so far
+        {seconds < slowRunS()
+          ? ", usually a few seconds."
+          : ". This is longer than usual. Stop ends it; nothing is saved either way."}
       </p>
     </div>
   );

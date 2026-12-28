@@ -491,3 +491,23 @@ test("a derived readout carries its published band, open end and all", async ({
   await expect(egfr).toContainText("90 mL/min or more");
   await expect(egfr).toContainText("G2 is not CKD either");
 });
+
+test("a typed zero is refused in the box, not reported as empty", async ({
+  page,
+}) => {
+  // Covers: REQ-100
+  // 0 and negatives were dropped from the request, and the derived row then said the field
+  // was "not entered" while the number sat in the box (F-115).
+  await mock(page, []);
+  await page.goto("/patients");
+  await page.getByLabel(/^Serum creatinine/).fill("0");
+  const alert = page.getByRole("alert").filter({ hasText: "Serum creatinine" });
+  await expect(alert).toContainText("must be more than 0");
+
+  await page.getByLabel(/^Serum creatinine/).fill("-5");
+  await expect(alert).toContainText("must be more than 0");
+
+  // A usable value clears it.
+  await page.getByLabel(/^Serum creatinine/).fill("70");
+  await expect(alert).toHaveCount(0);
+});

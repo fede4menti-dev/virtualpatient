@@ -50,7 +50,16 @@ export function useSavedPatients(): [Availability | null, () => void] {
   const [tick, setTick] = useState(0);
   useEffect(() => {
     let live = true;
-    void savedPatients().then((a) => live && setState(a));
+    // Whatever happens, the loading state ends: a rejected promise used to leave it hanging
+    // for ever with no message (F-109).
+    void savedPatients()
+      .catch(
+        (e: unknown): Availability => ({
+          state: "error",
+          message: `Saved patients could not be loaded (${e instanceof Error ? e.message : String(e)}).`,
+        }),
+      )
+      .then((a) => live && setState(a));
     return () => {
       live = false;
     };

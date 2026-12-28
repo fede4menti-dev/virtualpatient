@@ -577,3 +577,45 @@ test("a screen that says nothing is stored never prints a stored record", async 
   // Nothing stored was even asked for.
   expect(recordAsked).toBe(0);
 });
+
+test("a malformed patient list ends the loading state with a reason", async ({
+  page,
+}) => {
+  // Covers: REQ-096
+  // The JSON parse sat outside the fetch's try, so a body that was not JSON threw out of the
+  // promise and the section read "Loading saved patients…" for ever (F-109).
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  await page.route("**/api/v1/patients", (r) =>
+    r.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: "{not json",
+    }),
+  );
+  await page.goto("/");
+  const saved = page.getByTestId("saved-patients");
+  await expect(saved).toContainText("could not be read");
+  await expect(saved).not.toContainText("Loading saved patients");
+  expect(errors).toEqual([]);
+});
+
+test("the API badge follows the API, not the page load", async ({ page }) => {
+  // Covers: REQ-096
+  // The footer checked /health once at mount and kept "connected" in green while every
+  // request on the page was failing (F-110).
+  let healthy = true;
+  await page.route("**/health", (r) =>
+    healthy
+      ? r.fulfill({ json: { status: "ok" } })
+      : r.fulfill({ status: 503, json: { status: "down" } }),
+  );
+  await page.goto("/");
+  await expect(page.getByTestId("api-status")).toHaveText("connected");
+
+  // The next failed request is enough: the badge does not wait for its own interval.
+  healthy = false;
+  await page.route("**/api/v1/patients", (r) => r.fulfill({ status: 503 }));
+  await page.reload();
+  await expect(page.getByTestId("api-status")).toHaveText("not reachable");
+});

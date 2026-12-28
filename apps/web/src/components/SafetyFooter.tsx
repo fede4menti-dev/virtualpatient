@@ -1,10 +1,5 @@
-import { useEffect, useState } from "react";
-
+import { useApiHealth } from "../hooks/useApiHealth";
 import type { SaveState } from "../shell/ShellContext";
-
-interface Health {
-  status: string;
-}
 
 /** Persistent footer (SPEC §11.1, §11.2, brief §5): decision-support notice, research use,
  * system state and whether there is unsaved work. */
@@ -13,18 +8,7 @@ export function SafetyFooter({
 }: {
   save?: SaveState;
 }) {
-  const [api, setApi] = useState<"checking" | "up" | "down">("checking");
-
-  useEffect(() => {
-    let cancelled = false;
-    fetch("/health")
-      .then(async (r) => (r.ok ? ((await r.json()) as Health) : null))
-      .then((h) => !cancelled && setApi(h?.status === "ok" ? "up" : "down"))
-      .catch(() => !cancelled && setApi("down"));
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  const api = useApiHealth();
 
   return (
     <footer aria-label="Decision support notice" className="vp-footer">

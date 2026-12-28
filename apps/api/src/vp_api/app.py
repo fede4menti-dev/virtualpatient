@@ -1,5 +1,6 @@
 """FastAPI application factory (P0-18)."""
 
+import math
 from functools import lru_cache
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated
@@ -60,6 +61,23 @@ def _cached_engine(physiology: str, equations: str, drug: str) -> "ClinicianEngi
 CANNOT_READ = "The server could not read that request."
 
 
+def _json_safe(value: object) -> object:
+    """The same structure with every non-finite float written out as text.
+
+    A request carrying the JSON token ``NaN`` or ``Infinity`` is refused with 422, and
+    pydantic puts the offending input in the error. Serialising that error then failed,
+    because NaN is not JSON, so the reader was sent a 500 for a request the server had
+    already understood and refused in words (docs/FAULT_LIST.md F-114).
+    """
+    if isinstance(value, float) and not math.isfinite(value):
+        return str(value)
+    if isinstance(value, dict):
+        return {k: _json_safe(v) for k, v in value.items()}
+    if isinstance(value, list | tuple):
+        return [_json_safe(v) for v in value]
+    return value
+
+
 def create_app(
     settings: Settings | None = None,
     resolve_key: KeyResolver | None = None,
@@ -88,7 +106,7 @@ def create_app(
             content={
                 "detail": " ".join(s for s in said if s)
                 or "The server could not read that request.",
-                "fields": jsonable_encoder(exc.errors()),
+                "fields": _json_safe(jsonable_encoder(exc.errors())),
             },
         )
 

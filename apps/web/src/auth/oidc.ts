@@ -7,6 +7,8 @@
  * * If VITE_OIDC_AUTHORITY is not set (the local demo), login is simply not offered.
  */
 
+import { noteApiTrouble } from "../sim/health";
+
 const AUTHORITY =
   (import.meta.env.VITE_OIDC_AUTHORITY as string | undefined) ?? "";
 const CLIENT_ID =
@@ -172,5 +174,16 @@ export function apiFetch(
   const s = currentSession();
   const headers = new Headers(init.headers);
   if (s) headers.set("Authorization", `Bearer ${s.accessToken}`);
-  return fetch(input, { ...init, headers });
+  // A call that cannot be reached, or that the server itself fails, re-reads the health badge
+  // at once, so the footer never reports "connected" over a screen full of failures (F-110).
+  return fetch(input, { ...init, headers }).then(
+    (r) => {
+      if (r.status >= 500) noteApiTrouble();
+      return r;
+    },
+    (e: unknown) => {
+      noteApiTrouble();
+      throw e;
+    },
+  );
 }

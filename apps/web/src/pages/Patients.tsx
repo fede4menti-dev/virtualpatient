@@ -670,6 +670,9 @@ function Field(props: {
       onChange={props.onChange}
       hints={props.hints ?? []}
       required={false}
+      // Every box on this screen is a measurement, so 0 and below are refused where they are
+      // typed rather than dropped from the request (F-115).
+      positive
       hatchWhenEmpty
     />
   );

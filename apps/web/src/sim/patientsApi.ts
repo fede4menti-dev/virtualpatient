@@ -109,7 +109,17 @@ async function call<T>(path: string, init?: RequestInit): Promise<Outcome<T>> {
   }
   if (!r.ok)
     return { ok: false, status: r.status, message: await serverMessage(r) };
-  return { ok: true, data: (await r.json()) as T };
+  // A body that is not the JSON it claims to be used to throw out of this promise, so the
+  // caller's loading state never ended and the list spun for ever (docs/FAULT_LIST.md F-109).
+  try {
+    return { ok: true, data: (await r.json()) as T };
+  } catch (e) {
+    return {
+      ok: false,
+      status: r.status,
+      message: `The server's answer could not be read (${e instanceof Error ? e.message : String(e)}).`,
+    };
+  }
 }
 
 const post = <T>(path: string, body: unknown) =>

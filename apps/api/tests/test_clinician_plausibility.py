@@ -7,6 +7,7 @@ on screen was thrown away for a typo in an unrelated box (docs/FAULT_LIST.md F-0
 Covers: REQ-104
 """
 
+import json
 from typing import Any
 
 import pytest
@@ -50,3 +51,24 @@ def test_a_measurable_extreme_still_runs() -> None:
     if r.status_code == 422:
         # Refused for the model's validity domain, which is a different, sourced reason.
         assert "BLOCKED" in r.json()["detail"]
+
+
+@pytest.mark.parametrize("field", ["age", "creatinine", "dose", "interval"])
+@pytest.mark.parametrize("token", ["NaN", "Infinity", "-Infinity"])
+def test_a_non_finite_number_is_refused_by_field(field: str, token: str) -> None:
+    """NaN and the infinities are refused at the wire, with the field named.
+
+    Python's JSON reader accepts those three tokens, so one could pass the plausibility
+    bounds (NaN compares false against everything) and reach the engine as a bare 500 with
+    no field named (docs/FAULT_LIST.md F-114).
+    """
+    unit = {"age": "year", "creatinine": "umol/L", "dose": "mg", "interval": "h"}[field]
+    body = request(number_of_doses=2, interval=q(8, "h"))
+    body[field] = {"value": token, "unit": unit}
+    # The token has to go on the wire unquoted, which json.dumps will not do for a string.
+    raw = json.dumps(body).replace(f'"{token}"', token)
+    r = CLIENT.post(URL, content=raw, headers={"content-type": "application/json"})
+    assert r.status_code == 422, r.text
+    detail = r.json()["detail"]
+    said = detail if isinstance(detail, str) else json.dumps(detail)
+    assert "not a measurable value" in said or field in said, said

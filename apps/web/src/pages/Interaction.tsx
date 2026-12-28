@@ -748,6 +748,7 @@ function planned(
     (vn === 1 || ok(victim.interval))
   )
     out.push({
+      key: "victim",
       name,
       role: "victim",
       dose: `${Number(victim.dose)} mg`,
@@ -769,6 +770,7 @@ function planned(
     )
       continue;
     out.push({
+      key: `other:${m.id}`,
       name: m.name.trim(),
       role: "other",
       dose: `${Number(m.dose)} mg`,
@@ -1058,7 +1060,9 @@ function InteractionResults({
 
       <DoseTimeline
         title="Doses simulated"
-        lines={data.schedule}
+        /* The server's schedule carries no identity of its own, and two medicines in it can
+           share a name, so each row is keyed by its place in the answer (F-105). */
+        lines={data.schedule.map((l, i) => ({ ...l, key: `${i}:${l.name}` }))}
         end={data.times.at(-1)}
       />
 

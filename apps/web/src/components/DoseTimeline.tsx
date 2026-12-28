@@ -1,4 +1,4 @@
-import { ZoomIn, ZoomOut } from "lucide-react";
+import { Maximize2, ZoomIn, ZoomOut } from "lucide-react";
 import { useState, type KeyboardEvent, type PointerEvent } from "react";
 
 import { useChartWidth } from "../hooks/useChartWidth";
@@ -12,6 +12,13 @@ import { useChartWidth } from "../hooks/useChartWidth";
  */
 
 export interface TimelineLine {
+  /**
+   * This row's own identity, unique in the list.
+   *
+   * Rows were keyed by role and name, so two lines for the same medicine collided and React
+   * dropped one of them (docs/FAULT_LIST.md F-105).
+   */
+  key: string | number;
   name: string;
   role: "victim" | "other";
   dose: string;
@@ -176,15 +183,38 @@ export function DoseTimeline({
             <ZoomOut aria-hidden="true" size={14} strokeWidth={1.5} />
             Zoom out
           </button>
+          {/* One press back to the whole course. Zooming in centred on the middle of the
+              window, so a window could hold no dose at all and only repeated zooming out got
+              back (docs/FAULT_LIST.md F-106). */}
+          <button
+            type="button"
+            className="vp-btn vp-btn-ghost vp-btn-sm"
+            onClick={() => setView(null)}
+            disabled={!view}
+            data-testid="timeline-fit"
+          >
+            <Maximize2 aria-hidden="true" size={14} strokeWidth={1.5} />
+            Whole course
+          </button>
         </div>
       </div>
+      {view && !lines.some((l) => l.times.some((t) => visible(t))) && (
+        <p
+          role="status"
+          className="vp-notice vp-tone-caution text-sm"
+          data-testid="timeline-empty-window"
+        >
+          No dose falls between {+from.toPrecision(4)} and {+to.toPrecision(4)}{" "}
+          h. The course itself is unchanged.
+        </p>
+      )}
       <div className="viz-root space-y-1">
         {lines.map((l, lineIndex) => {
           const victim = l.role === "victim";
           const mark = victim ? "var(--viz-series)" : "var(--viz-text-2)";
           return (
             <div
-              key={`${l.role}-${l.name}`}
+              key={l.key}
               className="grid items-center gap-x-3 md:grid-cols-[12rem_minmax(0,1fr)]"
               data-testid="timeline-row"
             >
@@ -356,10 +386,7 @@ export function DoseTimeline({
           </thead>
           <tbody>
             {lines.map((l) => (
-              <tr
-                key={`${l.role}-${l.name}`}
-                className="border-t border-line align-top"
-              >
+              <tr key={l.key} className="border-t border-line align-top">
                 <th scope="row" className="py-1 pr-3 text-left font-semibold">
                   {l.name}
                 </th>

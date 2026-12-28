@@ -852,7 +852,7 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: The console fills with "Encountered two children with the same key … Non-unique keys may cause children to be duplicated and/or omitted" — 30+ occurrences in one session — because both rows produce a check titled "Midazolam: dose, route not entered yet". React may drop one of the two warnings.
 - **What should happen**: Key the alerts by the regimen line key, not by the human-readable title, so a per-medicine warning can never be omitted.
 - **Likely cause**: apps/web/src/pages/RegimenBuilder.tsx:434 and :453 use `key={c.title}`; preCheck (lines 88-124) builds identical titles for identical drug names.
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-106 The timeline can be zoomed into an empty window with no doses and no way to reset
 - **Where**: Regimen builder and regimens
@@ -860,7 +860,7 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: The visible window becomes 9.155 to 9.745 h, which contains no dose at all: the lane is blank with no "no doses in this window" note. There is no "Fit" or "Reset zoom" control — the only way back is six clicks of Zoom out.
 - **What should happen**: A reset/fit control, and a note in the lane when the current window holds no dose.
 - **Likely cause**: apps/web/src/components/DoseTimeline.tsx:85-92 — zoom() centres on the current midpoint with no awareness of where the doses are, and setView(null) is only reachable by zooming all the way out.
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-107 Negative and non-numeric doses are accepted and reported as "not entered"
 - **Where**: Regimen builder and regimens
@@ -868,7 +868,7 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: Both are kept in the field. The timeline label reads "dose not entered" and the pre-check says "Midazolam: dose … not entered yet / Nothing is filled in for you." — but a dose WAS entered, it is just invalid. No field-level error, no invalid styling, and the Simulate button's reason also says "Enter the dose."
 - **What should happen**: Reject or flag the value where it was typed ("a dose must be a positive number"), rather than telling the user nothing was entered when their typing is sitting in the box.
 - **Likely cause**: apps/web/src/pages/RegimenBuilder.tsx:512-519 is a plain text input with no validation; preCheck (line 112) collapses "invalid" into "not entered".
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-108 The drug search promises brand, class and code matching but only the generic name is searchable, and a load failure is reported as a spelling mistake
 - **Where**: Regimen builder and regimens
@@ -876,7 +876,7 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: The placeholder reads "Generic or brand name, class, or code" but every entry is built with brands: [], drugClass: "" and codes: [], so only the generic matches. When the drug list fails to load, the dropdown says "No drug matches \"mid\". Check the spelling, or search by brand or class." — blaming the user's typing for a server failure. The catalogue also contains exactly one drug (midazolam), with no "1 of 1" or "more drugs coming" indication.
 - **What should happen**: Either populate brands/class/codes or drop them from the placeholder; and when the catalogue failed to load, say so in the dropdown instead of suggesting a spelling check.
 - **Likely cause**: apps/web/src/pages/RegimenBuilder.tsx:207-215 builds DrugEntry with empty brands/class/codes; apps/web/src/ui/DrugSearch.tsx:106-109 has one no-match message with no knowledge of load state.
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-109 "Recent patients" spins forever on a malformed response, with an uncaught page error
 - **Where**: Resilience and failure handling
@@ -884,7 +884,7 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: The Home page "Recent patients" section shows "Loading saved patients…" indefinitely — still there after 15 s — and two uncaught page errors (`Expected property name or '}' in JSON at position 1`) are thrown. The section never reaches an error state because the promise rejects rather than resolving.
 - **What should happen**: The JSON parse must be inside the same try/catch as the fetch so the failure becomes "Saved patients could not be loaded", and the loading state must have a terminal failure branch so the spinner can never be permanent.
 - **Likely cause**: apps/web/src/sim/patientsApi.ts:102 — `return { ok: true, data: (await r.json()) as T }` sits outside the try block; apps/web/src/components/SavedPatients.tsx:53 — `void savedPatients().then(...)` with no `.catch`.
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-110 Footer claims "API: connected" while every API call is failing
 - **Where**: Resilience and failure handling
@@ -892,7 +892,7 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: The footer indicator stays green and reads "API: connected" while every request on the page is returning 500 or ERR_FAILED and the screens above it are showing "could not be reached" messages. It is only correct if the API is already down at page load (then it correctly reads "not reachable"). If /health merely hangs, it stays on "checking" forever (still "checking" after 25 s).
 - **What should happen**: The health check should re-run on an interval and after any failed API call, and should time out; the indicator must reflect the current state, not the state at mount. A system-state badge that lies is worse than none in a clinical tool.
 - **Likely cause**: apps/web/src/components/SafetyFooter.tsx:14-23 — one `fetch("/health")` in a `useEffect` with `[]` deps, no interval, no timeout.
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-111 A slow or hung run sticks on "Simulating…" forever, with no cancel and a reassurance that is false
 - **Where**: Resilience and failure handling
@@ -900,7 +900,7 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: After 190 s the page still reads "Simulating 1,000 virtual patients: 190 s so far, usually a few seconds." The submit button is a disabled "Simulating…" and there is no Cancel/Stop button anywhere on the screen (searched for cancel/stop/abort — 0 matches). There is no request timeout, so the state never resolves. The only escape is a reload, which (see next finding) destroys every typed input.
 - **What should happen**: Every run needs a timeout (and the fetch already has an AbortController wired in), a visible Cancel button, and progress text that stops claiming "usually a few seconds" once it is clearly not — e.g. "Still running after 60 s. Cancel and try again?".
 - **Likely cause**: apps/web/src/pages/Doctor.tsx:540-570 — the action bar has only the submit button and RunProgress; `runClinician` in apps/web/src/sim/clinicianApi.ts has no timeout, and `abort.current?.abort()` can only be reached from a new submit, which the disabled button prevents.
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-112 Switching sub-tab, navigating away, or reloading silently destroys all typed inputs and the finished result
 - **Where**: Resilience and failure handling
@@ -908,15 +908,17 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: In all three cases the result is gone (0 result blocks) and every field is blank again — sex, age, creatinine, drug, route, dose, number of doses, measured levels. A 20-40 s simulation plus all the patient data entered by hand is lost with no confirmation, no warning and no way to get it back. Throughout, the footer keeps saying "Nothing unsaved". The shared scenario store does keep the run (the Compare page says "Your latest run is …"), so the doctor screen is throwing away state the app still holds.
 - **What should happen**: Form state and the last result must survive tab switching and in-app navigation (lift into the existing scenario context or sessionStorage), and the footer's "Nothing unsaved" must not be shown while there is an unsaved run or unsaved typed input; a reload or navigation that would discard a run should warn first.
 - **Likely cause**: apps/web/src/pages/Simulate.tsx:110-118 — the tab panel unmounts DoctorSim entirely, and all of its state lives in component-local useState (apps/web/src/pages/Doctor.tsx:79 onwards).
-- **Fixed**: [ ]
+- **How it was fixed**: the result and the stamp it was run with now go through `useKept`, like the inputs already did, so a tab switch or in-app navigation keeps both. A run that was in flight when the screen went away comes back as "interrupted", because its request cannot be waited for any more. A reload still clears everything, and deliberately so: SPEC §12 forbids patient data at rest in the demo, so nothing typed here is written to disk or to browser storage.
+- **Fixed**: [x]
 
 ### F-113 Server 500s are shown to the clinician as the bare words "Internal Server Error"
 - **Where**: Resilience and failure handling
 - **How to see it**: Doctor screen: Female, Age 60, Serum creatinine 0, Midazolam, IV bolus, Dose 5, 1 dose, "None of these apply", Simulate. Also: with a result on screen, click "Download report (HTML)" while the report endpoint returns 500.
 - **What happens**: A red alert appears containing only "Internal Server Error" (for the report button: "HTTP 500: Internal Server Error"). It does not say what went wrong, which input caused it, whether the user can fix it, or whether to retry. The user's actual mistake — entering 0 for creatinine — is never mentioned.
+- **How it was fixed**: `serverMessage` already translates every 5xx into a sentence (F-071); what was left was the server's side, done under F-114: a request carrying NaN or Infinity is refused with 422 and the field named, instead of reaching the engine and coming back as a bare 500.
 - **What should happen**: The client should translate any 5xx into a plain sentence with a next step ("The server could not finish this run. Check the serum creatinine, or try again."), and the server should return a 422 naming the field instead of a 500 (see the next finding).
 - **Likely cause**: apps/web/src/sim/demoApi.ts errorDetail() falls back to `r.statusText` when the body is not JSON; apps/web/src/sim/clinicianApi.ts runClinician passes that straight to the alert.
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-114 API returns 500 with a plain-text body for several reachable bad inputs that deserve a 422
 - **Where**: Resilience and failure handling
@@ -924,7 +926,7 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: All five return `HTTP 500` with `content-type: text/plain` and the 21-byte body `Internal Server Error`. Contrast: age 200 correctly returns 422 with "reference physiology covers ages 30 to 100 years; got 200.0 (BLOCKED: ...)". Because the body is not JSON, the web client's errorDetail() cannot extract anything and falls back to the status text, which is what produces the useless alert above.
 - **What should happen**: Reject creatinine <= 0 and non-finite quantity values in the request model with a 422 and a message naming the field, so the error is both correct HTTP semantics and something the UI can show.
 - **Likely cause**: apps/api/src/vp_api/clinician.py — the Quantity validator accepts float('nan')/float('inf') and creatinine is not bounded below; the eGFR computation then raises.
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-115 Values of 0 or less typed into the Patient Builder are silently discarded and reported as "not entered"
 - **Where**: Resilience and failure handling
@@ -932,7 +934,7 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: With 0 sitting visibly in the creatinine box, the eGFR row reads "Needs: creatinine, acute care. Nothing is filled in for you." With 400 and 0 in the ECG boxes, the QTc row reads "Needs: RR. Nothing is filled in for you." The app tells the user a field is empty while their own typed value is on screen in that field. Negative values behave the same way.
 - **What should happen**: A value the user typed must never be dropped without a word. Either refuse it inline ("Serum creatinine must be greater than 0") or send it and let the server say why it cannot be used.
 - **Likely cause**: apps/web/src/pages/Patients.tsx:79-82 — `if (v !== null && Number.isFinite(v) && v > 0) out[k] = ...`, so 0, negatives and non-finite values are omitted from the request entirely.
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-116 Empty drug list leaves the Doctor screen with no explanation and a button that does nothing visible
 - **Where**: Resilience and failure handling
@@ -940,7 +942,7 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: The Drug select contains only "Choose…" and the page says nothing about why there are no medicines — it looks identical to a page that is about to work. Pressing Simulate produces no request, no alert, no message and no change anywhere on the page (the submit is stopped by native HTML validation whose bubble is attached to a control the user may not even be looking at). The same dead-feeling press happens for any invalid field, e.g. Dose -5: no alert region text, nothing appended to [role="alert"].
 - **What should happen**: An empty drug list should render a message where the select is ("No medicines with a model are available on this server") and disable Simulate with a reason. Invalid-field submits should produce the app's own inline error summary next to the button, not rely only on the native bubble.
 - **Likely cause**: apps/web/src/pages/Doctor.tsx — the drugs listing has a loading branch ("Loading medicines…") and an error branch but no empty-array branch; validation in build() is only reached after native validation passes.
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-117 "6800000.0 kg/m²" shown as "Exact (definition)" — trailing zero, no thousands separator, no plausibility flag
 - **Where**: Resilience and failure handling

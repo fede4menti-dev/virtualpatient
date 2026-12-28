@@ -125,6 +125,14 @@ export function doseTimes(l: RegimenLine): number[] | null {
 
 interface Check {
   severity: Severity;
+  /**
+   * What this check is about, unique across the list.
+   *
+   * Two lines for the same medicine built the same title, and the list was keyed by title, so
+   * React saw duplicate keys and dropped one medicine's warning (docs/FAULT_LIST.md F-105).
+   * A per-line check carries its line's key; a whole-regimen one carries its own name.
+   */
+  id: string;
   title: string;
   reason: string;
 }
@@ -144,6 +152,7 @@ export function preCheck(
     if (!model) {
       out.push({
         severity: "warning",
+        id: `${l.key}:no-model`,
         title: `No drug model for ${name}`,
         reason:
           "It is shown on the timeline, but it cannot be simulated and its interactions are not assessed.",
@@ -151,6 +160,7 @@ export function preCheck(
     } else if (l.route && model.blocked_routes[l.route]) {
       out.push({
         severity: "warning",
+        id: `${l.key}:route-blocked`,
         title: `${name}: this route is blocked`,
         reason: model.blocked_routes[l.route]!,
       });
@@ -158,6 +168,7 @@ export function preCheck(
       const r = routes.get(l.route);
       out.push({
         severity: "warning",
+        id: `${l.key}:route-unmodelled`,
         title: `${name}: ${r?.name ?? l.route} is not modelled`,
         reason:
           r?.detail ??
@@ -167,11 +178,22 @@ export function preCheck(
     if (num(l.doses) > MAX_DOSES)
       out.push({
         severity: "critical",
+        id: `${l.key}:too-many-doses`,
         title: `${name}: ${formatCount(num(l.doses))} doses is more than this can simulate`,
         reason: `The engine takes up to ${formatCount(MAX_DOSES)} doses in one regimen. Enter a shorter course.`,
       });
+    const typedDose = l.dose.trim();
+    if (typedDose !== "" && !(num(l.dose) > 0))
+      out.push({
+        severity: "warning",
+        id: `${l.key}:dose-not-a-number`,
+        title: `${name}: "${typedDose}" is not a dose`,
+        reason: Number.isFinite(num(l.dose))
+          ? "A dose must be more than zero. Nothing is corrected for you."
+          : "A dose must be a number. Nothing is corrected for you.",
+      });
     const missing = [
-      !(num(l.dose) > 0) && "dose",
+      typedDose === "" && "dose",
       !l.route && "route",
       doseTimes(l) === null && "schedule",
       l.route === "iv_infusion" &&
@@ -181,6 +203,7 @@ export function preCheck(
     if (missing.length)
       out.push({
         severity: "info",
+        id: `${l.key}:not-entered`,
         title: `${name}: ${missing.join(", ")} not entered yet`,
         reason: "Nothing is filled in for you.",
       });
@@ -189,6 +212,7 @@ export function preCheck(
     if (count > 1)
       out.push({
         severity: "warning",
+        id: `duplicate:${n}`,
         title: `${tallMan(lines.find((l) => l.name.toLowerCase() === n)!.name)} is listed ${count} times`,
         reason:
           "Check this is meant: doses of the same medicine add up in the body.",
@@ -197,6 +221,7 @@ export function preCheck(
   if (lines.length > 1)
     out.push({
       severity: "info",
+      id: "pairs",
       title: "Drug pairs not assessed here",
       reason:
         "No curated interaction data is loaded yet. To simulate a pair with values you enter, use Simulate, Interactions (expert).",
@@ -204,12 +229,14 @@ export function preCheck(
   if (lines.length) {
     out.push({
       severity: "info",
+      id: "dose-limits",
       title: "No dose-limit checks yet",
       reason:
         "Maximum doses need label data that is not in the knowledge base yet, so no flag here does not mean a dose is within limits.",
     });
     out.push({
       severity: "info",
+      id: "allergies",
       title: "Allergies not checked",
       reason:
         "No allergy list is loaded on this screen, so allergy cross-reactivity is not checked. The HLA check is further down.",
@@ -342,6 +369,7 @@ export function RegimenBuilder() {
     if (!times) return [];
     return [
       {
+        key: l.key,
         name: tallMan(l.name),
         role: "other" as const,
         dose: num(l.dose) > 0 ? `${exactDose(num(l.dose))} ${l.unit}` : "",
@@ -402,6 +430,7 @@ export function RegimenBuilder() {
           drugs={catalogue}
           onPick={(d) => add(d.generic, d.id)}
           label="Find a drug with a model"
+          loadFailed={loadError !== null}
         />
         <form
           className="flex flex-wrap items-end gap-2"
@@ -547,7 +576,7 @@ export function RegimenBuilder() {
                 .filter((c) => c.severity !== "info")
                 .map((c) => (
                   <SeverityAlert
-                    key={c.title}
+                    key={c.id}
                     severity={c.severity}
                     title={c.title}
                     reason={c.reason}
@@ -565,7 +594,7 @@ export function RegimenBuilder() {
                       .filter((c) => c.severity === "info")
                       .map((c) => (
                         <SeverityAlert
-                          key={c.title}
+                          key={c.id}
                           severity={c.severity}
                           title={c.title}
                           reason={c.reason}

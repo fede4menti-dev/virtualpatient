@@ -135,7 +135,7 @@ test("no drug value or Kp is pre-filled", async ({ page }) => {
     page.getByLabel("Hepatic intrinsic clearance, median (L/h)"),
   ).toHaveValue("");
   await expect(page.getByLabel("Adipose", { exact: true })).toHaveValue("");
-  await expect(page.getByLabel("Age (30 to 100) (years)")).toHaveValue("");
+  await expect(page.getByLabel("Age (years)")).toHaveValue("");
 });
 
 test("a missing Kp is named and nothing is sent", async ({ page }) => {
@@ -264,7 +264,7 @@ test("a blocked age is shown as the server says it", async ({ page }) => {
   );
   await openTab(page);
   await page.getByRole("button", { name: "Fill in made-up example" }).click();
-  await page.getByLabel("Age (30 to 100) (years)").fill("25");
+  await page.getByLabel("Age (years)").fill("25");
   await page.getByRole("button", { name: "Run whole-body simulation" }).click();
   await expect(page.getByRole("alert")).toContainText("BLOCKED");
   await expect(page.getByTestId("pbpk-results")).toHaveCount(0);

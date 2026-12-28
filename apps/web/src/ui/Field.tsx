@@ -119,6 +119,13 @@ export interface NumProps {
   disabled?: boolean;
   /** An error from elsewhere (the server, or a rule across two fields). */
   error?: string | null;
+  /**
+   * This is a measurement, so zero and below are not usable.
+   *
+   * Without it a typed 0 or -5 was dropped from the request and the screen then said the
+   * field was "not entered" while the number sat in the box (docs/FAULT_LIST.md F-115).
+   */
+  positive?: boolean;
   /** Hatch the box while it is empty, the house style for "nothing here yet". */
   hatchWhenEmpty?: boolean;
 }
@@ -145,6 +152,7 @@ export function Num({
   name,
   disabled,
   error,
+  positive = false,
   hatchWhenEmpty = false,
 }: NumProps) {
   const id = useId();
@@ -162,17 +170,31 @@ export function Num({
     value.trim() !== "" &&
     Number.isFinite(n) &&
     n > Number(max);
+  const typed = value.trim() !== "";
+  // A box with something in it is never reported as empty. Either the value is usable or the
+  // field says why it is not (F-115).
+  const notANumber = typed && !Number.isFinite(n);
+  const underMin =
+    typed && Number.isFinite(n) && (positive ? n <= 0 : n < Number(min));
   const message =
     error ??
-    (nonInteger
-      ? `${label} is a count of doses, so it must be a whole number.`
-      : overMax
-        ? `${label} cannot be more than ${formatNumber(Number(max))} here.`
-        : problem
-          ? `${formatNumber(n)}${unit ? ` ${formatUnit(unit)}` : ""} is ${WORDING[problem.kind]} (${rangeText(problem)}).`
-          : null);
+    (notANumber
+      ? `${label} must be a number. "${value.trim()}" cannot be read as one.`
+      : underMin
+        ? positive
+          ? `${label} must be more than 0. A measurement of 0 or less cannot be used.`
+          : `${label} cannot be less than ${formatNumber(Number(min))}.`
+        : nonInteger
+          ? `${label} is a count of doses, so it must be a whole number.`
+          : overMax
+            ? `${label} cannot be more than ${formatNumber(Number(max))} here.`
+            : problem
+              ? `${formatNumber(n)}${unit ? ` ${formatUnit(unit)}` : ""} is ${WORDING[problem.kind]} (${rangeText(problem)}).`
+              : null);
   const blocking =
     Boolean(error) ||
+    notANumber ||
+    underMin ||
     nonInteger ||
     overMax ||
     problem?.kind === "plausible" ||

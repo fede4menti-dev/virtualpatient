@@ -1,5 +1,6 @@
 /** Wire types for POST /api/v1/demo/simulate (apps/api/src/vp_api/demo.py). */
 
+import { noteApiTrouble } from "./health";
 import { firstBadField, wrongShapeMessage } from "./shape";
 
 export interface Quantity {
@@ -91,11 +92,13 @@ export async function runDemo(
       signal,
     });
   } catch (e) {
+    noteApiTrouble();
     return {
       ok: false,
       message: `Could not reach the demo server (${e instanceof Error ? e.message : String(e)}).`,
     };
   }
+  if (r.status >= 500) noteApiTrouble();
   if (r.status === 404) {
     return {
       ok: false,
@@ -109,7 +112,17 @@ export async function runDemo(
       message: `The server refused the run: ${await serverMessage(r)}`,
     };
   }
-  const body: unknown = await r.json();
+  // A body that is not the JSON it claims to be is a failed run with a message, not a thrown
+  // promise the caller never hears about (F-109).
+  let body: unknown;
+  try {
+    body = await r.json();
+  } catch (e) {
+    return {
+      ok: false,
+      message: `The server's answer could not be read (${e instanceof Error ? e.message : String(e)}).`,
+    };
+  }
   const bad = firstBadField(body, SIMPLE_SHAPE);
   if (bad !== null)
     return { ok: false, message: wrongShapeMessage(bad, "simulation result") };

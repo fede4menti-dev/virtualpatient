@@ -249,9 +249,11 @@ export function WholeBodySim() {
               </label>
             </div>
             <Num
-              label="Age (30 to 100)"
+              label="Age"
+              positive
               unit="years"
               value={v.age}
+              hints={ranges.age}
               onChange={set("age")}
             />
             <Num

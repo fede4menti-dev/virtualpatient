@@ -18,6 +18,20 @@ export interface DrugEntry {
 
 const MAX_RESULTS = 12;
 
+/**
+ * What this list can actually be searched by, read off the list itself.
+ *
+ * The box invited a brand, a class or a code while every entry carried none of them, so three
+ * of the four promised ways to search silently matched nothing (docs/FAULT_LIST.md F-108).
+ */
+export function searchableBy(drugs: readonly DrugEntry[]): string {
+  const parts = ["Generic name"];
+  if (drugs.some((d) => d.brands.length > 0)) parts.push("brand");
+  if (drugs.some((d) => d.drugClass.trim() !== "")) parts.push("class");
+  if (drugs.some((d) => d.codes.length > 0)) parts.push("code");
+  return parts.length === 1 ? parts[0]! : `${parts.join(", ")}`;
+}
+
 /** Lower-case text the query is matched against: generic, brands, class and codes. */
 function haystack(d: DrugEntry): string {
   return [d.generic, ...d.brands, d.drugClass, ...d.codes]
@@ -34,10 +48,13 @@ export function DrugSearch({
   drugs,
   onPick,
   label = "Find a drug",
+  loadFailed = false,
 }: {
   drugs: DrugEntry[];
   onPick: (d: DrugEntry) => void;
   label?: string;
+  /** The catalogue could not be fetched, so an empty result is not a spelling mistake. */
+  loadFailed?: boolean;
 }) {
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
@@ -103,7 +120,7 @@ export function DrugSearch({
               : undefined
           }
           className="vp-input w-full pl-8"
-          placeholder="Generic or brand name, class, or code"
+          placeholder={searchableBy(drugs)}
           value={q}
           onChange={(e) => {
             setQ(e.target.value);
@@ -135,8 +152,9 @@ export function DrugSearch({
               aria-disabled="true"
               className="px-3 py-2 text-ink-2"
             >
-              No drug matches "{q}". Check the spelling, or search by brand or
-              class.
+              {loadFailed
+                ? "The drug list could not be loaded, so nothing can be found here. Reload the page to try again; a medicine with no model can still be added by name."
+                : `No drug matches "${q}". This list can be searched by ${searchableBy(drugs).toLowerCase()}.`}
             </li>
           ) : (
             results.map((d, i) => (

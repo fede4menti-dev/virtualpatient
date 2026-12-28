@@ -369,3 +369,109 @@ test("hiding the pre-check leaves its count and severity on the toggle", async (
   await expect(toggle).toHaveAttribute("aria-expanded", before!);
   await expect(toggle.getByTestId("panel-warning-count")).toHaveText("1");
 });
+
+test("two lines of one medicine each keep their own warning", async ({
+  page,
+}) => {
+  // Covers: REQ-082
+  // The pre-check list was keyed by its human-readable title, so two lines of the same
+  // medicine produced the same key and React dropped one warning (F-105).
+  const errors: string[] = [];
+  page.on("console", (m) => {
+    if (m.type() === "error") errors.push(m.text());
+  });
+  await open(page);
+  for (let i = 0; i < 2; i++) {
+    await page.getByLabel("Other medicine (no model)").fill("Amiodarone");
+    await page.getByRole("button", { name: /Add to timeline/ }).click();
+  }
+  const panel = page.getByTestId("precheck");
+  await expect(
+    panel.getByText("No drug model for Amiodarone", { exact: false }),
+  ).toHaveCount(2);
+  await expect(panel).toContainText("Amiodarone is listed 2 times");
+  expect(errors.filter((e) => /same key/i.test(e))).toEqual([]);
+});
+
+test("a dose that is not a number is named, not reported as empty", async ({
+  page,
+}) => {
+  // Covers: REQ-102
+  // "abc" and "-5" were both collapsed into "dose not entered yet", while the typing sat in
+  // the box (F-107).
+  await open(page);
+  await page.getByLabel("Other medicine (no model)").fill("Amiodarone");
+  await page.getByRole("button", { name: /Add to timeline/ }).click();
+  const panel = page.getByTestId("precheck");
+
+  await page.getByLabel(/^Dose, Amiodarone/).fill("abc");
+  await expect(panel).toContainText('"abc" is not a dose');
+  await expect(panel).toContainText("must be a number");
+  await expect(panel).not.toContainText("dose not entered yet");
+
+  await page.getByLabel(/^Dose, Amiodarone/).fill("-5");
+  await expect(panel).toContainText('"-5" is not a dose');
+  await expect(panel).toContainText("must be more than zero");
+
+  // An empty box is still reported as empty, which is a different thing.
+  await page.getByLabel(/^Dose, Amiodarone/).fill("");
+  await expect(panel).toContainText("not entered yet");
+  await expect(panel).not.toContainText("is not a dose");
+});
+
+test("the timeline can always get back to the whole course", async ({
+  page,
+}) => {
+  // Covers: REQ-082
+  // Zooming centred on the middle of the window, so a window could end up holding no dose
+  // and only repeated zooming out got back (F-106).
+  await open(page);
+  await page.getByLabel("Other medicine (no model)").fill("Amiodarone");
+  await page.getByRole("button", { name: /Add to timeline/ }).click();
+  await page.getByLabel(/^Dose, Amiodarone/).fill("200");
+  await page.getByLabel(/^Number of doses, Amiodarone/).fill("3");
+  await page.getByLabel(/^Every \(h\), Amiodarone/).fill("8");
+
+  const fit = page.getByTestId("timeline-fit");
+  await expect(fit).toBeDisabled();
+  for (let i = 0; i < 5; i++)
+    await page.getByRole("button", { name: "Zoom in" }).click();
+  await expect(page.getByTestId("timeline-window")).toBeVisible();
+  await expect(page.getByTestId("timeline-empty-window")).toContainText(
+    "No dose falls between",
+  );
+  await fit.click();
+  await expect(page.getByTestId("timeline-window")).toHaveCount(0);
+  await expect(page.getByTestId("timeline-empty-window")).toHaveCount(0);
+  await expect(fit).toBeDisabled();
+});
+
+test("the search box promises only what it can match", async ({ page }) => {
+  // Covers: REQ-082
+  // The placeholder invited a brand, a class or a code while every entry carried none of
+  // them, so three of the four ways to search matched nothing (F-108).
+  await open(page);
+  const box = page.getByLabel("Find a drug with a model");
+  await expect(box).toHaveAttribute("placeholder", "Generic name");
+  await box.fill("zzzz");
+  await expect(page.getByRole("listbox")).toContainText(
+    "can be searched by generic name",
+  );
+});
+
+test("a catalogue that failed to load is not reported as a spelling mistake", async ({
+  page,
+}) => {
+  // Covers: REQ-082
+  // The dropdown said "Check the spelling" when the list had never arrived (F-108).
+  await page.route("**/api/v1/demo/clinician/drugs", (r) =>
+    r.fulfill({ status: 503 }),
+  );
+  await page.route("**/api/v1/routes", (r) => r.fulfill({ json: [] }));
+  await page.goto("/regimens");
+  const box = page.getByLabel("Find a drug with a model");
+  await box.fill("mida");
+  const list = page.getByRole("listbox");
+  await expect(list).toContainText("could not be loaded");
+  await expect(list).not.toContainText("Check the spelling");
+});

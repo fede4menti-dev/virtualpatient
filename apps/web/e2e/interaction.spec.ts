@@ -141,11 +141,7 @@ test("interactions tab is an expert test bench with nothing pre-filled", async (
   await expect(page.getByTestId("interaction-warning")).toContainText(
     "grade D",
   );
-  for (const label of [
-    "Age (30 to 100)",
-    "Ki (unbound)",
-    "Apparent clearance CL/F",
-  ]) {
+  for (const label of ["Age", "Ki (unbound)", "Apparent clearance CL/F"]) {
     const box = page.getByLabel(label);
     if ((await box.count()) > 0) await expect(box).toHaveValue("");
   }
@@ -416,7 +412,7 @@ test("Enter in a field does not start the run, and a run can be stopped", async 
   await page.getByTestId("interaction-example").click();
 
   // A stray Enter on a forty-field form must not start an eighty-second run.
-  await page.getByLabel("Age (30 to 100) (years)").press("Enter");
+  await page.getByLabel("Age (years)").press("Enter");
   await expect(page.getByTestId("interaction-stop")).toBeHidden();
   expect(sent).toBe(0);
 
@@ -437,15 +433,15 @@ test("Clear empties the whole tab, after asking", async ({ page }) => {
   // Covers: REQ-104
   await open(page, fakeResult());
   await page.getByTestId("interaction-example").click();
-  await expect(page.getByLabel("Age (30 to 100) (years)")).not.toHaveValue("");
+  await expect(page.getByLabel("Age (years)")).not.toHaveValue("");
 
   page.once("dialog", (d) => void d.dismiss());
   await page.getByTestId("interaction-clear").click();
-  await expect(page.getByLabel("Age (30 to 100) (years)")).not.toHaveValue("");
+  await expect(page.getByLabel("Age (years)")).not.toHaveValue("");
 
   page.once("dialog", (d) => void d.accept());
   await page.getByTestId("interaction-clear").click();
-  await expect(page.getByLabel("Age (30 to 100) (years)")).toHaveValue("");
+  await expect(page.getByLabel("Age (years)")).toHaveValue("");
   await expect(page.getByTestId("int-drug")).toHaveValue("");
 });
 

@@ -4,6 +4,7 @@ Wire format is always ``{"value": <number>, "unit": "<unit string>"}``. A bare n
 rejected, never assumed to be in some default unit.
 """
 
+import math
 from dataclasses import dataclass
 from typing import Annotated, Any
 
@@ -34,7 +35,15 @@ class QuantityField:
                 raise DimensionError(
                     f"quantity object must have exactly the keys 'value' and 'unit', got {keys}"
                 )
-            return quantity(v["value"], v["unit"], self.dimension)
+            # Python's JSON reader accepts the tokens NaN, Infinity and -Infinity, so a request
+            # could carry one into the engine, where it became a bare 500 with no field named
+            # (docs/FAULT_LIST.md F-114). No measurement is one of those.
+            value = v["value"]
+            if isinstance(value, float) and not math.isfinite(value):
+                raise DimensionError(
+                    f"{value} is not a measurable value for a {self.dimension.name} quantity"
+                )
+            return quantity(value, v["unit"], self.dimension)
         if isinstance(v, bool | int | float | str):
             raise DimensionError(
                 f"bare value {v!r} is not allowed for a {self.dimension.name} quantity; "

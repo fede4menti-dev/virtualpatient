@@ -84,6 +84,7 @@ export const ChartWithNoSpread: StoryObj = {
 
 const LINES: TimelineLine[] = [
   {
+    key: "midazolam",
     name: "Midazolam",
     role: "victim",
     dose: "2 mg",
@@ -92,6 +93,7 @@ const LINES: TimelineLine[] = [
     infusion_hours: null,
   },
   {
+    key: "ketoconazole",
     name: "Ketoconazole",
     role: "other",
     dose: "200 mg",
@@ -100,6 +102,7 @@ const LINES: TimelineLine[] = [
     infusion_hours: null,
   },
   {
+    key: "infusion",
     name: "Example infusion",
     role: "other",
     dose: "1 g",
@@ -137,6 +140,7 @@ function EditableTimeline() {
 export const Timeline: StoryObj = { render: () => <EditableTimeline /> };
 
 const MANY: TimelineLine[] = Array.from({ length: 15 }, (_, i) => ({
+  key: `many-${i}`,
   name: `Medicine ${i + 1} with a name long enough to wrap`,
   role: i === 0 ? "victim" : "other",
   dose: `${(i + 1) * 5} mg`,

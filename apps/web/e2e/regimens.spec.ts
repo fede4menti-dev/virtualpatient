@@ -143,7 +143,11 @@ test("a negative value shows the form's own message, in the page", async ({
   await page.getByLabel("In the gut wall").fill("10");
   await page.getByLabel(/^Ki/).fill("-5");
   await page.getByRole("button", { name: "Calculate" }).click();
-  await expect(page.getByRole("alert")).toHaveText("Ki cannot be negative.");
+  // The box says it too; this asserts the form's own message, which is what used to be
+  // unreachable behind native validation.
+  await expect(
+    page.getByRole("alert").filter({ hasText: "Ki cannot be negative" }),
+  ).toHaveText("Ki cannot be negative.");
 });
 
 test("a share over 100% is refused in the form's own words", async ({

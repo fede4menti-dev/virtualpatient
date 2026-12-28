@@ -2,7 +2,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
-import { fakeTdmResult, open, fill } from "./fixtures/doctor";
+import { ROUTES, fakeTdmResult, open, fill } from "./fixtures/doctor";
 
 test("doctor screen is the default tab and warns about grade D", async ({
   page,
@@ -457,4 +457,46 @@ test("the chart names its band and ends on the simulated horizon", async ({
   expect(axis.lastTick).toBe(24);
   // It is a tick the round sequence does not give: 0, 10, 20 stopped four hours short.
   expect(axis.ticks).toEqual([0, 10, 20, 24]);
+});
+
+test("a server with no drug model says so and cannot be simulated", async ({
+  page,
+}) => {
+  // Covers: REQ-104
+  // An empty list looked exactly like a page about to work, and Simulate did nothing
+  // visible (F-116).
+  await page.route("**/api/v1/demo/clinician/drugs", (r) =>
+    r.fulfill({ json: [] }),
+  );
+  await page.route("**/api/v1/demo/clinician/routes", (r) =>
+    r.fulfill({ json: ROUTES }),
+  );
+  await page.goto("/simulate");
+  await expect(page.getByTestId("no-drugs")).toContainText(
+    "No medicine with a model is available",
+  );
+  await expect(page.getByRole("combobox", { name: "Drug" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Simulate", exact: true }).click();
+  await expect(page.getByRole("alert").first()).toContainText(
+    "Choose a medicine",
+  );
+});
+
+test("a dose that is typed but unusable is refused in words", async ({
+  page,
+}) => {
+  // Covers: REQ-104
+  // -5 in the dose box was not "missing", so the press did nothing at all (F-116).
+  await open(page);
+  await fill(page);
+  await page.getByLabel(/^Dose/).fill("-5");
+  // The box says it where it was typed...
+  await expect(
+    page.getByTestId("field-message").filter({ hasText: "Dose" }),
+  ).toContainText("must be more than 0");
+  // ...and the press is answered too, rather than doing nothing at all.
+  await page.getByRole("button", { name: "Simulate", exact: true }).click();
+  await expect(
+    page.getByRole("alert").filter({ hasText: '"-5" cannot be used' }),
+  ).toContainText("Dose must be a number greater than 0");
 });
