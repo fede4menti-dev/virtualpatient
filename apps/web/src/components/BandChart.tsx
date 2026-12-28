@@ -171,10 +171,18 @@ export function BandChart(props: BandChartProps) {
         .map(([a, b]) => `L${a.toFixed(1)},${b.toFixed(1)}`)
         .join("") +
       "Z";
+    // How much of the median curve a linear axis squashes onto the baseline. After a bolus the
+    // first minutes can take the whole height, leaving the rest of the course under one pixel,
+    // and the chart then looks blank rather than wrong (docs/FAULT_LIST.md F-099).
+    const flattened =
+      !log && p50.length > 0
+        ? p50.filter((c) => (c / yTop) * PH < 1).length / p50.length
+        : 0;
     return {
       x,
       y,
       tMax,
+      flattened,
       yTicks: log ? decades(logBottom, logTop) : ticks(yTop),
       logBottom,
       xTicks: endTick(
@@ -350,6 +358,32 @@ export function BandChart(props: BandChartProps) {
           </span>
         </div>
       </div>
+      {/* A linear axis that has pressed most of the course onto the baseline says so, and
+          says what to do about it: an empty-looking plot with no word of explanation is worse
+          than either scale (F-099). */}
+      {geom.flattened > 0.5 && (
+        <p
+          role="status"
+          className="vp-notice vp-tone-caution text-sm"
+          data-testid="flattened-note"
+        >
+          On this linear scale the highest part of the curve takes the whole
+          height, so {formatNumber(Math.round(geom.flattened * 100))}% of the
+          course sits under one pixel at the bottom.{" "}
+          {props.log === undefined ? (
+            <button
+              type="button"
+              className="vp-btn vp-btn-sm"
+              onClick={() => setLog(true)}
+              data-testid="flattened-to-log"
+            >
+              Switch to the log scale
+            </button>
+          ) : (
+            "Tick the log scale above, or read the numbers in the table."
+          )}
+        </p>
+      )}
       {/* A legend for both marks. The band's meaning used to live only in a sentence below
           the chart, and the one series was named by a label floating outside the plot at the
           right edge (F-090). */}

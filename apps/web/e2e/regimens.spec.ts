@@ -128,3 +128,67 @@ for (const mode of ["light", "dark"] as const) {
     ).toEqual([]);
   });
 }
+
+test("a negative value shows the form's own message, in the page", async ({
+  page,
+}) => {
+  // Covers: REQ-085
+  // Pressing Calculate with a negative constant did nothing visible: a native browser bubble
+  // flashed and the author's own message could never run (F-100).
+  await openCalculator(page);
+  await page.getByLabel("Reversible inhibition").check();
+  await page.getByLabel(/^fm/).fill("90");
+  await page.getByLabel(/^Fg/).fill("50");
+  await page.getByLabel("At the liver enzyme").fill("2");
+  await page.getByLabel("In the gut wall").fill("10");
+  await page.getByLabel(/^Ki/).fill("-5");
+  await page.getByRole("button", { name: "Calculate" }).click();
+  await expect(page.getByRole("alert")).toHaveText("Ki cannot be negative.");
+});
+
+test("a share over 100% is refused in the form's own words", async ({
+  page,
+}) => {
+  // Covers: REQ-085
+  // A percentage past 100 reached the server, which answered in its own vocabulary (F-101).
+  await openCalculator(page);
+  await page.getByLabel("Reversible inhibition").check();
+  await page.getByLabel(/^fm/).fill("150");
+  await page.getByLabel(/^Fg/).fill("50");
+  await page.getByLabel("At the liver enzyme").fill("2");
+  await page.getByLabel("In the gut wall").fill("10");
+  await page.getByLabel(/^Ki/).fill("1");
+  await page.getByRole("button", { name: "Calculate" }).click();
+  // The box says it too; this asserts the form's own refusal, which is what used to be
+  // unreachable.
+  await expect(
+    page.getByRole("alert").filter({ hasText: "share of the whole" }),
+  ).toContainText("cannot be more than 100");
+});
+
+for (const [status, body, says] of [
+  [500, "{}", "The calculation failed on the server"],
+  [
+    422,
+    '{"detail":[{"loc":["body","fm"],"msg":"bad"}]}',
+    "Check this box: fm.",
+  ],
+] as const) {
+  test(`a server error is a sentence, not a status code and "undefined" (${status})`, async ({
+    page,
+  }) => {
+    // Covers: REQ-085
+    // The alert used to read: "The server refused the calculation (HTTP 500): undefined"
+    // (F-101).
+    await page.route("**/api/v1/demo/ddi/static", (r) =>
+      r.fulfill({ status, contentType: "application/json", body }),
+    );
+    await openCalculator(page);
+    await page.getByRole("button", { name: "Fill in made-up example" }).click();
+    await page.getByRole("button", { name: "Calculate" }).click();
+    const alert = page.getByRole("alert");
+    await expect(alert).toContainText(says);
+    await expect(alert).not.toContainText("undefined");
+    await expect(alert).not.toContainText(`HTTP ${status}`);
+  });
+}

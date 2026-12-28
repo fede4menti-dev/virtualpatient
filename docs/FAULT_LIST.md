@@ -796,7 +796,7 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: The table shows A 30.1 mcg/L vs B 60.2 mcg/L, A 152 mcg·h/L vs B 303 mcg·h/L — an exact doubling — and the "B against A" column says "Ranges overlap" for all three rows, each with an "=" (equals) icon. Screenshot: /tmp/claude-0/s/757014597005/scratchpad/probe/cmp_04_pair.png
 - **What should happen**: The verdict column should report the change in the medians (e.g. "median about 2× higher") and reserve "ranges overlap" for a separate, clearly secondary statement. As written, the column plus the equals icon reads as "no meaningful difference" for a doubled dose. The honest footnote is there but is below the table and in small grey text.
 - **Likely cause**: apps/web/src/pages/Compare.tsx:67-77 — overlap() only returns higher/lower when the 5th–95th bands are fully disjoint, which population variability makes nearly unreachable; OVERLAP_TEXT pairs the result with an Equal icon.
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-099 Unticking "Log scale (both charts)" on /compare makes both charts blank with no explanation
 - **Where**: Regimen builder and regimens
@@ -804,7 +804,7 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: Both plots become empty: the y-axis runs 0 to 10,000 mcg/L (driven by the first post-bolus point) while every clinically relevant value is under 100 mcg/L, so the median line lies flat on the x-axis and the band is invisible. The caption's log-scale explanation disappears and nothing replaces it. Screenshot: /tmp/claude-0/s/757014597005/scratchpad/probe/cmp_06_linear.png
 - **What should happen**: On linear scale either clip the axis to a readable range or say "the first minutes after the bolus put the rest of the curve below one pixel; use the log scale or the table". A checkbox that silently blanks both charts is a dead control.
 - **Likely cause**: apps/web/src/pages/Compare.tsx:122 `const top = Math.max(...a.data.plasma.p95, ...b.data.plasma.p95)` fed to `yTopAtLeast` at line 292; the code comment at line 126 shows the author knew.
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-100 Pressing Calculate with a negative value does nothing visible, and the app's own friendlier message is unreachable
 - **Where**: Regimen builder and regimens
@@ -812,7 +812,7 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: Nothing happens in the page: the aria-live region is empty, no [role=alert] exists, no result appears. Only a native Chromium bubble ("Value must be greater than or equal to 0.") flashes, which is not in the live region and is invisible to a screen-reader user. The field is not styled as invalid.
 - **What should happen**: Show the author's own message ("Ki cannot be negative.") in the page's alert region, and mark the field. Today toDdiRequest's negative check at Regimens.tsx:112 can never run because native validation blocks submit first.
 - **Likely cause**: apps/web/src/pages/Regimens.tsx:467 — `min="0"` on the Num input stops form submission, so the onSubmit handler (line 157) never fires.
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-101 A failing server shows the user the literal word "undefined" and a raw HTTP status code
 - **Where**: Regimen builder and regimens
@@ -820,7 +820,7 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: The red alert reads: "The server refused the calculation (HTTP 500): undefined". With real 422s the user instead sees internal wording that does not match the form, e.g. typing 150 in a field labelled "(%)" gives "fm must be a fraction between 0 and 1, got 1.5" — the number quoted is the converted fraction, not what was typed.
 - **What should happen**: Never print "undefined". Validate the percentage range on the client in the form's own vocabulary ("fm must be between 0% and 100%"), and show a plain sentence rather than an HTTP code when the server fails.
 - **Likely cause**: apps/web/src/pages/Regimens.tsx:176-181 — when the body is not JSON, `detail` is undefined and `JSON.stringify(undefined)` returns undefined, which interpolates as "undefined"; toDdiRequest (lines 108-114) has no upper-bound check on fm/Fg.
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-102 Hiding the context panel removes every pre-check warning with no count, and the state survives a reload
 - **Where**: Regimen builder and regimens
@@ -828,7 +828,7 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: Every warning vanishes from the screen; the main column never mentions "listed 2 times". The collapsed rail button is just the word "Pre-check" with no aria-label, no aria-expanded and no count or dot for the hidden warnings. After a reload the panel is still hidden, so a clinician who collapsed it once never sees the safety panel again until they happen to notice the rail.
 - **What should happen**: The rail button should carry the number of open warnings (and their highest severity) and a proper aria-label/aria-expanded, or warnings should also surface in the main column.
 - **Likely cause**: apps/web/src/pages/RegimenBuilder.tsx:418-464 — all checks live inside ContextPanelContent with nothing mirrored outside it.
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-103 The HLA panel offers allele radios that do nothing for half its drugs, and the alleles those drugs need cannot be entered
 - **Where**: Regimen builder and regimens

@@ -344,3 +344,28 @@ test("moving a dose says the whole course moved", async ({ page }) => {
     "the whole course moved, first dose 0 h to 0.5 h",
   );
 });
+
+test("hiding the pre-check leaves its count and severity on the toggle", async ({
+  page,
+}) => {
+  // Covers: REQ-082
+  // Hiding the panel took every warning off the screen with no count, no severity and no
+  // state on the button that hid it (F-102).
+  await open(page);
+  await page.getByLabel("Other medicine (no model)").fill("Amiodarone");
+  await page.getByRole("button", { name: /Add to timeline/ }).click();
+
+  const toggle = page.getByTestId("context-panel-open");
+  await expect(toggle).toHaveAttribute("aria-controls", "vp-context-panel");
+  await expect(toggle.getByTestId("panel-warning-count")).toHaveText("1");
+  await expect(toggle).toHaveAccessibleName(/1 open warning, worst a caution/);
+
+  // Whatever state it starts in, the count survives being toggled both ways.
+  const before = await toggle.getAttribute("aria-expanded");
+  await toggle.click();
+  await expect(toggle).not.toHaveAttribute("aria-expanded", before!);
+  await expect(toggle.getByTestId("panel-warning-count")).toHaveText("1");
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", before!);
+  await expect(toggle.getByTestId("panel-warning-count")).toHaveText("1");
+});

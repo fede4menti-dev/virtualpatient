@@ -25,6 +25,12 @@ interface ShellState {
   crumb: string | null;
   /** Title of the content a page has put in the context panel, if any. */
   panelTitle: string | null;
+  /**
+   * How many warnings the panel holds and the worst of them, so the toggle can say what is
+   * behind it. Hiding the panel used to take every warning off the screen with no trace
+   * (docs/FAULT_LIST.md F-102).
+   */
+  panelWarnings: { count: number; worst: "critical" | "warning" } | null;
   /** The context panel's body element, where page content is portalled. */
   panelEl: HTMLElement | null;
   save: SaveState;
@@ -42,6 +48,7 @@ export function ShellProvider({ children }: { children: ReactNode }) {
     alerts: undefined,
     crumb: null,
     panelTitle: null,
+    panelWarnings: null,
     panelEl: null,
     save: { kind: "none" },
   });
@@ -109,15 +116,23 @@ export function useCrumb(crumb: string | null) {
  */
 export function ContextPanelContent({
   title,
+  warnings,
   children,
 }: {
   title: string;
+  /** Open warnings inside the panel, for the toggle to carry while the panel is hidden. */
+  warnings?: { count: number; worst: "critical" | "warning" } | null;
   children: ReactNode;
 }) {
   const { set, panelEl } = useShell();
+  const count = warnings?.count ?? 0;
+  const worst = warnings?.worst ?? null;
   useEffect(() => {
-    set({ panelTitle: title });
-    return () => set({ panelTitle: null });
-  }, [title, set]);
+    set({
+      panelTitle: title,
+      panelWarnings: count > 0 && worst !== null ? { count, worst } : null,
+    });
+    return () => set({ panelTitle: null, panelWarnings: null });
+  }, [title, count, worst, set]);
   return panelEl ? createPortal(children, panelEl) : null;
 }

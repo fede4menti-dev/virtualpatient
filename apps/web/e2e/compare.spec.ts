@@ -95,12 +95,16 @@ test("Compare shows both scenarios with grade, snapshot, changes and an overlap 
   const metrics = cmp.getByTestId("compare-metrics");
   const row = (name: string) =>
     metrics.getByRole("row", { name: new RegExp(name) });
+  // The change in the middle leads, the spread between patients follows (F-098).
   await expect(row("Total exposure")).toHaveAttribute("data-overlap", "higher");
+  await expect(row("Total exposure")).toContainText("Median 3× higher.");
   await expect(row("Total exposure")).toContainText(
-    "B higher: ranges do not overlap",
+    "The two ranges of patients do not overlap.",
   );
   await expect(row("24 h after")).toHaveAttribute("data-overlap", "overlap");
-  await expect(row("24 h after")).toContainText("Ranges overlap");
+  await expect(row("24 h after")).toContainText(
+    "The two ranges of patients overlap.",
+  );
   await expect(cmp.getByTestId("compare-overlap-note")).toContainText(
     "not the range of the change for one patient",
   );
@@ -184,4 +188,39 @@ test("one log switch sets both charts, which start on a log axis", async ({
   await toggle.uncheck();
   await expect.poll(() => ticks(0)).not.toEqual(logTicks);
   expect(await ticks(0)).toEqual(await ticks(1));
+});
+
+test("a doubled dose reads as a doubled median, not as overlapping ranges", async ({
+  page,
+}) => {
+  // Covers: REQ-082
+  // The verdict column said "Ranges overlap" with an equals sign while every number had
+  // doubled: the one thing that changed was the one thing it did not say (F-098).
+  await twoRuns(page, tripled());
+  await nav(page, "Compare");
+  const metrics = page.getByTestId("compare").getByTestId("compare-metrics");
+  const changes = await metrics.getByTestId("median-change").allTextContents();
+  expect(changes.length).toBeGreaterThan(0);
+  for (const c of changes)
+    expect(c).toMatch(/Median .* (higher|lower)\.|Same median\./);
+  // Three times the exposure, so no row may claim the medians are the same.
+  expect(changes.join(" ")).not.toContain("Same median");
+});
+
+test("a linear axis that flattens the course says so instead of looking blank", async ({
+  page,
+}) => {
+  // Covers: REQ-082
+  // Unticking the log switch left both plots apparently empty, with no word of explanation
+  // (F-099): the first minutes after a bolus take the whole height.
+  await twoRuns(page, tripled());
+  const cmp = page.getByTestId("compare");
+  const spike = cmp.getByTestId("flattened-note");
+  await expect(spike).toHaveCount(0);
+  await cmp.getByTestId("compare-log").uncheck();
+  // The fake curve decays from 90 to under 0.1, so most of it is under one pixel.
+  await expect(spike.first()).toContainText("under one pixel");
+  await expect(spike.first()).toContainText("log scale");
+  await cmp.getByTestId("compare-log").check();
+  await expect(spike).toHaveCount(0);
 });

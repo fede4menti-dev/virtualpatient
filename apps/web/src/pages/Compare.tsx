@@ -8,7 +8,12 @@ import { isPair, useScenarios, type Scenario } from "../state/scenarios";
 import { ConfidenceBadge, type Grade } from "../ui/ConfidenceBadge";
 import { ChartSyncProvider } from "../ui/chartSync";
 import { EmptyState } from "../ui/EmptyState";
-import { formatCount, formatQuantity, formatRange } from "../ui/format";
+import {
+  formatCount,
+  formatNumber,
+  formatQuantity,
+  formatRange,
+} from "../ui/format";
 
 export type { Scenario } from "../state/scenarios";
 
@@ -70,11 +75,44 @@ export function overlap(a: Metric, b: Metric): Overlap {
   return "overlap";
 }
 
-const OVERLAP_TEXT: Record<Overlap, { icon: typeof Equal; text: string }> = {
-  overlap: { icon: Equal, text: "Ranges overlap" },
-  higher: { icon: ArrowUp, text: "B higher: ranges do not overlap" },
-  lower: { icon: ArrowDown, text: "B lower: ranges do not overlap" },
+const OVERLAP_TEXT: Record<Overlap, string> = {
+  overlap: "The two ranges of patients overlap.",
+  higher: "The two ranges of patients do not overlap.",
+  lower: "The two ranges of patients do not overlap.",
 };
+
+/**
+ * How B's median compares with A's, as a ratio.
+ *
+ * The verdict column used to say only where the two 5th-to-95th ranges sat, so a doubled dose
+ * that doubled every number read "Ranges overlap" with an equals sign: the one thing that had
+ * changed was the one thing the column did not say (docs/FAULT_LIST.md F-098). Spread between
+ * patients and the change in the middle are two different facts, and both are now printed.
+ *
+ * No threshold is applied: a ratio of 1.02 is reported as 1.02, not rounded away into "about
+ * the same", because what counts as a meaningful change is the reader's judgement, not this
+ * table's.
+ */
+export function medianChange(
+  a: Metric,
+  b: Metric,
+): { text: string; direction: "up" | "down" | "same" } {
+  if (b.p50 === a.p50) return { text: "Same median.", direction: "same" };
+  if (a.p50 === 0) {
+    // A ratio needs something to divide by: with a median of zero in A, only the difference
+    // can be stated.
+    return {
+      text: `Median ${formatQuantity(b.p50 - a.p50, b.unit)} higher; A's median is 0.`,
+      direction: b.p50 > a.p50 ? "up" : "down",
+    };
+  }
+  const ratio = b.p50 / a.p50;
+  return ratio > 1
+    ? { text: `Median ${formatNumber(ratio)}× higher.`, direction: "up" }
+    : { text: `Median ${formatNumber(1 / ratio)}× lower.`, direction: "down" };
+}
+
+const ARROW = { up: ArrowUp, down: ArrowDown, same: Equal } as const;
 
 function ScenarioCard({ tag, s }: { tag: "A" | "B"; s: Scenario }) {
   return (
@@ -218,7 +256,8 @@ export function CompareView({
               const ma = a.data.headline[i]!;
               const mb = b.data.headline.find((m) => m.name === n);
               const o = mb && mb.unit === ma.unit ? overlap(ma, mb) : null;
-              const O = o ? OVERLAP_TEXT[o] : null;
+              const change =
+                mb && mb.unit === ma.unit ? medianChange(ma, mb) : null;
               return (
                 <tr
                   key={n}
@@ -237,17 +276,28 @@ export function CompareView({
                       : "not available"}
                   </td>
                   <td>
-                    {O ? (
-                      <span
-                        className={`inline-flex items-center gap-1 ${o === "overlap" ? "" : "font-semibold"}`}
-                      >
-                        <O.icon
-                          aria-hidden="true"
-                          size={16}
-                          strokeWidth={1.5}
-                        />
-                        {O.text}
-                      </span>
+                    {change && o ? (
+                      <>
+                        <span
+                          className={`inline-flex items-center gap-1 ${change.direction === "same" ? "" : "font-semibold"}`}
+                          data-testid="median-change"
+                        >
+                          {(() => {
+                            const Icon = ARROW[change.direction];
+                            return (
+                              <Icon
+                                aria-hidden="true"
+                                size={16}
+                                strokeWidth={1.5}
+                              />
+                            );
+                          })()}
+                          {change.text}
+                        </span>
+                        <span className="block text-sm text-ink-2">
+                          {OVERLAP_TEXT[o]}
+                        </span>
+                      </>
                     ) : (
                       "Cannot compare"
                     )}

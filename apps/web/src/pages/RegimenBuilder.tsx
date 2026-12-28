@@ -517,7 +517,21 @@ export function RegimenBuilder() {
         )}
       </div>
 
-      <ContextPanelContent title="Pre-check">
+      <ContextPanelContent
+        title="Pre-check"
+        warnings={(() => {
+          // Notes are not warnings: they say what is not checked, and they live collapsed.
+          const open = checks.filter((c) => c.severity !== "info");
+          return open.length === 0
+            ? null
+            : {
+                count: open.length,
+                worst: open.some((c) => c.severity === "critical")
+                  ? ("critical" as const)
+                  : ("warning" as const),
+              };
+        })()}
+      >
         <div
           className="space-y-3 text-sm"
           data-testid="precheck"

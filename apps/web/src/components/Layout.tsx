@@ -28,6 +28,7 @@ import { ShortcutsDialog } from "../shell/ShortcutsDialog";
 import { usePrefs, useStored } from "../shell/usePrefs";
 import { useShortcuts } from "../shell/useShortcuts";
 import { usePanelDocks } from "../shell/useWide";
+import { formatCount } from "../ui/format";
 import { NAV, pageName, type NavItem } from "../routes";
 import { setDensity } from "../theme";
 import { PatientBanner } from "../ui/PatientBanner";
@@ -136,6 +137,7 @@ function Shell() {
           panelTitle={shell.panelTitle}
           panelShown={showPanel}
           onPanel={togglePanel}
+          warnings={shell.panelWarnings}
         />
         <PatientBanner patient={shell.patient} alerts={shell.alerts} />
       </header>
@@ -154,6 +156,7 @@ function Shell() {
         {shell.panelTitle !== null && (
           <aside
             aria-label={`Context: ${shell.panelTitle}`}
+            id="vp-context-panel"
             className={`vp-context ${showPanel ? "" : "hidden"}`}
             style={{ width: panelW }}
             data-testid="context-panel"
@@ -198,6 +201,7 @@ function TopBar({
   panelTitle,
   panelShown,
   onPanel,
+  warnings,
 }: {
   onSearch: () => void;
   onHelp: () => void;
@@ -205,6 +209,7 @@ function TopBar({
   panelTitle: string | null;
   panelShown: boolean;
   onPanel: () => void;
+  warnings: { count: number; worst: "critical" | "warning" } | null;
 }) {
   const { pathname } = useLocation();
   const { crumb } = useShell();
@@ -281,14 +286,31 @@ function TopBar({
       <ThemeToggle compact />
       {panelTitle !== null && (
         <IconButton
-          label={`${panelShown ? "Hide" : "Show"} ${panelTitle}`}
+          label={
+            // The count travels with the button, so hiding the panel never takes the
+            // warnings off the screen without trace (F-102).
+            `${panelShown ? "Hide" : "Show"} ${panelTitle}` +
+            (warnings
+              ? `, ${formatCount(warnings.count)} open ${warnings.count === 1 ? "warning" : "warnings"}, worst ${warnings.worst === "critical" ? "critical" : "a caution"}`
+              : "")
+          }
           onClick={onPanel}
           testId="context-panel-open"
+          expanded={panelShown}
+          controls="vp-context-panel"
         >
           {panelShown ? (
             <PanelRightClose aria-hidden="true" size={16} strokeWidth={1.5} />
           ) : (
             <PanelRightOpen aria-hidden="true" size={16} strokeWidth={1.5} />
+          )}
+          {warnings && (
+            <span
+              className={`vp-count ${warnings.worst === "critical" ? "vp-count-critical" : "vp-count-caution"}`}
+              data-testid="panel-warning-count"
+            >
+              {formatCount(warnings.count)}
+            </span>
           )}
         </IconButton>
       )}
@@ -303,11 +325,16 @@ export function IconButton({
   onClick,
   children,
   testId,
+  expanded,
+  controls,
 }: {
   label: string;
   onClick: () => void;
   children: React.ReactNode;
   testId?: string;
+  /** For a button that shows and hides something: its state, for anyone not looking at it. */
+  expanded?: boolean;
+  controls?: string;
 }) {
   return (
     <Tooltip.Root>
@@ -318,6 +345,8 @@ export function IconButton({
           aria-label={label}
           onClick={onClick}
           data-testid={testId}
+          aria-expanded={expanded}
+          aria-controls={controls}
         >
           {children}
         </button>

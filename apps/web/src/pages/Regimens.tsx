@@ -87,6 +87,43 @@ const MECH_LABEL: Record<Factor["mechanism"], string> = {
   induction: "Induction (C)",
 };
 
+/** What this form calls each value it sends, so a server complaint can name the box. */
+const FIELD_LABEL: Record<string, string> = {
+  fm: "fm",
+  fg: "Fg",
+  inhibitor_liver: "Unbound inhibitor at the liver",
+  inhibitor_gut: "Unbound inhibitor in the gut wall",
+  ki: "Ki",
+  kinact: "kinact",
+  kdeg_liver: "kdeg (liver)",
+  kdeg_gut: "kdeg (gut)",
+  emax: "Emax",
+  ec50: "EC50",
+  d: "d",
+};
+
+/**
+ * A pydantic error list, turned back into the form's own words.
+ *
+ * Printing the list as JSON showed the reader field paths and internal wording for boxes it
+ * had named differently (docs/FAULT_LIST.md F-101). Anything not recognised is left out rather
+ * than guessed at, and the sentence then says only that the server refused the values.
+ */
+function namedFields(detail: readonly unknown[]): string | null {
+  const names = new Set<string>();
+  for (const item of detail) {
+    const loc = (item as { loc?: unknown }).loc;
+    if (!Array.isArray(loc)) continue;
+    for (const part of loc)
+      if (typeof part === "string" && FIELD_LABEL[part] !== undefined)
+        names.add(FIELD_LABEL[part]);
+  }
+  const listed = [...names];
+  return listed.length === 0
+    ? null
+    : `Check ${listed.length === 1 ? "this box" : "these boxes"}: ${listed.join(", ")}.`;
+}
+
 /** Builds the request or names the first problem. Never fills in a value. */
 export function toDdiRequest(
   v: Values,
@@ -109,11 +146,17 @@ export function toDdiRequest(
       ["kdegGut", "kdeg (gut)"],
     );
   if (m.induction) need.push(["emax", "Emax"], ["ec50", "EC50"], ["d", "d"]);
+  // Two of these boxes are percentages, so their own arithmetic bounds them. Checked here, in
+  // the form's own words, rather than left to a server message written for another vocabulary
+  // (docs/FAULT_LIST.md F-101).
+  const PERCENT: Partial<Record<Key, string>> = { fm: "fm", fg: "Fg" };
   const g: Partial<Record<Key, number>> = {};
   for (const [k, name] of need) {
     const x = Number(v[k]);
     if (v[k].trim() === "" || !Number.isFinite(x)) return `${name} is missing.`;
     if (x < 0) return `${name} cannot be negative.`;
+    if (PERCENT[k] !== undefined && x > 100)
+      return `${name} is a share of the whole, so it cannot be more than 100%.`;
     g[k] = x;
   }
   const n = g as Record<Key, number>;
@@ -196,8 +239,19 @@ export function Regimens() {
         const detail = (
           (await r.json().catch(() => ({}))) as { detail?: unknown }
         ).detail;
+        // A body with no usable reason once printed the literal word "undefined" next to a
+        // raw status code (F-101). Say what happened in a sentence, and add the server's own
+        // words only when there are some.
+        const said =
+          typeof detail === "string" && detail.trim() !== ""
+            ? detail
+            : Array.isArray(detail)
+              ? namedFields(detail)
+              : null;
         throw new Error(
-          `The server refused the calculation (HTTP ${r.status}): ${typeof detail === "string" ? detail : JSON.stringify(detail)}`,
+          r.status >= 500
+            ? `The calculation failed on the server. Nothing was changed here. ${said ?? "The server gave no reason."}`
+            : `The server would not accept these values. ${said ?? "It gave no reason, so check the boxes above."}`,
         );
       }
       const data = (await r.json()) as DdiResponse;
