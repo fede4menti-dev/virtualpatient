@@ -385,52 +385,6 @@
  */
 @media (prefers-reduced-motion: no-preference) {
   .vp-btn,
-  /* One labelled field: label, optional help, input, its ranges, then any problem. */
-  /* A result whose inputs have changed since it was worked out: visibly set back, never
-     hidden, because the reader may still want the numbers they are comparing against. */
-  .vp-stale {
-    opacity: 0.6;
-    filter: saturate(0.5);
-  }
-
-  .vp-field {
-    display: flex;
-    flex-direction: column;
-    gap: calc(var(--spacing) * 1);
-  }
-  .vp-field-label {
-    font-weight: var(--font-weight-medium);
-  }
-  .vp-field-help,
-  .vp-field-hints,
-  .vp-field-message {
-    font-size: var(--text-xs);
-    line-height: var(--text-xs--line-height);
-  }
-  .vp-field-help {
-    color: var(--vp-ink-2);
-  }
-  .vp-field-hints {
-    display: flex;
-    flex-direction: column;
-    gap: calc(var(--spacing) * 0.5);
-    color: var(--vp-ink-2);
-  }
-  .vp-field-hint-label {
-    color: var(--vp-ink);
-    font-weight: var(--font-weight-medium);
-  }
-  .vp-field-source {
-    font-style: italic;
-  }
-  .vp-field-message {
-    color: var(--vp-warning);
-  }
-  .vp-field-message-blocking {
-    color: var(--vp-critical);
-    font-weight: var(--font-weight-medium);
-  }
-
   .vp-input {
     transition:
       background-color var(--vp-dur-fast) var(--vp-ease),

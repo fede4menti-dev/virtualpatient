@@ -112,6 +112,8 @@ export interface NumProps {
   integer?: boolean;
   /** Smallest value the field accepts. Defaults to 0: no measurement here is negative. */
   min?: string;
+  /** Largest value the field accepts, where a range does not already say. */
+  max?: string;
   name?: string;
   disabled?: boolean;
   /** An error from elsewhere (the server, or a rule across two fields). */
@@ -138,6 +140,7 @@ export function Num({
   step,
   integer = false,
   min = "0",
+  max,
   name,
   disabled,
   error,
@@ -153,16 +156,24 @@ export function Num({
     value.trim() !== "" &&
     Number.isFinite(n) &&
     !Number.isInteger(n);
+  const overMax =
+    max !== undefined &&
+    value.trim() !== "" &&
+    Number.isFinite(n) &&
+    n > Number(max);
   const message =
     error ??
     (nonInteger
       ? `${label} is a count of doses, so it must be a whole number.`
-      : problem
-        ? `${formatNumber(n)}${unit ? ` ${formatUnit(unit)}` : ""} is ${WORDING[problem.kind]} (${rangeText(problem)}).`
-        : null);
+      : overMax
+        ? `${label} cannot be more than ${formatNumber(Number(max))} here.`
+        : problem
+          ? `${formatNumber(n)}${unit ? ` ${formatUnit(unit)}` : ""} is ${WORDING[problem.kind]} (${rangeText(problem)}).`
+          : null);
   const blocking =
     Boolean(error) ||
     nonInteger ||
+    overMax ||
     problem?.kind === "plausible" ||
     problem?.kind === "validity";
   const accepted = acceptedBounds(hints);
@@ -191,7 +202,7 @@ export function Num({
         // The browser's own check is the backstop: a value past what the app accepts cannot
         // be submitted at all, not merely flagged.
         min={accepted.min !== undefined ? String(accepted.min) : min}
-        max={accepted.max !== undefined ? String(accepted.max) : undefined}
+        max={accepted.max !== undefined ? String(accepted.max) : max}
         required={required}
         disabled={disabled}
         value={value}

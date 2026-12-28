@@ -101,7 +101,7 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: The Checks column still reads "Warning: 22 days old (older than the 0 days you set)" on the creatinine row while the box on screen says 9999 and the date says 2000-01-01. Nothing says the table is from an earlier read. The reverse order is worse: read with 9999 (no stale warnings at all), then set the box to 0 and the table still shows no staleness warning, so a 1055-day-old weight looks fresh. "Use reviewed values" then silently sends the OLD request (result.req), not what is on screen.
 - **What should happen**: When reference_date or stale_after_days changes after a result exists, the table must either be re-checked automatically or be visibly marked out of date ("These checks used 0 days / 23 Dec 2026. Read the file again.") with the decision controls disabled until it is re-read.
 - **Likely cause**: apps/web/src/pages/ImportReview.tsx:111 (req snapshot in result) and :304 (table rendered from result with no comparison against refDate/stale)
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-013 "Read file" has no busy state, fires concurrent requests, and an older response overwrites a newer one
 - **Where**: Import, review and patients
@@ -319,7 +319,7 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: (a) The alert still reads "Choose a route." even though the route radio is now checked — the real problem is the empty infusion duration. I reproduced the same stale-message chain three times in one session: after entering age 1000000000 and getting "reference_body: … got 1000000000.0", setting age to 50.7 and doses to 2.5 and pressing Simulate left that age message on screen unchanged. (b) With a result present there is no alert at all, so pressing Simulate looks like a dead button: the result stays, nothing moves, no message appears. The only feedback is the browser's own tooltip, which vanishes in a few seconds and is off-screen if the empty field has scrolled away.
 - **What should happen**: Native validation and the app's own validation must not contradict each other. Either validate in the app (`noValidate` on the form) so one message always names the current first problem, or clear the previous message and scroll the offending field into view with an inline error when the browser blocks the submit.
 - **Likely cause**: apps/web/src/pages/Doctor.tsx:192-214 — `onSubmit` never runs when the browser blocks the submit, so the `{ kind: "error" }` state from the previous attempt is left untouched (rendered at Doctor.tsx:572-580).
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-040 Switching the model tab silently destroys the finished simulation and every field the clinician typed
 - **Where**: Doctor screen
@@ -327,7 +327,7 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: Everything is gone with no warning and no confirmation: `[data-testid=doctor-results]` count 0, the Dose box is empty, `input[name=doc-sex]:checked` count 0, the drug is back to "Choose…" and the checklist is unticked. The tab that does this sits two clicks from the active tab. A 22-second run and a dozen typed fields are lost to a misclick. (Scenario A, kept in a store, survives — so a user can be left comparing against a scenario they can no longer reproduce.)
 - **What should happen**: The four model tabs should keep their state while the page is open (render all panels and hide the inactive ones, or lift the form state), or at minimum warn before discarding a finished run.
 - **Likely cause**: apps/web/src/pages/Simulate.tsx:110-120 — the panel is a conditional ternary (`mode === "doctor" ? <DoctorSim/> : …`), so leaving the tab unmounts DoctorSim and all its useState.
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-041 Serum creatinine 0 and tiny doses return a bare "Internal Server Error" and wipe the existing result
 - **Where**: Doctor screen
@@ -343,7 +343,7 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: Every number input is `min="0"` with no `max` (I enumerated all of them: Age, Serum creatinine, Dose, Number of doses, and the dynamically-added interval/duration/level fields). The label says "Age (30 to 100)" but 200 and 1e9 are accepted and sent. The alerts that come back are raw internals: "reference_body: reference physiology covers ages 30 to 100 years; got 200.0 (BLOCKED: no validated physiology outside that range)" and "number_of_doses: Input should be greater than or equal to 1" / "Input should be less than or equal to 200" — wire field names, a Pydantic message and an engine prefix, shown to a clinician. Number of doses even has `min="0"` while the server's floor is 1, so the form actively permits a value it knows will fail.
 - **What should happen**: Put the real limits on the inputs (age 30–100, doses 1–200, creatinine and dose plausible ranges) and show them beside the box, so the browser catches these instantly; map any server rejection to the field's own label in plain words rather than echoing `reference_body:` or `number_of_doses:`.
 - **Likely cause**: apps/web/src/pages/WholeBody.tsx:446-472 (`Num`) hard-codes `min="0"` and offers no `max`; apps/web/src/pages/Doctor.tsx:301-441 passes no bounds.
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-043 Clinically impossible doses and infusion times are simulated and reported as fact with no plausibility check
 - **Where**: Doctor screen
@@ -359,7 +359,7 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: After 45 s the line still reads "Simulating 1,000 virtual patients: 45 s so far, usually a few seconds." I searched for a cancel/stop/abort control: 0 found. The submit button stays disabled indefinitely. The only exit is a reload, which loses the whole form. Even on a healthy server the claim is wrong: my timed runs took 21.9 s, 24.2 s and 16.7 s (report), so "usually a few seconds" misdescribes every run I made.
 - **What should happen**: Offer a Cancel button (the AbortController is already there), time out with an honest message after a sensible interval, and state the real expected duration ("usually 20 to 30 seconds").
 - **Likely cause**: apps/web/src/pages/Doctor.tsx:553-571 — the submit button is `disabled={run.kind === "running"}` with no cancel control; `RunProgress` (Doctor.tsx:700-717) hard-codes "usually a few seconds".
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-045 "Download report (HTML)" has no busy guard: double-clicking fires three 17-second server runs and saves three duplicate files
 - **Where**: Doctor screen
@@ -367,7 +367,7 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: The button stays enabled throughout. Each press starts a fresh 17-second server-side re-simulation. After my clicks the browser had saved three identical copies of virtualpatient-report-57692b8e925a.html. The only feedback is a small "Preparing the report…" line beside the button, easily missed. (Contrast with Simulate, which is correctly disabled while running — I triple-clicked it and only one POST was fired.)
 - **What should happen**: Disable the button and change its label while the report is being built, exactly as Simulate does.
 - **Likely cause**: apps/web/src/pages/Doctor.tsx:593-612 — the onClick sets a text message but the button has no `disabled` state.
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-046 The Grade badge is a button that does nothing when clicked, and its explanation is unreachable on a phone
 - **Where**: Doctor screen
@@ -487,7 +487,7 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: A POST to /api/v1/demo/clinician/interaction fires immediately and the button locks to "Simulating 1,000 patients 4 ways…" for 80–110 s. There is no Cancel or Stop button anywhere, no progress indicator and no estimate; the only escape is switching tabs, which destroys the form (see above). With a 1e9 mg perpetrator dose the same run took 107 s.
 - **What should happen**: A long, expensive run should not be triggered by a stray Enter on a 40-field form, and while it runs there must be a Cancel button plus honest progress ("about 1 minute"). `abort.current` already exists — expose it.
 - **Likely cause**: apps/web/src/pages/Interaction.tsx:355 `onSubmit` on a native form with no `onKeyDown` guard; no cancel control rendered
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-061 "Apply to all tissues" with an empty source box silently wipes all 11 Kp values, with no undo
 - **Where**: Expert screens (whole body, interactions, simple model)

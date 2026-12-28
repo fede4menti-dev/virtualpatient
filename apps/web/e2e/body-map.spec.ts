@@ -7,7 +7,9 @@ import { expect, test, type Page } from "@playwright/test";
 import { fill, open } from "./fixtures/doctor";
 
 async function result(page: Page) {
-  await page.route("**/api/v1/patients**", (r) => r.fulfill({ status: 404, json: {} }));
+  await page.route("**/api/v1/patients**", (r) =>
+    r.fulfill({ status: 404, json: {} }),
+  );
   await open(page);
   await fill(page);
   await page.getByRole("button", { name: "Simulate" }).click();
@@ -16,7 +18,9 @@ async function result(page: Page) {
   return map;
 }
 
-test("opens at the first time after the dose's first hour, with every organ listed", async ({ page }) => {
+test("opens at the first time after the dose's first hour, with every organ listed", async ({
+  page,
+}) => {
   const map = await result(page);
   await expect(map.getByTestId("body-map-time")).toHaveText("1 h");
   await expect(map.getByTestId("body-map-early")).toHaveCount(0);
@@ -29,10 +33,14 @@ test("opens at the first time after the dose's first hour, with every organ list
   await expect(liver).toContainText("66.7 mcg/L");
   await expect(liver).toContainText("90% range 33.3 to 120");
   await expect(liver).toHaveAttribute("aria-pressed", "true");
-  await expect(map.getByRole("img", { name: /Midazolam level in liver/ })).toBeVisible();
+  await expect(
+    map.getByRole("img", { name: /Midazolam level in liver/ }),
+  ).toBeVisible();
 });
 
-test("the first hour after a dose is marked as not representative", async ({ page }) => {
+test("the first hour after a dose is marked as not representative", async ({
+  page,
+}) => {
   const map = await result(page);
   await map.getByLabel("Time after the first dose").fill("0");
   await expect(map.getByTestId("body-map-time")).toHaveText("0 h");
@@ -41,34 +49,56 @@ test("the first hour after a dose is marked as not representative", async ({ pag
   await expect(note).toHaveAttribute("data-urgency", "Caution");
 });
 
-test("choosing an organ on the body or in the list draws its curve", async ({ page }) => {
+test("choosing an organ on the body or in the list draws its curve", async ({
+  page,
+}) => {
   const map = await result(page);
   // Paired organs are two shapes: click one of them (the group's centre is the gap between).
   await map.locator('[data-tissue="adipose"] ellipse').first().click();
-  await expect(map.getByTestId("organ-adipose")).toHaveAttribute("aria-pressed", "true");
-  await expect(map.getByRole("img", { name: /Midazolam level in fat \(adipose\)/ })).toBeVisible();
+  await expect(map.getByTestId("organ-adipose")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(
+    map.getByRole("img", { name: /Midazolam level in fat \(adipose\)/ }),
+  ).toBeVisible();
   // Keyboard on the body shape.
   await map.locator('[data-tissue="brain"]').focus();
   await page.keyboard.press("Enter");
-  await expect(map.getByTestId("organ-brain")).toHaveAttribute("aria-pressed", "true");
+  await expect(map.getByTestId("organ-brain")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
   // The list works the same way.
   await map.getByTestId("organ-kidney").click();
-  await expect(map.locator('[data-tissue="kidney"]')).toHaveAttribute("aria-pressed", "true");
+  await expect(map.locator('[data-tissue="kidney"]')).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
 });
 
-test("shade follows the level and the legend names every step", async ({ page }) => {
+test("shade follows the level and the legend names every step", async ({
+  page,
+}) => {
   const map = await result(page);
   const legend = map.getByTestId("body-map-legend").getByRole("listitem");
   await expect(legend).toHaveCount(5);
   await expect(legend.first()).toContainText("below");
   await expect(legend.last()).toContainText("and above");
   // Adipose has the highest ratio in the fixture, so it is in the top step at 1 h.
-  await expect(map.locator('[data-tissue="adipose"] ellipse').first()).toHaveAttribute("fill", "var(--color-seq-5)");
+  await expect(
+    map.locator('[data-tissue="adipose"] ellipse').first(),
+  ).toHaveAttribute("fill", "var(--color-seq-5)");
   // Each organ's description says its value in words, so shade is never the only cue.
-  await expect(map.locator('[data-tissue="liver"]')).toHaveAttribute("aria-label", "Liver: 66.7 mcg/L, 90% range 33.3 to 120");
+  await expect(map.locator('[data-tissue="liver"]')).toHaveAttribute(
+    "aria-label",
+    "Liver: 66.7 mcg/L, 90% range 33.3 to 120 mcg/L",
+  );
 });
 
-test("the shade can compare organs now or over the whole run", async ({ page }) => {
+test("the shade can compare organs now or over the whole run", async ({
+  page,
+}) => {
   const map = await result(page);
   const fat = map.locator('[data-tissue="adipose"] ellipse').first();
   await map.getByLabel("Time after the first dose").fill("24");
@@ -83,8 +113,12 @@ test("the shade can compare organs now or over the whole run", async ({ page }) 
 test("play steps through time to the end", async ({ page }) => {
   const map = await result(page);
   await map.getByRole("button", { name: "Play" }).click();
-  await expect(map.getByTestId("body-map-time")).toHaveText("24 h", { timeout: 10_000 });
-  await expect(map.getByRole("button", { name: "Play from the start" })).toBeVisible();
+  await expect(map.getByTestId("body-map-time")).toHaveText("24 h", {
+    timeout: 10_000,
+  });
+  await expect(
+    map.getByRole("button", { name: "Play from the start" }),
+  ).toBeVisible();
 });
 
 for (const scheme of ["light", "dark"] as const) {
@@ -106,11 +140,15 @@ for (const scheme of ["light", "dark"] as const) {
 // This replaces the earlier rule that the faintest step itself be 2:1 against the body (M-31), which
 // a viridis scale cannot meet at both ends; the outline carries the edge instead (W-61).
 for (const scheme of ["light", "dark"] as const) {
-  test(`organ scale rises in lightness and every organ keeps a 3:1 outline (${scheme})`, async ({ page }) => {
+  test(`organ scale rises in lightness and every organ keeps a 3:1 outline (${scheme})`, async ({
+    page,
+  }) => {
     await page.emulateMedia({ colorScheme: scheme });
     const map = await result(page);
     const lum = await page.evaluate(() => {
-      const ctx = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+      const ctx = document
+        .createElement("canvas")
+        .getContext("2d", { willReadFrequently: true });
       if (!ctx) throw new Error("no 2D canvas");
       const probe = document.createElement("div");
       document.body.append(probe);
@@ -133,14 +171,21 @@ for (const scheme of ["light", "dark"] as const) {
       probe.remove();
       return out;
     });
-    const ratio = (a: number, b: number) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+    const ratio = (a: number, b: number) =>
+      (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
     const s = lum.steps;
-    for (let i = 1; i < s.length; i++) expect(s[i]!, `step ${i + 1} lighter than step ${i}`).toBeGreaterThan(s[i - 1]!);
-    expect(ratio(lum.outline, lum.body), "organ outline vs body fill").toBeGreaterThanOrEqual(3);
+    for (let i = 1; i < s.length; i++)
+      expect(s[i]!, `step ${i + 1} lighter than step ${i}`).toBeGreaterThan(
+        s[i - 1]!,
+      );
+    expect(
+      ratio(lum.outline, lum.body),
+      "organ outline vs body fill",
+    ).toBeGreaterThanOrEqual(3);
     // Every organ shape is drawn with that outline.
-    const strokes = await map.locator("[data-tissue] ellipse, [data-tissue] rect, [data-tissue] path").evaluateAll((els) =>
-      els.map((e) => getComputedStyle(e).strokeWidth),
-    );
+    const strokes = await map
+      .locator("[data-tissue] ellipse, [data-tissue] rect, [data-tissue] path")
+      .evaluateAll((els) => els.map((e) => getComputedStyle(e).strokeWidth));
     expect(strokes.length).toBeGreaterThan(0);
     for (const w of strokes) expect(parseFloat(w)).toBeGreaterThanOrEqual(1);
   });

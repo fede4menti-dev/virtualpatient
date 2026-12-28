@@ -24,7 +24,7 @@ test("nothing is pre-filled and no drug value is asked for", async ({
   await expect(
     page.getByRole("radio", { name: "Male", exact: true }),
   ).not.toBeChecked();
-  await expect(page.getByLabel("Age (30 to 100) (years)")).toHaveValue("");
+  await expect(page.getByLabel("Age (years)")).toHaveValue("");
   await expect(page.getByLabel("Serum creatinine (µmol/L)")).toHaveValue("");
   await expect(page.getByLabel("Dose (mg)")).toHaveValue("");
   await expect(
@@ -298,10 +298,10 @@ test("an update shows before and after, the levels and any warning", async ({
   const tdm = page.getByTestId("tdm-section");
   await expect(tdm).toContainText("Updated with 2 measured levels");
   await expect(page.getByTestId("tdm-clearance")).toContainText(
-    "before: 31.7 L/h (90% range 18 to 47.5)",
+    "before: 31.7 L/h (90% range 18 to 47.5 L/h)",
   );
   await expect(page.getByTestId("tdm-clearance")).toContainText(
-    "most likely 41.2 L/h (90% range 38 to 45)",
+    "most likely 41.2 L/h (90% range 38 to 45 L/h)",
   );
   await expect(page.getByTestId("tdm-warnings")).toContainText(
     "30 min after a dose",

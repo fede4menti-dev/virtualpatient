@@ -10,14 +10,26 @@ const OK_ITEM = {
   value: "1.77 m²",
   per: null,
   grade: "C",
-  grade_reasons: [{ code: "UNVERIFIED_PARAMETERS", message: "1 of 1 parameters not yet verified" }],
+  grade_reasons: [
+    {
+      code: "UNVERIFIED_PARAMETERS",
+      message: "1 of 1 parameters not yet verified",
+    },
+  ],
   domain: "extrapolated_not_validated",
   domain_reasons: ["RANGE_NOT_STATED_IN_SOURCE: no validity range in source"],
   missing: [],
   formula: "BSA = sqrt(height · weight / k)",
   citation: "Mosteller RD. N Engl J Med 1987;317:1098",
   inputs: { height: "165 cm", weight: "68 kg" },
-  records: [{ key: "bsa_mosteller.divisor", check: "secondary_sources", source_locator: "Letter text", citation_doi: "10.1056/x" }],
+  records: [
+    {
+      key: "bsa_mosteller.divisor",
+      check: "secondary_sources",
+      source_locator: "Letter text",
+      citation_doi: "10.1056/x",
+    },
+  ],
 };
 const BLOCKED_ITEM = {
   ...OK_ITEM,
@@ -27,33 +39,56 @@ const BLOCKED_ITEM = {
   value: null,
   grade: null,
   domain: "blocked",
-  domain_reasons: ["AGE_BELOW_VALIDATED_RANGE: not classified (Q5: if in doubt, blocked)"],
+  domain_reasons: [
+    "AGE_BELOW_VALIDATED_RANGE: not classified (Q5: if in doubt, blocked)",
+  ],
   formula: null,
   records: [],
 };
-const MISSING_ITEM = { ...BLOCKED_ITEM, key: "qtc", label: "QTc (Fridericia)", status: "missing", domain: null, domain_reasons: [], missing: ["QT", "RR"] };
+const MISSING_ITEM = {
+  ...BLOCKED_ITEM,
+  key: "qtc",
+  label: "QTc (Fridericia)",
+  status: "missing",
+  domain: null,
+  domain_reasons: [],
+  missing: ["QT", "RR"],
+};
 
 function respond(items: unknown[]) {
-  return { items, bundle_id: "patient_equations", bundle_hash: "a".repeat(64), notice: "Coefficients are unverified drafts." };
+  return {
+    items,
+    bundle_id: "patient_equations",
+    bundle_hash: "a".repeat(64),
+    notice: "Coefficients are unverified drafts.",
+  };
 }
 
-async function mock(page: Page, items: unknown[], sent?: Record<string, unknown>[]) {
+async function mock(
+  page: Page,
+  items: unknown[],
+  sent?: Record<string, unknown>[],
+) {
   await page.route("**/api/v1/demo/derive", async (route) => {
     sent?.push(route.request().postDataJSON() as Record<string, unknown>);
     await route.fulfill({ json: respond(items) });
   });
 }
 
-test("sends only what was typed, with units, never defaults", async ({ page }) => {
+test("sends only what was typed, with units, never defaults", async ({
+  page,
+}) => {
   const sent: Record<string, unknown>[] = [];
   await mock(page, [OK_ITEM], sent);
   await page.goto("/patients");
   await page.getByLabel("Height (cm)").fill("165");
   await page.getByLabel("Serum creatinine (µmol/L)").fill("70");
-  await expect.poll(() => sent.at(-1)).toEqual({
-    height: { value: 165, unit: "cm" },
-    creatinine: { value: 70, unit: "umol/L" },
-  });
+  await expect
+    .poll(() => sent.at(-1))
+    .toEqual({
+      height: { value: 165, unit: "cm" },
+      creatinine: { value: 70, unit: "umol/L" },
+    });
 });
 
 test("creatinine unit switch changes the unit sent", async ({ page }) => {
@@ -62,15 +97,21 @@ test("creatinine unit switch changes the unit sent", async ({ page }) => {
   await page.goto("/patients");
   await page.getByLabel("Unit").selectOption("mg/dL");
   await page.getByLabel("Serum creatinine (mg/dL)").fill("0.8");
-  await expect.poll(() => sent.at(-1)).toEqual({ creatinine: { value: 0.8, unit: "mg/dL" } });
+  await expect
+    .poll(() => sent.at(-1))
+    .toEqual({ creatinine: { value: 0.8, unit: "mg/dL" } });
 });
 
-test("switching the unit never reinterprets a typed creatinine (brief §6.4)", async ({ page }) => {
+test("switching the unit never reinterprets a typed creatinine (brief §6.4)", async ({
+  page,
+}) => {
   const sent: Record<string, unknown>[] = [];
   await mock(page, [OK_ITEM], sent);
   await page.goto("/patients");
   await page.getByLabel("Serum creatinine (µmol/L)").fill("70");
-  await expect.poll(() => sent.at(-1)).toEqual({ creatinine: { value: 70, unit: "umol/L" } });
+  await expect
+    .poll(() => sent.at(-1))
+    .toEqual({ creatinine: { value: 70, unit: "umol/L" } });
   await page.getByLabel("Unit").selectOption("mg/dL");
   await expect(page.getByLabel("Serum creatinine (mg/dL)")).toHaveValue("");
   await expect(page.getByTestId("unit-note")).toHaveText(
@@ -80,18 +121,28 @@ test("switching the unit never reinterprets a typed creatinine (brief §6.4)", a
   await expect.poll(() => sent.at(-1)).toEqual({});
 });
 
-test("section progress counts what is entered and links to each section", async ({ page }) => {
+test("section progress counts what is entered and links to each section", async ({
+  page,
+}) => {
   await mock(page, [OK_ITEM]);
   await page.goto("/patients");
   const strip = page.getByRole("navigation", { name: "Sections" });
-  await expect(strip.getByRole("link", { name: /Body/ })).toContainText("not entered");
+  await expect(strip.getByRole("link", { name: /Body/ })).toContainText(
+    "not entered",
+  );
   await page.getByRole("radio", { name: "Female", exact: true }).check();
   await page.getByLabel("Age (years)").fill("45");
-  await expect(strip.getByRole("link", { name: /Body/ })).toContainText("2 missing");
+  await expect(strip.getByRole("link", { name: /Body/ })).toContainText(
+    "2 missing",
+  );
   await page.getByLabel("Height (cm)").fill("165");
   await page.getByLabel("Weight (kg)").fill("68");
-  await expect(strip.getByRole("link", { name: /Body/ })).toContainText("complete");
-  await expect(strip.getByRole("link", { name: /ECG/ })).toContainText("optional");
+  await expect(strip.getByRole("link", { name: /Body/ })).toContainText(
+    "complete",
+  );
+  await expect(strip.getByRole("link", { name: /ECG/ })).toContainText(
+    "optional",
+  );
   await expect(page.getByTestId("not-built")).toContainText("allergies");
 });
 
@@ -101,11 +152,16 @@ test("clear has undo", async ({ page }) => {
   await page.getByLabel("Height (cm)").fill("165");
   await page.getByRole("button", { name: "Clear" }).click();
   await expect(page.getByLabel("Height (cm)")).toHaveValue("");
-  await page.getByTestId("cleared-note").getByRole("button", { name: "Undo" }).click();
+  await page
+    .getByTestId("cleared-note")
+    .getByRole("button", { name: "Undo" })
+    .click();
   await expect(page.getByLabel("Height (cm)")).toHaveValue("165");
 });
 
-test("the banner shows the patient being built, with what is not recorded", async ({ page }) => {
+test("the banner shows the patient being built, with what is not recorded", async ({
+  page,
+}) => {
   await mock(page, [OK_ITEM]);
   await page.goto("/patients");
   const banner = page.getByTestId("patient-banner");
@@ -118,7 +174,9 @@ test("the banner shows the patient being built, with what is not recorded", asyn
   await expect(banner).toContainText("80 kg");
 });
 
-test("shows value, grade, extrapolation flag and evidence trail", async ({ page }) => {
+test("shows value, grade, extrapolation flag and evidence trail", async ({
+  page,
+}) => {
   await mock(page, [OK_ITEM]);
   await page.goto("/patients");
   const card = page.getByTestId("derived-bsa");
@@ -141,13 +199,19 @@ test("blocked values show reasons and no number", async ({ page }) => {
 });
 
 test("says plainly when the demo server is not running", async ({ page }) => {
-  await page.route("**/api/v1/demo/derive", (route) => route.fulfill({ status: 404, json: {} }));
+  await page.route("**/api/v1/demo/derive", (route) =>
+    route.fulfill({ status: 404, json: {} }),
+  );
   await page.goto("/patients");
-  await expect(page.getByRole("alert")).toContainText("demo server is not running");
+  await expect(page.getByRole("alert")).toContainText(
+    "demo server is not running",
+  );
 });
 
 for (const scheme of ["light", "dark"] as const) {
-  test(`derived panel has no WCAG 2.2 AA violations (${scheme})`, async ({ page }) => {
+  test(`derived panel has no WCAG 2.2 AA violations (${scheme})`, async ({
+    page,
+  }) => {
     await page.emulateMedia({ colorScheme: scheme });
     await mock(page, [OK_ITEM, BLOCKED_ITEM, MISSING_ITEM]);
     await page.goto("/patients");
@@ -156,7 +220,11 @@ for (const scheme of ["light", "dark"] as const) {
     const results = await new AxeBuilder({ page })
       .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
       .analyze();
-    expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(", ")}`)).toEqual([]);
+    expect(
+      results.violations.map(
+        (v) => `${v.id}: ${v.nodes.map((n) => n.target).join(", ")}`,
+      ),
+    ).toEqual([]);
   });
 }
 
@@ -170,17 +238,34 @@ const PGX_OK = {
   possible: ["normal metabolizer"],
   working: "AS = *1 (1) + *10 (0.25) = 1.25",
   grade: "C",
-  grade_reasons: [{ code: "UNVERIFIED_PARAMETERS", message: "4 of 4 parameters not yet verified" }],
+  grade_reasons: [
+    {
+      code: "UNVERIFIED_PARAMETERS",
+      message: "4 of 4 parameters not yet verified",
+    },
+  ],
   citation: "Caudle KE et al. Clin Transl Sci 2020;13:116-124",
-  records: [{ key: "cyp2d6_star10.activity_value", check: "primary_text", source_locator: "Table 3", citation_doi: "10.1111/cts.12692", note: null }],
+  records: [
+    {
+      key: "cyp2d6_star10.activity_value",
+      check: "primary_text",
+      source_locator: "Table 3",
+      citation_doi: "10.1111/cts.12692",
+      note: null,
+    },
+  ],
   bundle_id: "pgx_cyp2d6",
   bundle_hash: "b".repeat(64),
 };
 
-test("CYP2D6: empty means not given, never assumed normal", async ({ page }) => {
+test("CYP2D6: empty means not given, never assumed normal", async ({
+  page,
+}) => {
   await mock(page, [OK_ITEM]);
   await page.goto("/patients");
-  await expect(page.getByTestId("pgx-result")).toContainText("no phenotype is assumed");
+  await expect(page.getByTestId("pgx-result")).toContainText(
+    "no phenotype is assumed",
+  );
 });
 
 test("CYP2D6: shows phenotype, score and the working", async ({ page }) => {
@@ -192,14 +277,20 @@ test("CYP2D6: shows phenotype, score and the working", async ({ page }) => {
   });
   await page.goto("/patients");
   await page.getByLabel(/CYP2D6 diplotype/).fill(" *1/*10 ");
-  await expect(page.getByTestId("pgx-phenotype")).toHaveText("Normal metabolizer");
+  await expect(page.getByTestId("pgx-phenotype")).toHaveText(
+    "Normal metabolizer",
+  );
   await expect(page.getByTestId("pgx-score")).toHaveText("1.25");
   await page.getByTestId("pgx-result").getByText("How calculated").click();
-  await expect(page.getByTestId("pgx-working")).toHaveText("AS = *1 (1) + *10 (0.25) = 1.25");
+  await expect(page.getByTestId("pgx-working")).toHaveText(
+    "AS = *1 (1) + *10 (0.25) = 1.25",
+  );
   expect(sent.at(-1)).toEqual({ diplotype: "*1/*10" });
 });
 
-test("CYP2D6: unknown copy number lists the possibilities", async ({ page }) => {
+test("CYP2D6: unknown copy number lists the possibilities", async ({
+  page,
+}) => {
   await mock(page, [OK_ITEM]);
   const body = {
     ...PGX_OK,
@@ -207,38 +298,67 @@ test("CYP2D6: unknown copy number lists the possibilities", async ({ page }) => 
     activity_score: ">= 0.5",
     score_is_exact: false,
     phenotype: null,
-    possible: ["intermediate metabolizer", "normal metabolizer", "ultrarapid metabolizer"],
+    possible: [
+      "intermediate metabolizer",
+      "normal metabolizer",
+      "ultrarapid metabolizer",
+    ],
   };
-  await page.route("**/api/v1/demo/pgx/cyp2d6", (route) => route.fulfill({ json: body }));
+  await page.route("**/api/v1/demo/pgx/cyp2d6", (route) =>
+    route.fulfill({ json: body }),
+  );
   await page.goto("/patients");
   await page.getByLabel(/CYP2D6 diplotype/).fill("*10xN/*4");
   await expect(page.getByTestId("pgx-phenotype")).toHaveText("Indeterminate");
-  await expect(page.getByTestId("pgx-possible")).toContainText("intermediate metabolizer, normal metabolizer, ultrarapid metabolizer");
+  await expect(page.getByTestId("pgx-possible")).toContainText(
+    "intermediate metabolizer, normal metabolizer, ultrarapid metabolizer",
+  );
 });
 
 test("CYP2D6: an allele with no record is refused", async ({ page }) => {
   await mock(page, [OK_ITEM]);
-  const body = { ...PGX_OK, status: "unknown_allele", message: "no activity value on record for CYP2D6 *17: phenotype not assigned", phenotype: null };
-  await page.route("**/api/v1/demo/pgx/cyp2d6", (route) => route.fulfill({ json: body }));
+  const body = {
+    ...PGX_OK,
+    status: "unknown_allele",
+    message:
+      "no activity value on record for CYP2D6 *17: phenotype not assigned",
+    phenotype: null,
+  };
+  await page.route("**/api/v1/demo/pgx/cyp2d6", (route) =>
+    route.fulfill({ json: body }),
+  );
   await page.goto("/patients");
   await page.getByLabel(/CYP2D6 diplotype/).fill("*1/*17");
-  await expect(page.getByTestId("pgx-refused")).toContainText("No phenotype assigned");
+  await expect(page.getByTestId("pgx-refused")).toContainText(
+    "No phenotype assigned",
+  );
   await expect(page.getByTestId("pgx-refused")).toContainText("*17");
 });
 
 for (const mode of ["light", "dark"] as const) {
-  test(`CYP2D6 result has no WCAG 2.2 AA violations (${mode})`, async ({ page }) => {
+  test(`CYP2D6 result has no WCAG 2.2 AA violations (${mode})`, async ({
+    page,
+  }) => {
     await mock(page, [OK_ITEM]);
-    await page.route("**/api/v1/demo/pgx/cyp2d6", (route) => route.fulfill({ json: PGX_OK }));
+    await page.route("**/api/v1/demo/pgx/cyp2d6", (route) =>
+      route.fulfill({ json: PGX_OK }),
+    );
     await page.goto("/patients");
-    if (mode === "dark") await page.evaluate(() => document.documentElement.classList.add("dark"));
+    if (mode === "dark")
+      await page.evaluate(() => document.documentElement.classList.add("dark"));
     await page.getByLabel(/CYP2D6 diplotype/).fill("*1/*10");
     // Wait for the result before opening its own working: clicking "the last How calculated"
     // before the result rendered opened another panel and failed intermittently in CI (M-22).
     await expect(page.getByTestId("pgx-phenotype")).toBeVisible();
     await page.getByTestId("pgx-result").getByText("How calculated").click();
     await expect(page.getByTestId("pgx-working")).toBeVisible();
-    const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
-    expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(", ")}`)).toEqual([]);
+    const results = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+      .analyze();
+    expect(
+      results.violations.map(
+        (v) => `${v.id}: ${v.nodes.map((n) => n.target).join(", ")}`,
+      ),
+    ).toEqual([]);
   });
 }

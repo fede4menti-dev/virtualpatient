@@ -13,19 +13,27 @@ for (const route of ROUTES) {
       "Decision support only. Not a prescription.",
     );
     await expect(page.getByTestId("research-use-label")).toBeVisible();
-    await expect(page.getByRole("banner", { name: "Patient safety banner" })).toBeVisible();
+    await expect(
+      page.getByRole("banner", { name: "Patient safety banner" }),
+    ).toBeVisible();
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   });
 
   for (const scheme of ["light", "dark"] as const) {
-    test(`no WCAG 2.2 AA violations on ${route} (${scheme})`, async ({ page }) => {
+    test(`no WCAG 2.2 AA violations on ${route} (${scheme})`, async ({
+      page,
+    }) => {
       await page.emulateMedia({ colorScheme: scheme });
       await page.goto(route);
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
       const results = await new AxeBuilder({ page })
         .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
         .analyze();
-      expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(", ")}`)).toEqual([]);
+      expect(
+        results.violations.map(
+          (v) => `${v.id}: ${v.nodes.map((n) => n.target).join(", ")}`,
+        ),
+      ).toEqual([]);
     });
   }
 }
@@ -40,17 +48,28 @@ test("theme choice persists across reloads", async ({ page }) => {
 
 test("watermark never blocks clicks", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("link", { name: "Evidence", exact: true }).first().click();
+  await page
+    .getByRole("link", { name: "Evidence", exact: true })
+    .first()
+    .click();
   await expect(page).toHaveURL(/\/evidence$/);
 });
 
-test("evidence page says plainly when the service is unavailable", async ({ page }) => {
-  await page.route("**/api/v1/evidence/records**", (r) => r.fulfill({ status: 500 }));
+test("evidence page says plainly when the service is unavailable", async ({
+  page,
+}) => {
+  await page.route("**/api/v1/evidence/records**", (r) =>
+    r.fulfill({ status: 500 }),
+  );
   await page.goto("/evidence");
-  await expect(page.getByRole("alert")).toContainText("Evidence service not available");
+  await expect(page.getByRole("alert")).toContainText(
+    "Evidence service not available",
+  );
 });
 
 test("no invented patient values in the banner", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByTestId("patient-banner-status")).toHaveText("No patient loaded");
+  await expect(page.getByTestId("patient-banner-status")).toHaveText(
+    "No patient loaded",
+  );
 });

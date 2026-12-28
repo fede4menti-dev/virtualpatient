@@ -130,12 +130,15 @@ ACCEPTED: dict[str, tuple[float, float, str]] = {
     "height": (30.0, 280.0, "cm"),
     "albumin": (5.0, 90.0, "g/L"),
     "bilirubin": (1.0, 1000.0, "umol/L"),
+    # A dose: 0.1 mcg is below anything that can be measured or given, and no single dose in
+    # any licensed adult regimen approaches 50 g. ``clinician._plausible`` reads this row.
+    "dose": (0.0001, 50000.0, "mg"),
 }
 _ACCEPTED_LABEL = "Accepted here"
 _ACCEPTED_SOURCE = "VirtualPatient input check, not a clinical range"
 _ACCEPTED_LOCATOR = (
-    "the widest value a human measurement could take, so a mistyped number is caught; "
-    "set by this app, not by a source"
+    "the widest value this box will take, so a mistyped number is caught before a "
+    "simulation runs; set by this app, not by a source"
 )
 
 _FIELD_ALIAS = {
@@ -173,9 +176,10 @@ def _reference_ranges(bundle: DraftBundle) -> list[FieldRanges]:
             )
         )
     for field, (accepted_low, accepted_high, accepted_unit) in ACCEPTED.items():
-        if field not in by_field:
-            continue
-        by_field[field].append(
+        # A field with no sourced reference range still gets its accepted limits: the dose
+        # has no "usual range" to publish, but the reader still needs to know what the box
+        # will take before a twenty-second round trip tells them (F-042).
+        by_field.setdefault(field, []).append(
             RangeOut(
                 kind="plausible",
                 label=_ACCEPTED_LABEL,

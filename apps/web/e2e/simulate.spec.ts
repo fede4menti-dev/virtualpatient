@@ -19,24 +19,44 @@ function fakeResponse() {
     probability_in_window: "61.0% (95% CI 56.7 to 65.1%, n=500)",
     probability_in_window_value: 0.61,
     probability_ci: [0.567, 0.651],
-    window_definition: "share of simulated patients whose concentration stays in the window",
+    window_definition:
+      "share of simulated patients whose concentration stays in the window",
     grade: "D",
     grade_reasons: [
-      { code: "DEMO_USER_PARAMETERS", message: "parameters typed by the user, not from the evidence base" },
-      { code: "MODEL_NOT_VALIDATED", message: "no validated drug model is involved" },
+      {
+        code: "DEMO_USER_PARAMETERS",
+        message: "parameters typed by the user, not from the evidence base",
+      },
+      {
+        code: "MODEL_NOT_VALIDATED",
+        message: "no validated drug model is involved",
+      },
     ],
     samples: 500,
     seed: 1,
     solver: "LSODA rtol=1e-06 atol=1e-08",
     worst_numerical_error: 3e-6,
     sensitivity: {
-      metric: "AUC over the last dosing interval (linear-up / log-down trapezoid)",
+      metric:
+        "AUC over the last dosing interval (linear-up / log-down trapezoid)",
       method: "Sobol indices",
       rows_per_matrix: 128,
       evaluations: 512,
       items: [
-        { parameter: "Clearance", first_order: 1.007, first_order_ci: [0.756, 1.256], total: 1.0, total_ci: [0.847, 1.162] },
-        { parameter: "Central volume", first_order: -0.0004, first_order_ci: [-0.017, 0.016], total: 0.008, total_ci: [0.004, 0.015] },
+        {
+          parameter: "Clearance",
+          first_order: 1.007,
+          first_order_ci: [0.756, 1.256],
+          total: 1.0,
+          total_ci: [0.847, 1.162],
+        },
+        {
+          parameter: "Central volume",
+          first_order: -0.0004,
+          first_order_ci: [-0.017, 0.016],
+          total: 0.008,
+          total_ci: [0.004, 0.015],
+        },
       ],
     },
     sensitivity_note: null as string | null,
@@ -66,27 +86,38 @@ test("no values are pre-filled except run settings", async ({ page }) => {
   await expect(page.getByLabel("Clearance, median (L/h)")).toHaveValue("");
 });
 
-test("sends units with every number and shows grade, probability and chart", async ({ page }) => {
+test("sends units with every number and shows grade, probability and chart", async ({
+  page,
+}) => {
   let sent: Record<string, unknown> | null = null;
   await page.route("**/api/v1/demo/simulate", async (route) => {
     sent = route.request().postDataJSON() as Record<string, unknown>;
     await route.fulfill({ json: fakeResponse() });
   });
   await runExample(page);
-  await expect(page.getByTestId("grade-badge")).toHaveText("Confidence grade D");
-  await expect(page.getByTestId("probability")).toHaveText("61.0% (95% CI 56.7 to 65.1%, n=500)");
+  await expect(page.getByTestId("grade-badge")).toHaveText(
+    "Confidence grade D",
+  );
+  await expect(page.getByTestId("probability")).toHaveText(
+    "61.0% (95% CI 56.7 to 65.1%, n=500)",
+  );
   await expect(page.getByTestId("median-line")).toBeVisible();
   await expect(page.getByTestId("band-area")).toBeVisible();
   await expect(page.getByTestId("target-window")).toBeVisible();
   expect(sent).toMatchObject({
     route: "iv_bolus",
     dose: { value: 100, unit: "mg" },
-    clearance: { median: { value: 2, unit: "L/h" }, cv: { value: 0.3, unit: "dimensionless" } },
+    clearance: {
+      median: { value: 2, unit: "L/h" },
+      cv: { value: 0.3, unit: "dimensionless" },
+    },
     target_lower: { unit: "mg/L" },
   });
 });
 
-test("oral route sends absorption rate and bioavailability as a fraction", async ({ page }) => {
+test("oral route sends absorption rate and bioavailability as a fraction", async ({
+  page,
+}) => {
   let sent: Record<string, unknown> | null = null;
   await page.route("**/api/v1/demo/simulate", async (route) => {
     sent = route.request().postDataJSON() as Record<string, unknown>;
@@ -104,8 +135,12 @@ test("oral route sends absorption rate and bioavailability as a fraction", async
   });
 });
 
-test("keyboard moves the crosshair and reads out all three percentiles", async ({ page }) => {
-  await page.route("**/api/v1/demo/simulate", (route) => route.fulfill({ json: fakeResponse() }));
+test("keyboard moves the crosshair and reads out all three percentiles", async ({
+  page,
+}) => {
+  await page.route("**/api/v1/demo/simulate", (route) =>
+    route.fulfill({ json: fakeResponse() }),
+  );
   await runExample(page);
   await page.getByTestId("band-chart").focus();
   await page.keyboard.press("ArrowRight");
@@ -117,18 +152,29 @@ test("keyboard moves the crosshair and reads out all three percentiles", async (
 });
 
 test("table view holds the same numbers", async ({ page }) => {
-  await page.route("**/api/v1/demo/simulate", (route) => route.fulfill({ json: fakeResponse() }));
-  await runExample(page);
-  await page.getByText("Show the numbers as a table").click();
-  await expect(page.getByTestId("band-table").locator("tbody tr")).toHaveCount(25);
-});
-
-test("server refusal is shown as it is, never as a result", async ({ page }) => {
   await page.route("**/api/v1/demo/simulate", (route) =>
-    route.fulfill({ status: 422, json: { detail: "target_lower must be below target_upper" } }),
+    route.fulfill({ json: fakeResponse() }),
   );
   await runExample(page);
-  await expect(page.getByRole("alert")).toContainText("target_lower must be below target_upper");
+  await page.getByText("Show the numbers as a table").click();
+  await expect(page.getByTestId("band-table").locator("tbody tr")).toHaveCount(
+    25,
+  );
+});
+
+test("server refusal is shown as it is, never as a result", async ({
+  page,
+}) => {
+  await page.route("**/api/v1/demo/simulate", (route) =>
+    route.fulfill({
+      status: 422,
+      json: { detail: "target_lower must be below target_upper" },
+    }),
+  );
+  await runExample(page);
+  await expect(page.getByRole("alert")).toContainText(
+    "target_lower must be below target_upper",
+  );
   await expect(page.getByTestId("demo-results")).toHaveCount(0);
 });
 
@@ -148,33 +194,63 @@ test("missing input is named and nothing is sent", async ({ page }) => {
 });
 
 for (const scheme of ["light", "dark"] as const) {
-  test(`results have no WCAG 2.2 AA violations (${scheme})`, async ({ page }) => {
+  test(`results have no WCAG 2.2 AA violations (${scheme})`, async ({
+    page,
+  }) => {
     await page.emulateMedia({ colorScheme: scheme });
-    await page.route("**/api/v1/demo/simulate", (route) => route.fulfill({ json: fakeResponse() }));
+    await page.route("**/api/v1/demo/simulate", (route) =>
+      route.fulfill({ json: fakeResponse() }),
+    );
     await runExample(page);
     await expect(page.getByTestId("demo-results")).toBeVisible();
     const results = await new AxeBuilder({ page })
       .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
       .analyze();
-    expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(", ")}`)).toEqual([]);
+    expect(
+      results.violations.map(
+        (v) => `${v.id}: ${v.nodes.map((n) => n.target).join(", ")}`,
+      ),
+    ).toEqual([]);
   });
 }
 
-test("sensitivity panel names the top driver with its interval", async ({ page }) => {
-  await page.route("**/api/v1/demo/simulate", (route) => route.fulfill({ json: fakeResponse() }));
+test("sensitivity panel names the top driver with its interval", async ({
+  page,
+}) => {
+  await page.route("**/api/v1/demo/simulate", (route) =>
+    route.fulfill({ json: fakeResponse() }),
+  );
   await runExample(page);
-  await expect(page.getByTestId("sensitivity-summary")).toContainText("Clearance");
-  await expect(page.getByTestId("sensitivity-summary")).toContainText("85% to 116%");
+  await expect(page.getByTestId("sensitivity-summary")).toContainText(
+    "Clearance",
+  );
+  await expect(page.getByTestId("sensitivity-summary")).toContainText(
+    "85% to 116%",
+  );
   await expect(page.getByTestId("sensitivity-bar")).toHaveCount(2);
   await page.getByTestId("sensitivity-bar").nth(1).focus();
-  await expect(page.getByTestId("sensitivity-tooltip")).toContainText("Central volume");
-  await expect(page.getByTestId("sensitivity-tooltip")).toContainText("Total: 0.8% (95% interval 0.4% to 1.5%)");
-  await expect(page.getByTestId("sensitivity-tooltip")).toContainText("First-order (alone): 0%");
+  await expect(page.getByTestId("sensitivity-tooltip")).toContainText(
+    "Central volume",
+  );
+  await expect(page.getByTestId("sensitivity-tooltip")).toContainText(
+    "Total: 0.8% (95% interval 0.4% to 1.5%)",
+  );
+  await expect(page.getByTestId("sensitivity-tooltip")).toContainText(
+    "First-order (alone): 0%",
+  );
 });
 
 test("a failed sensitivity analysis is said, not hidden", async ({ page }) => {
-  const body = { ...fakeResponse(), sensitivity: null, sensitivity_note: "sensitivity analysis could not run: x" };
-  await page.route("**/api/v1/demo/simulate", (route) => route.fulfill({ json: body }));
+  const body = {
+    ...fakeResponse(),
+    sensitivity: null,
+    sensitivity_note: "sensitivity analysis could not run: x",
+  };
+  await page.route("**/api/v1/demo/simulate", (route) =>
+    route.fulfill({ json: body }),
+  );
   await runExample(page);
-  await expect(page.getByTestId("sensitivity-note")).toHaveText("sensitivity analysis could not run: x");
+  await expect(page.getByTestId("sensitivity-note")).toHaveText(
+    "sensitivity analysis could not run: x",
+  );
 });

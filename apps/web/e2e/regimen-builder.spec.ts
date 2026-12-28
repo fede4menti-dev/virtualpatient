@@ -169,7 +169,7 @@ test("a complete single IV regimen goes to the doctor screen, patient still to e
   await expect(page.getByTestId("prefill-note")).toBeVisible();
   await expect(page.getByLabel("Dose (mg)")).toHaveValue("2");
   await expect(page.getByLabel("Number of doses")).toHaveValue("2");
-  await expect(page.getByLabel("Age (30 to 100) (years)")).toHaveValue("");
+  await expect(page.getByLabel("Age (years)")).toHaveValue("");
 });
 
 for (const scheme of ["light", "dark"] as const) {

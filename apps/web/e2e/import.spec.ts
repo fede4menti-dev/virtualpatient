@@ -94,7 +94,7 @@ test("conflicts come first and nothing is used until reviewed", async ({
   await expect(page.getByTestId("import-open")).toContainText(
     "Sex (c1) not reviewed",
   );
-  await expect(page.getByLabel("Age (30 to 100) (years)")).toHaveValue("");
+  await expect(page.getByLabel("Age (years)")).toHaveValue("");
 });
 
 test("decisions are sent and the doctor form is filled for checking", async ({
@@ -138,7 +138,7 @@ test("decisions are sent and the doctor form is filled for checking", async ({
   await expect(
     page.getByRole("radio", { name: "Female", exact: true }),
   ).toBeChecked();
-  await expect(page.getByLabel("Age (30 to 100) (years)")).toHaveValue("45");
+  await expect(page.getByLabel("Age (years)")).toHaveValue("45");
   await expect(page.getByLabel("Serum creatinine (µmol/L)")).toHaveValue("72");
   await expect(page.getByTestId("import-applied")).toContainText("Omeprazole");
   await expect(page.getByTestId("import-applied")).toContainText(
@@ -207,9 +207,11 @@ test("keyboard review: J and K move, A accepts, R rejects, E edits", async ({
   await expect(row("c3")).toBeFocused();
   await page.keyboard.press("e");
   await expect(page.getByLabel("New value for c3")).toBeFocused();
-  // Typing in the edit field never triggers the review keys.
+  // Typing in the edit field never triggers the review keys, and the box opens with its
+  // value selected, so a correction replaces the number instead of being appended to it
+  // (docs/FAULT_LIST.md F-018: "72" + "5" used to become "725").
   await page.keyboard.type("are");
-  await expect(page.getByLabel("New value for c3")).toHaveValue("72are");
+  await expect(page.getByLabel("New value for c3")).toHaveValue("are");
   await expect(row("c3")).toHaveAttribute("data-decision", "edit");
   await expect(
     page.getByTestId("import-progress").getByRole("status"),

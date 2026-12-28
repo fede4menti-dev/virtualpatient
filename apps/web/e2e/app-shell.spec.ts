@@ -6,11 +6,15 @@ import { expect, test } from "@playwright/test";
 
 const AXE_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
-test("top bar 44 px, patient line 36 px, footer at least 28 px", async ({ page }) => {
+test("top bar 44 px, patient line 36 px, footer at least 28 px", async ({
+  page,
+}) => {
   await page.goto("/evidence");
   const top = await page.locator(".vp-topbar").boundingBox();
   const banner = await page.locator(".vp-banner").boundingBox();
-  const foot = await page.getByRole("contentinfo", { name: "Decision support notice" }).boundingBox();
+  const foot = await page
+    .getByRole("contentinfo", { name: "Decision support notice" })
+    .boundingBox();
   expect(Math.round(top!.height)).toBe(44);
   expect(Math.round(banner!.height)).toBeGreaterThanOrEqual(36);
   expect(Math.round(banner!.height)).toBeLessThanOrEqual(37);
@@ -24,13 +28,18 @@ test("breadcrumbs name the page", async ({ page }) => {
   await expect(crumbs.locator("[aria-current='page']")).toHaveText("Evidence");
 });
 
-test("Ctrl+K opens the palette; typing and Enter goes to a screen", async ({ page }) => {
+test("Ctrl+K opens the palette; typing and Enter goes to a screen", async ({
+  page,
+}) => {
   await page.goto("/");
   await expect(page.getByTestId("open-palette")).toBeVisible(); // shortcuts listen once the shell is up
   await page.keyboard.press("Control+k");
   const dialog = page.getByRole("dialog", { name: "Command palette" });
   await expect(dialog).toBeVisible();
-  const r = await new AxeBuilder({ page }).include("[role='dialog']").withTags(AXE_TAGS).analyze();
+  const r = await new AxeBuilder({ page })
+    .include("[role='dialog']")
+    .withTags(AXE_TAGS)
+    .analyze();
   expect(r.violations.map((v) => v.id)).toEqual([]);
   await page.keyboard.type("evidence");
   await page.keyboard.press("Enter");
@@ -38,7 +47,9 @@ test("Ctrl+K opens the palette; typing and Enter goes to a screen", async ({ pag
   await expect(dialog).toHaveCount(0);
 });
 
-test("the search button opens the palette and palette actions change the theme", async ({ page }) => {
+test("the search button opens the palette and palette actions change the theme", async ({
+  page,
+}) => {
   await page.goto("/");
   await page.getByTestId("open-palette").click();
   await page.keyboard.type("dark mode");
@@ -52,14 +63,21 @@ test("? lists the shortcuts; Escape closes the list", async ({ page }) => {
   await page.keyboard.press("?");
   const dialog = page.getByRole("dialog", { name: "Keyboard shortcuts" });
   await expect(dialog).toBeVisible();
-  await expect(page.getByTestId("shortcuts-table")).toContainText("Go to Simulate");
-  const r = await new AxeBuilder({ page }).include("[role='dialog']").withTags(AXE_TAGS).analyze();
+  await expect(page.getByTestId("shortcuts-table")).toContainText(
+    "Go to Simulate",
+  );
+  const r = await new AxeBuilder({ page })
+    .include("[role='dialog']")
+    .withTags(AXE_TAGS)
+    .analyze();
   expect(r.violations.map((v) => v.id)).toEqual([]);
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
 });
 
-test("g then a letter goes to a screen, but not while typing in a field", async ({ page }) => {
+test("g then a letter goes to a screen, but not while typing in a field", async ({
+  page,
+}) => {
   await page.goto("/");
   await expect(page.getByTestId("open-palette")).toBeVisible(); // shortcuts listen once the shell is up
   await page.keyboard.press("g");
@@ -73,7 +91,9 @@ test("g then a letter goes to a screen, but not while typing in a field", async 
   await expect(page).toHaveURL(/\/simulate$/);
 });
 
-test("the menu collapses to an icon rail, keeps its names, and stays collapsed after reload", async ({ page }) => {
+test("the menu collapses to an icon rail, keeps its names, and stays collapsed after reload", async ({
+  page,
+}) => {
   await page.goto("/");
   const nav = page.getByRole("navigation", { name: "Main" });
   const wide = (await nav.boundingBox())!.width;
@@ -82,14 +102,22 @@ test("the menu collapses to an icon rail, keeps its names, and stays collapsed a
   expect((await nav.boundingBox())!.width).toBeLessThan(wide / 2);
   await expect(nav.getByRole("link", { name: "Simulate" })).toBeVisible();
   await page.reload();
-  await expect(page.getByRole("navigation", { name: "Main" })).toHaveAttribute("data-railed", "true");
+  await expect(page.getByRole("navigation", { name: "Main" })).toHaveAttribute(
+    "data-railed",
+    "true",
+  );
   await page.keyboard.press("[");
-  await expect(page.getByRole("navigation", { name: "Main" })).toHaveAttribute("data-railed", "false");
+  await expect(page.getByRole("navigation", { name: "Main" })).toHaveAttribute(
+    "data-railed",
+    "false",
+  );
   const r = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
   expect(r.violations.map((v) => v.id)).toEqual([]);
 });
 
-test("density toggle switches to compact and is remembered", async ({ page }) => {
+test("density toggle switches to compact and is remembered", async ({
+  page,
+}) => {
   await page.goto("/");
   await page.getByTestId("density-toggle").click();
   await expect(page.locator("html")).toHaveAttribute("data-density", "compact");
@@ -99,16 +127,24 @@ test("density toggle switches to compact and is remembered", async ({ page }) =>
   expect(r.violations.map((v) => v.id)).toEqual([]);
 });
 
-test("the patient banner stays on screen while the page scrolls", async ({ page }) => {
+test("the patient banner stays on screen while the page scrolls", async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 1280, height: 500 });
   await page.goto("/patients");
   await page.mouse.wheel(0, 2000);
   await page.waitForFunction(() => window.scrollY > 100);
   // The sticky header (research label, top bar, patient line) stays pinned at the top.
-  const header = await page.getByRole("banner", { name: "Patient safety banner" }).boundingBox();
-  const box = await page.getByRole("region", { name: "Patient", exact: true }).boundingBox();
+  const header = await page
+    .getByRole("banner", { name: "Patient safety banner" })
+    .boundingBox();
+  const box = await page
+    .getByRole("region", { name: "Patient", exact: true })
+    .boundingBox();
   expect(Math.round(header!.y)).toBe(0);
-  expect(box!.y + box!.height).toBeLessThanOrEqual(header!.y + header!.height + 1);
+  expect(box!.y + box!.height).toBeLessThanOrEqual(
+    header!.y + header!.height + 1,
+  );
   await expect(page.getByTestId("research-use-label")).toBeInViewport();
 });
 

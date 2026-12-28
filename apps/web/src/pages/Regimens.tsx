@@ -244,7 +244,12 @@ export function Regimens() {
             is grade D. This is the static model that will cross-check the full
             simulation; it assumes the inhibitor level stays constant.
           </div>
+          {/* noValidate: the boxes keep required, min and max, so a screen reader and the
+              browser's own constraint API still know what is needed, but the browser's
+              bubble ("Please fill out this field", no field named) does not pre-empt the
+              page's own message, which names what is missing. */}
           <form
+            noValidate
             onSubmit={submit}
             className="grid gap-4 md:grid-cols-2"
             aria-label="Interaction inputs"

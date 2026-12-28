@@ -2,13 +2,30 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
-const TISSUES = ["lung", "liver", "gut", "kidney", "brain", "heart", "muscle", "adipose", "skin", "bone", "gonads"];
+const TISSUES = [
+  "lung",
+  "liver",
+  "gut",
+  "kidney",
+  "brain",
+  "heart",
+  "muscle",
+  "adipose",
+  "skin",
+  "bone",
+  "gonads",
+];
 
 /** A made-up response in the API's shape. Arbitrary numbers, not a drug, not a body. */
 function fakeResponse() {
   const times = Array.from({ length: 25 }, (_, i) => i);
   const p50 = times.map((t) => (t === 0 ? 0 : 5 * Math.exp(-0.1 * t)));
-  const band = { unit: "mg/L", p05: p50.map((c) => c * 0.7), p50, p95: p50.map((c) => c * 1.4) };
+  const band = {
+    unit: "mg/L",
+    p05: p50.map((c) => c * 0.7),
+    p50,
+    p95: p50.map((c) => c * 1.4),
+  };
   return {
     times_unit: "h",
     times,
@@ -36,18 +53,41 @@ function fakeResponse() {
       curve: { ...band, p50: band.p50.map((c) => c * (1 + i / 10)) },
     })),
     derived: [
-      { name: "Cardiac output", value: 326, unit: "L/h", formula: "Q_CO = sum of organ blood flows (reference body)" },
-      { name: "Hepatic availability", value: 0.865, unit: "fraction", formula: "F_H = 1 - CL_H / Q_H" },
+      {
+        name: "Cardiac output",
+        value: 326,
+        unit: "L/h",
+        formula: "Q_CO = sum of organ blood flows (reference body)",
+      },
+      {
+        name: "Hepatic availability",
+        value: 0.865,
+        unit: "fraction",
+        formula: "F_H = 1 - CL_H / Q_H",
+      },
     ],
     probability_in_window: null as string | null,
     probability_ci: null as [number, number] | null,
     window_definition: null as string | null,
     grade: "D",
     grade_reasons: [
-      { code: "DEMO_USER_PARAMETERS", message: "drug values and GFR typed by the user, not from the evidence base" },
-      { code: "REFERENCE_BODY_UNVERIFIED", message: "body built from 68 draft records nobody has checked yet" },
-      { code: "REFERENCE_INDIVIDUAL_NOT_SCALED", message: "reference adult, not scaled to any person" },
-      { code: "MODEL_NOT_VALIDATED", message: "no validated drug model is involved" },
+      {
+        code: "DEMO_USER_PARAMETERS",
+        message:
+          "drug values and GFR typed by the user, not from the evidence base",
+      },
+      {
+        code: "REFERENCE_BODY_UNVERIFIED",
+        message: "body built from 68 draft records nobody has checked yet",
+      },
+      {
+        code: "REFERENCE_INDIVIDUAL_NOT_SCALED",
+        message: "reference adult, not scaled to any person",
+      },
+      {
+        code: "MODEL_NOT_VALIDATED",
+        message: "no validated drug model is involved",
+      },
     ],
     samples: 300,
     seed: 1,
@@ -61,7 +101,11 @@ async function openTab(page: Page) {
   await page.getByRole("tab", { name: /Whole body/ }).click();
 }
 
-async function runExample(page: Page, sent: unknown[] = [], body: object = fakeResponse()) {
+async function runExample(
+  page: Page,
+  sent: unknown[] = [],
+  body: object = fakeResponse(),
+) {
   await page.route("**/api/v1/demo/pbpk", async (route) => {
     sent.push(route.request().postDataJSON());
     await route.fulfill({ json: body });
@@ -71,16 +115,25 @@ async function runExample(page: Page, sent: unknown[] = [], body: object = fakeR
   await page.getByRole("button", { name: "Run whole-body simulation" }).click();
 }
 
-test("whole-body tab warns that the body is unverified and the drug values are typed in", async ({ page }) => {
+test("whole-body tab warns that the body is unverified and the drug values are typed in", async ({
+  page,
+}) => {
   await openTab(page);
-  await expect(page.getByTestId("pbpk-warning")).toContainText("nobody has checked yet");
+  await expect(page.getByTestId("pbpk-warning")).toContainText(
+    "nobody has checked yet",
+  );
   await expect(page.getByTestId("pbpk-warning")).toContainText("grade D");
-  await expect(page.getByRole("tab", { name: /Whole body/ })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tab", { name: /Whole body/ })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
 });
 
 test("no drug value or Kp is pre-filled", async ({ page }) => {
   await openTab(page);
-  await expect(page.getByLabel("Hepatic intrinsic clearance, median (L/h)")).toHaveValue("");
+  await expect(
+    page.getByLabel("Hepatic intrinsic clearance, median (L/h)"),
+  ).toHaveValue("");
   await expect(page.getByLabel("Adipose", { exact: true })).toHaveValue("");
   await expect(page.getByLabel("Age (30 to 100) (years)")).toHaveValue("");
 });
@@ -94,7 +147,9 @@ test("a missing Kp is named and nothing is sent", async ({ page }) => {
   await openTab(page);
   await page.getByRole("button", { name: "Fill in made-up example" }).click();
   await page.getByLabel("Brain", { exact: true }).fill("");
-  await page.locator("form[aria-label='Whole-body simulation inputs']").evaluate((f) => (f as HTMLFormElement).noValidate = true);
+  await page
+    .locator("form[aria-label='Whole-body simulation inputs']")
+    .evaluate((f) => ((f as HTMLFormElement).noValidate = true));
   await page.getByRole("button", { name: "Run whole-body simulation" }).click();
   await expect(page.getByRole("alert")).toHaveText("Kp for brain is missing.");
   expect(sent).toHaveLength(0);
@@ -105,7 +160,9 @@ test("one target limit without the other is refused", async ({ page }) => {
   await page.getByRole("button", { name: "Fill in made-up example" }).click();
   await page.getByLabel("Target lower (mg/L)").fill("1");
   await page.getByRole("button", { name: "Run whole-body simulation" }).click();
-  await expect(page.getByRole("alert")).toHaveText("Give both target limits, or leave both empty.");
+  await expect(page.getByRole("alert")).toHaveText(
+    "Give both target limits, or leave both empty.",
+  );
 });
 
 test("apply-to-all sets every tissue Kp", async ({ page }) => {
@@ -124,49 +181,86 @@ test("sends units with every number and every tissue Kp", async ({ page }) => {
   const req = sent[0]! as {
     age: unknown;
     gfr: unknown;
-    drug: { fu: unknown; kp: Record<string, unknown>; hepatic_intrinsic_clearance: { cv: unknown } };
+    drug: {
+      fu: unknown;
+      kp: Record<string, unknown>;
+      hepatic_intrinsic_clearance: { cv: unknown };
+    };
     target_lower?: unknown;
   };
   expect(req.age).toEqual({ value: 45, unit: "year" });
   expect(req.gfr).toEqual({ value: 100, unit: "mL/min" });
   expect(req.drug.fu).toEqual({ value: 0.3, unit: "dimensionless" });
-  expect(req.drug.hepatic_intrinsic_clearance.cv).toEqual({ value: 0.3, unit: "dimensionless" });
+  expect(req.drug.hepatic_intrinsic_clearance.cv).toEqual({
+    value: 0.3,
+    unit: "dimensionless",
+  });
   expect(Object.keys(req.drug.kp).sort()).toEqual([...TISSUES].sort());
   expect(req.target_lower).toBeUndefined();
 });
 
-test("results show grade, reasons, the body, formulas and every tissue", async ({ page }) => {
+test("results show grade, reasons, the body, formulas and every tissue", async ({
+  page,
+}) => {
   await runExample(page);
   await expect(page.getByTestId("pbpk-grade")).toHaveText("Confidence grade D");
   await expect(page.getByText("REFERENCE_BODY_UNVERIFIED")).toBeVisible();
-  await expect(page.getByTestId("pbpk-body")).toContainText("Interpolated between the 40- and 50-year tables");
-  await expect(page.getByTestId("pbpk-body")).toContainText("none verified yet");
-  await expect(page.getByTestId("pbpk-derived")).toContainText("Q_CO = sum of organ blood flows");
-  await expect(page.getByTestId("pbpk-tissues").locator("tbody tr")).toHaveCount(TISSUES.length);
-  await expect(page.getByTestId("pbpk-tissues")).toContainText("whole cardiac output");
-  await expect(page.getByTestId("pbpk-tissues")).toContainText("liver (portal vein)");
+  await expect(page.getByTestId("pbpk-body")).toContainText(
+    "Interpolated between the 40- and 50-year tables",
+  );
+  await expect(page.getByTestId("pbpk-body")).toContainText(
+    "none verified yet",
+  );
+  await expect(page.getByTestId("pbpk-derived")).toContainText(
+    "Q_CO = sum of organ blood flows",
+  );
+  await expect(
+    page.getByTestId("pbpk-tissues").locator("tbody tr"),
+  ).toHaveCount(TISSUES.length);
+  await expect(page.getByTestId("pbpk-tissues")).toContainText(
+    "whole cardiac output",
+  );
+  await expect(page.getByTestId("pbpk-tissues")).toContainText(
+    "liver (portal vein)",
+  );
 });
 
-test("plasma chart starts on a log axis and says what it cannot draw", async ({ page }) => {
+test("plasma chart starts on a log axis and says what it cannot draw", async ({
+  page,
+}) => {
   await runExample(page);
   const toggle = page.getByTestId("log-toggle").first();
   await expect(toggle).toBeChecked();
-  await expect(page.getByTestId("pbpk-results")).toContainText("including zero, fall below the axis and are not drawn");
+  await expect(page.getByTestId("pbpk-results")).toContainText(
+    "including zero, fall below the axis and are not drawn",
+  );
   await toggle.uncheck();
-  await expect(page.getByTestId("pbpk-results")).not.toContainText("including zero");
+  await expect(page.getByTestId("pbpk-results")).not.toContainText(
+    "including zero",
+  );
   await expect(page.getByTestId("target-window")).toHaveCount(0);
 });
 
 test("choosing a tissue switches its chart", async ({ page }) => {
   await runExample(page);
-  await expect(page.getByText("Liver tissue concentration, 300 simulated patients")).toBeVisible();
+  await expect(
+    page.getByText("Liver tissue concentration, 300 simulated patients"),
+  ).toBeVisible();
   await page.getByTestId("pbpk-tissues").getByLabel("Adipose").check();
-  await expect(page.getByText("Adipose tissue concentration, 300 simulated patients")).toBeVisible();
+  await expect(
+    page.getByText("Adipose tissue concentration, 300 simulated patients"),
+  ).toBeVisible();
 });
 
 test("a blocked age is shown as the server says it", async ({ page }) => {
   await page.route("**/api/v1/demo/pbpk", (route) =>
-    route.fulfill({ status: 422, json: { detail: "reference_body: reference physiology covers ages 30 to 100 years; got 25.0 (BLOCKED)" } }),
+    route.fulfill({
+      status: 422,
+      json: {
+        detail:
+          "reference_body: reference physiology covers ages 30 to 100 years; got 25.0 (BLOCKED)",
+      },
+    }),
   );
   await openTab(page);
   await page.getByRole("button", { name: "Fill in made-up example" }).click();
@@ -176,22 +270,34 @@ test("a blocked age is shown as the server says it", async ({ page }) => {
   await expect(page.getByTestId("pbpk-results")).toHaveCount(0);
 });
 
-test("an older server without the whole-body model is named as such", async ({ page }) => {
-  await page.route("**/api/v1/demo/pbpk", (route) => route.fulfill({ status: 404, json: { detail: "Not Found" } }));
-  await page.route("**/health", (route) => route.fulfill({ json: { status: "ok", disclaimer: "x" } }));
+test("an older server without the whole-body model is named as such", async ({
+  page,
+}) => {
+  await page.route("**/api/v1/demo/pbpk", (route) =>
+    route.fulfill({ status: 404, json: { detail: "Not Found" } }),
+  );
+  await page.route("**/health", (route) =>
+    route.fulfill({ json: { status: "ok", disclaimer: "x" } }),
+  );
   await openTab(page);
   await page.getByRole("button", { name: "Fill in made-up example" }).click();
   await page.getByRole("button", { name: "Run whole-body simulation" }).click();
-  await expect(page.getByRole("alert")).toContainText("older version without the whole-body model");
+  await expect(page.getByRole("alert")).toContainText(
+    "older version without the whole-body model",
+  );
 });
 
 test("no server at all is named as such", async ({ page }) => {
-  await page.route("**/api/v1/demo/pbpk", (route) => route.fulfill({ status: 404 }));
+  await page.route("**/api/v1/demo/pbpk", (route) =>
+    route.fulfill({ status: 404 }),
+  );
   await page.route("**/health", (route) => route.fulfill({ status: 502 }));
   await openTab(page);
   await page.getByRole("button", { name: "Fill in made-up example" }).click();
   await page.getByRole("button", { name: "Run whole-body simulation" }).click();
-  await expect(page.getByRole("alert")).toHaveText("The demo server is not running. Start it with ./demo.sh");
+  await expect(page.getByRole("alert")).toHaveText(
+    "The demo server is not running. Start it with ./demo.sh",
+  );
 });
 
 for (const scheme of ["light", "dark"] as const) {
@@ -199,7 +305,9 @@ for (const scheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: scheme });
     await runExample(page);
     await expect(page.getByTestId("pbpk-results")).toBeVisible();
-    const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
+    const results = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
+      .analyze();
     expect(results.violations).toEqual([]);
   });
 }

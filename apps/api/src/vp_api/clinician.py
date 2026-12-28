@@ -415,13 +415,6 @@ def _blocked(msg: str) -> HTTPException:
     return HTTPException(422, f"BLOCKED: {msg}")
 
 
-# A dose below this is a typing mistake, not a prescription: the smallest licensed adult
-# dose of anything in the knowledge base is micrograms, and a femtogram cannot be measured
-# or given. Like ``ranges.ACCEPTED`` this is an input check, not a clinical limit.
-MIN_PLAUSIBLE_DOSE_MCG = 0.1  # literal-ok: input-plausibility floor, not a clinical value
-MAX_PLAUSIBLE_DOSE_G = 50.0  # literal-ok: input-plausibility ceiling, not a clinical value
-
-
 def _plausible(req: ClinicianRequest) -> None:
     """Refuse entries that no measurement could produce, in the words the screen uses.
 
@@ -439,22 +432,21 @@ def _plausible(req: ClinicianRequest) -> None:
             f"what a measurement could be ({display.span(low, high, unit_text)}), so it looks "
             "like a typing mistake.",
         )
-    dose_mcg = req.dose.to("ug").magnitude
-    if dose_mcg < MIN_PLAUSIBLE_DOSE_MCG:
+    dose_low, dose_high, dose_unit = ranges.ACCEPTED["dose"]
+    dose_mg = req.dose.to(dose_unit).magnitude
+    if dose_mg < dose_low:
         raise HTTPException(
             422,
-            f"A dose of {display.quantity(dose_mcg, 'ug')} is smaller than anything that can "
-            f"be measured or given (the smallest this accepts is "
-            f"{display.quantity(MIN_PLAUSIBLE_DOSE_MCG, 'ug')}), so it looks like a typing "
-            "mistake.",
+            f"A dose of {display.quantity(req.dose.to('ug').magnitude, 'ug')} is smaller than "
+            "anything that can be measured or given (the smallest this accepts is "
+            f"{display.quantity(dose_low, dose_unit)}), so it looks like a typing mistake.",
         )
-    if req.dose.to("g").magnitude > MAX_PLAUSIBLE_DOSE_G:
+    if dose_mg > dose_high:
         raise HTTPException(
             422,
-            f"A dose of {display.quantity(req.dose.to('g').magnitude, 'g')} is larger than "
-            f"any single dose this accepts "
-            f"({display.quantity(MAX_PLAUSIBLE_DOSE_G, 'g')}), so it looks like a typing "
-            "mistake.",
+            f"A dose of {display.quantity(dose_mg, dose_unit)} is larger than any single dose "
+            f"this accepts ({display.quantity(dose_high, dose_unit)}), so it looks like a "
+            "typing mistake.",
         )
 
 

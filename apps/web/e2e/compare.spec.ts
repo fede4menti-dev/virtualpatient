@@ -136,7 +136,7 @@ test("changing more than one input is flagged", async ({ page }) => {
   await page.getByRole("button", { name: "Simulate", exact: true }).click();
   await page.getByRole("button", { name: /Keep as scenario A/ }).click();
   await page.getByLabel("Dose (mg)").fill("2");
-  await page.getByLabel("Age (30 to 100) (years)").fill("60");
+  await page.getByLabel("Age (years)").fill("60");
   await page.getByRole("button", { name: "Simulate", exact: true }).click();
   await expect(page.getByTestId("compare-many")).toContainText(
     "differ in 2 inputs",

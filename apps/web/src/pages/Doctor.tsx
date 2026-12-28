@@ -33,7 +33,7 @@ import { forSex } from "../sim/rangesApi";
 import { useRanges } from "../shell/useRanges";
 import { useKept } from "../shell/keptState";
 import { Link, useLocation } from "react-router";
-import type { DoctorPrefill } from "./RegimenBuilder";
+import { MAX_DOSES, type DoctorPrefill } from "./RegimenBuilder";
 import {
   ContextPanelContent,
   useBannerPatient,
@@ -71,7 +71,12 @@ type Run =
       started: number;
       prev?: { data: ClinicianResponse; req: ClinicianRequest };
     }
-  | { kind: "error"; message: string }
+  | {
+      kind: "error";
+      message: string;
+      /** What was on screen when the run was refused: a typo never throws a finished run away. */
+      prev?: { data: ClinicianResponse; req: ClinicianRequest };
+    }
   | { kind: "done"; data: ClinicianResponse; req: ClinicianRequest };
 
 /** ISMP form, 3 significant figures, never a trailing zero (brief §6.3). */
@@ -150,7 +155,11 @@ export function DoctorSim() {
   ]);
   useUnsavedWork(stamp !== emptyStamp && stamp !== ranWith);
   const shown =
-    run.kind === "done" ? run : run.kind === "running" ? run.prev : undefined;
+    run.kind === "done"
+      ? run
+      : run.kind === "running" || run.kind === "error"
+        ? run.prev
+        : undefined;
   useBannerPatient(
     shown && !stale
       ? {
@@ -174,6 +183,7 @@ export function DoctorSim() {
     if (latestRun) setLatest({ req: latestRun.req, data: latestRun.data });
   }, [latestRun, setLatest]);
   const [report, setReport] = useState<string | null>(null);
+  const [writing, setWriting] = useState(false);
   const [imported, setImported] = useState<ReviewedPatient | null>(null);
   const onBuilt = (p: ReviewedPatient) => {
     setImported(p);
@@ -201,22 +211,36 @@ export function DoctorSim() {
     setExcl((o) => (o.includes(e) ? o.filter((x) => x !== e) : [...o, e]));
   };
 
-  const build = (): ClinicianRequest | string => {
-    if (sex === null) return "Choose the patient's sex.";
-    if (age === "" || creat === "") return "Enter age and serum creatinine.";
-    if (excl.length === 0 && !none)
-      return 'Answer the checklist: tick what applies, or tick "None of these apply".';
-    if (!chosen) return "Choose a medicine.";
-    if (route === null) return "Choose a route.";
-    if (route === "iv_infusion" && duration === "")
-      return "Enter how long each infusion runs.";
-    if (dose === "" || doses === "")
-      return "Enter the dose and the number of doses.";
-    if (many && interval === "") return "Enter the time between doses.";
-    if (levels.some((l) => l.t === "" || l.c === ""))
-      return "Fill in or remove every measured level row.";
-    if (levels.length > 0 && (assayCv === "" || assaySd === ""))
-      return "Enter your laboratory's assay error (CV and SD) to use measured levels.";
+  /**
+   * What is still missing, or the request.
+   *
+   * Every problem at once, not the first one: a tester fixed the route, pressed Simulate,
+   * and was told to choose a route again, because the message on screen was the one from
+   * the previous press and the next problem was the empty infusion time (F-039).
+   */
+  const build = (): ClinicianRequest | string[] => {
+    const missing = [
+      sex === null && "Choose the patient's sex.",
+      (age === "" || creat === "") && "Enter age and serum creatinine.",
+      excl.length === 0 &&
+        !none &&
+        'Answer the checklist: tick what applies, or tick "None of these apply".',
+      !chosen && "Choose a medicine.",
+      route === null && "Choose a route.",
+      route === "iv_infusion" &&
+        duration === "" &&
+        "Enter how long each infusion runs.",
+      (dose === "" || doses === "") &&
+        "Enter the dose and the number of doses.",
+      many && interval === "" && "Enter the time between doses.",
+      levels.some((l) => l.t === "" || l.c === "") &&
+        "Fill in or remove every measured level row.",
+      levels.length > 0 &&
+        (assayCv === "" || assaySd === "") &&
+        "Enter your laboratory's assay error (CV and SD) to use measured levels.",
+    ].filter((x): x is string => typeof x === "string");
+    if (missing.length > 0) return missing;
+    if (sex === null || !chosen || route === null) return missing; // for the type checker
     return {
       sex,
       age: { value: Number(age), unit: "year" },
@@ -251,8 +275,17 @@ export function DoctorSim() {
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
     const req = build();
-    if (typeof req === "string") {
-      setRun({ kind: "error", message: req });
+    if (Array.isArray(req)) {
+      setRun((r) => ({
+        kind: "error",
+        message: req.join(" "),
+        prev:
+          r.kind === "done"
+            ? { data: r.data, req: r.req }
+            : r.kind === "idle"
+              ? undefined
+              : r.prev,
+      }));
       return;
     }
     abort.current?.abort();
@@ -266,10 +299,14 @@ export function DoctorSim() {
     setRanWith(stamp);
     const out = await runClinician(req, ctl.signal);
     if (ctl.signal.aborted) return;
-    setRun(
+    setRun((r) =>
       out.ok
         ? { kind: "done", data: out.data, req }
-        : { kind: "error", message: out.message },
+        : {
+            kind: "error",
+            message: out.message,
+            prev: r.kind === "running" ? r.prev : undefined,
+          },
     );
   };
 
@@ -485,6 +522,7 @@ export function DoctorSim() {
               label="Dose"
               unit="mg"
               value={dose}
+              hints={ranges.dose}
               onChange={(e) => setDose(e.target.value)}
             />
             {route === "iv_infusion" && (
@@ -500,6 +538,7 @@ export function DoctorSim() {
               unit=""
               integer
               min="1"
+              max={String(MAX_DOSES)}
               value={doses}
               onChange={(e) => setDoses(e.target.value)}
             />
@@ -631,6 +670,23 @@ export function DoctorSim() {
             {run.kind === "running" ? "Simulating…" : "Simulate"}
           </button>
           {run.kind === "running" && (
+            <button
+              type="button"
+              className="vp-btn w-full md:w-auto"
+              onClick={() => {
+                abort.current?.abort();
+                setRun((r) => ({
+                  kind: "error",
+                  message:
+                    "Stopped before it finished, so there is no result for these inputs.",
+                  prev: r.kind === "running" ? r.prev : undefined,
+                }));
+              }}
+            >
+              Stop
+            </button>
+          )}
+          {run.kind === "running" && (
             <RunProgress
               started={run.started}
               what={
@@ -667,10 +723,17 @@ export function DoctorSim() {
               <button
                 type="button"
                 className="vp-btn"
+                disabled={writing}
+                aria-busy={writing || undefined}
                 onClick={() => {
+                  // One at a time: double-clicking used to start a second and a third
+                  // seventeen-second server run and save the same file three times (F-045).
+                  if (writing) return;
                   const req = run.req;
+                  setWriting(true);
                   setReport("Preparing the report…");
                   void downloadReport(req).then((o) => {
+                    setWriting(false);
                     if (!o.ok) return setReport(o.message);
                     const url = URL.createObjectURL(o.data.blob);
                     const a = document.createElement("a");
@@ -682,7 +745,7 @@ export function DoctorSim() {
                   });
                 }}
               >
-                Download report (HTML)
+                {writing ? "Preparing the report…" : "Download report (HTML)"}
               </button>
               <Link to="/reports" className="vp-btn">
                 Print report
@@ -730,6 +793,16 @@ export function DoctorSim() {
         >
           <p className="mb-2 text-sm font-semibold">
             Showing the previous result until the new one is ready.
+          </p>
+          <DoctorResults data={run.prev.data} still />
+        </div>
+      )}
+      {run.kind === "error" && run.prev && (
+        <div className="vp-stale" data-testid="doctor-results-kept">
+          <p className="mb-2 text-sm font-semibold">
+            The run above was refused, so this is still the last result that
+            finished. It was worked out from the inputs as they were then, not
+            as they are now.
           </p>
           <DoctorResults data={run.prev.data} still />
         </div>

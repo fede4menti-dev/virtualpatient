@@ -557,6 +557,24 @@ same holds for PDFs. I should have checked `checks.normalise` before answering. 
 advice: convert by hand (µmol/L = mg/dL × 88.4) and type it, or edit the value on the review
 screen.
 
+### Mistake M-41: I read a trimmed test summary as green
+I ran the browser suite with `--reporter=line 2>&1 | tail -40` and read "220 passed" off the
+end. `tail` had thrown away the failures; when I ran the same suite with the whole output
+kept, 15 doctor-screen tests were failing and had been for several commits. The cause was
+mine too: when I moved the age range out of the field's label and into the sourced hints
+under the box, I did not update the eight specs that look the field up by its old label.
+Fixed by updating those specs and by always writing the reporter's output to a file and
+grepping it for the failure count, never tailing it.
+
+### Mistake M-42: a scripted edit put the same CSS block in twice
+My insertion of the new field styles into `apps/web/src/index.css` matched twice, and the
+second copy landed inside `@media (prefers-reduced-motion: no-preference)`, splitting the
+`.vp-btn, .vp-input { transition: ... }` rule. The result was
+`.vp-btn, .vp-stale { opacity: 0.6 }`: every button on every screen was at six-tenths
+opacity, which axe caught as a 2.86:1 contrast failure on the keyboard hint in the header.
+Fixed by removing the duplicate and checking that every rule it carried is still present
+once. Lesson: after a scripted insert, read back the region and count the occurrences.
+
 ## Blocked / waiting for you
 - Make the GitHub repo private (Q9; only you can change visibility).
 - Verifiers (Q3): until two qualified people check records, every result stays at grade C or below.
