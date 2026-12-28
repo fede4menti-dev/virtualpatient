@@ -82,7 +82,7 @@ def create_app(
         than as the screen labels it (docs/FAULT_LIST.md F-058). The structured errors are
         kept alongside, so a client that wants the field path still has it.
         """
-        said = [messages.plain(str(e.get("msg", ""))) for e in exc.errors()]
+        said = [messages.named(e) for e in exc.errors()]
         return JSONResponse(
             status_code=422,
             content={

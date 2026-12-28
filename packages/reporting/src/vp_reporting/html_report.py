@@ -12,6 +12,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from html import escape
 
+from vp_core.assumptions import sentence
 from vp_reporting.display import number, quantity, span, unit
 
 RESEARCH_BANNER = "Research use only. Not validated for clinical use."
@@ -148,6 +149,10 @@ def render_report(r: Report) -> str:
         f"<h2>{escape(h)}</h2><ul>{''.join(f'<li>{escape(x)}</li>' for x in items)}</ul>"
         for h, items in r.extra_sections
     )
+    # Spelled out, not as bare codes: on paper "A-0025, A-0026" tells its reader nothing
+    # (docs/FAULT_LIST.md F-055). The text comes from docs/MODEL_ASSUMPTIONS.md through the
+    # generated vp_core.assumptions, so the report and the review say the same thing.
+    assumptions = "".join(f"<li>{escape(sentence(code))}</li>" for code in r.assumptions)
     return (
         "<!DOCTYPE html>\n"
         '<html lang="en-GB"><head><meta charset="utf-8">'
@@ -163,8 +168,7 @@ def render_report(r: Report) -> str:
         f"{_chart(r.plasma)}"
         f"<h2>Notes</h2><ul>{notes}</ul>"
         f"{extra}"
-        f"<h2>Assumptions</h2><p>{escape(', '.join(r.assumptions))} "
-        "(see docs/MODEL_ASSUMPTIONS.md)</p>"
+        f"<h2>Assumptions</h2><ul>{assumptions}</ul>"
         f"<h2>Sources</h2><ol>{cites}</ol>"
         f"<h2>Reproducibility snapshot</h2><table>{_rows(r.snapshot)}</table>"
         f"<footer>{escape(DECISION_SUPPORT)} {escape(RESEARCH_BANNER)}</footer>"

@@ -74,9 +74,11 @@ RANGE_NOT_STATED = DomainRule(
     gap="RANGE_NOT_STATED_IN_SOURCE",
     status=DomainStatus.EXTRAPOLATED,
     best_grade=Grade.C,
+    # W-33 in docs/WORKLOG.md: the product owner is to confirm this decision. That note is
+    # internal and no longer travels into the clinician's report (docs/FAULT_LIST.md F-055).
     rationale=(
         "the source gives no validity range; in routine clinical use for adults, so shown as "
-        "extrapolated rather than blocked (W-33, product owner to confirm)"
+        "extrapolated rather than blocked"
     ),
 )
 

@@ -872,8 +872,9 @@ def build_engine(
             NOT_SCALED_REASON,
             GradeReason(
                 code="MODEL_NOT_VALIDATED",
-                message="checked against one study of healthy volunteers so far; not validated "
-                "(docs/VALIDATION.md)",
+                message="checked against one study of healthy volunteers so far; not "
+                "validated. The Validation screen lists what has been compared and against "
+                "what",
             ),
         ]
         detail = pbpk_response(

@@ -70,9 +70,10 @@ the tests. Do not edit by hand; CI checks that it is current.
 | REQ-103 A saved or printed report writes every number and unit exactly as the screen does, carries the same safety text, and says when it was written | Done | 1 | `packages/reporting/tests/test_display.py` |
 | REQ-104 A typed number that no measurement could produce is refused in the words the screen uses, naming the field and the range it accepts, before any simulation runs, and the engine never answers a screen with a bare server error | Done | 1 | `apps/api/tests/test_clinician_plausibility.py`<br>`apps/web/e2e/run-control.spec.ts` |
 | REQ-105 Every refusal the server sends a screen is a sentence in the screen's own units and labels: no Python repr, library name, type tag or documentation URL, and no fraction quoted for a field the screen labels in percent | Done | 1 | `apps/api/tests/test_plain_messages.py` |
+| REQ-106 Anything a person reads: a printed report and an on-screen result spell every assumption, domain flag and grade reason out in words, with the project's own code in brackets at most; no machine code leads a sentence, and no internal ticket number or repository path appears | Done | 1 | `tools/tests/test_assumptions.py` |
 
 ## Summary
 
-Done: 30, Partial: 29, Planned: 5, Process: 1. Total: 65.
+Done: 31, Partial: 29, Planned: 5, Process: 1. Total: 66.
 
 Requirements with no test yet (4): REQ-030, REQ-043, REQ-046, REQ-092.

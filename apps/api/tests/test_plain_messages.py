@@ -9,6 +9,7 @@ Covers: REQ-105
 
 import pytest
 
+from vp_api import messages
 from vp_api.messages import plain
 
 PYDANTIC_DUMP = (
@@ -55,3 +56,30 @@ def test_an_unrecognised_message_is_passed_through_not_guessed_at() -> None:
     assert plain("solver did not converge after 500 steps") == (
         "solver did not converge after 500 steps"
     )
+
+
+def test_a_refusal_names_the_field_it_is_about() -> None:
+    """Three missing fields read as three named fields, not "Field required" three times.
+
+    Covers: REQ-105
+    """
+    assert messages.named({"loc": ["body", "creatinine"], "msg": "Field required"}) == (
+        "Creatinine is needed."
+    )
+    assert messages.named(
+        {"loc": ["body", "tdm", "levels", 1, "time"], "msg": "Field required"}
+    ) == ("Tdm, levels, item 2, time is needed.")
+    said = messages.named(
+        {"loc": ["body", "dose"], "msg": "Input should be greater than 0 [type=greater_than]"}
+    )
+    assert said.startswith("Dose: ")
+    assert "type=" not in said
+    # No field path: the sentence stands on its own rather than gaining a stray colon.
+    assert messages.named({"loc": ["body"], "msg": "Field required"}) == "Field required"
+
+
+def test_field_path_drops_the_body_and_counts_from_one() -> None:
+    """Covers: REQ-105"""
+    assert messages.field_path(["body", "number_of_doses"]) == "number of doses"
+    assert messages.field_path(["body", "levels", 0, "value"]) == "levels, item 1, value"
+    assert messages.field_path(["body"]) == ""

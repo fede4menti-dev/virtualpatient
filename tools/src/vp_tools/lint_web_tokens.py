@@ -116,11 +116,19 @@ def scan_file(path: Path, display: str | None = None) -> list[Finding]:
     return out
 
 
+# Generated data files hold prose, not class names: an assumption that says "rounded down to
+# whole years" is not a radius off the token scale.
+GENERATED = ("ui/assumptions.ts",)
+
+
 def web_sources(src: Path) -> list[Path]:
     return sorted(
         p
         for p in src.rglob("*")
-        if p.suffix in SUFFIXES and p.is_file() and TOKENS_DIR not in p.relative_to(src).parts[:-1]
+        if p.suffix in SUFFIXES
+        and p.is_file()
+        and TOKENS_DIR not in p.relative_to(src).parts[:-1]
+        and p.relative_to(src).as_posix() not in GENERATED
     )
 
 

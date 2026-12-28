@@ -11,6 +11,7 @@ import {
 import { useScenarios, type Scenario } from "../state/scenarios";
 import { ConfidenceBadge, isGrade } from "../ui/ConfidenceBadge";
 import { EmptyState } from "../ui/EmptyState";
+import { assumptionSentence } from "../ui/assumptions";
 import { routeName } from "../ui/routeNames";
 import {
   formatCount,
@@ -283,8 +284,10 @@ export function ReportSheet({
 
       <H>Assumptions</H>
       <ul className="list-disc space-y-1 pl-6" data-testid="report-assumptions">
+        {/* In words, not as bare codes: on paper "A-0025, A-0026" tells its reader nothing
+            (docs/FAULT_LIST.md F-055). The text is generated from docs/MODEL_ASSUMPTIONS.md. */}
         {data.assumptions.map((a) => (
-          <li key={a}>{a}</li>
+          <li key={a}>{assumptionSentence(a)}</li>
         ))}
       </ul>
 

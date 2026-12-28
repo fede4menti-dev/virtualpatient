@@ -13,4 +13,5 @@ uv run vp-placeholders --check
 uv run vp-trace --check
 uv run vp-lint-web-tokens
 uv run vp-tokens --check
+uv run vp-assumptions --check
 uv run pytest -q

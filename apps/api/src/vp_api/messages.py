@@ -11,6 +11,7 @@ mangled sentence the reader can still act on beats a tidy one that hides the cau
 """
 
 import re
+from collections.abc import Mapping, Sequence
 
 from vp_reporting import display
 
@@ -60,3 +61,38 @@ def plain(message: str) -> str:
             text,
         )
     return display.sentence(text)
+
+
+def field_path(loc: Sequence[object]) -> str:
+    """The field as a reader can find it: "creatinine", "measured levels, level 2, time".
+
+    "body" is the request itself and says nothing to a person, and a list index reads as a
+    position starting at one, not at zero.
+    """
+    parts: list[str] = []
+    for item in loc:
+        if item == "body":
+            continue
+        if isinstance(item, int):
+            parts.append(f"item {item + 1}")
+        else:
+            parts.append(str(item).replace("_", " "))
+    return ", ".join(parts)
+
+
+def named(error: Mapping[str, object]) -> str:
+    """One validation error as a sentence that says which field it is about.
+
+    Three missing fields used to read "Field required Field required Field required", which
+    tells a reader nothing at all (docs/FAULT_LIST.md F-055 follow-up).
+    """
+    said = plain(str(error.get("msg", "")))
+    loc = error.get("loc", ())
+    where = field_path(loc) if isinstance(loc, Sequence) else ""
+    if not said:
+        return ""
+    if not where:
+        return said
+    if said.lower().startswith("field required"):
+        return f"{where.capitalize()} is needed."
+    return f"{where.capitalize()}: {said}"

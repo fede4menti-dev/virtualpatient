@@ -452,7 +452,7 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: Alerts: "Check this result: RANGE_NOT_STATED_IN_SOURCE: the source gives no validity range; … (W-33, product owner to confirm)". Why this grade: "checked against one study of healthy volunteers so far; not validated (docs/VALIDATION.md)". Assumptions is a bulleted list of four bare codes — A-0025, A-0026, A-0027, A-0028 — with no text and no legend; on paper they mean nothing. Notes also carry "(A-0023)", "(A-0026)", "MODEL_ASSUMPTIONS A-0027".
 - **What should happen**: A report meant to be printed and read by a clinician should spell the assumptions out in sentences (the codes can stay in brackets), and should not print SHOUTING_SNAKE_CASE machine codes, a "product owner to confirm" ticket note or a repository path.
 - **Likely cause**: apps/web/src/pages/Reports.tsx:316 renders data.assumptions, which the API returns as bare codes; Reports.tsx:214 prints warning strings verbatim.
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-056 Leaving the Reports page and coming back loses the whole Doctor form and its result
 - **Where**: Evidence, validation and reports

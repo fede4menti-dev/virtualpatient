@@ -53,6 +53,11 @@ dev = [
 line-length = 100
 target-version = "py312"
 
+[tool.ruff.format]
+# See the per-file-ignores note on this file: the generator writes it, the checker compares it
+# to the document, and the formatter would rewrite the quoting of sentences that contain quotes.
+exclude = ["packages/core/src/vp_core/assumptions.py"]
+
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "N", "S", "RUF", "PL", "ANN", "PT", "SIM"]
 ignore = ["S101"]  # assert is how pytest works
@@ -67,6 +72,10 @@ known-first-party = ["vp_db", "vp_units", "vp_core", "vp_evidence", "vp_audit", 
 "packages/db/src/vp_db/migrations/**" = ["S608"]
 # Published equations take as many parameters as the equation has; all but the first are keyword-only.
 "packages/pk/src/vp_pk/analytical.py" = ["PLR0913"]
+# Generated from docs/MODEL_ASSUMPTIONS.md by `uv run vp-assumptions --write`, which `--check`
+# verifies line for line: the sentences are as long as the document's, and reflowing them here
+# would make the check fail against the document it copies.
+"packages/core/src/vp_core/assumptions.py" = ["E501", "RUF001", "RUF002", "RUF003"]
 # Time-boxed research scripts (not shipped): thresholds and formatting are part of the study.
 "studies/**" = ["PLR2004", "E501", "PLC0415", "UP031", "SIM115", "RUF002", "T201"]
 

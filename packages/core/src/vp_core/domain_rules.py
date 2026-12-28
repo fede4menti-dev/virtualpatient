@@ -79,13 +79,13 @@ class DomainRuleTable(BaseModel):
             if rule is None:
                 verdicts.append(
                     DomainVerdict(
-                        status=DomainStatus.BLOCKED, reasons=(f"{gap}: {UNLISTED_GAP_REASON}",)
+                        status=DomainStatus.BLOCKED, reasons=(f"{UNLISTED_GAP_REASON} [{gap}]",)
                     )
                 )
                 grades.append(Grade.D)
             else:
                 verdicts.append(
-                    DomainVerdict(status=rule.status, reasons=(f"{gap}: {rule.rationale}",))
+                    DomainVerdict(status=rule.status, reasons=(f"{rule.rationale} [{gap}]",))
                 )
                 grades.append(rule.best_grade)
         return DomainVerdict.combine(*verdicts), Grade.worst(*grades)

@@ -38,7 +38,10 @@ def test_has_banners_grade_ranges_sources_and_snapshot() -> None:
     assert "10 to 22 mcg/L" in html
     assert "doi:10.1111/x" in html
     assert "abc123" in html
-    assert "A-0028, A-0035" in html
+    # Each assumption is a sentence, not a bare code: a code alone means nothing on paper.
+    assert "A-0028: " in html
+    assert "A-0035: " in html
+    assert "A-0028, A-0035" not in html
 
 
 def test_every_value_and_name_is_escaped() -> None:
