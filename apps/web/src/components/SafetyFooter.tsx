@@ -1,12 +1,14 @@
 import { useApiHealth } from "../hooks/useApiHealth";
-import type { SaveState } from "../shell/ShellContext";
+import type { Provenance, SaveState } from "../shell/ShellContext";
 
 /** Persistent footer (SPEC §11.1, §11.2, brief §5): decision-support notice, research use,
  * system state and whether there is unsaved work. */
 export function SafetyFooter({
   save = { kind: "none" },
+  provenance = null,
 }: {
   save?: SaveState;
+  provenance?: Provenance | null;
 }) {
   const api = useApiHealth();
 
@@ -16,8 +18,32 @@ export function SafetyFooter({
         Decision support only. Not a prescription.
       </strong>
       <span className="text-ink-2">Research use</span>
-      <span className="text-ink-2">KB snapshot: none</span>
-      <span className="text-ink-2">Model: none</span>
+      {/* The identifiers of whatever produced the result on screen. "none" is the honest
+          reading while nothing has been run; it used to be printed after a run as well
+          (docs/FAULT_LIST.md F-126). */}
+      <span className="text-ink-2" data-testid="kb-snapshot">
+        KB snapshot:{" "}
+        {provenance ? (
+          <span className="vp-mono" title={provenance.kb}>
+            {provenance.kb.slice(0, 12)}
+          </span>
+        ) : (
+          "none"
+        )}
+      </span>
+      <span className="text-ink-2" data-testid="model-version">
+        Model:{" "}
+        {provenance ? (
+          <span
+            className="vp-mono"
+            title={`${provenance.solver}, commit ${provenance.commit}`}
+          >
+            {provenance.commit.slice(0, 7)}
+          </span>
+        ) : (
+          "none"
+        )}
+      </span>
       <span className="flex items-center gap-2 text-ink-2">
         <span
           aria-hidden="true"

@@ -5,14 +5,17 @@ export function EmptyState({
   title,
   body,
   action,
+  className = "",
 }: {
   title: string;
   body?: ReactNode;
   action?: ReactNode;
+  /** Extra classes, e.g. print:hidden where the empty state must not reach paper. */
+  className?: string;
 }) {
   return (
     <div
-      className="rounded-md border border-dashed border-line-strong bg-surface-2 p-6"
+      className={`rounded-md border border-dashed border-line-strong bg-surface-2 p-6 ${className}`}
       data-testid="empty-state"
     >
       <p className="font-semibold">{title}</p>

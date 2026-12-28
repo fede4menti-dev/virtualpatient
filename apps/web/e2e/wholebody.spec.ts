@@ -262,9 +262,27 @@ test("a blocked age is shown as the server says it", async ({ page }) => {
       },
     }),
   );
+  const sent: string[] = [];
+  page.on("request", (r) => {
+    if (r.url().includes("/demo/pbpk")) sent.push(r.url());
+  });
   await openTab(page);
   await page.getByRole("button", { name: "Fill in made-up example" }).click();
+
+  // An age the model was not built for is refused where it is typed, in the same words the
+  // server would use, and the run is held rather than sent and rejected (F-191).
   await page.getByLabel("Age (years)").fill("25");
+  await expect(
+    page.getByTestId("field-message").filter({ hasText: "25 years" }),
+  ).toContainText("30 to 100 years");
+  await expect(
+    page.getByRole("button", { name: "Run whole-body simulation" }),
+  ).toBeDisabled();
+  await expect(page.getByTestId("wholebody-blocked")).toContainText("Age");
+  expect(sent).toHaveLength(0);
+
+  // A refusal that only the server can know is still printed as the server words it.
+  await page.getByLabel("Age (years)").fill("45");
   await page.getByRole("button", { name: "Run whole-body simulation" }).click();
   await expect(page.getByRole("alert")).toContainText("BLOCKED");
   await expect(page.getByTestId("pbpk-results")).toHaveCount(0);

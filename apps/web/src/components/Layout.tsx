@@ -33,6 +33,7 @@ import { GO_KEYS, GROUPS, HOME, ICONS, labelFor } from "../shell/nav";
 import { ShellProvider, useShell } from "../shell/ShellContext";
 import { ShortcutsDialog } from "../shell/ShortcutsDialog";
 import { useReturnFocus } from "../shell/useReturnFocus";
+import { useRouteTitle } from "../shell/useTitle";
 import { usePrefs, useStored } from "../shell/usePrefs";
 import { useShortcuts } from "../shell/useShortcuts";
 import { usePanelDocks } from "../shell/useWide";
@@ -73,11 +74,9 @@ function Shell() {
   const shell = useShell();
   const navigate = useNavigate();
   const { pathname } = useLocation();
-  useEffect(() => {
-    // One tab title per screen: a clinician with several tabs open must be able to tell
-    // them apart, and a screen reader announces it on every navigation.
-    document.title = `${pageName(pathname)} - VirtualPatient`;
-  }, [pathname]);
+  // One tab title per screen, including the not-found page and the current tab within a
+  // screen, and the research-use wording in every one of them (F-128).
+  useRouteTitle(shell.crumb);
   const [railed, setRailed] = useStored<boolean>("vp-nav-rail", false);
   const [panelOpen, setPanelOpen] = useStored<boolean>("vp-panel-open", true);
   const [panelW, setPanelW] = useStored<number>("vp-panel-width", 340);
@@ -109,6 +108,22 @@ function Shell() {
   // opens it from the tab, so it never covers what they are working on.
   const showPanel =
     shell.panelTitle !== null && (panelDocks ? panelOpen : floatOpen);
+  // Escape closes the panel where it floats over the page, as it closes the palette and the
+  // dialogs: it was the one overlay on the screen that ignored the key
+  // (docs/FAULT_LIST.md F-134). Where the panel docks beside the content it is not covering
+  // anything, so Escape leaves it alone and the reader keeps what they chose.
+  useEffect(() => {
+    if (panelDocks || !floatOpen) return;
+    // globalThis, because this file imports React's own KeyboardEvent type for its props.
+    const on = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      // Not while a dialog is over it: that Escape belongs to the dialog.
+      if (document.querySelector('[role="dialog"][data-state="open"]')) return;
+      setFloatOpen(false);
+    };
+    window.addEventListener("keydown", on);
+    return () => window.removeEventListener("keydown", on);
+  }, [panelDocks, floatOpen]);
   // Stable, so React calls it only when the panel body mounts or unmounts.
   const { set } = shell;
   // The sticky header's real height (it holds the research-use label too), so the menu and the
@@ -200,7 +215,7 @@ function Shell() {
         )}
       </div>
       <PrintMarks />
-      <SafetyFooter save={shell.save} />
+      <SafetyFooter save={shell.save} provenance={shell.provenance} />
       <CommandPalette
         open={palette}
         onOpenChange={setPalette}

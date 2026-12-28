@@ -103,3 +103,19 @@ def test_a_body_larger_than_the_server_reads_is_refused_before_parsing() -> None
     assert r.status_code == 413, r.status_code
     assert "larger than this server accepts" in r.json()["detail"]
     assert len(r.content) < 1_000, len(r.content)
+
+
+def test_the_printed_formula_uses_the_same_typography_as_the_units_beside_it() -> None:
+    """The GFR formula is read beside "mL/min/1.73 m²", so it is written the same way.
+
+    Covers: REQ-100
+    docs/FAULT_LIST.md F-136: it printed "GFR = eGFR x BSA / 1.73 m2", with an ASCII letter
+    for multiply and a plain 2 for the square, one line under the superscript form.
+    """
+    r = CLIENT.post(URL, json=request())
+    assert r.status_code == 200, r.text
+    formula = r.json()["kidney"]["formula"]
+    assert "×" in formula
+    assert "1.73 m²" in formula
+    assert " x " not in formula
+    assert "m2" not in formula

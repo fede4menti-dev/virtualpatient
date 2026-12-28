@@ -1,5 +1,5 @@
 import { Download, Printer } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 
 import { BandChart } from "../components/BandChart";
@@ -333,7 +333,12 @@ export function ReportSheet({
 export function ReportsPage() {
   const { latest } = useScenarios();
   const [paper, setPaper] = useState<Paper>("a4");
-  const [status, setStatus] = useState<string | null>(null);
+  const [status, setStatus] = useState<{
+    kind: "working" | "done" | "error";
+    text: string;
+  } | null>(null);
+  const [writing, setWriting] = useState(false);
+  const printing = useRef(false);
   // Open at the top of the sheet, not at the scroll position of the page before.
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -342,10 +347,22 @@ export function ReportsPage() {
   if (!latest) {
     return (
       <section aria-labelledby="page-title" className="space-y-4">
-        <h1 id="page-title" className="text-2xl font-semibold tracking-tight">
+        {/* Printing with nothing to report produced a sheet carrying a button and no
+            research-use marking at all (docs/FAULT_LIST.md F-139). The page rule is emitted
+            here too, and the sheet says what it is. */}
+        <style>{pageRule(PAPER[paper].css)}</style>
+        <p className="hidden print:block">
+          VirtualPatient — research use only. Nothing to report: no simulation
+          had been run when this sheet was printed.
+        </p>
+        <h1
+          id="page-title"
+          className="text-2xl font-semibold tracking-tight print:hidden"
+        >
           Reports
         </h1>
         <EmptyState
+          className="print:hidden"
           title="No result to report yet"
           body="Run a simulation first; its report appears here, ready to print. Results are kept for this browser tab only, so a reload clears them."
           action={
@@ -358,17 +375,43 @@ export function ReportsPage() {
     );
   }
 
+  // window.print() blocks until the dialog closes in some browsers and returns at once in
+  // others, where three clicks opened three dialogs stacked on each other
+  // (docs/FAULT_LIST.md F-145). One at a time, with a short window after it.
+  const print = () => {
+    if (printing.current) return;
+    printing.current = true;
+    try {
+      window.print();
+    } finally {
+      // Long enough to swallow a double click, short enough that a second print is never
+      // refused for an appreciable time.
+      window.setTimeout(() => {
+        printing.current = false;
+      }, 1000); // literal-ok: interaction guard, not a clinical value
+    }
+  };
+
   const download = () => {
-    setStatus("Preparing the file…");
+    // One at a time: each press started another server run of the same simulation, and
+    // nothing on screen said a run was under way (docs/FAULT_LIST.md F-138).
+    if (writing) return;
+    setWriting(true);
+    setStatus({ kind: "working", text: "Preparing the file…" });
     void downloadReport(latest.req).then((o) => {
-      if (!o.ok) return setStatus(`Could not make the file: ${o.message}`);
+      setWriting(false);
+      if (!o.ok)
+        return setStatus({
+          kind: "error",
+          text: `Could not make the file: ${o.message}`,
+        });
       const url = URL.createObjectURL(o.data.blob);
       const a = document.createElement("a");
       a.href = url;
       a.download = o.data.name;
       a.click();
       URL.revokeObjectURL(url);
-      setStatus(`Saved as ${o.data.name}.`);
+      setStatus({ kind: "done", text: `Saved as ${o.data.name}.` });
     });
   };
 
@@ -409,14 +452,22 @@ export function ReportsPage() {
           <button
             type="button"
             className="vp-btn vp-btn-primary"
-            onClick={() => window.print()}
+            onClick={print}
           >
             <Printer aria-hidden="true" size={16} strokeWidth={1.5} />
             Print or save as PDF
           </button>
-          <button type="button" className="vp-btn" onClick={download}>
+          <button
+            type="button"
+            className="vp-btn"
+            onClick={download}
+            disabled={writing}
+            aria-busy={writing || undefined}
+          >
             <Download aria-hidden="true" size={16} strokeWidth={1.5} />
-            Download the server's HTML report
+            {writing
+              ? "Preparing the file…"
+              : "Download the server's HTML report"}
           </button>
         </div>
         <p
@@ -429,11 +480,20 @@ export function ReportsPage() {
           zero). The printed report does, so use it instead until the file is
           fixed.
         </p>
-        {status && (
-          <p role="status" className="text-sm">
-            {status}
-          </p>
-        )}
+        {status &&
+          (status.kind === "error" ? (
+            <p
+              role="alert"
+              className="vp-notice vp-tone-critical text-sm"
+              data-testid="report-status"
+            >
+              {status.text}
+            </p>
+          ) : (
+            <p role="status" className="text-sm" data-testid="report-status">
+              {status.text}
+            </p>
+          ))}
       </div>
       <div className="vp-paper-desk" data-testid="report-desk">
         <ReportSheet scenario={latest} paper={paper} />

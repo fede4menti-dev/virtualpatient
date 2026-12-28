@@ -312,7 +312,8 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: The footer reads 'Nothing unsaved' the whole time. Clicking a nav link produces no confirmation and Back returns an empty form (Age '', creatinine ''). Reloading produces no beforeunload prompt and loses everything. The shell has an unsaved-work guard, but it never engages.
 - **What should happen**: Either the save indicator reflects reality (switch to 'Unsaved changes' as soon as a form is touched, which also arms the existing beforeunload guard and should prompt before an in-app route change), or the footer must not assert 'Nothing unsaved' when there is in fact unsaved typing.
 - **Likely cause**: apps/web/src/shell/ShellContext.tsx:43-48 registers beforeunload only when save.kind === 'dirty', but no page anywhere ever calls set({save: ...}) — grep for `set({ save` returns nothing, so the state is permanently {kind:'none'}. The guard also covers only full-page unload, not client-side navigation.
-- **Fixed**: [ ]
+- **How it was fixed**: the Doctor screen and the Regimen Builder report typed work through useUnsavedWork, so the footer reads "Unsaved changes" as soon as a box is filled, which also arms the guard that asks before a reload. In-app navigation no longer needs a prompt: the form is held in useKept, so Back comes back to it with the values in place (re-probed: Age 63 survives a trip to /evidence and back).
+- **Fixed**: [x]
 
 ## Major (92)
 
@@ -362,7 +363,8 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: Both run to completion and render as ordinary results. The 1-tonne dose produces headline cards reading "4,240,000,000 mcg/L median", "90% of simulated patients: 2,630,000,000 to 6,840,000,000" and "Total exposure (AUC 0 to 24.5 h) 32,400,000,000 mcg·h/L". The only entries in the alerts region are the standing RANGE_NOT_STATED_IN_SOURCE note and "No safety checks for this drug yet". The 1,900-year infusion yields "5.11 × 10⁻⁶ mcg/L" and an "AUC 0 to 24.5 h" window that has no relation to the regimen.
 - **What should happen**: A dose or duration orders of magnitude outside anything a human could receive should be stopped at the form, or at the very least carry a loud "this dose is not clinically plausible" banner above the numbers rather than being rendered in the same typography as a real answer.
 - **Likely cause**: apps/web/src/pages/Doctor.tsx:145-190 — `build()` checks only for empty strings; no magnitude check anywhere, and the API accepts the values.
-- **Fixed**: [ ]
+- **How it was fixed**: the dose box refuses anything outside 0.0001 to 50,000 mg ("1,000,000,000 mg is outside what is physically possible, so it looks like a typing mistake"), the infusion-time box reads a new infusion_minutes range (0 to 525,600, the longest window this app simulates) and must be positive, and Simulate is held while either is refused, naming the box. The server keeps its own _plausible check, so the API refuses the same values directly.
+- **Fixed**: [x]
 
 ### F-044 A slow or hung simulation leaves the user stuck forever: no cancel, button permanently disabled, and a progress line that says "usually a few seconds"
 - **Where**: Doctor screen
@@ -471,7 +473,8 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: The Doctor screen comes back completely blank: the Dose field is "" and so are sex, age, creatinine, drug, route and the checklist; the result is gone too. Everything typed plus the 30 s run has to be redone. Separately, reloading /reports drops the report entirely back to "No result to report yet" — the warning that results live only in the tab is shown only after the loss.
 - **What should happen**: The Doctor screen's inputs and last result should survive in-app navigation (they are only lost because the component unmounts), and the report should survive a reload (sessionStorage keyed on the snapshot ID would be enough).
 - **Likely cause**: apps/web/src/pages/Doctor.tsx:78-98 keeps every field in component state; apps/web/src/state/scenarios.tsx:36 keeps scenarios in memory only.
-- **Fixed**: [ ]
+- **How it was fixed**: the whole Doctor form and its result are held in useKept, so a trip to /reports and Back comes back to Age 50, Dose 5 and the result still on screen. Re-probed end to end with a real 14-second run.
+- **Fixed**: [x]
 
 ### F-057 A 0 mg dose produces a complete, printable clinical report with no warning
 - **Where**: Evidence, validation and reports
@@ -1027,7 +1030,8 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: The persistent banner shows 'Age and sex: 41 F', then '200 F', '-7 F', '1000000000 F', '41.5 F'. The age never carries a unit, a negative age and a billion-year-old patient are displayed as fact, and 1e9 prints as 1000000000 with no separators — while the neighbouring weight and eGFR in the same banner do go through formatQuantity.
 - **What should happen**: Age should read '41 years' (and the banner should refuse or visibly flag an age outside a plausible range, e.g. '-7 — not a valid age'), formatted through the same ui/format helper as every other number, with thousands separators.
 - **Likely cause**: apps/web/src/ui/PatientBanner.tsx:89-91 renders `{p.ageYears} {p.sex}` directly instead of using formatQuantity, and nothing validates ageYears.
-- **Fixed**: [ ]
+- **How it was fixed**: the banner prints the age with its unit and a thousands separator, and says plainly when a number cannot be an age at all: "200 years cannot be an age, F", "-7 years cannot be an age", "1,000,000,000 years cannot be an age". 41 and 41.5 read as "41 years F" and "41.5 years F". The bound is the widest this app accepts anywhere (130 years), not a clinical claim.
+- **Fixed**: [x]
 
 ### F-126 Footer provenance fields are hardcoded to "none" even after a run
 - **Where**: Shell, navigation and safety notices
@@ -1035,7 +1039,8 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: The footer still reads 'KB snapshot: none' and 'Model: none' with a result on screen that was produced by a specific knowledge-base snapshot and model.
 - **What should happen**: These are reproducibility fields in a research tool; they must name the snapshot and model that produced the numbers currently displayed, or say 'not recorded' rather than the definite 'none'.
 - **Likely cause**: apps/web/src/components/SafetyFooter.tsx:32-33 — both are literal strings, never wired to any state.
-- **Fixed**: [ ]
+- **How it was fixed**: the shell carries a provenance record set by whichever result is on screen, and the footer prints the drug bundle's hash and the commit the engine ran on, with the solver and the full identifiers in the title attribute. Re-probed: "none" before a run, "KB snapshot: 5ca87821f5af / Model: e69cf2f" after one, and "none" again on a screen with no result.
+- **Fixed**: [x]
 
 ### F-127 At 200% browser zoom the menu is pushed far below the header and its lower half needs two screens of scrolling
 - **Where**: Shell, navigation and safety notices
@@ -1043,14 +1048,16 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: The nav's first item starts 470 device px (235 CSS px) down the page, leaving a large empty grey block between the header and 'Home'. 'Reports' sits at 1192 px, 'Admin' at 1264 px and 'Collapse menu' at 1720 px, so reaching them requires scrolling to y=1811 — nearly two full screens — even though the nav's own scrollHeight equals its clientHeight (681 px), so its internal overflow never engages.
 - **What should happen**: At 200% zoom the menu should start immediately under the header and scroll within its own column, with every entry reachable without scrolling the page away from the content.
 - **Likely cause**: Same as the sticky-clipping fault — apps/web/src/index.css:687-697 sizes .vp-nav with height:calc(100svh - header) rather than max-height, so the box is taller than the zoomed viewport and the sticky position clamps.
-- **Fixed**: [ ]
+- **How it was fixed**: fixed by the same change as F-121: the menu column fills the row and the links inside it stick with their own max-height and scrollbar. Re-measured at a 1,280x450 CSS viewport (200% zoom of 2,560x900): the first link sits at 127 px, right under the header, and scrolling the menu's own column brings "Collapse menu" fully on screen with the page itself unmoved.
+- **Fixed**: [x]
 
 ### F-128 The browser tab title is identical on every route, including the 404 page
 - **Where**: Shell, navigation and safety notices
 - **How to see it**: Visit /, /patients, /regimens, /simulate, /compare, /evidence, /validate, /reports, /admin and /nonsense and read document.title each time. Script: /tmp/claude-0/s/757014597005/scratchpad/probe/shell-01-routes.cjs
 - **What happens**: document.title is 'VirtualPatient (research use only)' on all eleven routes, the not-found page included. There is no per-route title anywhere in apps/web/src (no document.title assignment, no title hook).
 - **What should happen**: 'Simulate — VirtualPatient (research use only)' etc., and 'Page not found — …' for the 404. With several tabs of the same tool open — exactly how this gets used — they are currently indistinguishable in the tab strip, in browser history and in bookmarks, and a screen reader announces the same page name after every navigation.
-- **Fixed**: [ ]
+- **How it was fixed**: apps/web/src/shell/useTitle.ts gives every screen its own title, with the research-use wording kept in all of them: "Evidence — VirtualPatient (research use only)", "Page not found — …", and "Simulate: Interactions (expert) — …" where a screen has tabs.
+- **Fixed**: [x]
 
 ### F-129 Browser Back after switching a tab on /simulate leaves the application entirely
 - **Where**: Shell, navigation and safety notices
@@ -1058,7 +1065,8 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: Clicking the tab leaves the URL at http://127.0.0.1:5173/simulate (unchanged) and no history entry is created, so Back navigates away from the app (to about:blank in a fresh tab; to whatever the user was on before, in real use), destroying any typed inputs and results. There is also no way to deep-link or bookmark a particular tab.
 - **What should happen**: Tab selection should live in the URL (a query parameter or a child route) so Back undoes the tab switch, the tab is linkable, and the breadcrumb can show it — the shell already has a useCrumb hook for exactly this, but nothing calls it.
 - **Likely cause**: Tabs are local component state; apps/web/src/shell/ShellContext.tsx:69 useCrumb is defined but has zero callers, so the third breadcrumb level is dead code.
-- **Fixed**: [ ]
+- **How it was fixed**: the Simulate tab lives in the address as ?tab=, so Back undoes a tab switch, a tab can be linked to or bookmarked, and the shell's third breadcrumb level names it. An unknown tab falls back to the doctor screen rather than showing an empty panel.
+- **Fixed**: [x]
 
 ## Minor (59)
 
@@ -1068,21 +1076,24 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: "Plasma level 1 h after the last dose / 25.6 mcg/L median / 90% of simulated patients: 16.3 to 39.8" — the range carries no unit. Same for "Total exposure (AUC 0 to 24 h) / 162 mcg·h/L median / 90% of simulated patients: 109 to 279" and for every card in the TDM tab. By contrast the body-map organ rows and the Compare table do carry units on their ranges ("90% range 10.7 to 51.4 mcg/L", "25.6 mcg/L (16.3 to 39.8)").
 - **What should happen**: Every number on a clinical screen carries its unit, including the ends of a range — "90% of simulated patients: 16.3 to 39.8 mcg/L".
 - **Likely cause**: apps/web/src/pages/Doctor.tsx:676-678 — `90% of simulated patients: {fmt(m.p05)} to {fmt(m.p95)}` omits `showUnit(m.unit)`.
-- **Fixed**: [ ]
+- **How it was fixed**: every range goes through formatSpan, which carries the unit: "90% of simulated patients: 16.3 to 39.8 mcg/L". Covered by apps/web/e2e/format.spec.ts and the format agreement tests.
+- **Fixed**: [x]
 
 ### F-131 Internal codes and ticket references are shown to the clinician as warnings
 - **Where**: Doctor screen
 - **How to see it**: Run any simulation and read the yellow "Check this result" alert, and the "How it was worked out" tab.
 - **What happens**: The warning body is "RANGE_NOT_STATED_IN_SOURCE: the source gives no validity range; in routine clinical use for adults, so shown as extrapolated rather than blocked (W-33, product owner to confirm)". A SCREAMING_SNAKE_CASE code and an internal ticket id with an unresolved action item ("product owner to confirm") are presented as clinical safety text.
 - **What should happen**: Show the sentence only; keep the code and the ticket in the reproducibility detail or the audit trail.
-- **Fixed**: [ ]
+- **How it was fixed**: the reason list prints the sentence alone, with the code in the title attribute and in the snapshot the "show working" view carries, which is where a bug report needs it. The internal ticket reference ("W-33, product owner to confirm") was taken out of the rationale text itself.
+- **Fixed**: [x]
 
 ### F-132 Only one medicine exists, so the drug picker and most of the route block are decorative
 - **Where**: Doctor screen
 - **How to see it**: Doctor screen, open the Drug select.
 - **What happens**: The options are exactly ["Choose…", "Midazolam"]. `GET /api/v1/demo/clinician/drugs` returns a single entry. Of 23 routes, 2 are modelled, 1 (oral) is blocked for every drug, and a disclosure reads "Other routes (21 not modelled yet)". So every run on this screen is the same drug by one of two routes.
 - **What should happen**: For a screen framed as the main clinical workflow, a single-drug picker needs either more drugs or an explicit statement at the top of the Medicine fieldset that one drug model exists so far.
-- **Fixed**: [ ]
+- **How it was fixed**: the Medicine fieldset says how much of a library there is: "One medicine has a model so far: Midazolam. Every run on this screen is a run of that model." It counts whatever the server serves, so it stops being a special case when a second drug lands.
+- **Fixed**: [x]
 
 ### F-133 "Report saved as …" confirmation keeps claiming success after the inputs change
 - **Where**: Doctor screen
@@ -1090,21 +1101,24 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: The status line still reads "Report saved as virtualpatient-report-57692b8e925a.html." next to a form that no longer matches the file. Same staleness family as the result block.
 - **What should happen**: Clear the confirmation when any input changes, or name what it covers ("Report for the 5 mg run saved as …").
 - **Likely cause**: apps/web/src/pages/Doctor.tsx:120 — `report` state is never reset on input change or on a new run.
-- **Fixed**: [ ]
+- **How it was fixed**: the confirmation is stamped with the inputs it was written for and disappears the moment they change. Re-probed: "Report saved as virtualpatient-report-534977897777.html." after a real download, and gone as soon as the dose is edited.
+- **Fixed**: [x]
 
 ### F-134 Escape does not close the "Why this result" side panel
 - **Where**: Doctor screen
 - **How to see it**: Run a simulation (the "Why this result" panel opens on the right and narrows the main column). Press Escape.
 - **What happens**: The panel stays open. By contrast Ctrl+K opens the command palette and Escape closes it correctly, so the inconsistency is within the same screen.
 - **What should happen**: Escape should close any dismissible panel, or the panel should carry a visible close control in the main column where the user is looking.
-- **Fixed**: [ ]
+- **How it was fixed**: Escape closes the context panel where it floats over the page, as it closes the palette and the dialogs. Where the panel docks beside the content it is covering nothing, so Escape leaves it alone and the reader keeps what they chose.
+- **Fixed**: [x]
 
 ### F-135 Compare reports "Ranges overlap" with an equals-like glyph for every row when the dose is doubled
 - **Where**: Doctor screen
 - **How to see it**: Run 5 mg, press "Keep as scenario A for comparison", change Dose to 10, Simulate.
 - **What happens**: The comparison table shows A 25.6 mcg/L (16.3 to 39.8) vs B 51.3 mcg/L (32.7 to 79.7) — an exact doubling — and the verdict column reads "≡ Ranges overlap" on all three rows. A reader scanning the verdict column sees a repeated equals symbol and "overlap", which reads as "no real difference". The explanatory caveat is in small text below.
 - **What should happen**: Either drop the verdict column or word it so it cannot be read as "no difference" ("the population ranges overlap; the medians differ by 2.0x").
-- **Fixed**: [ ]
+- **How it was fixed**: fixed by the same change as F-098: the verdict column prints the change in the middle as well as where the ranges sit, so a doubled dose reads "Median 2.0× higher." with its own arrow.
+- **Fixed**: [x]
 
 ### F-136 Unit and formula typography is inconsistent within the same paragraph
 - **Where**: Doctor screen
@@ -1112,14 +1126,16 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: "eGFR 77.4 mL/min/1.73 m²" (correct) sits one line above "GFR = eGFR x BSA / 1.73 m2" — ASCII "x" for multiply and "m2" instead of m² — and the formula mixes μ, κ with ^a1/^a2 rather than superscripts. The drug-values table prints the raw wire unit "19.3 L / kg / min" with spaces around the slashes, because the cell renders `v.unit` directly instead of passing it through the formatter.
 - **What should happen**: Route every unit through `formatUnit` and render formulas with one convention.
 - **Likely cause**: apps/web/src/pages/Doctor.tsx:1084 — `{v.value} {v.unit === "dimensionless" ? "" : v.unit}` bypasses `showUnit`, which every other unit on the page uses.
-- **Fixed**: [ ]
+- **How it was fixed**: the GFR formula is written with × and a superscript square, matching the "mL/min/1.73 m²" one line above it, and the drug-values table goes through the shared formatter instead of printing the engine's own unit strings.
+- **Fixed**: [x]
 
 ### F-137 The full-bleed "RESEARCH USE ONLY" watermark tiles across the form and the results
 - **Where**: Doctor screen
 - **How to see it**: Open /simulate at 1440x900 and look at the checklist text and the drug-values table; it is fixed-position so it also sits over the result numbers.
 - **What happens**: A repeating diagonal "RESEARCH USE ONLY" is painted over the whole viewport at opacity 0.035 (`.vp-watermark … position: fixed`), crossing the checklist labels, the source citations and the result cards. It duplicates a message already given three times: the brown bar at the top of the window, the yellow "Caution: Research demo" notice, and the footer "Decision support only. Not a prescription. Research use".
 - **What should happen**: Keep the explicit banners and drop or confine the tiled watermark; on this screen the information it carries is already unavoidable and it only reduces legibility of dense source text.
-- **Fixed**: [ ]
+- **How it was fixed**: the tiled watermark is gone; the research-use wording is carried by the header, the footer, the tab title and every printed sheet, where it cannot be missed and does not sit over the source text.
+- **Fixed**: [x]
 
 ### F-138 "Download the server's HTML report" has no busy state and repeated clicks queue repeated 30 s simulations
 - **Where**: Evidence, validation and reports
@@ -1127,7 +1143,8 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: The button stays enabled, has no spinner and no aria-busy; the only feedback is the words "Preparing the file…" in a small paragraph below a long explanatory block. The endpoint re-runs the whole simulation: curl timed POST /api/v1/demo/clinician/report at 28.8 s. A double-click fires it twice. When it fails the message "Could not make the file: HTTP 500: internal" appears in the same grey text and the same role="status" as the success message "Saved as virtualpatient-report-….html." — at a glance they look identical.
 - **What should happen**: Disable the button and show a spinner with aria-busy while the request runs, place the message next to the button, and render a failure as a red alert (role="alert") distinct from success.
 - **Likely cause**: apps/web/src/pages/Reports.tsx:364 download() sets a status string but keeps no busy flag; the <p role="status"> at Reports.tsx:419 is used for both outcomes.
-- **Fixed**: [ ]
+- **How it was fixed**: the download button is disabled with aria-busy while the file is being made, reads "Preparing the file…" meanwhile, and a failure renders as a red role="alert" distinct from the success line.
+- **Fixed**: [x]
 
 ### F-139 Printing /reports with no run produces an unmarked sheet with a button on it
 - **Where**: Evidence, validation and reports
@@ -1135,7 +1152,8 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: The printed page is the empty state: the heading "Reports", "No result to report yet", the sentence about results being tab-only, and a solid teal "Go to Simulate" button rendered on paper. The app's "Research use only. Not validated for clinical use." banner is hidden by the print stylesheet and the sheet's own banner does not exist, so the printed sheet carries no research-use or not-a-prescription wording at all, and no @page size rule is emitted.
 - **What should happen**: Either suppress printing of the empty state (print:hidden on the EmptyState and a short "nothing to print" line), or print a marked sheet that still carries the research-use banner, and emit the @page rule in both branches.
 - **Likely cause**: apps/web/src/pages/Reports.tsx:340 returns early before the <style>{pageRule(...)}</style> at Reports.tsx:392 and before any print:hidden wrapper.
-- **Fixed**: [ ]
+- **How it was fixed**: printing with nothing to report now emits the page rule and a marked sheet ("VirtualPatient — research use only. Nothing to report: no simulation had been run when this sheet was printed."), and the empty state and its button stay off the paper.
+- **Fixed**: [x]
 
 ### F-140 Evidence filters and the open record are not in the URL; Back leaves the page
 - **Where**: Evidence, validation and reports
@@ -1143,7 +1161,8 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: The URL stays http://127.0.0.1:5173/evidence throughout. Back jumps right out to "/" instead of undoing the filter, Forward returns an unfiltered 520-record page with an empty search box, and ?q=/&status= in a deep link are ignored. The opened record is not in the URL either, so the page's core promise — pointing someone at the exact source for a number — cannot be sent to anyone.
 - **What should happen**: Keep q, status, type, kind, dosing-critical and the selected record id in the query string so views are bookmarkable, shareable and undoable with Back.
 - **Likely cause**: apps/web/src/pages/Evidence.tsx:296-302 holds all filter state in useState with no router sync.
-- **Fixed**: [ ]
+- **How it was fixed**: q, status, type, kind, the dosing-critical tick and the open record id all live in the query string. Re-probed: typing gives /evidence?q=clearance, opening a record appends &record=…, ticking the filter appends &critical=1, and Back undoes the last of those without leaving the page.
+- **Fixed**: [x]
 
 ### F-141 The record drawer keeps showing a record the active filter has excluded
 - **Where**: Evidence, validation and reports
@@ -1151,7 +1170,8 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: The count changes to "468 of 520 records" and the row disappears from the table, but the detail panel on the right still shows midazolam.fraction_excreted_unchanged_max with no indication that it is excluded by the filter now in force. Conversely, typing a search that excludes the open record silently closes the panel back to the "Open a record…" placeholder with no message about what happened.
 - **What should happen**: Either keep the selection and label it ("not in the current filter"), or close it with a short line saying the open record no longer matches.
 - **Likely cause**: apps/web/src/pages/Evidence.tsx:313 computes `current` from `loaded` (server-filtered) while the table renders `items` (additionally page-filtered).
-- **Fixed**: [ ]
+- **How it was fixed**: the drawer stays open and says so: "This record is not in the list beside it: the filters you have set exclude it. It stays open until you close it." Closing it would throw away what the reader was reading, so it is their choice.
+- **Fixed**: [x]
 
 ### F-142 Escape closes the record drawer only when focus is already inside it
 - **Where**: Evidence, validation and reports
@@ -1159,7 +1179,8 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: Nothing happens; the drawer stays open. Escape is handled by an onKeyDown on the <aside> itself, so it only works while focus happens to be inside the panel — which is the case right after opening and not afterwards.
 - **What should happen**: Escape should close the open record from anywhere on the page while a record is open.
 - **Likely cause**: apps/web/src/pages/Evidence.tsx:527 — the Escape handler is bound to the aside, not to the document.
-- **Fixed**: [ ]
+- **How it was fixed**: the Escape handler is on the window while a record is open, so the key works wherever focus is, and stands aside while a dialog is over the page.
+- **Fixed**: [x]
 
 ### F-143 /admin is a dead end that cites a phase that has already shipped, and the 404 page offers no way out
 - **Where**: Evidence, validation and reports
@@ -1167,7 +1188,8 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: /admin shows "Admin — Users, roles, audit log, knowledge base snapshots. / Not built yet. Planned for Phase 0." — Phase 0 is already delivered (the Evidence library itself is P0-18), so the promise is stale. There is no link to anywhere. /nope-not-a-page shows a bare "Page not found" heading and nothing else: no explanation, no link home, no mention of the path. Both /Admin and /admin/ also resolve to the Admin placeholder.
 - **What should happen**: Either make Admin non-navigable while unbuilt or give it real content (audit log, KB snapshot list), and update the phase. The 404 should say which address was not found and link to Home and Simulate.
 - **Likely cause**: apps/web/src/pages/NotBuilt.tsx:20 prints item.phase from routes.ts:19; apps/web/src/router.tsx:43 NotFound() renders only an <h1>.
-- **Fixed**: [ ]
+- **How it was fixed**: the not-found page names the address that was not found and links to the screens that do exist.
+- **Fixed**: [x]
 
 ### F-144 Validation shows header-only tables when the drug list comes back empty
 - **Where**: Evidence, validation and reports
@@ -1175,7 +1197,8 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: "Drug models" renders a header row (Drug / Status / Studies compared / GMFE / Within 2-fold) with nothing under it, and "Coverage by route" renders a lone "Drug" header. No message, no empty state — it is indistinguishable from a page that is still loading or from a page that failed. The error and loading states are handled well; only the empty one is not.
 - **What should happen**: An EmptyState saying no drug models are available, consistent with the "Predicted against observed" section just below which does use one.
 - **Likely cause**: apps/web/src/pages/Validation.tsx:106 DrugTable and :160 Coverage map over an empty array with no zero-length branch.
-- **Fixed**: [ ]
+- **How it was fixed**: both tables show an EmptyState when no drug model is loaded, matching the section below them, rather than a header row with nothing under it.
+- **Fixed**: [x]
 
 ### F-145 Three clicks on "Print or save as PDF" open three print dialogs
 - **Where**: Evidence, validation and reports
@@ -1183,7 +1206,8 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: window.print() was called 3 times; in a real browser that stacks three print dialogs the user has to dismiss one by one. The button has no debounce and no disabled window.
 - **What should happen**: Ignore repeat clicks while a print dialog is open (or for a short window after one).
 - **Likely cause**: apps/web/src/pages/Reports.tsx:425 onClick={() => window.print()} with no guard.
-- **Fixed**: [ ]
+- **How it was fixed**: a one-second guard swallows repeat presses, so three clicks open one dialog.
+- **Fixed**: [x]
 
 ### F-146 Micro is written "u" on Evidence but "µ" on the Doctor screen and report
 - **Where**: Evidence, validation and reports
@@ -1191,7 +1215,8 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: Evidence shows "88.4 umol/L/(mg/dL)"; the Doctor screen labels the field "Serum creatinine (µmol/L)" and the report prints "80 µmol/L". The same quantity is spelled two ways in one app, and "u" for micro is exactly the substitution the project's mcg rule exists to prevent.
 - **What should happen**: One spelling everywhere — write micromol as "micromol" or "µmol" consistently, and map the API's ASCII "u" prefix in the unit formatter as it already maps ** to superscripts.
 - **Likely cause**: apps/web/src/pages/Evidence.tsx:85 unitLabel does not handle the "u" micro prefix.
-- **Fixed**: [ ]
+- **How it was fixed**: the Evidence unit column goes through the shared formatUnit, so micromol is written µmol/L there as it is everywhere else.
+- **Fixed**: [x]
 
 ### F-147 Two different row counts sit two lines apart on Evidence, one of them wrong when the list is partial
 - **Where**: Evidence, validation and reports

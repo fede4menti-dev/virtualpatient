@@ -8,7 +8,7 @@ import {
 } from "lucide-react";
 import { useId, useState } from "react";
 
-import { formatQuantity } from "./format";
+import { formatExact, formatQuantity } from "./format";
 
 export interface BannerAllergy {
   substance: string;
@@ -45,6 +45,19 @@ export interface AlertCounts {
  * "not recorded" rather than disappearing. The toggle opens the details (reactions, the eGFR
  * method) below the line.
  */
+/**
+ * The widest age this app accepts anywhere, matching the served "age" range.
+ *
+ * Nobody has lived past 122 years, and an age at or below zero is a typing mistake. The
+ * banner printed both without comment (F-125).
+ */
+const MAX_AGE_YEARS = 130;
+
+/** Whether an age can belong to a person at all. */
+export function usableAge(years: number): boolean {
+  return Number.isFinite(years) && years > 0 && years <= MAX_AGE_YEARS;
+}
+
 export function PatientBanner({
   patient,
   alerts,
@@ -86,8 +99,20 @@ export function PatientBanner({
             {p.id}
           </span>
         </span>
+        {/* The age carries its unit and a thousands separator, and an age that cannot be a
+            person's is said to be unusable rather than printed as fact: the banner showed
+            "-7 F" and "1000000000 F" (docs/FAULT_LIST.md F-125). The bound is the widest
+            this app accepts anywhere, not a clinical claim. */}
         <Item label="Age and sex">
-          {p.ageYears} {p.sex}
+          {usableAge(p.ageYears) ? (
+            <>
+              {formatQuantity(p.ageYears, "years")} {p.sex}
+            </>
+          ) : (
+            <span className="text-critical">
+              {formatExact(p.ageYears)} years cannot be an age, {p.sex}
+            </span>
+          )}
         </Item>
         <Item label="Weight">
           {p.weightKg != null ? (

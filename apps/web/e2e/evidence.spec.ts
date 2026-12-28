@@ -360,3 +360,44 @@ test("evidence page passes axe in compact density with a record open", async ({
     .analyze();
   expect(results.violations).toEqual([]);
 });
+
+test("the open record says when the filters exclude it", async ({ page }) => {
+  // Covers: REQ-084
+  // The drawer kept showing a record the page filters had excluded, with nothing to say so
+  // (F-141).
+  const all = many(9);
+  await page.route("**/api/v1/evidence/records**", (r) =>
+    r.fulfill({ json: { ...LIST, items: all, total: 9 } }),
+  );
+  await page.goto("/evidence");
+  // r0 is not dosing-critical (i % 3 !== 0), so the filter below excludes it.
+  await page.getByTestId("evidence-table").getByText("r0").first().click();
+  await expect(page.getByTestId("evidence-detail")).toBeVisible();
+  await expect(page.getByTestId("detail-filtered-out")).toHaveCount(0);
+
+  await page.getByTestId("facet-critical").check();
+  await expect(page.getByTestId("detail-filtered-out")).toContainText(
+    "not in the list beside it",
+  );
+  await expect(page.getByTestId("evidence-detail")).toBeVisible();
+});
+
+test("Escape closes the open record from anywhere on the page", async ({
+  page,
+}) => {
+  // Covers: REQ-084
+  // The handler was bound to the drawer, so Escape worked only once focus was inside it
+  // (F-142).
+  await page.route("**/api/v1/evidence/records**", (r) =>
+    r.fulfill({ json: { ...LIST, items: many(9), total: 9 } }),
+  );
+  await page.goto("/evidence");
+  await page.getByTestId("evidence-table").getByText("r1").first().click();
+  await expect(page.getByTestId("evidence-detail")).toBeVisible();
+
+  // Focus somewhere else entirely, then press Escape.
+  await page.getByTestId("facet-critical").focus();
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("evidence-detail")).toHaveCount(0);
+  await expect(page).not.toHaveURL(/record=/);
+});

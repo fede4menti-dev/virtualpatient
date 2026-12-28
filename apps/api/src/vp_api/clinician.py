@@ -498,7 +498,9 @@ def _kidney(req: ClinicianRequest, body: ReferenceBody, eq_src: DraftBundleSourc
         egfr_ml_min_173=float(egfr.value.to("mL/min").magnitude),
         body_surface_area_m2=float(bsa.value.to("m**2").magnitude),
         gfr_ml_min=float(gfr.magnitude),
-        formula=f"{egfr.formula}; GFR = eGFR x BSA / 1.73 m2, BSA (Mosteller) of the "
+        # The formula is read on screen beside "eGFR 77.4 mL/min/1.73 m²", so it is written
+        # the same way: × for multiply and a superscript square (docs/FAULT_LIST.md F-136).
+        formula=f"{egfr.formula}; GFR = eGFR × BSA / 1.73 m², BSA (Mosteller) of the "
         "reference body",
         citation=egfr.citation,
         flags=[*egfr.verdict.reasons, *bsa.verdict.reasons],

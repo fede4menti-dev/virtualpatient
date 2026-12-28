@@ -26,6 +26,14 @@ async function runThenReport(page: Page) {
   return onScreen;
 }
 
+/** A result on screen without a real run, then the Reports page. */
+async function seedRun(page: Page) {
+  await open(page);
+  await fill(page);
+  await page.getByRole("button", { name: "Simulate", exact: true }).click();
+  await expect(page.getByTestId("doctor-results")).toBeVisible();
+}
+
 test("with nothing run, Reports says what is missing and links to Simulate", async ({
   page,
 }) => {
@@ -154,3 +162,54 @@ for (const scheme of ["light", "dark"] as const) {
     });
   }
 }
+
+test("the download button is held while the file is being made", async ({
+  page,
+}) => {
+  // Covers: REQ-098
+  // Each press started another server run of the same simulation and nothing said a run was
+  // under way (F-138).
+  await seedRun(page);
+  let answered = 0;
+  await page.route("**/api/v1/demo/clinician/report**", async (r) => {
+    answered += 1;
+    await new Promise((done) => setTimeout(done, 1200));
+    await r.fulfill({
+      status: 200,
+      headers: {
+        "content-type": "text/html",
+        "content-disposition": 'attachment; filename="r.html"',
+      },
+      body: "<!doctype html><title>r</title>",
+    });
+  });
+  await nav(page, "Reports");
+  const button = page.getByRole("button", {
+    name: /Download the server's HTML report|Preparing the file/,
+  });
+  await button.click();
+  await expect(button).toBeDisabled();
+  await expect(button).toContainText("Preparing the file");
+  // Further presses while it works change nothing.
+  await button.click({ force: true });
+  await button.click({ force: true });
+  await expect(button).toBeEnabled({ timeout: 15_000 });
+  expect(answered).toBe(1);
+});
+
+test("a report that cannot be made is an alert, not a status line", async ({
+  page,
+}) => {
+  // Covers: REQ-098
+  await seedRun(page);
+  await page.route("**/api/v1/demo/clinician/report**", (r) =>
+    r.fulfill({ status: 500, json: { detail: "no" } }),
+  );
+  await nav(page, "Reports");
+  await page
+    .getByRole("button", { name: "Download the server's HTML report" })
+    .click();
+  await expect(page.getByRole("alert")).toContainText(
+    "Could not make the file",
+  );
+});

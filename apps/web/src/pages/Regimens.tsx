@@ -479,10 +479,14 @@ function DdiResult({ data, stale }: { data: DdiResponse; stale: boolean }) {
         <span className="vp-grade">Confidence grade {data.grade}</span>
       </div>
       <p>{data.summary}</p>
+      {/* The sentence, not the code: a SCREAMING_SNAKE_CASE identifier in front of every
+          reason read as a fault code to the clinician who tested this
+          (docs/FAULT_LIST.md F-131). The code stays in the title, and in the snapshot the
+          "show working" view prints, which is where a bug report needs it. */}
       <ul className="text-sm">
         {data.grade_reasons.map((r) => (
-          <li key={r.code}>
-            <span className="font-mono">{r.code}</span>: {r.message}
+          <li key={r.code} title={r.code}>
+            {r.message}
           </li>
         ))}
       </ul>

@@ -270,3 +270,66 @@ test("closing an overlay puts focus back, never on the body", async ({
   );
   expect(where).not.toBe("BODY");
 });
+
+test("each screen has its own tab title, the not-found page included", async ({
+  page,
+}) => {
+  // Covers: REQ-100
+  // Every route carried "VirtualPatient (research use only)" and nothing else, so several
+  // tabs of the same tool were indistinguishable in the tab strip and in history (F-128).
+  await page.goto("/");
+  await expect(page).toHaveTitle("VirtualPatient (research use only)");
+  await page.goto("/evidence");
+  await expect(page).toHaveTitle(
+    "Evidence — VirtualPatient (research use only)",
+  );
+  await page.goto("/no-such-screen");
+  await expect(page).toHaveTitle(
+    "Page not found — VirtualPatient (research use only)",
+  );
+});
+
+test("the Simulate tab is in the address, so Back undoes a tab switch", async ({
+  page,
+}) => {
+  // Covers: REQ-100
+  // The tab was local state, so Back left the app entirely and a tab could not be linked
+  // to (F-129).
+  await page.goto("/simulate");
+  await expect(page).toHaveTitle(
+    "Simulate: Doctor screen — VirtualPatient (research use only)",
+  );
+  await page.getByRole("tab", { name: "Interactions (expert)" }).click();
+  await expect(page).toHaveURL(/\?tab=interaction$/);
+  await expect(page.locator("nav[aria-label=Breadcrumb]")).toContainText(
+    "Interactions (expert)",
+  );
+
+  await page.goBack();
+  await expect(page).toHaveURL(/\/simulate$/);
+  await expect(page.locator("[role=tab][aria-selected=true]")).toHaveText(
+    "Doctor screen",
+  );
+
+  // A linked tab opens on it.
+  await page.goto("/simulate?tab=whole");
+  await expect(page.locator("[role=tab][aria-selected=true]")).toHaveText(
+    "Whole body (expert)",
+  );
+  // An unknown tab falls back rather than showing an empty panel.
+  await page.goto("/simulate?tab=nonsense");
+  await expect(page.locator("[role=tab][aria-selected=true]")).toHaveText(
+    "Doctor screen",
+  );
+});
+
+test("the footer names the evidence and the code behind the result on screen", async ({
+  page,
+}) => {
+  // Covers: REQ-100, REQ-101
+  // "KB snapshot: none" and "Model: none" were printed whatever had been run, so the two
+  // fields that say where a number came from were decoration (F-126).
+  await page.goto("/simulate");
+  await expect(page.getByTestId("kb-snapshot")).toHaveText("KB snapshot: none");
+  await expect(page.getByTestId("model-version")).toHaveText("Model: none");
+});

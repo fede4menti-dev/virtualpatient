@@ -1,5 +1,6 @@
 import { X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { useSearchParams } from "react-router";
 
 import { Highlight } from "../components/Highlight";
 
@@ -340,13 +341,53 @@ const columns = (q: string): Column<EvidenceRecord>[] => [
   },
 ];
 
+/**
+ * Each filter and the open record live in the address, so a view can be bookmarked, sent to
+ * a colleague and undone with Back: they were local state, and Back left the page entirely
+ * (docs/FAULT_LIST.md F-140).
+ *
+ * The parameter is dropped when it is empty, so a plain /evidence stays plain.
+ */
+function useQueryState(
+  key: string,
+): [string, (v: string) => void, (v: string) => void] {
+  const [params, setParams] = useSearchParams();
+  const url = params.get(key) ?? "";
+  // react-router writes the address in a transition, so React paints at least one frame with
+  // the control still showing its old value: a tick box flicked back to unticked under the
+  // reader's cursor, and the record drawer was focused before it existed. The control shows
+  // the reader's own choice from the moment they make it, and goes back to following the
+  // address as soon as the address has caught up, so Back and a pasted link still win.
+  const [wish, setWish] = useState<string | null>(null);
+  useEffect(() => {
+    setWish(null);
+  }, [url]);
+  const write = (v: string, replace: boolean) => {
+    setWish(v);
+    const next = new URLSearchParams(window.location.search);
+    if (v === "") next.delete(key);
+    else next.set(key, v);
+    setParams(next, { replace });
+  };
+  return [
+    wish ?? url,
+    (v) => write(v, false),
+    // Typing must not fill the history with one entry per keystroke.
+    (v) => write(v, true),
+  ];
+}
+
 export function Evidence() {
-  const [q, setQ] = useState("");
-  const [status, setStatus] = useState("");
-  const [type, setType] = useState("");
-  const [kind, setKind] = useState("");
-  const [criticalOnly, setCriticalOnly] = useState(false);
-  const [selected, setSelected] = useState<string | null>(null);
+  const [q, , setQNow] = useQueryState("q");
+  const [status, setStatus] = useQueryState("status");
+  const [type, setType] = useQueryState("type");
+  const [kind, setKind] = useQueryState("kind");
+  const [criticalParam, setCriticalParam] = useQueryState("critical");
+  const criticalOnly = criticalParam === "1";
+  const setCriticalOnly = (on: boolean) => setCriticalParam(on ? "1" : "");
+  const [selected, setSelectedParam] = useQueryState("record");
+  const setSelected = (id: string | null) => setSelectedParam(id ?? "");
+  const setQ = setQNow;
   const [reload, setReload] = useState(0);
   const state = useRecords(q, status, type, reload);
   const shown =
@@ -367,7 +408,27 @@ export function Evidence() {
   const count = (pred: (r: EvidenceRecord) => boolean) =>
     loaded.filter(pred).length;
   const current = loaded.find((r) => r.id === selected) ?? null;
+  // Whether the open record is one of the rows the reader can actually see: the drawer kept
+  // showing a record the page filters had excluded, with nothing to say so
+  // (docs/FAULT_LIST.md F-141). It stays open, because closing it would throw away what the
+  // reader was reading, and says where it stands.
+  const currentFiltered =
+    current !== null && !items.some((r) => r.id === current.id);
   const detailHeading = useRef<HTMLHeadingElement>(null);
+  // Escape closes the open record from anywhere on the page: it was bound to the drawer, so
+  // it worked only once focus was already inside it (docs/FAULT_LIST.md F-142).
+  useEffect(() => {
+    if (selected === "") return;
+    const on = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      if (document.querySelector('[role="dialog"][data-state="open"]')) return;
+      setSelectedParam("");
+    };
+    window.addEventListener("keydown", on);
+    return () => window.removeEventListener("keydown", on);
+    // setSelectedParam is rebuilt on every render, so it is deliberately not a dependency.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selected]);
   const open = (r: EvidenceRecord) => {
     setSelected(r.id);
     // Focus the drawer's heading so keyboard and screen-reader users land on the record.
@@ -572,6 +633,7 @@ export function Evidence() {
             {current ? (
               <Detail
                 r={current}
+                filteredOut={currentFiltered}
                 canVerify={shown.can_verify}
                 onChanged={() => setReload((n) => n + 1)}
                 onClose={() => setSelected(null)}
@@ -606,12 +668,15 @@ function Detail({
   onChanged,
   onClose,
   headingRef,
+  filteredOut = false,
 }: {
   r: EvidenceRecord;
   canVerify: boolean;
   onChanged: () => void;
   onClose: () => void;
   headingRef: RefObject<HTMLHeadingElement | null>;
+  /** Whether the current filters exclude this record, so the reader is told (F-141). */
+  filteredOut?: boolean;
 }) {
   const link = sourceLink(r.source);
   const pop = Object.entries(r.population);
@@ -645,6 +710,16 @@ function Detail({
           <X aria-hidden="true" size={16} strokeWidth={1.5} />
         </button>
       </div>
+      {filteredOut && (
+        <p
+          role="status"
+          className="vp-notice vp-tone-caution text-sm"
+          data-testid="detail-filtered-out"
+        >
+          This record is not in the list beside it: the filters you have set
+          exclude it. It stays open until you close it.
+        </p>
+      )}
       <p className="flex items-center gap-2">
         <StatusChip status={r.status} />
         <Progress r={r} />

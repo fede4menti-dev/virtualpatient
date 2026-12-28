@@ -32,18 +32,25 @@ import { Num } from "../ui/Field";
 import { inputStamp, StaleBanner } from "../ui/StaleResult";
 import { forSex } from "../sim/rangesApi";
 import { useRanges } from "../shell/useRanges";
+import { FieldIssues, issuesSentence, useFieldIssues } from "../ui/fieldIssues";
 import { useKept } from "../shell/keptState";
 import { Link, useLocation } from "react-router";
 import { MAX_DOSES, type DoctorPrefill } from "./RegimenBuilder";
 import {
   ContextPanelContent,
   useBannerPatient,
+  useProvenance,
   useUnsavedWork,
 } from "../shell/ShellContext";
 import { ConfidenceBadge, type Grade } from "../ui/ConfidenceBadge";
 import { SeverityAlert } from "../ui/SeverityAlert";
 import { Tabs } from "../ui/Tabs";
-import { formatNumber, formatQuantity, formatSpan } from "../ui/format";
+import {
+  formatCount,
+  formatNumber,
+  formatQuantity,
+  formatSpan,
+} from "../ui/format";
 
 /**
  * Doctor screen (SPEC §11.3 items 4 and 5, simplified). The clinician enters only what a
@@ -85,7 +92,8 @@ const fmt = (x: number) => formatNumber(x);
 /** Plasma clearance is reported in litres per hour throughout the engine. */
 const CLEARANCE_UNIT = "L/h";
 
-export function DoctorSim() {
+function DoctorForm() {
+  const issues = useFieldIssues();
   const ranges = useRanges();
   // A regimen handed over from the Regimen Builder fills the regimen fields only; the patient
   // fields and the checklist are still for the clinician to answer.
@@ -180,6 +188,17 @@ export function DoctorSim() {
       : run.kind === "running" || run.kind === "error"
         ? run.prev
         : undefined;
+  // The footer says which evidence and which code produced the result on screen (F-126).
+  // A stale result still names what produced it; the staleness is said elsewhere.
+  useProvenance(
+    shown
+      ? {
+          kb: shown.data.snapshot.drug_bundle,
+          commit: shown.data.snapshot.code_commit,
+          solver: shown.data.snapshot.solver,
+        }
+      : null,
+  );
   useBannerPatient(
     shown && !stale
       ? {
@@ -202,7 +221,12 @@ export function DoctorSim() {
   useEffect(() => {
     if (latestRun) setLatest({ req: latestRun.req, data: latestRun.data });
   }, [latestRun, setLatest]);
-  const [report, setReport] = useState<string | null>(null);
+  // The confirmation names the run it covers, and is dropped the moment the form stops
+  // matching it: "Report saved as …" used to sit next to a form that no longer produced
+  // that file (docs/FAULT_LIST.md F-133).
+  const [report, setReport] = useState<{ stamp: string; text: string } | null>(
+    null,
+  );
   const [writing, setWriting] = useState(false);
   const [imported, setImported] = useState<ReviewedPatient | null>(null);
   const onBuilt = (p: ReviewedPatient) => {
@@ -503,6 +527,20 @@ export function DoctorSim() {
                 evidence knowledge base; a server started without it lists none.
               </p>
             )}
+            {/* How much of a drug library there is, said in the form rather than left for
+                the reader to work out from a picker with one entry in it
+                (docs/FAULT_LIST.md F-132). */}
+            {Array.isArray(drugs) && drugs.length > 0 && (
+              <p
+                role="status"
+                className="text-sm text-ink-2"
+                data-testid="drug-count"
+              >
+                {drugs.length === 1
+                  ? `One medicine has a model so far: ${drugs[0]!.name}. Every run on this screen is a run of that model.`
+                  : `${formatCount(drugs.length)} medicines have a model so far.`}
+              </p>
+            )}
             {Array.isArray(drugs) && drugs.length > 0 && (
               <div>
                 <label htmlFor="doc-drug" className="block text-sm">
@@ -605,6 +643,8 @@ export function DoctorSim() {
               <Num
                 label="Infusion duration (each dose)"
                 unit="minutes"
+                positive
+                hints={ranges.infusion_minutes}
                 value={duration}
                 onChange={(e) => setDuration(e.target.value)}
               />
@@ -742,7 +782,7 @@ export function DoctorSim() {
         <div className="vp-actionbar">
           <button
             type="submit"
-            disabled={run.kind === "running"}
+            disabled={run.kind === "running" || issues.length > 0}
             className="vp-btn vp-btn-primary w-full md:w-auto"
           >
             {run.kind === "running" ? "Simulating…" : "Simulate"}
@@ -775,6 +815,15 @@ export function DoctorSim() {
             />
           )}
         </div>
+        {issues.length > 0 && (
+          <p
+            role="alert"
+            className="vp-field-message vp-field-message-blocking"
+            data-testid="doctor-blocked"
+          >
+            {issuesSentence(issues, "Simulate")}
+          </p>
+        )}
         {run.kind === "error" && (
           <p
             role="alert"
@@ -809,17 +858,20 @@ export function DoctorSim() {
                   if (writing) return;
                   const req = run.req;
                   setWriting(true);
-                  setReport("Preparing the report…");
+                  setReport({ stamp, text: "Preparing the report…" });
                   void downloadReport(req).then((o) => {
                     setWriting(false);
-                    if (!o.ok) return setReport(o.message);
+                    if (!o.ok) return setReport({ stamp, text: o.message });
                     const url = URL.createObjectURL(o.data.blob);
                     const a = document.createElement("a");
                     a.href = url;
                     a.download = o.data.name;
                     a.click();
                     URL.revokeObjectURL(url);
-                    setReport(`Report saved as ${o.data.name}.`);
+                    setReport({
+                      stamp,
+                      text: `Report saved as ${o.data.name}.`,
+                    });
                   });
                 }}
               >
@@ -835,9 +887,9 @@ export function DoctorSim() {
               >
                 Keep as scenario A for comparison
               </button>
-              {report && (
-                <p role="status" className="text-sm">
-                  {report}
+              {report && report.stamp === stamp && (
+                <p role="status" className="text-sm" data-testid="report-note">
+                  {report.text}
                 </p>
               )}
             </div>
@@ -1371,8 +1423,14 @@ function DoctorResults({
                   {data.drug_values.map((v) => (
                     <tr key={v.key} className="border-b border-line align-top ">
                       <td className="py-1 pr-3 font-mono">{v.key}</td>
-                      <td className="py-1 pr-3">
-                        {v.value} {v.unit === "dimensionless" ? "" : v.unit}
+                      <td className="py-1 pr-3 tabular-nums">
+                        {/* Through the shared formatter, like every other number on the
+                            page: this cell printed the engine's own unit strings, so "m2"
+                            and "ug/L" sat under "m²" and "mcg/L"
+                            (docs/FAULT_LIST.md F-136). */}
+                        {v.unit === "dimensionless"
+                          ? formatNumber(v.value)
+                          : formatQuantity(v.value, v.unit)}
                       </td>
                       <td className="py-1 pr-3">
                         {v.source}. {v.source_locator}
@@ -1444,5 +1502,20 @@ function DoctorResults({
         )}
       </Tabs>
     </div>
+  );
+}
+
+/**
+ * The doctor screen, with the registry of refused boxes around it (F-043, F-191).
+ *
+ * A dose of one tonne and an infusion of nineteen centuries both ran to completion and were
+ * drawn in the same typography as a real answer. The boxes refuse them in words, and the
+ * Simulate button is held until they are fixed.
+ */
+export function DoctorSim() {
+  return (
+    <FieldIssues>
+      <DoctorForm />
+    </FieldIssues>
   );
 }

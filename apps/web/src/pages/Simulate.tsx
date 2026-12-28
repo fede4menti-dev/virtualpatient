@@ -1,4 +1,6 @@
 import { useRef, useState, type FormEvent } from "react";
+import { useSearchParams } from "react-router";
+import { useCrumb } from "../shell/ShellContext";
 import { runDeadline, runTimeoutMessage, runTimeoutMs } from "../sim/runLimit";
 import { useKept } from "../shell/keptState";
 import { alsoInMicrogramsPerLitre } from "../ui/format";
@@ -83,10 +85,31 @@ type Run =
   | { kind: "error"; message: string }
   | { kind: "done"; data: DemoResponse; request: DemoRequest };
 
+const TABS = [
+  ["doctor", "Doctor screen"],
+  ["interaction", "Interactions (expert)"],
+  ["whole", "Whole body (expert)"],
+  ["simple", "Simple model"],
+] as const;
+
+type Mode = (typeof TABS)[number][0];
+
+const isMode = (s: string | null): s is Mode => TABS.some(([id]) => id === s);
+
 export function Simulate() {
-  const [mode, setMode] = useState<
-    "doctor" | "interaction" | "whole" | "simple"
-  >("doctor");
+  // The tab lives in the URL, so Back undoes a tab switch instead of leaving the app, and a
+  // tab can be linked to or bookmarked (docs/FAULT_LIST.md F-129). The breadcrumb names it
+  // too, which is what the shell's third level was built for.
+  const [params, setParams] = useSearchParams();
+  const asked = params.get("tab");
+  const mode: Mode = isMode(asked) ? asked : "doctor";
+  const setMode = (id: Mode) => {
+    const next = new URLSearchParams(params);
+    if (id === "doctor") next.delete("tab");
+    else next.set("tab", id);
+    setParams(next);
+  };
+  useCrumb(TABS.find(([id]) => id === mode)?.[1] ?? null);
   return (
     <section aria-labelledby="page-title" className="max-w-5xl space-y-4">
       <h1 id="page-title" className="text-2xl font-semibold tracking-tight">
@@ -97,14 +120,7 @@ export function Simulate() {
         aria-label="Model"
         className="flex flex-wrap gap-x-1 border-b border-line"
       >
-        {(
-          [
-            ["doctor", "Doctor screen"],
-            ["interaction", "Interactions (expert)"],
-            ["whole", "Whole body (expert)"],
-            ["simple", "Simple model"],
-          ] as const
-        ).map(([id, label]) => (
+        {TABS.map(([id, label]) => (
           <button
             key={id}
             type="button"

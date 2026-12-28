@@ -168,7 +168,7 @@ test("the banner shows the patient being built, with what is not recorded", asyn
   await expect(banner).toContainText("No patient loaded");
   await page.getByRole("radio", { name: "Male", exact: true }).check();
   await page.getByLabel("Age (years)").fill("71");
-  await expect(banner).toContainText("71 M");
+  await expect(banner).toContainText("71 years M");
   await expect(banner).toContainText("Weight not recorded");
   await page.getByLabel("Weight (kg)").fill("80");
   await expect(banner).toContainText("80 kg");

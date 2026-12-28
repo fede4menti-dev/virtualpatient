@@ -494,9 +494,15 @@ test("a dose that is typed but unusable is refused in words", async ({
   await expect(
     page.getByTestId("field-message").filter({ hasText: "Dose" }),
   ).toContainText("must be more than 0");
-  // ...and the press is answered too, rather than doing nothing at all.
-  await page.getByRole("button", { name: "Simulate", exact: true }).click();
-  await expect(
-    page.getByRole("alert").filter({ hasText: '"-5" cannot be used' }),
-  ).toContainText("Dose must be a number greater than 0");
+  // ...and the button is held rather than being pressed to no effect, naming the box to
+  // look at (F-191, which replaced the press-then-be-told answer this test first checked).
+  const run = page.getByRole("button", { name: "Simulate", exact: true });
+  await expect(run).toBeDisabled();
+  await expect(page.getByTestId("doctor-blocked")).toContainText(
+    "Simulate is waiting on a box that cannot be used as typed: Dose",
+  );
+
+  await page.getByLabel(/^Dose/).fill("5");
+  await expect(run).toBeEnabled();
+  await expect(page.getByTestId("doctor-blocked")).toHaveCount(0);
 });

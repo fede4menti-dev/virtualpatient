@@ -128,6 +128,12 @@ for (const viewport of [DESKTOP, PHONE]) {
 
 test("P11 the focus ring is visible on keyboard focus", async ({ page }) => {
   await page.goto("/");
+  // Wait for the app to be on screen before pressing a key: the press otherwise lands on a
+  // document with nothing focusable in it yet, and the test fails for a reason that has
+  // nothing to do with focus rings.
+  await expect(
+    page.getByRole("link", { name: "Skip to main content" }),
+  ).toBeAttached();
   await page.keyboard.press("Tab");
   const ring = await page.evaluate(() => {
     const el = document.activeElement as HTMLElement;

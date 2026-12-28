@@ -112,47 +112,61 @@ function DrugTable({ drugs }: { drugs: DrugInfo[] }) {
       <h2 id="drugs-title" className="text-xl font-semibold">
         Drug models
       </h2>
-      <TableScroller label="the GMFE and whether each drug is within 2-fold">
-        <table className="w-full text-sm" data-testid="validation-drugs">
-          <thead>
-            <tr className="border-b border-line-strong text-left">
-              <th scope="col" className="py-2 pr-4 pl-2">
-                Drug
-              </th>
-              <th scope="col" className="py-2 pr-4">
-                Status
-              </th>
-              <th scope="col" className="py-2 pr-4">
-                Studies compared
-              </th>
-              <th scope="col" className="py-2 pr-4">
-                GMFE
-              </th>
-              <th scope="col" className="py-2 pr-2 whitespace-nowrap">
-                Within {formatNumber(ACCEPTANCE.twoFold)}-fold
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {drugs.map((d) => (
-              <tr key={d.id} className="border-b border-line" data-drug={d.id}>
-                <th
-                  scope="row"
-                  className="py-2 pr-4 pl-2 text-left font-semibold"
-                >
-                  {d.name}
+      {/* A header row with nothing under it read as a table that had failed to load
+          (docs/FAULT_LIST.md F-144). */}
+      {drugs.length === 0 && (
+        <EmptyState
+          title="No drug model to report on"
+          body="This server has no drug model loaded, so there is nothing to measure against observed data. The drug library comes from the evidence knowledge base."
+        />
+      )}
+      {drugs.length > 0 && (
+        <TableScroller label="the GMFE and whether each drug is within 2-fold">
+          <table className="w-full text-sm" data-testid="validation-drugs">
+            <thead>
+              <tr className="border-b border-line-strong text-left">
+                <th scope="col" className="py-2 pr-4 pl-2">
+                  Drug
                 </th>
-                <td className="py-2 pr-4">
-                  <Status />
-                </td>
-                <td className="py-2 pr-4">None yet</td>
-                <td className="py-2 pr-4 text-ink-2">Not available</td>
-                <td className="py-2 pr-2 text-ink-2">Not available</td>
+                <th scope="col" className="py-2 pr-4">
+                  Status
+                </th>
+                <th scope="col" className="py-2 pr-4">
+                  Studies compared
+                </th>
+                <th scope="col" className="py-2 pr-4">
+                  GMFE
+                </th>
+                <th scope="col" className="py-2 pr-2 whitespace-nowrap">
+                  Within {formatNumber(ACCEPTANCE.twoFold)}-fold
+                </th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </TableScroller>
+            </thead>
+            <tbody>
+              {drugs.map((d) => (
+                <tr
+                  key={d.id}
+                  className="border-b border-line"
+                  data-drug={d.id}
+                >
+                  <th
+                    scope="row"
+                    className="py-2 pr-4 pl-2 text-left font-semibold"
+                  >
+                    {d.name}
+                  </th>
+                  <td className="py-2 pr-4">
+                    <Status />
+                  </td>
+                  <td className="py-2 pr-4">None yet</td>
+                  <td className="py-2 pr-4 text-ink-2">Not available</td>
+                  <td className="py-2 pr-2 text-ink-2">Not available</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </TableScroller>
+      )}
     </section>
   );
 }
@@ -186,77 +200,90 @@ function Coverage({ drugs }: { drugs: DrugInfo[] }) {
         is untested. Populations (age bands, kidney and liver impairment,
         pregnancy) will get their own columns once studies are compared.
       </p>
-      <TableScroller label="every route">
-        <table className="w-full text-sm" data-testid="validation-coverage">
-          <thead>
-            <tr className="border-b border-line-strong text-left">
-              <th scope="col" className="py-2 pr-4 pl-2">
-                Drug
-              </th>
-              {routes.map((r) => (
-                <th key={r} scope="col" className="py-2 pr-4">
-                  {routeName(r)}
+      {/* Same as the drug table: nothing under the header read as a loading failure
+          (docs/FAULT_LIST.md F-144). */}
+      {drugs.length === 0 && (
+        <EmptyState
+          title="No route to cover"
+          body="Coverage is drug by route, and this server has no drug model loaded."
+        />
+      )}
+      {drugs.length > 0 && (
+        <TableScroller label="every route">
+          <table className="w-full text-sm" data-testid="validation-coverage">
+            <thead>
+              <tr className="border-b border-line-strong text-left">
+                <th scope="col" className="py-2 pr-4 pl-2">
+                  Drug
                 </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {drugs.map((d) => (
-              <tr key={d.id} className="border-b border-line align-top">
-                <th
-                  scope="row"
-                  className="py-2 pr-4 pl-2 text-left font-semibold"
-                >
-                  {d.name}
-                </th>
-                {routes.map((r) => {
-                  const blocked = d.blocked_routes[r];
-                  const simulated = d.routes.includes(r);
-                  return (
-                    <td
-                      key={r}
-                      className="max-w-[18rem] min-w-[12rem] py-2 pr-4"
-                      data-route={r}
-                      data-coverage={
-                        blocked ? "blocked" : simulated ? "untested" : "none"
-                      }
-                    >
-                      {blocked ? (
-                        <span className="inline-flex items-center gap-1 font-semibold">
-                          <Ban aria-hidden="true" className="size-4 shrink-0" />
-                          Blocked
-                          {/* The visible marker leads the accessible name, so the two agree
-                              (WCAG 2.5.3 label in name). */}
-                          <a
-                            href={`#coverage-note-${noteFor(d.name, r, blocked)}`}
-                            className="font-normal text-accent"
-                          >
-                            [{noteFor(d.name, r, blocked)}]
-                            <span className="sr-only">
-                              {" "}
-                              why {d.name} is blocked for this route
-                            </span>
-                          </a>
-                        </span>
-                      ) : simulated ? (
-                        <span className="inline-flex items-center gap-1">
-                          <FlaskConical
-                            aria-hidden="true"
-                            className="size-4 shrink-0"
-                          />
-                          Simulated, not validated
-                        </span>
-                      ) : (
-                        <span className="text-ink-2">No model</span>
-                      )}
-                    </td>
-                  );
-                })}
+                {routes.map((r) => (
+                  <th key={r} scope="col" className="py-2 pr-4">
+                    {routeName(r)}
+                  </th>
+                ))}
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </TableScroller>
+            </thead>
+            <tbody>
+              {drugs.map((d) => (
+                <tr key={d.id} className="border-b border-line align-top">
+                  <th
+                    scope="row"
+                    className="py-2 pr-4 pl-2 text-left font-semibold"
+                  >
+                    {d.name}
+                  </th>
+                  {routes.map((r) => {
+                    const blocked = d.blocked_routes[r];
+                    const simulated = d.routes.includes(r);
+                    return (
+                      <td
+                        key={r}
+                        className="max-w-[18rem] min-w-[12rem] py-2 pr-4"
+                        data-route={r}
+                        data-coverage={
+                          blocked ? "blocked" : simulated ? "untested" : "none"
+                        }
+                      >
+                        {blocked ? (
+                          <span className="inline-flex items-center gap-1 font-semibold">
+                            <Ban
+                              aria-hidden="true"
+                              className="size-4 shrink-0"
+                            />
+                            Blocked
+                            {/* The visible marker leads the accessible name, so the two agree
+                              (WCAG 2.5.3 label in name). */}
+                            <a
+                              href={`#coverage-note-${noteFor(d.name, r, blocked)}`}
+                              className="font-normal text-accent"
+                            >
+                              [{noteFor(d.name, r, blocked)}]
+                              <span className="sr-only">
+                                {" "}
+                                why {d.name} is blocked for this route
+                              </span>
+                            </a>
+                          </span>
+                        ) : simulated ? (
+                          <span className="inline-flex items-center gap-1">
+                            <FlaskConical
+                              aria-hidden="true"
+                              className="size-4 shrink-0"
+                            />
+                            Simulated, not validated
+                          </span>
+                        ) : (
+                          <span className="text-ink-2">No model</span>
+                        )}
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </TableScroller>
+      )}
       {notes.length > 0 && (
         <ol
           className="max-w-prose space-y-1 text-sm text-ink-2"

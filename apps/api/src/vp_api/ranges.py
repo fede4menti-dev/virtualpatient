@@ -195,6 +195,11 @@ def _request_limits() -> dict[str, tuple[float, float, str]]:
         # horizon's range by mistake and called the app's own example "outside what is
         # physically possible" (docs/FAULT_LIST.md F-190).
         "start_h": (0, float(MAX_HORIZON_H), "h"),
+        # How long one dose is infused for. Arithmetic again, not a clinical limit: it must
+        # be positive, and a single dose cannot take longer than the longest window this app
+        # simulates. An infusion of a thousand million minutes (about 1,900 years) used to
+        # run to completion and be drawn as an ordinary result (docs/FAULT_LIST.md F-043).
+        "infusion_minutes": (0, float(MAX_HORIZON_H) * 60, "minutes"),
     }
 
 

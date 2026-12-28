@@ -34,6 +34,25 @@ interface ShellState {
   /** The context panel's body element, where page content is portalled. */
   panelEl: HTMLElement | null;
   save: SaveState;
+  /**
+   * What produced the result on screen: the evidence bundle and the code it ran on.
+   *
+   * The footer printed "KB snapshot: none" and "Model: none" whatever had been run, so the
+   * two fields that say which evidence and which code a number came from were decoration
+   * (docs/FAULT_LIST.md F-126). Null until a run lands, which is the honest reading of
+   * "none".
+   */
+  provenance: Provenance | null;
+}
+
+/** The identifiers a result carries, as the footer shows them. */
+export interface Provenance {
+  /** The drug evidence bundle's hash, as the server reports it. */
+  kb: string;
+  /** The commit the engine ran on. */
+  commit: string;
+  /** The solver and its tolerances. */
+  solver: string;
 }
 
 interface Shell extends ShellState {
@@ -51,6 +70,7 @@ export function ShellProvider({ children }: { children: ReactNode }) {
     panelWarnings: null,
     panelEl: null,
     save: { kind: "none" },
+    provenance: null,
   });
   const set = useCallback(
     (patch: Partial<ShellState>) => setState((s) => ({ ...s, ...patch })),
@@ -86,6 +106,24 @@ export function useUnsavedWork(dirty: boolean) {
     set({ save: { kind: dirty ? "dirty" : "none" } });
   }, [dirty, set]);
   useEffect(() => () => set({ save: { kind: "none" } }), [set]);
+}
+
+/**
+ * Say what produced the result on screen, for as long as it is on screen.
+ *
+ * Cleared when the page goes, because the footer must not credit a bundle for a screen that
+ * is showing nothing (F-126).
+ */
+export function useProvenance(p: Provenance | null) {
+  const { set } = useShell();
+  const key = p === null ? "" : `${p.kb}|${p.commit}|${p.solver}`;
+  useEffect(() => {
+    set({ provenance: key === "" ? null : p });
+    // The identifiers are the dependency, not the object: a new object each render would
+    // otherwise set the same values forever.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, set]);
+  useEffect(() => () => set({ provenance: null }), [set]);
 }
 
 /** Show the patient (and alert counts) in the banner while the calling page is on screen. */
