@@ -1,4 +1,4 @@
-import { serverMessage } from "./demoApi";
+import { abortedByCaller, serverMessage } from "./demoApi";
 import { firstBadField, wrongShapeMessage } from "./shape";
 import type { Outcome } from "./clinicianApi";
 
@@ -24,7 +24,9 @@ export interface HlaResponse {
 }
 
 const UNREACHABLE = (e: unknown) =>
-  `Could not reach the demo server (${e instanceof Error ? e.message : String(e)}).`;
+  abortedByCaller(e)
+    ? "The run was stopped before the server answered."
+    : "The demo server could not be reached. Check that it is running, then try again.";
 const OLD_SERVER =
   "The demo server that is running has no HLA check. Stop it (Ctrl+C in its window) and start it again with ./demo.sh";
 
@@ -51,7 +53,8 @@ export async function listHla(): Promise<Outcome<HlaListing>> {
   } catch (e) {
     return {
       ok: false,
-      message: `The server's answer could not be read (${e instanceof Error ? e.message : String(e)}).`,
+      message:
+        "The server sent a reply this page could not read. Try again, or restart the demo server.",
     };
   }
 }
@@ -88,7 +91,8 @@ export async function assessHla(
   } catch (e) {
     return {
       ok: false,
-      message: `The server's answer could not be read (${e instanceof Error ? e.message : String(e)}).`,
+      message:
+        "The server sent a reply this page could not read. Try again, or restart the demo server.",
     };
   }
   const bad = firstBadField(body, HLA_SHAPE);

@@ -37,6 +37,30 @@ export function onApiTrouble(l: Listener): () => void {
 
 interface HealthBody {
   status: string;
+  saves_patients?: boolean;
+}
+
+/**
+ * Whether this deployment can save patients and runs.
+ *
+ * Asked once, from /health. The screen used to find out by requesting /api/v1/patients and
+ * reading the 404, which the browser logs as a failed request on every page load: a working
+ * app looked broken in the console (docs/FAULT_LIST.md F-160).
+ *
+ * "unknown" when /health itself could not be read, which is not the same as "no": a server
+ * that cannot be reached must not be reported as one that has saving switched off, so the
+ * caller goes on and asks, and says what it finds.
+ */
+export async function savesPatients(): Promise<"yes" | "no" | "unknown"> {
+  try {
+    const r = await fetch("/health");
+    if (!r.ok) return "unknown";
+    const body = (await r.json()) as HealthBody;
+    if (typeof body.saves_patients !== "boolean") return "unknown";
+    return body.saves_patients ? "yes" : "no";
+  } catch {
+    return "unknown";
+  }
 }
 
 /** One check. Never throws: anything but a healthy answer is "down". */

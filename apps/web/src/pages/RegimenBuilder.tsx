@@ -287,6 +287,14 @@ export function handoffProblem(
 
 let nextKey = 1;
 
+/**
+ * The longest medicine name the timeline can letter.
+ *
+ * Not a clinical limit: the longest generic name in the WHO INN lists is well under 60
+ * characters, and a lane label beyond that squeezes the plot (docs/FAULT_LIST.md F-169).
+ */
+const MAX_NAME_CHARS = 80; // literal-ok: a label length, not a clinical value
+
 export function RegimenBuilder() {
   const [drugs, setDrugs] = useState<DrugInfo[]>([]);
   const [routes, setRoutes] = useState<RouteListing[]>([]);
@@ -460,8 +468,15 @@ export function RegimenBuilder() {
             <input
               className="vp-input"
               value={other}
+              // A name no longer than a medicine's: 1,200 characters of pasted text took
+              // half the timeline's width and squashed the plot into a sliver
+              // (docs/FAULT_LIST.md F-169).
+              maxLength={MAX_NAME_CHARS}
               onChange={(e) => setOther(e.target.value)}
             />
+            <span className="text-sm text-ink-2">
+              Up to {formatCount(MAX_NAME_CHARS)} characters.
+            </span>
           </label>
           <button type="submit" className="vp-btn">
             Add to timeline
@@ -551,11 +566,18 @@ export function RegimenBuilder() {
           className="vp-btn vp-btn-primary"
           disabled={problem !== null}
           onClick={toSimulate}
+          // The reason is tied to the button, so a screen reader hears why it cannot be
+          // pressed instead of only that it cannot (docs/FAULT_LIST.md F-172).
+          aria-describedby={problem ? "handoff-problem" : undefined}
         >
           Simulate this regimen
         </button>
         {problem && (
-          <p className="text-sm text-ink-2" data-testid="handoff-problem">
+          <p
+            id="handoff-problem"
+            className="text-sm text-ink-2"
+            data-testid="handoff-problem"
+          >
             {problem}
           </p>
         )}
@@ -651,13 +673,18 @@ function DoseRow({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="font-semibold" aria-hidden="true">
           {name}
-          <span className="ml-2 text-sm font-normal text-ink-2">
+          {/* A line that cannot be simulated is marked as such, not in the same grey as
+              one that can (docs/FAULT_LIST.md F-162). Colour carries meaning here, and the
+              words say it too, so it never rests on colour alone. */}
+          <span
+            className={`ml-2 text-sm font-normal ${drug ? "text-ink-2" : "text-warning"}`}
+          >
             {drug ? "Model available" : "No model yet: cannot simulate"}
           </span>
         </p>
         <button
           type="button"
-          className="vp-btn"
+          className="vp-btn shrink-0 whitespace-nowrap"
           onClick={onRemove}
           aria-label={`Remove, ${name}`}
         >
@@ -696,9 +723,7 @@ function DoseRow({
             value={l.route}
             onChange={(e) => onChange({ route: e.target.value })}
           >
-            <option value="" disabled>
-              Choose a route
-            </option>
+            <option value="">Choose a route</option>
             {drug && (
               <optgroup label="Can be simulated">
                 {routes
@@ -734,7 +759,16 @@ function DoseRow({
             inputMode="numeric"
             aria-label={`Number of doses, ${name}`}
             value={l.doses}
-            onChange={(e) => onChange({ doses: e.target.value })}
+            onChange={(e) =>
+              onChange(
+                // Going back to a single dose clears the interval: it stayed in the box,
+                // applying to nothing, and reappeared on the way back up
+                // (docs/FAULT_LIST.md F-170).
+                num(e.target.value) === 1
+                  ? { doses: e.target.value, interval: "" }
+                  : { doses: e.target.value },
+              )
+            }
           />
         </label>
         <label className="grid gap-1">
@@ -745,7 +779,7 @@ function DoseRow({
             className="vp-input w-full"
             inputMode="decimal"
             aria-label={`Every (h), ${name}`}
-            disabled={l.doses.trim() === "1"}
+            disabled={num(l.doses) === 1}
             value={l.interval}
             onChange={(e) => onChange({ interval: e.target.value })}
           />

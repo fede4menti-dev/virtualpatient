@@ -271,7 +271,15 @@ export function DoseTimeline({
               data-testid="timeline-row"
             >
               <p className="min-w-0 break-words leading-tight">
-                <span className="font-semibold">{l.name}</span>
+                {/* Two lines at most in the lane label, with the whole name in the title:
+                    a long one used to push the plot into a sliver
+                    (docs/FAULT_LIST.md F-169). */}
+                <span
+                  className="line-clamp-2 font-semibold"
+                  title={l.name.length > 40 ? l.name : undefined}
+                >
+                  {l.name}
+                </span>
                 <span className="block text-sm text-ink-2">
                   {victim ? "Victim drug, " : ""}
                   {l.dose} {l.route}

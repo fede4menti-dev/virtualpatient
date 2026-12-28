@@ -478,19 +478,29 @@ function WholeBodyForm() {
             unit=""
             value={v.samples}
             onChange={set("samples")}
+            help="The doctor screen always runs 1,000, as the specification asks. This expert screen starts lower so a run finishes sooner; raise it to 1,000 to match."
             step="1"
             integer
             min={String(MIN_SAMPLES)}
             max={String(MAX_SAMPLES)}
             hints={ranges.samples}
           />
-          <Num
-            label="Random seed"
-            unit=""
-            value={v.seed}
-            onChange={set("seed")}
-            step="1"
-          />
+          {/* A reproducibility control, not a clinical input: it sat in the
+              clinician-facing part of the form with no explanation
+              (docs/FAULT_LIST.md F-161). */}
+          <details className="vp-fold text-sm">
+            <summary>Reproducibility</summary>
+            <Num
+              label="Random seed"
+              unit=""
+              value={v.seed}
+              onChange={set("seed")}
+              step="1"
+            />
+            <p className="text-ink-2">
+              The same seed and the same inputs give the same numbers again.
+            </p>
+          </details>
         </fieldset>
 
         <div className="flex flex-wrap gap-3">
@@ -607,7 +617,7 @@ function PbpkResults({
             Why this grade, and not a higher one:
           </p>
         </div>
-        <ul className="list-disc space-y-1 pl-5 text-sm">
+        <ul className="list-disc space-y-1 pl-6 text-sm">
           {data.grade_reasons.map((r) => (
             <li key={r.code} title={r.code}>
               {r.message}

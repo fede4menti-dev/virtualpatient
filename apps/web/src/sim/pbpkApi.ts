@@ -1,6 +1,11 @@
 /** Wire types for POST /api/v1/demo/pbpk (apps/api/src/vp_api/pbpk_demo.py). */
 
-import { serverMessage, type GradeReason, type Quantity } from "./demoApi";
+import {
+  abortedByCaller,
+  serverMessage,
+  type GradeReason,
+  type Quantity,
+} from "./demoApi";
 import { firstBadField, wrongShapeMessage } from "./shape";
 
 export const TISSUES = [
@@ -123,7 +128,9 @@ export async function runPbpk(
   } catch (e) {
     return {
       ok: false,
-      message: `Could not reach the demo server (${e instanceof Error ? e.message : String(e)}).`,
+      message: abortedByCaller(e)
+        ? "The run was stopped before the server answered."
+        : "The demo server could not be reached. Check that it is running, then try again.",
     };
   }
   if (r.status === 404) {

@@ -21,7 +21,7 @@ const STEPS = [
     n: 3,
     to: "/simulate",
     title: "Simulate",
-    text: "300 virtual patients like this one; every number comes with its 90% range.",
+    text: "1,000 virtual patients like this one; every number comes with its 90% range.",
   },
   {
     n: 4,

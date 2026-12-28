@@ -50,6 +50,7 @@ import {
   formatNumber,
   formatQuantity,
   formatSpan,
+  plusMinusInText,
 } from "../ui/format";
 
 /**
@@ -1365,9 +1366,13 @@ function DoctorResults({
               {formatSpan(c.predicted_p05, c.predicted_p95, CLEARANCE_UNIT)}).
             </p>
             <p>
-              Measured in {c.observed_population.n} healthy volunteers (
-              {c.observed_population.sex}, {c.observed_population.age}):{" "}
-              {c.observed_mean} ± {c.observed_sd} L/h (mean ± SD, as published).
+              {/* Flat: the age string carries its own "(mean ± SD)", so the sentence used
+                  to nest one bracket inside another (F-168). */}
+              Measured in {c.observed_population.n} healthy volunteers,{" "}
+              {plusMinusInText(c.observed_population.sex ?? "sex not given")},
+              aged {plusMinusInText(c.observed_population.age ?? "not given")}.
+              Clearance {c.observed_mean} ± {c.observed_sd} L/h, mean ± SD, as
+              published.
             </p>
             <p className="text-sm text-ink-2">
               {c.note} Source: {c.observed_source}.

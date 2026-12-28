@@ -2,6 +2,7 @@ import { CircleCheck, CircleDashed, CircleMinus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useBannerPatient } from "../shell/ShellContext";
 import { useRanges } from "../shell/useRanges";
+import { serverMessage } from "../sim/demoApi";
 import type { RangeMap } from "../sim/rangesApi";
 import { ConfidenceBadge, type Grade } from "../ui/ConfidenceBadge";
 import { Num, rangeProblem, rangeText, type RangeHint } from "../ui/Field";
@@ -216,14 +217,17 @@ export function Patients() {
             throw new Error(
               "the demo server is not running (start it with: uv run vp-api-demo)",
             );
-          if (!r.ok) throw new Error(`HTTP ${r.status}`);
+          if (!r.ok) throw new Error(await serverMessage(r));
           setPanel({ kind: "ready", data: (await r.json()) as DeriveResponse });
         })
         .catch((e: unknown) => {
           if (ctl.signal.aborted) return;
           setPanel({
             kind: "error",
-            message: e instanceof Error ? e.message : String(e),
+            message:
+              e instanceof TypeError || !(e instanceof Error)
+                ? "The server is not responding. Check that it is running, then try again."
+                : e.message,
           });
         });
     }, 250);
@@ -239,7 +243,7 @@ export function Patients() {
   return (
     <section aria-labelledby="page-title" className="space-y-4">
       <h1 id="page-title" className="text-2xl font-semibold tracking-tight">
-        Patient Builder (preview)
+        Patient builder (preview)
       </h1>
       <div
         role="note"
@@ -675,7 +679,6 @@ function Field(props: {
       // Every box on this screen is a measurement, so 0 and below are refused where they are
       // typed rather than dropped from the request (F-115).
       positive
-      hatchWhenEmpty
     />
   );
 }

@@ -76,6 +76,11 @@ known-first-party = ["vp_db", "vp_units", "vp_core", "vp_evidence", "vp_audit", 
 # verifies line for line: the sentences are as long as the document's, and reflowing them here
 # would make the check fail against the document it copies.
 "packages/core/src/vp_core/assumptions.py" = ["E501", "RUF001", "RUF002", "RUF003"]
+# The clinician endpoint prints its formula on a clinical screen, where "x" between two
+# quantities is wrong typography: the multiplication sign is the character the reader sees,
+# and its test asserts the same character (docs/FAULT_LIST.md F-136, F-168).
+"apps/api/src/vp_api/clinician.py" = ["RUF001", "RUF003"]
+"apps/api/tests/test_clinician_plausibility.py" = ["RUF001"]
 # Time-boxed research scripts (not shipped): thresholds and formatting are part of the study.
 "studies/**" = ["PLR2004", "E501", "PLC0415", "UP031", "SIM115", "RUF002", "T201"]
 

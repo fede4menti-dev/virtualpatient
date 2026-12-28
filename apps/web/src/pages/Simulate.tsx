@@ -376,14 +376,24 @@ function SimpleSim() {
               value={v.samples}
               onChange={set("samples")}
               step="1"
+              help="The doctor screen always runs 1,000, as the specification asks. This expert screen starts lower so a run finishes sooner; raise it to 1,000 to match."
             />
-            <Num
-              label="Random seed"
-              unit=""
-              value={v.seed}
-              onChange={set("seed")}
-              step="1"
-            />
+            {/* A reproducibility control, not a clinical input: it sat in the
+                clinician-facing part of the form with no explanation
+                (docs/FAULT_LIST.md F-161). */}
+            <details className="vp-fold text-sm">
+              <summary>Reproducibility</summary>
+              <Num
+                label="Random seed"
+                unit=""
+                value={v.seed}
+                onChange={set("seed")}
+                step="1"
+              />
+              <p className="text-ink-2">
+                The same seed and the same inputs give the same numbers again.
+              </p>
+            </details>
           </fieldset>
         </div>
 

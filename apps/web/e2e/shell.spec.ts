@@ -14,7 +14,7 @@ for (const route of ROUTES) {
     );
     await expect(page.getByTestId("research-use-label")).toBeVisible();
     await expect(
-      page.getByRole("banner", { name: "Patient safety banner" }),
+      page.getByRole("banner", { name: "Application header" }),
     ).toBeVisible();
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   });
@@ -63,8 +63,12 @@ test("evidence page says plainly when the service is unavailable", async ({
   );
   await page.goto("/evidence");
   await expect(page.getByRole("alert")).toContainText(
-    "Evidence service not available",
+    "The evidence library could not be loaded",
   );
+  // Never the status code, and never the browser's own words
+  // (docs/FAULT_LIST.md F-175).
+  await expect(page.getByRole("alert")).not.toContainText("500");
+  await expect(page.getByRole("alert")).not.toContainText("fetch");
 });
 
 test("no invented patient values in the banner", async ({ page }) => {

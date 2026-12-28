@@ -1,6 +1,8 @@
-"""How old a value is, said in a unit the reader can picture (docs/FAULT_LIST.md F-157)."""
+"""How old a value is, said in a unit the reader can picture (docs/FAULT_LIST.md F-157).
 
-from dataclasses import replace
+Covers: REQ-070
+"""
+
 from datetime import date
 
 from vp_ingest.checks import staleness
@@ -27,7 +29,7 @@ def _candidate(seen: date) -> Candidate:
 def test_a_very_old_value_is_aged_in_years_not_in_days() -> None:
     """Past two years the age is said in years, with the days kept beside it.
 
-    Covers: REQ-089
+    Covers: REQ-070
     docs/FAULT_LIST.md F-157: "2,912,108 days old" told the reader nothing, and a reference
     date in the future produced exactly that.
     """
@@ -39,7 +41,7 @@ def test_a_very_old_value_is_aged_in_years_not_in_days() -> None:
 
 
 def test_inside_two_years_the_age_stays_in_days() -> None:
-    """Covers: REQ-089"""
+    """Covers: REQ-070"""
     out = staleness(_candidate(date(2019, 1, 1)), date(2020, 1, 1), 30)
     said = [i.message for i in out.issues if i.code == "STALE"]
     assert said, out.issues
@@ -47,6 +49,6 @@ def test_inside_two_years_the_age_stays_in_days() -> None:
 
 
 def test_a_value_inside_the_threshold_is_not_flagged() -> None:
-    """Covers: REQ-089"""
+    """Covers: REQ-070"""
     out = staleness(_candidate(date(2019, 12, 20)), date(2020, 1, 1), 30)
     assert [i.code for i in out.issues] == []

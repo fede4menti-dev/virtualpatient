@@ -34,6 +34,13 @@ DISCLAIMER = (
 class Health(BaseModel):
     status: str
     disclaimer: str
+    saves_patients: bool = False
+    """Whether this deployment can save patients and runs (a database is configured).
+
+    The web app used to find out by asking /api/v1/patients and reading the 404, which the
+    browser logs as a failed request on every page load: it looked like a bug in the console
+    of a working app (docs/FAULT_LIST.md F-160).
+    """
 
 
 class Me(BaseModel):
@@ -200,7 +207,11 @@ def create_app(
 
     @app.get("/health")
     def health() -> Health:
-        return Health(status="ok", disclaimer=DISCLAIMER)
+        return Health(
+            status="ok",
+            disclaimer=DISCLAIMER,
+            saves_patients=settings.database_url is not None,
+        )
 
     @app.get("/api/v1/me")
     def me(principal: Annotated[Principal, Depends(current_principal)]) -> Me:

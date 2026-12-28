@@ -93,9 +93,13 @@ export async function runDemo(
     });
   } catch (e) {
     noteApiTrouble();
+    // The browser's own words for this ("Failed to fetch", "Load failed") name nothing a
+    // reader can act on, so they stay out of the message (docs/FAULT_LIST.md F-175).
     return {
       ok: false,
-      message: `Could not reach the demo server (${e instanceof Error ? e.message : String(e)}).`,
+      message: abortedByCaller(e)
+        ? "The run was stopped before the server answered."
+        : "The demo server could not be reached. Check that it is running, then try again.",
     };
   }
   if (r.status >= 500) noteApiTrouble();
@@ -118,9 +122,13 @@ export async function runDemo(
   try {
     body = await r.json();
   } catch (e) {
+    // Reached and answered, but with something this page cannot read: that is not an
+    // unreachable server, and the JSON parser's position report helps nobody
+    // (docs/FAULT_LIST.md F-174).
     return {
       ok: false,
-      message: `The server's answer could not be read (${e instanceof Error ? e.message : String(e)}).`,
+      message:
+        "The server sent a reply this page could not read. Try again, or restart the demo server.",
     };
   }
   const bad = firstBadField(body, SIMPLE_SHAPE);
@@ -129,17 +137,61 @@ export async function runDemo(
   return { ok: true, data: body as DemoResponse };
 }
 
+/** Whether a thrown fetch was this page cancelling its own request, not a failure. */
+export function abortedByCaller(e: unknown): boolean {
+  return e instanceof DOMException && e.name === "AbortError";
+}
+
+/** Wire field names to the words the screens use for them (docs/FAULT_LIST.md F-175). */
+const FIELD_WORDS: Record<string, string> = {
+  stale_after_days: "How old a value can be, in days",
+  dose_mg: "The dose",
+  number_of_doses: "The number of doses",
+  interval: "The time between doses",
+  age: "The age",
+  weight: "The body weight",
+  height: "The height",
+  serum_creatinine: "The serum creatinine",
+  samples: "The number of simulated patients",
+};
+
+/**
+ * One validation failure, said in words a clinician can act on.
+ *
+ * pydantic writes "Input should be greater than or equal to 0" against a wire field name;
+ * neither half belongs on a clinical screen (docs/FAULT_LIST.md F-175).
+ */
+function plainValidation(field: string, msg: string): string {
+  const subject = FIELD_WORDS[field] ?? "That value";
+  const ge = /greater than or equal to (-?[\d.]+)/.exec(msg);
+  if (ge) return `${subject} must be ${ge[1]} or more.`;
+  const gt = /greater than (-?[\d.]+)/.exec(msg);
+  if (gt) return `${subject} must be more than ${gt[1]}.`;
+  const le = /less than or equal to (-?[\d.]+)/.exec(msg);
+  if (le) return `${subject} must be ${le[1]} or less.`;
+  const lt = /less than (-?[\d.]+)/.exec(msg);
+  if (lt) return `${subject} must be under ${lt[1]}.`;
+  if (/valid integer|should be a valid integer/i.test(msg))
+    return `${subject} must be a whole number.`;
+  if (/valid number/i.test(msg)) return `${subject} must be a number.`;
+  if (/[Ff]ield required/.test(msg)) return `${subject} is needed.`;
+  // Anything unmapped keeps the server's sentence, without the wire field name.
+  return `${subject}: ${msg}`;
+}
+
 export async function errorDetail(r: Response): Promise<string> {
   try {
     const body = (await r.json()) as { detail?: unknown };
     if (typeof body.detail === "string") return body.detail;
     if (Array.isArray(body.detail)) {
       return body.detail
-        .map(
-          (d: { loc?: unknown[]; msg?: string }) =>
-            `${(d.loc ?? []).slice(1).join(".")}: ${d.msg ?? ""}`,
+        .map((d: { loc?: unknown[]; msg?: string }) =>
+          plainValidation(
+            String((d.loc ?? []).slice(1).join(".")),
+            d.msg ?? "",
+          ),
         )
-        .join("; ");
+        .join(" ");
     }
     return JSON.stringify(body);
   } catch {

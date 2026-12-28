@@ -1,4 +1,4 @@
-import { serverMessage } from "./demoApi";
+import { abortedByCaller, serverMessage } from "./demoApi";
 
 /** Wire types for /api/v1/demo/ingest (apps/api/src/vp_api/ingest_api.py). */
 
@@ -107,7 +107,9 @@ async function post<T>(path: string, body: unknown): Promise<Outcome<T>> {
   } catch (e) {
     return {
       ok: false,
-      message: `Could not reach the demo server (${e instanceof Error ? e.message : String(e)}).`,
+      message: abortedByCaller(e)
+        ? "The run was stopped before the server answered."
+        : "The demo server could not be reached. Check that it is running, then try again.",
     };
   }
 }

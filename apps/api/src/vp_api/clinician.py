@@ -50,6 +50,7 @@ from vp_api.pbpk_demo import (
     _body_json,
     _physiology,
     body_reason,
+    interval_h,
     pbpk_response,
     run_pbpk,
 )
@@ -651,7 +652,7 @@ TDM_SOURCE = Citation(
 
 def _early_mask(times_h: list[float], req: PbpkRequest, number_of_doses: int) -> list[bool]:
     """True from each dose start until LEVEL_AFTER_H after the dose (or infusion) ends."""
-    tau = float(req.interval.to("h").magnitude)
+    tau = interval_h(req)
     span = _infusion_h(req) + LEVEL_AFTER_H
     starts = [i * tau for i in range(number_of_doses)]
     return [any(d <= t < d + span for d in starts) for t in times_h]
@@ -892,7 +893,7 @@ def build_engine(
             pbpk_req, body, run, sources=phys_sources, grade=Grade.D, grade_reasons=reasons
         )
         ug = quantity(1, "mg/L").to(DISPLAY_UNIT).magnitude
-        last_dose_h = float((pbpk_req.interval * (req.number_of_doses - 1)).to("h").magnitude)
+        last_dose_h = interval_h(pbpk_req) * (req.number_of_doses - 1)
         tdm = None
         if req.tdm is not None:
             upd = bayes_update(req.tdm, pbpk_req, body, drug, run, samples=SAMPLES, seed=SEED)

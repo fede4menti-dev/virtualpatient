@@ -128,8 +128,6 @@ export interface NumProps {
    * field was "not entered" while the number sat in the box (docs/FAULT_LIST.md F-115).
    */
   positive?: boolean;
-  /** Hatch the box while it is empty, the house style for "nothing here yet". */
-  hatchWhenEmpty?: boolean;
 }
 
 /**
@@ -155,7 +153,6 @@ export function Num({
   disabled,
   error,
   positive = false,
-  hatchWhenEmpty = false,
 }: NumProps) {
   const id = useId();
   const hintId = `${id}-hint`;
@@ -243,7 +240,7 @@ export function Num({
         // A mouse wheel over a focused number input changes it in every browser. A dose must
         // never change because someone scrolled the page.
         onWheel={(e) => e.currentTarget.blur()}
-        className={`vp-input w-full ${hatchWhenEmpty && value.trim() === "" ? "vp-hatched" : ""}`}
+        className="vp-input w-full"
       />
       {hints.length > 0 && (
         <ul className="vp-field-hints" id={hintId}>

@@ -114,9 +114,15 @@
      the accent colour, 1.04:1, which is no text at all. Both halves are set here so no later
      rule can leave one of them behind. */
   .vp-btn-primary:disabled {
+    /* Visibly off, not merely un-accented: with a solid border and full-strength ink it
+       read as a live secondary button, so a reader pressed it and nothing happened
+       (docs/FAULT_LIST.md F-172). The dash is the signal; the words beside it say why.
+       Ink stays at --vp-ink-2, which the contrast check holds above 4.5:1 on this
+       surface, so "Simulating..." is still readable. */
     border-color: var(--vp-line-strong);
+    border-style: dashed;
     background: var(--vp-surface-2);
-    color: var(--vp-ink);
+    color: var(--vp-ink-2);
   }
   .vp-btn-ghost {
     border-color: transparent;
@@ -134,6 +140,12 @@
     }
     label:has(> input[type="radio"]),
     label:has(> input[type="checkbox"]) {
+      min-height: 2.75rem; /* tokens-ok: WCAG 2.5.5 44 px touch target */
+    }
+    /* The phone menu's own links were 32 px, under the target the project sets for every
+       button it draws (docs/FAULT_LIST.md F-182). */
+    .vp-nav a,
+    details.vp-fold > summary {
       min-height: 2.75rem; /* tokens-ok: WCAG 2.5.5 44 px touch target */
     }
   }
@@ -845,6 +857,14 @@ button.vp-cell[aria-pressed="true"] {
 .vp-progress-strip ~ [id^="sec-"] {
   scroll-margin-top: calc(var(--spacing) * 20);
 }
+/* Anything scrolled to lands below the sticky stack, not under it: on a 390 px phone the
+   result heading sat behind the header and the patient banner, so the first line a reader
+   needed was the one they could not see (docs/FAULT_LIST.md F-163). */
+:where(h1, h2, h3, [data-testid$="-results"], [data-testid$="-headline"]) {
+  scroll-margin-top: calc(
+    var(--vp-header-h, 0px) + var(--vp-banner, 0px) + var(--spacing) * 2
+  );
+}
 /* A results column beside a long form stays in view on wide screens. */
 @media (min-width: 64rem) {
   .vp-sticky-panel {
@@ -942,19 +962,42 @@ button.vp-cell[aria-pressed="true"] {
   top: 12svh;
   transform: translateX(-50%);
   width: min(36rem, calc(100vw - calc(var(--spacing) * 8)));
-  max-height: 70svh;
+  max-height: 80svh;
   overflow-y: auto;
+  overscroll-behavior: contain;
+}
+/* Shown only where keys can be pressed (docs/FAULT_LIST.md F-187). */
+.vp-keyboard-only {
+  display: contents;
+}
+@media (pointer: coarse) and (hover: none) {
+  .vp-keyboard-only {
+    display: none;
+  }
 }
 .vp-dialog {
   padding: calc(var(--spacing) * 4);
   display: grid;
   gap: calc(var(--spacing) * 3);
 }
-.vp-palette-input {
-  width: 100%;
-  padding: calc(var(--spacing) * 3) calc(var(--spacing) * 4);
+/* A search field that reads as one: the bare line read as a heading (F-164). */
+.vp-palette-search {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--spacing) * 2);
+  padding: calc(var(--spacing) * 2) calc(var(--spacing) * 3);
   border-bottom: 1px solid var(--vp-line);
+  color: var(--vp-ink-2);
+}
+.vp-palette-search:focus-within {
+  box-shadow: inset 0 -2px 0 0 var(--vp-focus);
+}
+.vp-palette-input {
+  flex: 1;
+  min-width: 0;
+  padding: calc(var(--spacing) * 1) 0;
   background: transparent;
+  color: var(--vp-ink);
   font-size: var(--text-base);
   outline: none;
 }
@@ -1041,7 +1084,7 @@ button.vp-cell[aria-pressed="true"] {
     margin: 16mm 12mm; /* tokens-ok: paper margins, room for the running header and footer */
   }
   /* Only the sheet prints: no app chrome, no desk, no shadow. */
-  header[aria-label="Patient safety banner"],
+  header[aria-label="Application header"],
   nav,
   .vp-footer,
   .vp-context {

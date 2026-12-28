@@ -1,4 +1,4 @@
-import { serverMessage } from "./demoApi";
+import { abortedByCaller, serverMessage } from "./demoApi";
 import { firstBadField, wrongShapeMessage } from "./shape";
 import type { ClinicianRequest, Outcome } from "./clinicianApi";
 
@@ -137,7 +137,9 @@ export async function runInteraction(
   } catch (e) {
     return {
       ok: false,
-      message: `Could not reach the demo server (${e instanceof Error ? e.message : String(e)}).`,
+      message: abortedByCaller(e)
+        ? "The run was stopped before the server answered."
+        : "The demo server could not be reached. Check that it is running, then try again.",
     };
   }
   if (r.status === 404)

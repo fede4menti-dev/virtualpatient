@@ -15,7 +15,7 @@ from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
 from vp_api.demo import DEMO_SOLVER, DEMO_WORKERS
-from vp_api.pbpk_demo import PbpkRequest, PbpkRun, pbpk_builder
+from vp_api.pbpk_demo import PbpkRequest, PbpkRun, interval_h, pbpk_builder
 from vp_drug.small_molecule import DrugModel
 from vp_patient.reference_body import ReferenceBody
 from vp_pk.clearance import unbound_fraction_in_blood, well_stirred_hepatic_clearance
@@ -161,7 +161,7 @@ def bayes_update(  # noqa: PLR0913
     seed: int,
 ) -> TdmUpdate:
     """MAP + posterior predictive for the doctor screen. Raises HTTPException on bad input."""
-    tau_h = float(pbpk_req.interval.to("h").magnitude)
+    tau_h = interval_h(pbpk_req)
     dose_times = [tau_h * i for i in range(pbpk_req.number_of_doses)]
     end_h = float(run.grid.to("h").magnitude[-1])
     dur = pbpk_req.infusion_duration

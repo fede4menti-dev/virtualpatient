@@ -5,7 +5,9 @@ import {
   PanelLeft,
   PanelRight,
   Rows3,
+  Search,
   Sun,
+  X,
 } from "lucide-react";
 import { useNavigate } from "react-router";
 
@@ -43,10 +45,24 @@ export function CommandPalette({
       contentClassName="vp-palette vp-popover"
       loop
     >
-      <Command.Input
-        className="vp-palette-input"
-        placeholder="Go to a screen or run an action"
-      />
+      {/* A search field that looks like one: it was an unbordered line that read as a
+          heading, and a close button, since Escape is not discoverable
+          (docs/FAULT_LIST.md F-164). */}
+      <div className="vp-palette-search">
+        <Search aria-hidden="true" size={16} strokeWidth={1.5} />
+        <Command.Input
+          className="vp-palette-input"
+          placeholder="Go to a screen or run an action"
+        />
+        <button
+          type="button"
+          className="vp-btn vp-btn-ghost vp-btn-sm"
+          onClick={() => onOpenChange(false)}
+          aria-label="Close the command palette"
+        >
+          <X aria-hidden="true" size={16} strokeWidth={1.5} />
+        </button>
+      </div>
       <Command.List className="vp-palette-list">
         <Command.Empty className="px-3 py-2 text-ink-2">
           Nothing matches. Try a screen name such as "Simulate".
@@ -59,13 +75,17 @@ export function CommandPalette({
               <Command.Item
                 key={s.path}
                 value={`go ${s.label}`}
-                onSelect={() => run(() => navigate(s.path))}
+                onSelect={() =>
+                  run(() => {
+                    if (window.location.pathname !== s.path) navigate(s.path);
+                  })
+                }
                 className="vp-palette-item"
               >
                 <Icon aria-hidden="true" size={16} strokeWidth={1.5} />
                 <span className="flex-1">{s.label}</span>
                 {s.status === "later" && (
-                  <span className="text-sm text-ink-2">placeholder</span>
+                  <span className="text-sm text-ink-2">Not built yet</span>
                 )}
                 {k && <kbd className="vp-kbd">g {k}</kbd>}
               </Command.Item>
@@ -75,7 +95,12 @@ export function CommandPalette({
         <Command.Group heading="Actions">
           <Command.Item
             value="new simulation"
-            onSelect={() => run(() => navigate("/simulate"))}
+            onSelect={() =>
+              run(() => {
+                if (window.location.pathname !== "/simulate")
+                  navigate("/simulate");
+              })
+            }
             className="vp-palette-item"
           >
             <ICONS_SIM />

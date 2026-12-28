@@ -1,6 +1,7 @@
 import { apiFetch, loginAvailable } from "../auth/oidc";
 import type { ClinicianRequest, ClinicianResponse } from "./clinicianApi";
-import { serverMessage } from "./demoApi";
+import { abortedByCaller, serverMessage } from "./demoApi";
+import { savesPatients } from "./health";
 
 /** Wire types for /api/v1/patients (apps/api/src/vp_api/patients.py). */
 
@@ -104,7 +105,9 @@ async function call<T>(path: string, init?: RequestInit): Promise<Outcome<T>> {
     return {
       ok: false,
       status: 0,
-      message: `Could not reach the server (${e instanceof Error ? e.message : String(e)}).`,
+      message: abortedByCaller(e)
+        ? "The request was stopped before the server answered."
+        : "The server could not be reached. Check your connection, then try again.",
     };
   }
   if (!r.ok)
@@ -117,7 +120,8 @@ async function call<T>(path: string, init?: RequestInit): Promise<Outcome<T>> {
     return {
       ok: false,
       status: r.status,
-      message: `The server's answer could not be read (${e instanceof Error ? e.message : String(e)}).`,
+      message:
+        "The server's answer could not be read. It replied, but not with the list this page expects. Try again.",
     };
   }
 }
@@ -127,6 +131,12 @@ const post = <T>(path: string, body: unknown) =>
 
 /** Never throws. 404 means this server has no patient store (no database). */
 export async function savedPatients(): Promise<Availability> {
+  // Asked first, so a deployment that stores nothing is never probed with a request the
+  // browser will log as a 404 (docs/FAULT_LIST.md F-160). Only a clear "no" stops the ask:
+  // a /health that could not be read says nothing about saving, so the request goes out and
+  // reports what it finds.
+  if ((await savesPatients()) === "no")
+    return { state: "off", message: SAVING_OFF };
   const r = await call<PatientSummary[]>(BASE);
   if (r.ok) return { state: "ready", patients: r.data };
   if (r.status === 404) return { state: "off", message: SAVING_OFF };

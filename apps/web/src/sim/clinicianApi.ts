@@ -1,4 +1,4 @@
-import { serverMessage } from "./demoApi";
+import { abortedByCaller, serverMessage } from "./demoApi";
 import { firstBadField, wrongShapeMessage } from "./shape";
 import type { PbpkResponse } from "./pbpkApi";
 import { formatUnit } from "../ui/format";
@@ -190,7 +190,9 @@ export async function listDrugs(): Promise<Outcome<DrugInfo[]>> {
   } catch (e) {
     return {
       ok: false,
-      message: `Could not reach the demo server (${e instanceof Error ? e.message : String(e)}).`,
+      message: abortedByCaller(e)
+        ? "The run was stopped before the server answered."
+        : "The demo server could not be reached. Check that it is running, then try again.",
     };
   }
 }
@@ -215,7 +217,9 @@ export async function listRoutes(): Promise<Outcome<RouteListing[]>> {
   } catch (e) {
     return {
       ok: false,
-      message: `Could not reach the demo server (${e instanceof Error ? e.message : String(e)}).`,
+      message: abortedByCaller(e)
+        ? "The run was stopped before the server answered."
+        : "The demo server could not be reached. Check that it is running, then try again.",
     };
   }
 }
@@ -242,7 +246,9 @@ export async function downloadReport(
   } catch (e) {
     return {
       ok: false,
-      message: `Could not reach the demo server (${e instanceof Error ? e.message : String(e)}).`,
+      message: abortedByCaller(e)
+        ? "The run was stopped before the server answered."
+        : "The demo server could not be reached. Check that it is running, then try again.",
     };
   }
 }
@@ -277,7 +283,9 @@ export async function runClinician(
   } catch (e) {
     return {
       ok: false,
-      message: `Could not reach the demo server (${e instanceof Error ? e.message : String(e)}).`,
+      message: abortedByCaller(e)
+        ? "The run was stopped before the server answered."
+        : "The demo server could not be reached. Check that it is running, then try again.",
     };
   }
   if (r.status === 404) return { ok: false, message: await notRunning() };

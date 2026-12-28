@@ -103,6 +103,17 @@ export function formatUnit(unit: string): string {
  * same quantity (docs/FAULT_LIST.md F-156). Only whole unit tokens are rewritten, so the
  * words around them are left exactly as the server wrote them.
  */
+/**
+ * The app's sign for "plus or minus", in text that came from a source.
+ *
+ * Sourced strings keep the paper's own "+/-" in the evidence base, where the record must
+ * match what was published; on screen it sat in the same sentence as the app's own "±"
+ * (docs/FAULT_LIST.md F-168). Only the sign changes: no number is touched.
+ */
+export function plusMinusInText(text: string): string {
+  return text.replace(/\s*\+\/-\s*/g, " ± ");
+}
+
 export function unitsInText(text: string): string {
   return text.replace(
     /\b(?:u|µ|μ)(mol|g)\/(L|dL|mL|kg|h)\b/g,

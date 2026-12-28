@@ -136,7 +136,7 @@ test("the patient banner stays on screen while the page scrolls", async ({
   await page.waitForFunction(() => window.scrollY > 100);
   // The sticky header (research label, top bar, patient line) stays pinned at the top.
   const header = await page
-    .getByRole("banner", { name: "Patient safety banner" })
+    .getByRole("banner", { name: "Application header" })
     .boundingBox();
   const box = await page
     .getByRole("region", { name: "Patient", exact: true })
@@ -211,7 +211,7 @@ test("the menu never slides under the header, at the end of the scroll either", 
     await page.evaluate((v) => window.scrollTo(0, v), y);
     const clear = await page.evaluate(() => {
       const header = document.querySelector(
-        'header[aria-label="Patient safety banner"]',
+        'header[aria-label="Application header"]',
       )!;
       const first = document.querySelector(".vp-nav-inner a")!;
       return (

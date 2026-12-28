@@ -93,8 +93,17 @@ function Shell() {
   const togglePanel = () =>
     panelDocks ? setPanelOpen(!panelOpen) : setFloatOpen(!floatOpen);
   useShortcuts({
-    palette: () => setPalette(true),
-    help: () => setHelp(true),
+    // One overlay at a time: the palette could open on top of the shortcuts dialog, and
+    // one Escape then left the reader still inside a modal (docs/FAULT_LIST.md F-178).
+    // Ctrl+K while the palette is open closes it, as the same key does elsewhere.
+    palette: () => {
+      setHelp(false);
+      setPalette((o) => !o);
+    },
+    help: () => {
+      setPalette(false);
+      setHelp(true);
+    },
     toggleNav,
     togglePanel,
     go: (k) => {
@@ -154,13 +163,16 @@ function Shell() {
         Skip to main content
       </a>
       <header
-        aria-label="Patient safety banner"
+        aria-label="Application header"
         className="sticky top-0 z-30"
         ref={headerRef}
       >
         <Watermark />
         <TopBar
-          onSearch={() => setPalette(true)}
+          onSearch={() => {
+            setHelp(false);
+            setPalette(true);
+          }}
           onHelp={() => setHelp(true)}
           panelTitle={shell.panelTitle}
           panelShown={showPanel}
@@ -192,7 +204,7 @@ function Shell() {
             style={{ width: panelW }}
             data-testid="context-panel"
           >
-            <Resizer width={panelW} onWidth={setPanelW} />
+            {panelDocks && <Resizer width={panelW} onWidth={setPanelW} />}
             <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-2">
               {/* Not a heading: the aside is already named by its aria-label, and an H2 here
                   put a second, smaller H2 size on a page whose sections are 23 px (F-080). */}
@@ -259,14 +271,22 @@ function TopBar({
       </Link>
       <nav aria-label="Breadcrumb" className="min-w-0 flex-1">
         <ol className="flex items-center gap-1 truncate text-ink-2">
-          <li>
+          {/* On a phone the ancestor goes, not the page the reader is on: "Interactions
+              (expe..." told them less than nothing (docs/FAULT_LIST.md F-181). The nav rail
+              and the title still say where they are, so nothing is lost. */}
+          <li className="hidden sm:block">
             <Link to="/" className="hover:text-ink">
               Home
             </Link>
           </li>
           {page && (
             <li className="flex items-center gap-1">
-              <ChevronRight aria-hidden="true" size={14} strokeWidth={1.5} />
+              <ChevronRight
+                aria-hidden="true"
+                size={14}
+                strokeWidth={1.5}
+                className="hidden sm:block"
+              />
               {crumb ? (
                 <Link to={pathname} className="hover:text-ink">
                   {page}
@@ -298,9 +318,13 @@ function TopBar({
         <span className="hidden md:inline">Search</span>
         <kbd className="vp-kbd hidden md:inline">{mac ? "⌘ K" : "Ctrl K"}</kbd>
       </button>
-      <IconButton label="Keyboard shortcuts (?)" onClick={onHelp}>
-        <Keyboard aria-hidden="true" size={16} strokeWidth={1.5} />
-      </IconButton>
+      {/* Only where there is a keyboard: on a touch screen the list named keys the reader
+          has no way to press, and the dialog cut its own text (docs/FAULT_LIST.md F-187). */}
+      <span className="vp-keyboard-only">
+        <IconButton label="Keyboard shortcuts (?)" onClick={onHelp}>
+          <Keyboard aria-hidden="true" size={16} strokeWidth={1.5} />
+        </IconButton>
+      </span>
       <IconButton
         label={`Switch to ${density === "compact" ? "comfortable" : "compact"} density`}
         onClick={() =>
@@ -406,14 +430,20 @@ function NavMenu({
     >
       {/* Phones: one wrapping row of links. */}
       <ul className="flex flex-wrap gap-1 md:hidden">
-        {[HOME, ...NAV.filter((n) => n.status !== "later")].map((item) => (
+        {[HOME, ...NAV].map((item) => (
           <li key={item.path}>
             <NavLink
               to={item.path}
               end={item.path === "/"}
               className={navClass}
             >
+              {/* A space between the name and the badge: without one they were read as
+                  "Adminlater", one word (docs/FAULT_LIST.md F-180). The name is left to
+                  the content, so what is read matches what is shown. */}
               {item.label}
+              {item.status === "later" && (
+                <span className="ml-1 text-sm text-ink-2"> later</span>
+              )}
             </NavLink>
           </li>
         ))}
@@ -470,6 +500,8 @@ function NavEntry({ item, railed }: { item: NavItem; railed: boolean }) {
       to={item.path}
       end={end}
       className={navClass({ isActive: active })}
+      // Only the icon rail needs a name of its own: with the label visible, the name is
+      // taken from the content, so the two cannot disagree (docs/FAULT_LIST.md F-180).
       aria-label={railed ? item.label : undefined}
     >
       <span className="flex items-center gap-2">
@@ -477,7 +509,7 @@ function NavEntry({ item, railed }: { item: NavItem; railed: boolean }) {
         {!railed && item.label}
       </span>
       {!railed && item.status === "later" && (
-        <span className="text-sm text-ink-2">later</span>
+        <span className="text-sm text-ink-2"> later</span>
       )}
     </NavLink>
   );

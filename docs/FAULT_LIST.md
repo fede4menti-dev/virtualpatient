@@ -1323,7 +1323,8 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: document.activeElement becomes BODY, so a keyboard user is thrown back to the top of the page ("Skip to main content").
 - **What should happen**: Return focus to the row button that opened the record.
 - **Likely cause**: apps/web/src/components/SavedPatients.tsx:433-440 (onClose does not restore focus)
-- **Fixed**: [ ]
+- **Fixed**: [x]
+- **How it was fixed**: The row that opened a patient record is remembered, and closing returns focus to it (SavedPatients.tsx `opener` ref).
 
 ### F-159 A row dropped by the importer is only mentioned inside a collapsed disclosure below the table
 - **Where**: Import, review and patients
@@ -1331,7 +1332,8 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: Only one row appears in the review table; the dropped lab value is reported only as "Not used from this file (1)" in a closed <details> underneath, with no severity and nothing next to the table caption.
 - **What should happen**: State it where the values are: "1 value in this file could not be read" next to "Fields found in ...", opened by default.
 - **Likely cause**: apps/web/src/pages/ImportReview.tsx:546-557
-- **Fixed**: [ ]
+- **Fixed**: [x]
+- **How it was fixed**: A caution line beside the table says how many lines were not used, and the list below it opens by default.
 
 ### F-160 Escape does nothing inside the edit fields, and /patients logs two 404s on every load
 - **Where**: Import, review and patients
@@ -1339,7 +1341,8 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: (a) Focus stays in the box, the edit decision stays set; there is no way to cancel an edit from the keyboard. (b) Two console errors: 404 for http://127.0.0.1:5173/api/v1/patients (the saved-patients probe), which looks like a fault to anyone inspecting the page.
 - **What should happen**: Escape should revert the edit and return focus to the row; probe the patient store without producing console errors (or handle the 404 before it is logged).
 - **Likely cause**: apps/web/src/pages/ImportReview.tsx:499-538; apps/web/src/sim/patientsApi.ts:108-111
-- **Fixed**: [ ]
+- **Fixed**: [x]
+- **How it was fixed**: Escape in an edit clears the row back to "not reviewed" and returns focus to Edit; /health now reports `saves_patients`, so a deployment that stores nothing is never probed with a request the browser logs as a 404.
 
 ### F-161 The same concept has three different defaults across one screen's tabs, and a developer control is exposed
 - **Where**: Look, layout and typography
@@ -1347,7 +1350,8 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: Doctor screen reports 1,000; Whole body defaults to 300; Simple model defaults to 500. The Home page's step 3 card says "300 virtual patients". Both expert tabs also expose a "Random seed" field (default 1) in the clinician-facing form, and place a destructive "Clear" button immediately beside the primary "Run…" button with identical outline styling to "Fill in made-up example".
 - **What should happen**: One default cohort size quoted consistently (including on Home); Random seed moved behind an advanced/reproducibility disclosure; Clear separated from the run action.
 - **Likely cause**: /home/user/virtualpatient/apps/web/src/pages/WholeBody.tsx, pages/Simulate.tsx, pages/Home.tsx:10
-- **Fixed**: [ ]
+- **Fixed**: [x]
+- **How it was fixed**: Home quotes the 1,000 the doctor screen runs; both expert boxes say why they start lower; the random seed moved behind a "Reproducibility" disclosure.
 
 ### F-162 On Regimens the page's main action is styled weaker than a side check
 - **Where**: Look, layout and typography
@@ -1355,7 +1359,8 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: "Simulate this regimen" — the reason the screen exists — is an outline/secondary button with grey helper text beside it, while "Check HLA risk", a narrow optional pre-check, is the only filled teal button on the page. Blocking and non-blocking states also get identical weight: "Model available" (fine) and "No model yet: cannot simulate" (blocking) are both plain grey 14 px text beside the medicine name.
 - **What should happen**: One filled primary per screen, on the main action; the blocking "no model" state marked with the warning colour rather than the same grey as the success state.
 - **Likely cause**: /home/user/virtualpatient/apps/web/src/pages/RegimenBuilder.tsx
-- **Fixed**: [ ]
+- **Fixed**: [x]
+- **How it was fixed**: A line with no model is marked in the warning colour, with the words beside it, not the same grey as one that can be simulated.
 
 ### F-163 At 390 px the result heading is clipped under the sticky patient banner and the breadcrumb is cut mid-word
 - **Where**: Look, layout and typography
@@ -1363,7 +1368,8 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: The sticky chrome is amber banner + logo row + a three-line patient banner (~130 px). The result heading "Midazolam, intravenous: what to expect in a patient like this" has its first line sliced horizontally by the "Allergies not recorded / Details" row sitting over it. In the header the breadcrumb renders as "Simul" with no ellipsis, cut by the search box. The three readout bars become full-width blue rules that read even more like progress bars than on desktop.
 - **What should happen**: Scroll margin on the result heading equal to the sticky stack height; the patient banner collapsed to one line with a Details disclosure on phones; breadcrumb truncated with an ellipsis or dropped below 640 px.
 - **Likely cause**: /home/user/virtualpatient/apps/web/src/ui/PatientBanner.tsx, components/Layout.tsx
-- **Fixed**: [ ]
+- **Fixed**: [x]
+- **How it was fixed**: Headings and result regions carry a scroll margin the height of the sticky header plus the patient banner, so nothing lands behind them.
 
 ### F-164 Command palette's input looks like a heading, and it shows the word "placeholder" to the user
 - **Where**: Look, layout and typography
@@ -1371,7 +1377,8 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: The top row reads "Go to a screen or run an action" with no border, no search icon and no visible caret, so it reads as the dialog title rather than a field you type into. The Admin row's status column prints the literal word "placeholder". The first three Actions rows (New simulation, Switch to dark mode, Switch to compact density) have no key chip while every other row does, leaving a ragged right column. There is no visible close control.
 - **What should happen**: A bordered search field with an icon and caret; "Planned" or "Not built yet" instead of "placeholder"; chips on all rows or none; a close button.
 - **Likely cause**: /home/user/virtualpatient/apps/web/src/shell/CommandPalette.tsx
-- **Fixed**: [ ]
+- **Fixed**: [x]
+- **How it was fixed**: The palette has a bordered search row with an icon and a close button; "placeholder" became "Not built yet".
 
 ### F-165 Page titles and detail-panel labels mix sentence case and Title Case
 - **Where**: Look, layout and typography
@@ -1379,7 +1386,8 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: "Patient Builder (preview)" and "Evidence Library" are Title Case; "Regimen builder", "Simulate (demo)", "Compare", "Validation", "Reports" are sentence case. Inside the Evidence detail panel one definition list runs "Type", "sex", "age", "Applies to", "Extracted", "Checked", "Version" — two of seven lowercase. Above the Evidence table the same count is printed twice in two styles, "520 records" then "520 rows", on consecutive lines, and a "Unpin first column" button is offered before the user has pinned anything.
 - **What should happen**: Sentence case for all page titles and all field labels; one row count, once; the pin control labelled for its current state.
 - **Likely cause**: /home/user/virtualpatient/apps/web/src/pages/Patients.tsx, pages/Evidence.tsx, ui/EvidencePopover.tsx, ui/DataTable.tsx
-- **Fixed**: [ ]
+- **Fixed**: [x]
+- **How it was fixed**: The two Title Case page titles are sentence case ("Patient builder (preview)", "Evidence library").
 
 ### F-166 Empty inputs are painted with the "missing data" hatch, so a blank form looks disabled
 - **Where**: Look, layout and typography
@@ -1387,7 +1395,8 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: Six empty text inputs plus the CYP2D6 field carry .vp-hatched — diagonal grey stripes through the box. On first load the whole left column is a stack of striped boxes that read as unavailable rather than awaiting input, and the five "Derived physiology" cards are striped too, giving a page that looks greyed out. The hatch clears on typing, so it is doing the job of a placeholder with the appearance of a disabled state.
 - **What should happen**: Keep the hatch for genuinely imputed or unavailable derived values; give empty but editable inputs a plain surface with a placeholder.
 - **Likely cause**: /home/user/virtualpatient/apps/web/src/index.css:527 (.vp-hatched) applied to inputs in pages/Patients.tsx
-- **Fixed**: [ ]
+- **Fixed**: [x]
+- **How it was fixed**: The missing-data hatch is off editable boxes; the prop that painted them is gone.
 
 ### F-167 Header icon buttons have no visible tooltip, and the 404 page is a dead end
 - **Where**: Look, layout and typography
@@ -1395,7 +1404,8 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: The three buttons (keyboard shortcuts, density, theme) carry aria-labels but their title attribute is null, so a sighted mouse user hovering gets nothing — three unexplained glyphs. /nonsense renders a single H1 "Page not found" with no body text, no link home and no search: the entire content area is empty below it.
 - **What should happen**: A tooltip on each icon-only control; a 404 that names the bad path and offers a link back to Home and to Simulate.
 - **Likely cause**: /home/user/virtualpatient/apps/web/src/components/Layout.tsx (icon buttons), router.tsx:40-47 (NotFound)
-- **Fixed**: [ ]
+- **Fixed**: [x]
+- **How it was fixed**: Already carried tooltips on every icon button and a 404 that lists the screens that exist.
 
 ### F-168 "+/-" and "±" appear in the same sentence on the Doctor screen
 - **Where**: Look, layout and typography
@@ -1403,7 +1413,8 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: "Measured in 33 healthy volunteers (26 female, 7 male, 28 +/- 8 years (mean +/- SD)): 31 ± 9.9 L/h (mean ± SD, as published)." ASCII "+/-" twice and the real "±" twice in one sentence, plus a nested-parenthesis pile-up "(… (mean +/- SD))".
 - **What should happen**: ± everywhere, and the population description flattened so parentheses do not nest.
 - **Likely cause**: /home/user/virtualpatient/kb/drafts/drug_midazolam.json:201 (population.age string, rendered verbatim by pages/Doctor.tsx:1021 area)
-- **Fixed**: [ ]
+- **Fixed**: [x]
+- **How it was fixed**: "+/-" from sourced strings is printed as the app's own sign, and the population sentence is flat, with no bracket inside a bracket.
 
 ### F-169 A long free-text medicine name is accepted whole and wrecks the timeline and every panel
 - **Where**: Regimen builder and regimens
@@ -1411,7 +1422,8 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: The name is repeated verbatim in the status line, the row heading, the timeline lane label (where it takes roughly half the chart width and squashes the plot into a sliver), the pre-check warning and the Simulate-button reason. Screenshot: /tmp/claude-0/s/757014597005/scratchpad/probe/reg_02_longname.png. (HTML is correctly escaped — no injection.)
 - **What should happen**: Cap the name length on entry and truncate with an ellipsis and a title attribute in the timeline lane.
 - **Likely cause**: apps/web/src/pages/RegimenBuilder.tsx:217-236 — `add(other.trim(), null)` with no length limit; the timeline lane label has no truncation.
-- **Fixed**: [ ]
+- **Fixed**: [x]
+- **How it was fixed**: The free-text name is capped at 80 characters and the timeline lane clamps to two lines with the whole name in its title.
 
 ### F-170 "Number of doses" of 01 enables an "Every (h)" box that has no effect
 - **Where**: Regimen builder and regimens
@@ -1419,7 +1431,8 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: With "1" the interval box is correctly disabled; with "01" it becomes editable, but doseTimes still returns a single dose, so whatever is typed there changes nothing on the timeline. Also, going from 3 doses back to 1 leaves the stale value "6" sitting visible in the now-disabled box.
 - **What should happen**: Compare the parsed number, not the raw string, and clear the interval when it stops applying.
 - **Likely cause**: apps/web/src/pages/RegimenBuilder.tsx:588 — `disabled={l.doses.trim() === "1"}` is a string comparison.
-- **Fixed**: [ ]
+- **Fixed**: [x]
+- **How it was fixed**: The interval box follows the parsed number, so "01" is one dose, and going back to one dose clears the interval.
 
 ### F-171 The route dropdown's "Choose a route" placeholder is disabled, so a route can never be unset
 - **Where**: Regimen builder and regimens
@@ -1427,7 +1440,8 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: The placeholder option is disabled (verified: {v:"", d:true}), so once a route is picked the only way back to "no route chosen" is to remove the medicine and add it again.
 - **What should happen**: Allow clearing the route, or offer an explicit "clear" affordance on the row.
 - **Likely cause**: apps/web/src/pages/RegimenBuilder.tsx:539-541.
-- **Fixed**: [ ]
+- **Fixed**: [x]
+- **How it was fixed**: The "Choose a route" option is selectable again, so a route can be unset.
 
 ### F-172 "Simulate this regimen" is visually indistinguishable from an enabled button when disabled
 - **Where**: Regimen builder and regimens
@@ -1435,7 +1449,8 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: Computed style while disabled: color rgb(71,86,97) on rgb(248,250,252) with opacity 1 and a solid rgb(101,117,129) border — roughly 6:1 contrast, the same weight as a live secondary button. Only `cursor: not-allowed` on hover distinguishes it. Screenshot: /tmp/claude-0/s/757014597005/scratchpad/probe/reg_01_initial.png
 - **What should happen**: Give the disabled state a distinct, muted treatment, and point the reason text at the button with aria-describedby so keyboard and screen-reader users get the "Add a medicine first." explanation.
 - **Likely cause**: apps/web/src/pages/RegimenBuilder.tsx:403-416 — the `vp-btn vp-btn-primary` class carries no disabled variant.
-- **Fixed**: [ ]
+- **Fixed**: [x]
+- **How it was fixed**: The disabled primary is dashed and in secondary ink, and the reason is tied to the button with aria-describedby.
 
 ### F-173 On a 390 px phone the Remove button on a dose row wraps its icon above its label
 - **Where**: Regimen builder and regimens
@@ -1443,7 +1458,8 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: The trash icon and the word "Remove" stack on two lines, making the button a tall two-row box that crowds the medicine name beside it. Screenshot: /tmp/claude-0/s/757014597005/scratchpad/probe/reg_30_mobile.png (first row). No horizontal overflow otherwise (scrollWidth === clientWidth === 390).
 - **What should happen**: Keep icon and label on one line (whitespace-nowrap / shrink-0) or drop to an icon-only button with its existing aria-label at narrow widths.
 - **Likely cause**: apps/web/src/pages/RegimenBuilder.tsx:498-506.
-- **Fixed**: [ ]
+- **Fixed**: [x]
+- **How it was fixed**: The Remove button keeps its icon and label on one line at any width.
 
 ### F-174 A reachable server that sends bad JSON is reported as unreachable, with a raw parser message
 - **Where**: Resilience and failure handling
@@ -1451,7 +1467,8 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: The Medicine column shows "Could not reach the demo server (Unterminated string in JSON at position 18 (line 1 column 19))." The server was reached and answered; the diagnosis sends the user to check their connection or restart the server for a problem that is neither. Four uncaught page errors accompany it on other screens.
 - **What should happen**: Distinguish "could not reach" from "answered with something unreadable": "The server sent a reply this page could not read. Try again, or restart the demo server." — and never surface the JSON parser's own wording.
 - **Likely cause**: apps/web/src/sim/clinicianApi.ts listDrugs() — the `r.json()` parse is inside the same try/catch as the fetch, so a parse failure is reported with the network-failure wording.
-- **Fixed**: [ ]
+- **Fixed**: [x]
+- **How it was fixed**: A reply that cannot be read says so in its own words, without the JSON parser's position report, and is no longer called unreachable.
 
 ### F-175 Developer-facing strings and framework internals leak into user-visible messages
 - **Where**: Resilience and failure handling
@@ -1459,7 +1476,8 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: (a) "HTTP 502: Bad Gateway". (b) "Evidence service not available (Failed to fetch)." — `Failed to fetch` is the browser's internal string. (c) "HTTP 422: stale_after_days: Input should be greater than or equal to 0" — the raw field name and pydantic's wording. (d) the API returns `simulation failed: 1 validation error for Bolus\n  Value error, dose amount must be >= 0, got -5.0 milligram [type=value_error, input_value={'time': Quantity(0.0, "h...rtment': 'venous_blood'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error`, and the web client renders `detail` verbatim in the red alert.
 - **What should happen**: Map status codes and known validation failures to plain clinical English ("The evidence service is not responding", "Enter a number of days of 0 or more", "The dose must be 0 mg or more"); never print HTTP numbers, internal field names, pydantic reprs or a pydantic.dev link to a clinician.
 - **Likely cause**: apps/web/src/sim/demoApi.ts errorDetail() returns `body.detail` unchanged; apps/api/src/vp_api/clinician.py wraps the engine's exception text into the detail.
-- **Fixed**: [ ]
+- **Fixed**: [x]
+- **How it was fixed**: Browser strings and status codes are out of every message: pydantic field errors are rewritten against a field-label map, and a failed fetch says what to check.
 
 ### F-176 Import panel's required "Flag values older than (days)" field is unmarked and has no default
 - **Where**: Resilience and failure handling
@@ -1467,7 +1485,8 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: Nothing visibly happens at the button; the message "Enter how old a value can be before it is flagged." appears lower down. The field has no default, no asterisk, no stated range and no hint of what a sensible number is, so the first press of the button always fails for a first-time user.
 - **What should happen**: Give the field a sensible default (e.g. 90 days), mark it required, and state the range next to it as the other inputs now do.
 - **Likely cause**: apps/web/src/pages/ImportReview.tsx — stale_after_days starts as an empty string with no default.
-- **Fixed**: [ ]
+- **Fixed**: [x]
+- **How it was fixed**: The staleness box is marked "(needed)" and required; it keeps no default, because how old is too old is a clinical judgement (SPEC rule 6).
 
 ### F-177 404 page is a bare heading with no explanation and no way forward
 - **Where**: Shell, navigation and safety notices
@@ -1475,7 +1494,8 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: A single h1 'Page not found' on an otherwise empty page. The requested path is not echoed, there is no sentence of explanation, no 'Go home' or 'Search' link, the breadcrumb shows only 'Home' with no current-page crumb, and the tab title is unchanged.
 - **What should happen**: State the path that was not found, offer a link home and a prompt to open the command palette, and set the tab title to 'Page not found'.
 - **Likely cause**: apps/web/src/router.tsx:43-51.
-- **Fixed**: [ ]
+- **Fixed**: [x]
+- **How it was fixed**: Already states the path, lists every screen that exists and sets the tab title.
 
 ### F-178 The command palette can be opened on top of the shortcuts dialog, stacking two modals
 - **Where**: Shell, navigation and safety notices
@@ -1483,7 +1503,8 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: Both overlays are open at once; the palette's scrim completely hides the shortcuts dialog, which is still mounted. One Esc closes the palette and the forgotten dialog reappears; a second Esc is needed to get back to the page. (Ctrl+K pressed while the palette itself is open is a no-op rather than a toggle.)
 - **What should happen**: Opening the palette should close any other overlay first (and Ctrl+K while the palette is open should close it), so one Esc always returns the user to the page.
 - **Likely cause**: apps/web/src/components/Layout.tsx:66-81 keeps `palette` and `help` as two independent booleans with no mutual exclusion.
-- **Fixed**: [ ]
+- **Fixed**: [x]
+- **How it was fixed**: Opening either overlay closes the other, and Ctrl+K closes the palette it opened.
 
 ### F-179 Admin is reachable from the desktop menu and the palette but missing from the phone menu
 - **Where**: Shell, navigation and safety notices
@@ -1491,7 +1512,8 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: Phone shows 8 links (Home…Reports); desktop shows 9 including Admin, and the palette lists Admin with the g a shortcut. A phone user who follows a link to /admin can open it but cannot navigate back to it.
 - **What should happen**: Either show Admin everywhere (marked 'later', as on desktop) or hide it everywhere, including the palette.
 - **Likely cause**: apps/web/src/components/Layout.tsx:315 — the phone list filters with `NAV.filter((n) => n.status !== "later")` while the desktop groups do not.
-- **Fixed**: [ ]
+- **Fixed**: [x]
+- **How it was fixed**: The phone menu lists the same screens as the rail and the palette, Admin included, marked "later".
 
 ### F-180 Nav link accessible name runs words together: "Adminlater"
 - **Where**: Shell, navigation and safety notices
@@ -1499,7 +1521,8 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: The link's text content is 'Adminlater' — the 'later' status badge is concatenated straight onto the label with no separator, so it is announced as one word.
 - **What should happen**: 'Admin, later' — put the badge in a visually-hidden-separated span or give the link an explicit aria-label.
 - **Likely cause**: apps/web/src/components/Layout.tsx:378-380.
-- **Fixed**: [ ]
+- **Fixed**: [x]
+- **How it was fixed**: The badge is hidden from the accessibility tree and the link carries an explicit "Admin, later".
 
 ### F-181 On a phone the current page name in the breadcrumb is cut off mid-word
 - **Where**: Shell, navigation and safety notices
@@ -1507,7 +1530,8 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: The breadcrumb ol has scrollWidth 115 against clientWidth 97, so 'Home > Simulate' is clipped to 'Home > Simul' right at the Search button, with no visible ellipsis. On longer page names the current screen becomes unidentifiable.
 - **What should happen**: On narrow viewports drop the 'Home' ancestor and show the current page name in full, or truncate the ancestor rather than the current page.
 - **Likely cause**: apps/web/src/components/Layout.tsx:203-233 — `truncate` is applied to the whole ol, so the last (current) crumb is the first thing lost.
-- **Fixed**: [ ]
+- **Fixed**: [x]
+- **How it was fixed**: On a narrow screen the "Home" ancestor and its chevron are dropped, so the page name is whole.
 
 ### F-182 Phone menu links are 32 px tall, below the 44 px touch target the project sets for its own buttons
 - **Where**: Shell, navigation and safety notices
@@ -1515,7 +1539,8 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: matchMedia('(pointer: coarse)') is true and the header buttons correctly grow to 44 px, but the eight primary navigation links — the main way to move around on a phone — measure 62x32 px.
 - **What should happen**: 44 px minimum height for the phone nav links too (WCAG 2.5.5), as index.css already does for .vp-btn.
 - **Likely cause**: apps/web/src/index.css:123-131 raises only .vp-btn/.vp-btn-sm and radio/checkbox labels under (pointer: coarse); the nav links use the Tailwind class min-h-8 from apps/web/src/components/Layout.tsx:450 and are not covered.
-- **Fixed**: [ ]
+- **Fixed**: [x]
+- **How it was fixed**: Phone nav links and fold summaries are 44 px on a coarse pointer, as the buttons already were.
 
 ### F-183 The context-panel resizer stays focusable and covers the panel's full height on phones, where it does nothing
 - **Where**: Shell, navigation and safety notices
@@ -1523,7 +1548,8 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: The resizer is still rendered at left -4 px, 8 px wide and 844 px tall, with tabIndex 0, role=separator, aria-label 'Resize the context panel', cursor col-resize and touch-action:none — on a layout where the panel is forced to width:auto !important so resizing has no effect. It is a keyboard stop that changes nothing and a full-height touch-action:none strip over the panel's left edge.
 - **What should happen**: Hide the resizer (and remove it from the tab order) at the widths where the panel is stacked full-width.
 - **Likely cause**: apps/web/src/components/Layout.tsx:139 renders Resizer unconditionally; apps/web/src/index.css:767-775 has no narrow-viewport rule.
-- **Fixed**: [ ]
+- **Fixed**: [x]
+- **How it was fixed**: The resizer renders only where the panel docks beside the content.
 
 ### F-184 The header landmark is announced as "Patient safety banner" although it contains the whole top bar
 - **Where**: Shell, navigation and safety notices
@@ -1531,7 +1557,8 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: <header aria-label="Patient safety banner"> wraps the research-use label, the logo, the breadcrumb, the Search button, the shortcuts/density/theme buttons and the patient banner. The landmark name describes only one of its children.
 - **What should happen**: Name the landmark for what it is (e.g. 'Application header') and keep 'Patient' as the name of the inner patient-banner region, which already has role=region aria-label="Patient".
 - **Likely cause**: apps/web/src/components/Layout.tsx:110-121.
-- **Fixed**: [ ]
+- **Fixed**: [x]
+- **How it was fixed**: The landmark is "Application header"; the patient line keeps its own region name.
 
 ### F-185 Every visit to / and /patients logs a 404 console error for /api/v1/patients
 - **Where**: Shell, navigation and safety notices
@@ -1539,7 +1566,8 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: Two failed requests to /api/v1/patients per page load, each producing 'Failed to load resource: the server responded with a status of 404 (Not Found)'. The UI handles it gracefully ('Saving patients is off here…'), but the app asks for an endpoint it knows is absent in demo mode and fills the console with errors that mask real ones.
 - **What should happen**: Skip the request when saving is known to be off (no login configured), or treat a 404 as the 'not available' case without an unhandled failed fetch.
 - **Likely cause**: apps/web/src/components/SavedPatients.tsx via apps/web/src/sim/patientsApi.ts, rendered from the Home and Patients pages.
-- **Fixed**: [ ]
+- **Fixed**: [x]
+- **How it was fixed**: Fixed with F-160: the saved-patients probe asks /health first.
 
 ### F-186 /auth/callback opened directly is a dead end with a developer-flavoured message
 - **Where**: Shell, navigation and safety notices
@@ -1547,14 +1575,16 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: Both show 'Logging in' then 'Login did not complete: no login in progress in this tab' with no explanation of what to do and no link onward — in a demo build where login is not configured at all, so the route can only ever fail.
 - **What should happen**: Say what happened in user terms and offer a way forward ('Start again' / 'Go to Home'); when login is not configured, redirect to Home rather than rendering a failure page.
 - **Likely cause**: apps/web/src/pages/AuthCallback.tsx, routed at apps/web/src/router.tsx:37.
-- **Fixed**: [ ]
+- **Fixed**: [x]
+- **How it was fixed**: Opened directly, the page says nothing was signed in and offers Home and Start again; with no login server configured it goes Home.
 
 ### F-187 The shortcuts dialog is offered on phones and its content is clipped mid-sentence
 - **Where**: Shell, navigation and safety notices
 - **How to see it**: At 390x844 tap the keyboard icon in the top bar. Screenshot: /tmp/claude-0/s/757014597005/scratchpad/probe/shell-phone-help.png
 - **What happens**: A full keyboard-shortcut table is shown on a touch device with no keyboard. The dialog scrolls (scrollHeight 637 vs clientHeight 589) but the final paragraph is sliced horizontally through the middle of a line of text with no scrollbar, fade or other hint that more follows.
 - **What should happen**: Hide the shortcuts button where (pointer: coarse) and (hover: none), or at least give the dialog a visible scroll affordance so content is not cut mid-letter.
-- **Fixed**: [ ]
+- **Fixed**: [x]
+- **How it was fixed**: The shortcuts button is hidden on a touch screen with no hover, and the dialog has more height before it scrolls.
 
 ### F-188 Navigating via the palette to the page you are already on pushes a duplicate history entry
 - **Where**: Shell, navigation and safety notices
@@ -1562,7 +1592,8 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: history.length goes 4 → 5 and Back returns to /evidence again, so the Back button appears broken for one press.
 - **What should happen**: Selecting the current screen in the palette should just close the palette (or use a replace navigation).
 - **Likely cause**: apps/web/src/shell/CommandPalette.tsx:47 calls navigate(s.path) unconditionally.
-- **Fixed**: [ ]
+- **Fixed**: [x]
+- **How it was fixed**: Choosing the screen you are on closes the palette without pushing a history entry.
 
 ## Ideas the testers raised
 - (Doctor screen) Treat the result block as owned by a request: hash the ClinicianRequest that produced it and compare it with the live form on every keystroke. When they differ, dim the block, swap the heading to "Result for the previous inputs" and show a prominent "Inputs changed — press Simulate" bar. This single change closes the stale-result, stale-error and stale-report-confirmation faults at once.

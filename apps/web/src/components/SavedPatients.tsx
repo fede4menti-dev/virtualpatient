@@ -113,6 +113,7 @@ export function SavingUnavailable({
 export function SavedPatients({ compact = false }: { compact?: boolean }) {
   const [a] = useSavedPatients();
   const [open, setOpen] = useState<string | null>(null);
+  /** What the reader pressed to open the record, so closing can return focus to it (F-158). */
 
   return (
     <section
@@ -312,6 +313,8 @@ function PatientList({
   );
   const withRunsCount = patients.filter((p) => p.runs > 0).length;
   const cols = listColumns(needle, open, (id) => onOpen(id));
+  /** What the reader pressed to open the record, so closing returns focus to it (F-158). */
+  const opener = useRef<HTMLElement | null>(null);
 
   return (
     <div className="space-y-3">
@@ -369,7 +372,12 @@ function PatientList({
               columns={cols}
               rows={rows}
               rowKey={(p) => p.patient_id}
-              onOpen={(p) => onOpen(p.patient_id)}
+              onOpen={(p) => {
+                // Remember what the reader pressed, so closing can take them back to it.
+                const el = document.activeElement;
+                opener.current = el instanceof HTMLElement ? el : null;
+                onOpen(p.patient_id);
+              }}
               selectedKey={open}
               height={Math.min(560, 44 + rows.length * 37)}
               csvFileName="saved-patients"
@@ -379,7 +387,18 @@ function PatientList({
         </div>
         {open && (
           <div className="vp-sticky-panel xl:self-start">
-            <PatientRecord key={open} id={open} onClose={() => onOpen(null)} />
+            {/* Closing the record returns focus to the row that opened it: it used to land
+                on <body>, which throws a keyboard reader back to the top of the page
+                (docs/FAULT_LIST.md F-158). */}
+            <PatientRecord
+              key={open}
+              id={open}
+              onClose={() => {
+                const row = opener.current;
+                onOpen(null);
+                requestAnimationFrame(() => row?.focus());
+              }}
+            />
           </div>
         )}
       </div>

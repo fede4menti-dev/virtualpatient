@@ -268,6 +268,12 @@ export function ImportReview({
     setMessage(null);
   };
 
+  /** Put a row back to "not reviewed", dropping whatever was typed into its edit (F-160). */
+  const clear = (c: Candidate) =>
+    setChoices((o) => {
+      const { [c.id]: _gone, ...rest } = o;
+      return rest;
+    });
   const set = (c: Candidate, patch: Partial<Choice>) =>
     setChoices((o) => ({
       ...o,
@@ -476,12 +482,17 @@ export function ImportReview({
           {/* This box is a setting of this screen, not a measurement, so no source states a
               range for it: what it accepts is said under it all the same (F-093). */}
           <label className="block text-sm">
-            Flag values older than (days)
+            Flag values older than (days){" "}
+            {/* Marked, and left empty: how old is too old is a clinical judgement, and the
+                specification forbids a plausible-sounding default for one
+                (docs/FAULT_LIST.md F-176, SPEC rule 6). */}
+            <span className="text-ink-2">(needed)</span>
             <input
               type="number"
               min="1"
               max={String(MAX_STALE_DAYS)}
               step="1"
+              required
               value={stale}
               onChange={(e) => setStale(e.target.value)}
               className="mt-1 block w-32 vp-input"
@@ -583,6 +594,22 @@ export function ImportReview({
                   selected={selected}
                   onSelect={(id) => goRow(cands.findIndex((c) => c.id === id))}
                 />
+              )}
+              {/* Said where the values are, not only in a folded list below the table: a
+                  reader comparing the file with the screen had no way to know a line had
+                  been dropped (docs/FAULT_LIST.md F-159). */}
+              {result.data.unread.length > 0 && (
+                <p
+                  role="status"
+                  className="vp-notice vp-tone-caution text-sm"
+                  data-testid="import-unread-note"
+                >
+                  {result.data.unread.length === 1
+                    ? "1 line in this file was not used."
+                    : `${formatCount(result.data.unread.length)} lines in this file were not used.`}{" "}
+                  Every one is listed under "Not used from this file", below the
+                  table. Nothing was changed in the file.
+                </p>
               )}
               <TableScroller label="the Accept, Edit and Reject column">
                 <table className="w-full min-w-[42rem] text-sm">
@@ -736,7 +763,26 @@ export function ImportReview({
                               )}
                             </div>
                             {ch?.action === "edit" && (
-                              <div className="mt-1 grid gap-1">
+                              <div
+                                className="mt-1 grid gap-1"
+                                // Escape cancels the edit and puts the row back to "not
+                                // reviewed", returning focus to the Edit control: there was
+                                // no way to change one's mind from the keyboard
+                                // (docs/FAULT_LIST.md F-160).
+                                onKeyDown={(e) => {
+                                  if (e.key !== "Escape") return;
+                                  e.preventDefault();
+                                  e.stopPropagation();
+                                  clear(c);
+                                  requestAnimationFrame(() =>
+                                    document
+                                      .querySelector<HTMLElement>(
+                                        `[name="d-${c.id}"][aria-label^="Edit ${c.id}"]`,
+                                      )
+                                      ?.focus(),
+                                  );
+                                }}
+                              >
                                 <label className="grid text-xs">
                                   New value
                                   <input
@@ -784,7 +830,7 @@ export function ImportReview({
               </TableScroller>
             </div>
             {result.data.unread.length > 0 && (
-              <details className="vp-fold text-sm">
+              <details className="vp-fold text-sm" open>
                 <summary>
                   Not used from this file ({result.data.unread.length})
                 </summary>

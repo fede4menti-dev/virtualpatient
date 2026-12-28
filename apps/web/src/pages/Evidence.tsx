@@ -8,6 +8,7 @@ import { apiFetch, currentSession, loginAvailable } from "../auth/oidc";
 import { DataTable, type Column } from "../ui/DataTable";
 import { EmptyState } from "../ui/EmptyState";
 import { formatCount, formatUnit } from "../ui/format";
+import { serverMessage } from "../sim/demoApi";
 
 /**
  * Evidence Library (SPEC §6 "Show evidence", §11.3 item 8; P0-18). Lists every parameter record
@@ -157,7 +158,7 @@ async function fetchPage(
       "the demo server is not running (start it with: uv run vp-api-demo)",
     );
   if (r.status === 401) throw new Error("log in to see the knowledge base");
-  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  if (!r.ok) throw new Error(await serverMessage(r));
   return (await r.json()) as RecordList;
 }
 
@@ -205,7 +206,13 @@ function useRecords(
           setState({ kind: "ready", data: { ...first, items } });
         } catch (e: unknown) {
           if (ctl.signal.aborted) return;
-          const reason = e instanceof Error ? e.message : String(e);
+          // The browser's own "Failed to fetch" named nothing a reader could act on
+          // (docs/FAULT_LIST.md F-175); a thrown Error from the fetch helpers above is
+          // already a sentence, so only the unrecognised case is replaced.
+          const reason =
+            e instanceof TypeError || !(e instanceof Error)
+              ? "The evidence service is not responding. Check that it is running, then try again."
+              : e.message;
           // Keep what is already on screen rather than emptying the page under a red alert.
           setState((prev) =>
             prev.kind === "ready" || prev.kind === "stale"
@@ -440,7 +447,7 @@ export function Evidence() {
     <section aria-labelledby="page-title" className="space-y-4">
       <div className="max-w-3xl space-y-2">
         <h1 id="page-title" className="text-2xl font-semibold tracking-tight">
-          Evidence Library
+          Evidence library
         </h1>
         <p>
           Every number the engine uses must come from a sourced record shown
@@ -586,7 +593,7 @@ export function Evidence() {
           className="vp-notice vp-tone-danger"
           data-urgency="Action needed"
         >
-          Evidence service not available ({state.reason}).
+          The evidence library could not be loaded. {state.reason}
         </p>
       )}
 
@@ -597,7 +604,7 @@ export function Evidence() {
           data-urgency="Check"
           data-testid="evidence-stale"
         >
-          That search did not reach the service ({state.reason}). The records
+          That search did not reach the service. {state.reason} The records
           below are the ones from before it, so they may not match what is in
           the boxes above.
         </p>

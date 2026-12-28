@@ -119,7 +119,7 @@ test("printing shows the sheet only: no menu, banner, toolbar or footer", async 
   await expect(page.getByRole("navigation", { name: "Main" })).toBeHidden();
   await expect(page.locator(".vp-footer")).toBeHidden();
   await expect(
-    page.locator('header[aria-label="Patient safety banner"]'),
+    page.locator('header[aria-label="Application header"]'),
   ).toBeHidden();
 });
 
