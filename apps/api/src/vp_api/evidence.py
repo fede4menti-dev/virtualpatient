@@ -25,6 +25,7 @@ from vp_evidence.catalog import (
     DraftCatalog,
     EvidenceRuleViolation,
     RecordStatus,
+    TypeCount,
     VerificationAction,
 )
 
@@ -48,6 +49,14 @@ class RecordList(BaseModel):
     store: Literal["draft", "database"]
     notice: str
     can_verify: bool
+
+
+class TypeList(BaseModel):
+    """Options for the Type filter, from the records themselves."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    types: tuple[TypeCount, ...]
 
 
 class ActionRequest(BaseModel):
@@ -84,6 +93,10 @@ def draft_router(bundles: list[Path]) -> APIRouter:
     def records(query: Annotated[CatalogQuery, Depends(_query)]) -> RecordList:
         return _list(catalog.search(query), DRAFT_NOTICE, can_verify=False)
 
+    @r.get("/record-types")
+    def record_types() -> TypeList:
+        return TypeList(types=catalog.entity_types())
+
     @r.get("/records/{entry_id}")
     def record(entry_id: str) -> CatalogEntry:
         e = catalog.get(entry_id)
@@ -113,6 +126,13 @@ def database_router(engine: Engine, *, include_fixtures: bool = False) -> APIRou
     ) -> RecordList:
         can = Permission.EVIDENCE_VERIFY in principal.permissions
         return _list(catalog.search(c, query), DATABASE_NOTICE, can_verify=can)
+
+    @r.get("/record-types")
+    def record_types(
+        _: Annotated[Principal, Depends(reader)],
+        c: Annotated[Connection, Depends(conn)],
+    ) -> TypeList:
+        return TypeList(types=catalog.entity_types(c))
 
     @r.get("/records/{entry_id}")
     def record(

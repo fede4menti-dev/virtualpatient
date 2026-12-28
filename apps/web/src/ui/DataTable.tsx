@@ -25,6 +25,14 @@ export interface Column<T> {
   cell: (row: T) => ReactNode;
   /** Value to sort by; columns without it are not sortable. */
   sortValue?: (row: T) => string | number;
+  /**
+   * Sort key in parts, compared left to right, for a column where one number is not an order on
+   * its own: a value column that mixes grams, mL/min and percent sorts by unit first, then by
+   * number inside each unit (docs/FAULT_LIST.md F-049). Takes precedence over sortValue.
+   */
+  sortParts?: (row: T) => (string | number)[];
+  /** Added to the "sorted by ..." sentence, e.g. "within each unit". */
+  sortNote?: string;
   /** Text for the CSV export; defaults to the sort value. */
   csv?: (row: T) => string;
   width?: number;
@@ -78,13 +86,23 @@ export function DataTable<T>({
     if (!sort) return rows;
     const col = columns.find((c) => c.id === sort.id);
     if (!col?.sortValue) return rows;
-    const get = col.sortValue;
+    const parts = col.sortParts ?? ((r: T) => [col.sortValue!(r)]);
     const out = [...rows].sort((a, b) => {
-      const x = get(a);
-      const y = get(b);
-      return typeof x === "number" && typeof y === "number"
-        ? x - y
-        : String(x).localeCompare(String(y), "en-GB", { numeric: true });
+      const xs = parts(a);
+      const ys = parts(b);
+      for (let i = 0; i < Math.max(xs.length, ys.length); i++) {
+        const x = xs[i];
+        const y = ys[i];
+        if (x === undefined || y === undefined) return x === undefined ? -1 : 1;
+        // Numbers numerically, including the sign: localeCompare with numeric: true ignores a
+        // leading minus, so -0.241, -0.302, -1.2 came out as an "ascending" sort.
+        const d =
+          typeof x === "number" && typeof y === "number"
+            ? x - y
+            : String(x).localeCompare(String(y), "en-GB", { numeric: true });
+        if (d !== 0) return d;
+      }
+      return 0;
     });
     return sort.dir === "desc" ? out.reverse() : out;
   }, [rows, sort, columns]);
@@ -179,6 +197,7 @@ export function DataTable<T>({
     URL.revokeObjectURL(url);
   };
 
+  const total = columns.reduce((w, c) => w + (widths[c.id] ?? 160), 0);
   const sticky = (i: number) =>
     pinned && i === 0 ? "sticky left-0 z-[1] border-r border-line" : "";
 
@@ -188,7 +207,7 @@ export function DataTable<T>({
         <p className="text-ink-2" aria-live="polite">
           {formatCount(sorted.length)} {sorted.length === 1 ? "row" : "rows"}
           {sort &&
-            `, sorted by ${columns.find((c) => c.id === sort.id)?.header ?? ""} (${sort.dir === "asc" ? "low to high" : "high to low"})`}
+            `, sorted by ${columns.find((c) => c.id === sort.id)?.header ?? ""} (${sort.dir === "asc" ? "low to high" : "high to low"}${columns.find((c) => c.id === sort.id)?.sortNote ? `, ${columns.find((c) => c.id === sort.id)!.sortNote}` : ""})`}
         </p>
         <div className="flex gap-2">
           <button
@@ -218,6 +237,10 @@ export function DataTable<T>({
       >
         <table
           className="table-fixed border-separate border-spacing-0 text-sm"
+          // table-fixed only takes effect with a width, and inside this scrolling box the table
+          // was shrink-wrapping to its content: the colgroup widths below, and so every resize,
+          // changed nothing on screen (F-047). minWidth 100% keeps narrow tables full width.
+          style={{ width: total, minWidth: "100%" }}
           aria-rowcount={sorted.length + 1}
         >
           <caption className="sr-only">{caption}</caption>

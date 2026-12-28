@@ -138,6 +138,10 @@ export function WholeBodySim() {
     "iv_bolus",
   );
   const [v, setV] = useKept<Values>("whole.values", EMPTY);
+  const [undoKp, setUndoKp] = useKept<Record<Tissue, string> | null>(
+    "wholebody.undoKp",
+    null,
+  );
   const [allKp, setAllKp] = useKept("whole.allKp", "");
   const [run, setRun] = useKept<Run>("whole.run", { kind: "idle" });
   const abort = useRef<AbortController | null>(null);
@@ -363,20 +367,38 @@ export function WholeBodySim() {
               onChange={(e) => setAllKp(e.target.value)}
               required={false}
             />
+            {/* An empty box used to write "" into all eleven tissues, wiping them with no undo
+                (docs/FAULT_LIST.md F-061). The button is now off until there is a number, and
+                what it overwrote can be put back. */}
             <button
               type="button"
-              onClick={() =>
+              disabled={!Number.isFinite(Number(allKp)) || allKp.trim() === ""}
+              onClick={() => {
+                setUndoKp(v.kp);
                 setV((o) => ({
                   ...o,
                   kp: Object.fromEntries(
                     TISSUES.map((t) => [t, allKp]),
                   ) as Record<Tissue, string>,
-                }))
-              }
+                }));
+              }}
               className="vp-btn"
             >
               Apply to all tissues
             </button>
+            {undoKp && (
+              <button
+                type="button"
+                className="vp-btn"
+                data-testid="undo-kp"
+                onClick={() => {
+                  setV((o) => ({ ...o, kp: undoKp }));
+                  setUndoKp(null);
+                }}
+              >
+                Undo: put the eleven values back
+              </button>
+            )}
           </div>
           <div className="grid gap-2 sm:grid-cols-3 lg:grid-cols-6">
             {TISSUES.map((t) => (

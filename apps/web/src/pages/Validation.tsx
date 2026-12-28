@@ -4,6 +4,7 @@ import { Link } from "react-router";
 
 import { listDrugs, type DrugInfo } from "../sim/clinicianApi";
 import { EmptyState } from "../ui/EmptyState";
+import { TableScroller } from "../ui/TableScroller";
 import { formatNumber } from "../ui/format";
 import { routeName } from "../ui/routeNames";
 import { Loading, Skeleton } from "../ui/Skeleton";
@@ -103,7 +104,7 @@ function DrugTable({ drugs }: { drugs: DrugInfo[] }) {
       <h2 id="drugs-title" className="text-lg font-semibold">
         Drug models
       </h2>
-      <div className="overflow-x-auto">
+      <TableScroller label="the GMFE and whether each drug is within 2-fold">
         <table className="text-sm" data-testid="validation-drugs">
           <thead>
             <tr className="border-b border-line-strong text-left">
@@ -119,7 +120,7 @@ function DrugTable({ drugs }: { drugs: DrugInfo[] }) {
               <th scope="col" className="py-2 pr-4">
                 GMFE
               </th>
-              <th scope="col" className="py-2 pr-2">
+              <th scope="col" className="py-2 pr-2 whitespace-nowrap">
                 Within {formatNumber(ACCEPTANCE.twoFold)}-fold
               </th>
             </tr>
@@ -143,7 +144,7 @@ function DrugTable({ drugs }: { drugs: DrugInfo[] }) {
             ))}
           </tbody>
         </table>
-      </div>
+      </TableScroller>
     </section>
   );
 }
@@ -165,7 +166,7 @@ function Coverage({ drugs }: { drugs: DrugInfo[] }) {
         is untested. Populations (age bands, kidney and liver impairment,
         pregnancy) will get their own columns once studies are compared.
       </p>
-      <div className="overflow-x-auto">
+      <TableScroller label="every route">
         <table className="text-sm" data-testid="validation-coverage">
           <thead>
             <tr className="border-b border-line-strong text-left">
@@ -194,7 +195,7 @@ function Coverage({ drugs }: { drugs: DrugInfo[] }) {
                   return (
                     <td
                       key={r}
-                      className="max-w-[18rem] py-2 pr-4"
+                      className="max-w-[18rem] min-w-[12rem] py-2 pr-4"
                       data-route={r}
                       data-coverage={
                         blocked ? "blocked" : simulated ? "untested" : "none"
@@ -229,7 +230,7 @@ function Coverage({ drugs }: { drugs: DrugInfo[] }) {
             ))}
           </tbody>
         </table>
-      </div>
+      </TableScroller>
     </section>
   );
 }

@@ -14,6 +14,7 @@ Two stores give the same view of a record:
 Values cross this boundary as strings (no floats at module boundaries), with their unit.
 """
 
+from collections import Counter
 from collections.abc import Iterable, Sequence
 from enum import StrEnum
 from pathlib import Path
@@ -100,6 +101,15 @@ class CatalogQuery(BaseModel):
     entity_type: str | None = Field(default=None, max_length=64)
     limit: int = Field(default=100, ge=1, le=500)
     offset: int = Field(default=0, ge=0)
+
+
+class TypeCount(BaseModel):
+    """One ``entity_type`` and how many records have it, for the Type filter's options."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    entity_type: str
+    count: int
 
 
 class CatalogPage(BaseModel):
@@ -210,6 +220,15 @@ class DraftCatalog:
 
     def get(self, entry_id: str) -> CatalogEntry | None:
         return next((e for e in self._entries if e.id == entry_id), None)
+
+    def entity_types(self) -> tuple[TypeCount, ...]:
+        """Every entity_type present, most records first. The Type filter is built from this,
+        so it can neither offer a type no record has nor hide one that records do have."""
+        tally = Counter(e.entity_type for e in self._entries)
+        return tuple(
+            TypeCount(entity_type=t, count=n)
+            for t, n in sorted(tally.items(), key=lambda kv: (-kv[1], kv[0]))
+        )
 
 
 # ---------------------------------------------------------------------------- database
@@ -325,6 +344,17 @@ class DatabaseCatalog:
             {**params, "limit": query.limit, "offset": query.offset},
         ).all()
         return CatalogPage(items=tuple(_db_entry(r) for r in rows), total=total, store=self.store)
+
+    def entity_types(self, conn: Connection) -> tuple[TypeCount, ...]:
+        """Every entity_type present in the knowledge base, most records first."""
+        rows = conn.execute(
+            text(
+                f"SELECT entity_type, count(*) AS n FROM ({_LATEST_SQL}) q "  # noqa: S608
+                "GROUP BY entity_type ORDER BY n DESC, entity_type"
+            ),
+            {"include_fixtures": self._include_fixtures},
+        ).all()
+        return tuple(TypeCount(entity_type=r.entity_type, count=r.n) for r in rows)
 
     def get(self, conn: Connection, entry_id: str) -> CatalogEntry | None:
         parsed = parse_db_id(entry_id)

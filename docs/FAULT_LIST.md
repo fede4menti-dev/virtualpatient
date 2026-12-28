@@ -375,7 +375,7 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: Desktop click → `[role=tooltip]` count 0, nothing happens. Desktop hover → the tooltip opens correctly with "Grade D: no validated model" and the reasons. Phone tap → count 0; tap again → count 0. On touch the badge is permanently dead.
 - **What should happen**: A control that looks and behaves as a button must respond to click and tap — open the explanation on click/tap as well as hover, or make it a non-interactive badge.
 - **Likely cause**: apps/web/src/ui/ConfidenceBadge.tsx:40-64 — the badge is wrapped in a Radix `Tooltip.Trigger`, which opens on hover/focus only and closes on click; there is no Popover fallback for touch.
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-047 Table column resizing does nothing — drag and keyboard both dead
 - **Where**: Evidence, validation and reports
@@ -383,7 +383,7 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: The <col> element's inline width changes (260px → 68px → 364px) but every rendered <th> keeps exactly the same width (313, 102, 161, 137, 149, 1319, 149 px) and the table stays 2329 px wide through all of it. Nothing on screen moves. The Source column alone takes 1319 px of a 678 px viewport slot, which is why the table needs 1651 px of horizontal scrolling.
 - **What should happen**: Dragging or arrow-keying the handle should visibly change the column width, and the declared widths in the colgroup should be honoured so the seven columns fit the available space.
 - **Likely cause**: apps/web/src/ui/DataTable.tsx:175 — the <table> has class "table-fixed" but no width, so inside the shrink-to-fit overflow container at ui/DataTable.tsx:171 the fixed layout never engages and the colgroup widths at :179 are ignored.
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-048 Keyboard users need 535 Tab presses to cross the evidence table, and the focused row is invisible
 - **Where**: Evidence, validation and reports
@@ -391,7 +391,7 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: 535 Tab presses are needed before focus leaves the table, and it then lands on <body>, never on the record detail panel to the right. Every one of the 520 rows contains its own focusable parameter button in addition to the row itself. Worse, the first Tab into the table body scrolls the table 1651 px to the right (the focused <tr> sits at x = −1410, i.e. completely off screen) so there is no visible focus indicator at all — the screenshot shows the Parameter column sitting next to "Kind of source" with Status, Value, Dosing-critical, Type and Source scrolled away, and no ring anywhere.
 - **What should happen**: The table should be a single tab stop (roving tabindex) with arrow keys inside it, the duplicated per-row button should be removed, and focusing a row must not scroll the table horizontally away from the focused content.
 - **Likely cause**: apps/web/src/ui/DataTable.tsx:247 gives each row tabIndex, and apps/web/src/pages/Evidence.tsx:196 puts a <button> inside the first cell of every row.
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-049 Sorting the Value column puts negative numbers in the wrong order and mixes units
 - **Where**: Evidence, validation and reports
@@ -399,7 +399,7 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: The first three rows are −0.241, −0.302, −1.200 — descending, not ascending. The sort then runs on across unrelated units, so "0.4 mL/min" sits between "0.001 (no unit)" and "0.5 (no unit)", and the top of the descending sort is "32338.6 g". The live region confidently announces "520 rows, sorted by Value (low to high)".
 - **What should happen**: Numeric values must sort numerically with the sign respected. Sorting a column that mixes grams, mL/min, percent and dimensionless is meaningless — either sort within unit, or drop sorting from that column.
 - **Likely cause**: apps/web/src/ui/DataTable.tsx:68 uses String(x).localeCompare(String(y), "en-GB", {numeric:true}), which ignores the leading minus; apps/web/src/pages/Evidence.tsx:248 passes the raw value string as sortValue.
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-050 Typing a long search term wipes the Evidence page and blames the server
 - **Where**: Evidence, validation and reports
@@ -407,7 +407,7 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: The record list, the "Drafts only" notice, the result count and the facet counts all disappear and the page shows a red alert "Action needed: Evidence service not available (HTTP 422)." The service is fine — GET /api/v1/evidence/records?q=<201 chars> returns 422 "String should have at most 200 characters". The user is told the server is down when they simply typed too much, and must delete characters to get the page back.
 - **What should happen**: maxLength=200 on the input (or client-side truncation) with a quiet hint, and the record list, notice and facets should stay on screen when a search fails rather than the page emptying out.
 - **Likely cause**: apps/web/src/pages/Evidence.tsx:135 turns every non-ok status into "HTTP {status}" and Evidence.tsx:380 replaces the whole ready branch on an unavailable state.
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-051 A unit with a fourth power is garbled on screen and in the CSV export
 - **Where**: Evidence, validation and reports
@@ -415,7 +415,7 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: The value reads "3600 cm·kg/m··4" on screen and "3600 cm·kg/m··4" in the CSV. The API sends unit "cm*kg/m**4"; the formatter rewrites only **2 and **3, then replaces each remaining * with ·, turning ** into ··.
 - **What should happen**: "cm·kg/m⁴" (or at minimum cm·kg/m^4). Every exponent must be handled, not just squared and cubed.
 - **Likely cause**: apps/web/src/pages/Evidence.tsx:85 unitLabel — .replace(/\*\*2\b/g,"²").replace(/\*\*3\b/g,"³").replace(/\s*\*\s*/g,"·").
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-052 The Type facet offers a type that has no records and hides one that has 52
 - **Where**: Evidence, validation and reports
@@ -423,7 +423,7 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: "plausibility range" always gives "0 records" and the "No records match" empty state — it is a dead option. Meanwhile 52 records have entity_type "population" (every blood_distribution_* and ref_* record) and that option is not in the dropdown at all, so those records cannot be filtered to. Counts in the API are organ 384, population 52, tissue 28, drug 20, equation_coefficient 18, threshold 9, enzyme 9.
 - **What should happen**: The Type list should be built from the types actually present (or from the API) so it offers population and omits plausibility_range.
 - **Likely cause**: apps/web/src/pages/Evidence.tsx:75 — the TYPES array is hard-coded and out of step with the data.
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-053 Evidence values are shown and exported with trailing zeros
 - **Where**: Evidence, validation and reports
@@ -431,7 +431,12 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: "6.00 percent", "18.00 percent", "-1.200 (no unit)", "1.10 g/cm³", "29600.0 g", "60.0 kg", "1357.0 g" — 60 of the 520 records display a trailing zero, and all of them are marked Dosing-critical: Yes. The same strings go into evidence-records.csv ("6.00 percent"). The project's own rule, which the Doctor screen and the printed report follow, is no trailing zero.
 - **What should happen**: Run every displayed value through the same formatter the report uses (5 mg, not 5.0 mg), or state explicitly that the string is the source's verbatim precision and mark it as such.
 - **Likely cause**: apps/web/src/pages/Evidence.tsx:252 and :568 print r.value, the raw API string, with no formatting.
-- **Fixed**: [ ]
+- **Decision**: kept verbatim, and said so on the page. This screen's job is provenance: a
+  reader checks each value against its citation, and "6.00 percent" is what the source prints.
+  Formatting it to "6 percent" would quietly drop the precision the source stated. The page now
+  carries one line saying the values are verbatim and that the results screens and the report
+  format the numbers they work out.
+- **Fixed**: [x]
 
 ### F-054 On a phone the Validation tables hide the pass/fail column and break text to one word per line
 - **Where**: Evidence, validation and reports
@@ -439,7 +444,7 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: In "Drug models" the table is clipped after GMFE — the "Within 2-fold" column, which is the actual acceptance criterion, is off screen with no scrollbar or hint. In "Coverage by route" the header reads "By moutl" and the blocked-route explanation wraps one word per line and is still cut off at the right: "absorbec / metaboli / midazola / are not ir / knowledg". The container scrolls horizontally but gives no affordance that it does.
 - **What should happen**: Stack the tables into labelled cards below ~640 px, or at minimum show a scroll shadow/hint and stop the max-w-[18rem] cell from word-breaking.
 - **Likely cause**: apps/web/src/pages/Validation.tsx:120 and :195 wrap the tables in a bare overflow-x-auto; Validation.tsx:216 sets max-w-[18rem] on the reason cell.
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-055 The printed clinical report carries internal codes, a ticket reference and a repo file path
 - **Where**: Evidence, validation and reports
@@ -495,7 +500,7 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: All eleven Kp boxes become empty. No confirmation, no undo button, no way back except re-typing or clicking the example button (which also overwrites everything else). The button is fully enabled while its source field is blank.
 - **What should happen**: Disable "Apply to all tissues" while the box is empty, or ignore an empty value. If a destructive bulk write is kept, offer an Undo.
 - **Likely cause**: apps/web/src/pages/WholeBody.tsx:221-229 — the handler writes `allKp` ("") into every tissue unconditionally
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-062 Kp grid rows are ragged: the "Gut" input sits lower than the rest of its row
 - **Where**: Expert screens (whole body, interactions, simple model)

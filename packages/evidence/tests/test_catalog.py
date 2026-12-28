@@ -219,3 +219,20 @@ def test_db_entry_reports_verification_progress(engine: Engine) -> None:
         e = cat.get(c, f"{rid}@1")
     assert e is not None
     assert (e.status, e.verifiers, e.verifiers_needed) == (RecordStatus.UNVERIFIED, 1, 2)
+
+
+def test_entity_types_lists_every_type_present_most_first() -> None:
+    """The Type filter is built from this, so it must not invent or omit a type.
+
+    Covers: REQ-084
+    """
+    catalog = DraftCatalog(BUNDLES)
+    types = catalog.entity_types()
+    names = [t.entity_type for t in types]
+    assert names, "the draft bundles hold records, so they hold types"
+    assert len(names) == len(set(names)), "one row per type"
+    # Every type a record has is offered, and nothing else.
+    present = {e.entity_type for e in catalog.search(CatalogQuery(limit=500)).items}
+    assert set(names) <= present
+    assert [t.count for t in types] == sorted((t.count for t in types), reverse=True)
+    assert sum(t.count for t in types) == catalog.search(CatalogQuery(limit=1)).total

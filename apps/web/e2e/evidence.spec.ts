@@ -42,6 +42,16 @@ const record = (over: Record<string, unknown>) => ({
   ...over,
 });
 
+/** The row itself opens the record; there is no button inside the cell (F-048). */
+async function openRecord(page: Page, name = "x.y") {
+  await page
+    .getByTestId("evidence-table")
+    .getByTestId("data-row")
+    .filter({ hasText: name })
+    .first()
+    .click();
+}
+
 const LIST = {
   items: [
     record({}),
@@ -53,15 +63,32 @@ const LIST = {
       unit: "mL/min",
       dosing_critical: false,
     }),
+    record({
+      id: "draft:b:x.w",
+      name: "w",
+      entity_type: "enzyme",
+      value: "3",
+      unit: "mL/min",
+    }),
   ],
-  total: 2,
+  total: 3,
   store: "draft",
   notice:
     "Draft records. None has been checked by a person yet, so every one is unverified.",
   can_verify: false,
 };
 
+const TYPES = {
+  types: [
+    { entity_type: "threshold", count: 2 },
+    { entity_type: "enzyme", count: 1 },
+  ],
+};
+
 async function mock(page: Page, seen: string[] = []) {
+  await page.route("**/api/v1/evidence/record-types", async (route) => {
+    await route.fulfill({ json: TYPES });
+  });
   await page.route("**/api/v1/evidence/records**", async (route) => {
     seen.push(route.request().url());
     await route.fulfill({ json: LIST });
@@ -76,7 +103,7 @@ test("says so when the list is cut short, never shows a partial list as complete
   });
   await page.goto("/evidence");
   await expect(page.getByTestId("evidence-count")).toHaveText(
-    "Showing the first 2 of 750 records: search or filter to narrow the list",
+    "Showing the first 3 of 750 records: search or filter to narrow the list",
   );
 });
 
@@ -85,7 +112,7 @@ test("lists records with value, unit, status text and draft notice", async ({
 }) => {
   await mock(page);
   await page.goto("/evidence");
-  await expect(page.getByTestId("evidence-count")).toHaveText("2 records");
+  await expect(page.getByTestId("evidence-count")).toHaveText("3 records");
   await expect(page.getByTestId("evidence-notice")).toContainText(
     "Drafts only",
   );
@@ -96,7 +123,7 @@ test("lists records with value, unit, status text and draft notice", async ({
   await expect(table).toContainText("x.y");
   await expect(table).toContainText("(no unit)");
   await expect(table).toContainText("mL/min");
-  await expect(table.getByText("Unverified")).toBeVisible();
+  await expect(table.getByText("Unverified").first()).toBeVisible();
   await expect(table.getByText("⚠ Disputed")).toBeVisible();
 });
 
@@ -120,7 +147,7 @@ test("choosing a record shows the source, the exact place and the extraction", a
 }) => {
   await mock(page);
   await page.goto("/evidence");
-  await page.getByRole("button", { name: "x.y" }).click();
+  await openRecord(page);
   const detail = page.getByTestId("evidence-detail");
   await expect(detail).toContainText("dosing-critical");
   await expect(detail).toContainText("Applies to");
@@ -138,7 +165,7 @@ test("AI-drafted dosing-critical record says two people are needed", async ({
 }) => {
   await mock(page);
   await page.goto("/evidence");
-  await page.getByRole("button", { name: "x.y" }).click();
+  await openRecord(page);
   await expect(page.getByTestId("evidence-detail")).toContainText(
     "needs two different people to verify",
   );
@@ -171,7 +198,7 @@ test("verifier actions: comment required, database message shown, success reload
     await r.fulfill({ status: reply.status, json: reply.json });
   });
   await page.goto("/evidence");
-  await page.getByRole("button", { name: "x.y" }).click();
+  await openRecord(page);
   await page.getByRole("button", { name: "Dispute" }).click();
   await expect(page.getByRole("alert")).toContainText("Write a comment first");
   expect(posts).toHaveLength(0);
@@ -209,7 +236,7 @@ for (const scheme of ["light", "dark"] as const) {
     await mock(page);
     await page.emulateMedia({ colorScheme: scheme });
     await page.goto("/evidence");
-    await page.getByRole("button", { name: "x.y" }).click();
+    await openRecord(page);
     await expect(page.getByTestId("evidence-detail")).toBeVisible();
     const results = await new AxeBuilder({ page })
       .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
@@ -301,7 +328,7 @@ test("the record drawer opens from the keyboard, takes focus, and closes with Es
   await expect(heading).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("evidence-detail")).toHaveCount(0);
-  await page.getByRole("button", { name: "x.y" }).click();
+  await openRecord(page);
   await page.getByRole("button", { name: "Close record details" }).click();
   await expect(page.getByTestId("evidence-detail")).toHaveCount(0);
 });
@@ -326,7 +353,7 @@ test("evidence page passes axe in compact density with a record open", async ({
   await mock(page);
   await page.addInitScript(() => localStorage.setItem("vp-density", "compact"));
   await page.goto("/evidence");
-  await page.getByRole("button", { name: "x.y" }).click();
+  await openRecord(page);
   await expect(page.getByTestId("evidence-detail")).toBeVisible();
   const results = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])

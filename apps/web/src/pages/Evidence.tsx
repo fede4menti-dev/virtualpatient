@@ -70,25 +70,38 @@ interface RecordList {
 type State =
   | { kind: "loading" }
   | { kind: "unavailable"; reason: string }
+  /** The request failed, but records from an earlier one are still worth reading. */
+  | { kind: "stale"; reason: string; data: RecordList }
   | { kind: "ready"; data: RecordList };
 
-const TYPES = [
-  "equation_coefficient",
-  "threshold",
-  "enzyme",
-  "plausibility_range",
-  "drug",
-  "tissue",
-  "organ",
-];
 const typeLabel = (t: string) => t.replace(/_/g, " ");
+/** The longest search the records endpoint accepts (vp_api.evidence._query). */
+const SEARCH_MAX = 200;
+const SUPERSCRIPT: Record<string, string> = {
+  "0": "\u2070",
+  "1": "\u00b9",
+  "2": "\u00b2",
+  "3": "\u00b3",
+  "4": "\u2074",
+  "5": "\u2075",
+  "6": "\u2076",
+  "7": "\u2077",
+  "8": "\u2078",
+  "9": "\u2079",
+};
 const unitLabel = (u: string) =>
   u === "dimensionless"
     ? "(no unit)"
     : u
-        .replace(/\*\*2\b/g, "²")
-        .replace(/\*\*3\b/g, "³")
-        .replace(/\s*\*\s*/g, "·");
+        // Any exponent, not only 2 and 3: a fourth power used to leave its ** behind, which the
+        // next rule then turned into two middle dots (docs/FAULT_LIST.md F-051).
+        .replace(
+          /\*\*(-?)(\d+)/g,
+          (_m, sign: string, digits: string) =>
+            (sign ? "\u207b" : "") +
+            [...digits].map((d) => SUPERSCRIPT[d] ?? d).join(""),
+        )
+        .replace(/\s*\*\s*/g, "\u00b7");
 
 const CHECK_LABEL: Record<string, string> = {
   primary_text: "read in the primary source",
@@ -189,10 +202,13 @@ function useRecords(
           setState({ kind: "ready", data: { ...first, items } });
         } catch (e: unknown) {
           if (ctl.signal.aborted) return;
-          setState({
-            kind: "unavailable",
-            reason: e instanceof Error ? e.message : String(e),
-          });
+          const reason = e instanceof Error ? e.message : String(e);
+          // Keep what is already on screen rather than emptying the page under a red alert.
+          setState((prev) =>
+            prev.kind === "ready" || prev.kind === "stale"
+              ? { kind: "stale", reason, data: prev.data }
+              : { kind: "unavailable", reason },
+          );
         }
       })();
     }, 200);
@@ -204,6 +220,34 @@ function useRecords(
   return state;
 }
 
+interface TypeCount {
+  entity_type: string;
+  count: number;
+}
+
+/** Type filter options, counted by the server over every record, not over the loaded page. */
+function useRecordTypes(): TypeCount[] {
+  const [types, setTypes] = useState<TypeCount[]>([]);
+  useEffect(() => {
+    const ctl = new AbortController();
+    void (async () => {
+      try {
+        const r = await apiFetch("/api/v1/evidence/record-types", {
+          signal: ctl.signal,
+        });
+        if (!r.ok) return;
+        const body = (await r.json()) as { types?: TypeCount[] };
+        // A reply the screen cannot read leaves the filter empty rather than throwing.
+        if (Array.isArray(body.types)) setTypes(body.types);
+      } catch {
+        // The records call reports the outage; this filter simply stays empty.
+      }
+    })();
+    return () => ctl.abort();
+  }, []);
+  return types;
+}
+
 const SOURCE_KIND: Record<string, string> = {
   doi: "DOI (journal article)",
   pmid: "PubMed record",
@@ -213,41 +257,43 @@ const SOURCE_KIND: Record<string, string> = {
 const kindLabel = (k: string) => SOURCE_KIND[k] ?? k;
 
 /** Table columns; the search term is highlighted in the name and source. */
-const columns = (
-  q: string,
-  open: (r: EvidenceRecord) => void,
-): Column<EvidenceRecord>[] => [
+const columns = (q: string): Column<EvidenceRecord>[] => [
   {
     id: "param",
     header: "Parameter",
-    width: 260,
+    width: 230,
     sortValue: (r) => `${r.entity_ref}.${r.name}`,
+    // No button in here: the row itself opens the record, and a focusable button in every one
+    // of hundreds of rows meant 535 Tab presses to cross the table (F-048).
     cell: (r) => (
-      <button
-        type="button"
-        className="max-w-full truncate text-left font-mono text-xs underline decoration-line-strong underline-offset-2"
+      <span
+        className="block max-w-full truncate font-mono text-xs"
         title={`${r.entity_ref}.${r.name}`}
-        onClick={(e) => {
-          e.stopPropagation();
-          open(r);
-        }}
       >
         <Highlight text={`${r.entity_ref}.${r.name}`} query={q} />
-      </button>
+      </span>
     ),
   },
   {
     id: "status",
     header: "Status",
-    width: 130,
+    width: 110,
     sortValue: (r) => r.status,
     cell: (r) => <StatusChip status={r.status} />,
   },
   {
     id: "value",
     header: "Value",
-    width: 170,
+    width: 160,
     sortValue: (r) => r.value ?? r.value_kind,
+    sortParts: (r) => [
+      unitLabel(r.unit),
+      Number.isFinite(Number(r.value))
+        ? Number(r.value)
+        : Number.POSITIVE_INFINITY,
+      r.value ?? r.value_kind,
+    ],
+    sortNote: "grouped by unit",
     csv: (r) => `${r.value ?? r.value_kind} ${unitLabel(r.unit)}`,
     cell: (r) => (
       <span className="font-mono text-xs tabular-nums">
@@ -259,7 +305,7 @@ const columns = (
   {
     id: "critical",
     header: "Dosing-critical",
-    width: 130,
+    width: 110,
     sortValue: (r) => (r.dosing_critical ? 1 : 0),
     csv: (r) => (r.dosing_critical ? "yes" : "no"),
     cell: (r) => (r.dosing_critical ? "Yes" : "No"),
@@ -267,14 +313,14 @@ const columns = (
   {
     id: "type",
     header: "Type",
-    width: 150,
+    width: 140,
     sortValue: (r) => typeLabel(r.entity_type),
     cell: (r) => typeLabel(r.entity_type),
   },
   {
     id: "source",
     header: "Source",
-    width: 360,
+    width: 250,
     sortValue: (r) => `${r.source.year ?? ""} ${r.source.title}`,
     cell: (r) => (
       <span title={r.source.title}>
@@ -286,7 +332,7 @@ const columns = (
   {
     id: "kind",
     header: "Kind of source",
-    width: 170,
+    width: 140,
     sortValue: (r) => kindLabel(r.source.kind),
     cell: (r) => kindLabel(r.source.kind),
   },
@@ -301,7 +347,9 @@ export function Evidence() {
   const [selected, setSelected] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
   const state = useRecords(q, status, type, reload);
-  const loaded = state.kind === "ready" ? state.data.items : [];
+  const shown =
+    state.kind === "ready" || state.kind === "stale" ? state.data : null;
+  const loaded = shown?.items ?? [];
   const complete = state.kind === "ready" && loaded.length === state.data.total;
   // Filters applied in the page only ever narrow a complete list, so a partial list is never
   // presented as "all matches".
@@ -313,6 +361,7 @@ export function Evidence() {
       )
     : loaded;
   const kinds = [...new Set(loaded.map((r) => r.source.kind))].sort();
+  const types = useRecordTypes();
   const count = (pred: (r: EvidenceRecord) => boolean) =>
     loaded.filter(pred).length;
   const current = loaded.find((r) => r.id === selected) ?? null;
@@ -322,7 +371,7 @@ export function Evidence() {
     // Focus the drawer's heading so keyboard and screen-reader users land on the record.
     requestAnimationFrame(() => detailHeading.current?.focus());
   };
-  const cols = useMemo(() => columns(q, open), [q]); // eslint-disable-line react-hooks/exhaustive-deps
+  const cols = useMemo(() => columns(q), [q]);
 
   return (
     <section aria-labelledby="page-title" className="space-y-4">
@@ -334,24 +383,28 @@ export function Evidence() {
           Every number the engine uses must come from a sourced record shown
           here, with the exact place in the source.
         </p>
+        <p className="text-sm text-ink-2" data-testid="verbatim-note">
+          Values are printed exactly as the source states them, trailing zeros
+          and all, so each one can be checked against its citation. The results
+          screens and the printed report format the numbers they work out (6
+          percent, not 6.00 percent); this page does not touch the source.
+        </p>
       </div>
 
-      {state.kind === "ready" && (
+      {shown && (
         <p
           data-testid="evidence-notice"
           className={`max-w-3xl rounded-md border-2 p-4 text-sm ${
-            state.data.store === "draft"
+            shown.store === "draft"
               ? "vp-hatched border-warning"
               : "border-line-strong"
           }`}
         >
           <strong>
-            {state.data.store === "draft"
-              ? "Drafts only. "
-              : "Knowledge base. "}
+            {shown.store === "draft" ? "Drafts only. " : "Knowledge base. "}
           </strong>
-          {state.data.notice}
-          {!state.data.can_verify &&
+          {shown.notice}
+          {!shown.can_verify &&
             " Verifying records needs the database and a login (Docker setup), so it is not available here."}
         </p>
       )}
@@ -367,10 +420,22 @@ export function Evidence() {
             <input
               type="search"
               value={q}
-              onChange={(e) => setQ(e.target.value)}
+              // The server takes 200 characters. Without this a longer search came back 422 and
+              // the page told the reader the service was down (F-050).
+              maxLength={SEARCH_MAX}
+              onChange={(e) => setQ(e.target.value.slice(0, SEARCH_MAX))}
               placeholder="name, entity or source"
               className="mt-1 w-64 vp-input"
+              aria-describedby={
+                q.length >= SEARCH_MAX ? "search-cap" : undefined
+              }
             />
+            {q.length >= SEARCH_MAX && (
+              <span id="search-cap" className="mt-1 block text-xs text-ink-2">
+                {formatCount(SEARCH_MAX)} characters is as long as a search can
+                be.
+              </span>
+            )}
           </label>
           <label className="block">
             <span className="block text-sm">Status</span>
@@ -394,9 +459,9 @@ export function Evidence() {
               className="mt-1 vp-input"
             >
               <option value="">Any</option>
-              {TYPES.map((t) => (
-                <option key={t} value={t}>
-                  {typeLabel(t)}
+              {types.map((t) => (
+                <option key={t.entity_type} value={t.entity_type}>
+                  {typeLabel(t.entity_type)} ({formatCount(t.count)})
                 </option>
               ))}
             </select>
@@ -443,9 +508,9 @@ export function Evidence() {
           data-testid="evidence-count"
         >
           {state.kind === "loading" && "Loading records..."}
-          {state.kind === "ready" &&
+          {shown &&
             (!complete
-              ? `Showing the first ${loaded.length} of ${state.data.total} records: search or filter to narrow the list`
+              ? `Showing the first ${loaded.length} of ${shown.total} records: search or filter to narrow the list`
               : items.length === loaded.length
                 ? `${loaded.length} record${loaded.length === 1 ? "" : "s"}`
                 : `${items.length} of ${loaded.length} records`)}
@@ -462,8 +527,26 @@ export function Evidence() {
         </p>
       )}
 
-      {state.kind === "ready" && (
-        <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,28rem)]">
+      {state.kind === "stale" && (
+        <p
+          role="alert"
+          className="vp-notice vp-tone-caution"
+          data-urgency="Check"
+          data-testid="evidence-stale"
+        >
+          That search did not reach the service ({state.reason}). The records
+          below are the ones from before it, so they may not match what is in
+          the boxes above.
+        </p>
+      )}
+
+      {/* The record panel takes its column only while a record is open, so the table has the
+          whole width to lay its seven columns out in and needs no sideways scrolling until one
+          is open (docs/FAULT_LIST.md F-047, F-048). */}
+      {shown && (
+        <div
+          className={`grid gap-6 ${current ? "xl:grid-cols-[minmax(0,1fr)_minmax(0,28rem)]" : ""}`}
+        >
           <div data-testid="evidence-table" className="min-w-0">
             {items.length === 0 ? (
               <EmptyState
@@ -487,7 +570,7 @@ export function Evidence() {
             {current ? (
               <Detail
                 r={current}
-                canVerify={state.data.can_verify}
+                canVerify={shown.can_verify}
                 onChanged={() => setReload((n) => n + 1)}
                 onClose={() => setSelected(null)}
                 headingRef={detailHeading}
