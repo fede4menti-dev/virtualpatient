@@ -357,12 +357,6 @@ function WholeBodyForm() {
             )}
             <Num label="Dose" unit="mg" value={v.dose} onChange={set("dose")} />
             <Num
-              label="Dosing interval"
-              unit="h"
-              value={v.interval}
-              onChange={set("interval")}
-            />
-            <Num
               label="Number of doses"
               unit=""
               value={v.doses}
@@ -373,6 +367,18 @@ function WholeBodyForm() {
               max={String(MAX_DOSES)}
               hints={ranges.number_of_doses}
             />
+            {/* Only where it means something: a single dose has nothing between it and the
+                next one, and the browser used to block the submit over an empty box the run
+                did not need (docs/FAULT_LIST.md F-148). */}
+            {Number(v.doses) !== 1 && (
+              <Num
+                label="Dosing interval"
+                unit="h"
+                value={v.interval}
+                onChange={set("interval")}
+                positive
+              />
+            )}
             <Num
               label="Simulate up to"
               unit="h"
@@ -588,14 +594,23 @@ function PbpkResults({
       data-testid="pbpk-results"
       data-stale={stale ? "true" : undefined}
     >
-      <div className="flex flex-wrap items-start gap-4">
-        <div data-testid="pbpk-grade" className="vp-grade">
-          Confidence grade {data.grade}
+      {/* The reasons sit in the same panel as the grade they explain, as sentences: they
+          were four lines of bare monospace text each led by a SCREAMING_SNAKE code, which
+          read as a fault dump (docs/FAULT_LIST.md F-153). The code stays in the title, for
+          a bug report. */}
+      <div className="vp-panel space-y-2 p-4">
+        <div className="flex flex-wrap items-start gap-4">
+          <div data-testid="pbpk-grade" className="vp-grade">
+            Confidence grade {data.grade}
+          </div>
+          <p className="text-sm text-ink-2">
+            Why this grade, and not a higher one:
+          </p>
         </div>
-        <ul className="text-sm">
+        <ul className="list-disc space-y-1 pl-5 text-sm">
           {data.grade_reasons.map((r) => (
-            <li key={r.code}>
-              <span className="font-mono">{r.code}</span>: {r.message}
+            <li key={r.code} title={r.code}>
+              {r.message}
             </li>
           ))}
         </ul>
@@ -822,12 +837,15 @@ export function toPbpkRequest(
     ["sec", "Renal secretion clearance"],
     ["reab", "Fraction reabsorbed"],
     ["dose", "Dose"],
-    ["interval", "Dosing interval"],
     ["doses", "Number of doses"],
     ["horizon", "Simulate up to"],
     ["samples", "Simulated patients"],
     ["seed", "Random seed"],
   ];
+  // A single dose has nothing between it and the next one, so the interval is neither asked
+  // for nor required: the browser used to block the submit and focus an empty box the run
+  // did not need (docs/FAULT_LIST.md F-148). The Interactions tab already worked this way.
+  if (Number(v.doses) !== 1) fields.push(["interval", "Dosing interval"]);
   if (route === "oral") {
     fields.push(
       ["ka", "Absorption rate median"],
@@ -874,7 +892,9 @@ export function toPbpkRequest(
     },
     route,
     dose: q(n.dose, "mg"),
-    interval: q(n.interval, "h"),
+    // Left out for a single dose: the server no longer asks for it, and nothing invents one
+    // (docs/FAULT_LIST.md F-148).
+    ...(n.interval === undefined ? {} : { interval: q(n.interval, "h") }),
     number_of_doses: n.doses,
     horizon: q(n.horizon, "h"),
     samples: n.samples,

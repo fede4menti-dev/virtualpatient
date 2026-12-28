@@ -128,6 +128,32 @@ export function Simulate() {
             id={`tab-${id}`}
             aria-selected={mode === id}
             aria-controls={`panel-${id}`}
+            // A roving tabindex and arrow keys, which is what role="tablist" promises a
+            // screen reader: all four tabs sat in the Tab order and the arrow keys did
+            // nothing (docs/FAULT_LIST.md F-152).
+            tabIndex={mode === id ? 0 : -1}
+            onKeyDown={(e) => {
+              const step =
+                e.key === "ArrowRight" || e.key === "ArrowDown"
+                  ? 1
+                  : e.key === "ArrowLeft" || e.key === "ArrowUp"
+                    ? -1
+                    : e.key === "Home"
+                      ? -TABS.length
+                      : e.key === "End"
+                        ? TABS.length
+                        : 0;
+              if (step === 0) return;
+              e.preventDefault();
+              const at = TABS.findIndex(([t]) => t === mode);
+              const to = Math.min(TABS.length - 1, Math.max(0, at + step));
+              const next = TABS[to]![0];
+              setMode(next);
+              // Selection follows focus, so focus must follow with it.
+              requestAnimationFrame(() =>
+                document.getElementById(`tab-${next}`)?.focus(),
+              );
+            }}
             onClick={() => setMode(id)}
             className={`-mb-px min-h-11 whitespace-nowrap border-b-2 px-3 py-2 ${mode === id ? "border-accent font-semibold" : "border-transparent text-ink-2 hover:text-ink"}`}
           >

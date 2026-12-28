@@ -54,6 +54,7 @@ export function DataTable<T>({
   caption,
   columns,
   rows,
+  totalRows,
   rowKey,
   onOpen,
   selectedKey = null,
@@ -65,6 +66,8 @@ export function DataTable<T>({
   caption: string;
   columns: Column<T>[];
   rows: T[];
+  /** How many rows exist in all, where `rows` holds only some of them. */
+  totalRows?: number;
   rowKey: (row: T) => string;
   onOpen?: (row: T) => void;
   selectedKey?: string | null;
@@ -200,7 +203,12 @@ export function DataTable<T>({
     <div className="space-y-2" data-testid="data-table">
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
         <p className="text-ink-2" aria-live="polite">
-          {formatCount(sorted.length)} {sorted.length === 1 ? "row" : "rows"}
+          {/* When the caller holds only part of the list, the table says so rather than
+              printing a bare count that contradicts the line above it
+              (docs/FAULT_LIST.md F-147). */}
+          {totalRows !== undefined && totalRows > sorted.length
+            ? `${formatCount(sorted.length)} of ${formatCount(totalRows)} rows`
+            : `${formatCount(sorted.length)} ${sorted.length === 1 ? "row" : "rows"}`}
           {sort &&
             `, sorted by ${columns.find((c) => c.id === sort.id)?.header ?? ""} (${sort.dir === "asc" ? "low to high" : "high to low"}${columns.find((c) => c.id === sort.id)?.sortNote ? `, ${columns.find((c) => c.id === sort.id)!.sortNote}` : ""})`}
         </p>

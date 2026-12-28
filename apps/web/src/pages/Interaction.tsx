@@ -18,7 +18,7 @@ import {
 } from "../sim/interactionApi";
 import { ErrorBoundary } from "../ui/ErrorBoundary";
 import { Num } from "../ui/Field";
-import { formatNumber, ismpText } from "../ui/format";
+import { formatNumber, formatQuantity, ismpText } from "../ui/format";
 import { inputStamp, StaleBanner } from "../ui/StaleResult";
 
 /**
@@ -717,6 +717,16 @@ function InteractionForm() {
         </div>
       </form>
 
+      {/* A run here takes about a minute and nothing said so: no live region on the whole
+          tab, so a screen reader announced neither the start nor the end, and the page did
+          not move when the result arrived (docs/FAULT_LIST.md F-151). */}
+      <p role="status" className="sr-only" data-testid="interaction-progress">
+        {run.kind === "running"
+          ? `Simulating 1,000 patients ${runs} ways. This takes about a minute.`
+          : run.kind === "done"
+            ? "The interaction result is ready, below the form."
+            : ""}
+      </p>
       {run.kind === "error" && (
         <p
           role="alert"
@@ -763,7 +773,10 @@ function planned(
       key: "victim",
       name,
       role: "victim",
-      dose: `${Number(victim.dose)} mg`,
+      // Through the shared formatter: the timeline printed "1e-7 mg" and "12500 mg",
+      // neither of which follows this project's own number rules
+      // (docs/FAULT_LIST.md F-150).
+      dose: formatQuantity(Number(victim.dose), "mg"),
       route: "IV bolus",
       times: doseTimes(
         Number(victim.start),
@@ -785,7 +798,7 @@ function planned(
       key: `other:${m.id}`,
       name: m.name.trim(),
       role: "other",
-      dose: `${Number(m.dose)} mg`,
+      dose: formatQuantity(Number(m.dose), "mg"),
       route: "by mouth",
       times: doseTimes(Number(m.start), n, n > 1 ? Number(m.interval) : 0),
       infusion_hours: null,
@@ -992,6 +1005,10 @@ function InteractionResults({
   data: InteractionResponse;
   stale: boolean;
 }) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    heading.current?.focus();
+  }, []);
   const r = data.auc_ratio;
   const s = data.static_check;
   const top = Math.max(...data.with_interaction.p95, ...data.without.p95);
@@ -1005,6 +1022,16 @@ function InteractionResults({
       data-testid="interaction-results"
       data-stale={stale ? "true" : undefined}
     >
+      {/* The result takes focus when it arrives after a minute's wait, so the keyboard and a
+          screen reader land on it instead of staying at the top of a form that looks
+          unchanged (docs/FAULT_LIST.md F-151). */}
+      <h2
+        ref={heading}
+        tabIndex={-1}
+        className="text-xl font-semibold tracking-tight outline-none"
+      >
+        Interaction result
+      </h2>
       <div className="flex flex-wrap items-start gap-4">
         <span data-testid="interaction-grade" className="vp-grade">
           Confidence grade {data.grade}

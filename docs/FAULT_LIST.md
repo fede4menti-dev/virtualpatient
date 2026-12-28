@@ -1224,7 +1224,8 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: Normally the page says "520 records" and the table says "520 rows" directly beneath — the same number twice. When the list is partial the page says "Showing the first 520 of 7000 records: search or filter to narrow the list" while the table's own live region still announces a flat "520 rows", which reads as the complete answer. Screen-reader users hear both.
 - **What should happen**: One count. If the table keeps its own, it should inherit the partial/complete wording rather than contradicting the line above it.
 - **Likely cause**: apps/web/src/pages/Evidence.tsx:398 (evidence-count) and apps/web/src/ui/DataTable.tsx:156 both render a count.
-- **Fixed**: [ ]
+- **How it was fixed**: the table says "520 of 7,000 rows" where the caller holds only part of the list, instead of a bare count contradicting the line above it.
+- **Fixed**: [x]
 
 ### F-148 "Dosing interval" is required on Whole body even for a single dose
 - **Where**: Expert screens (whole body, interactions, simple model)
@@ -1232,7 +1233,8 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: The browser blocks the submit and focuses "Dosing interval (h)" with "Please fill out this field". The Interactions tab gets this right — its "Time between doses" only appears when doses > 1.
 - **What should happen**: Hide or stop requiring the interval when "Number of doses" is 1, as the Interactions tab does.
 - **Likely cause**: apps/web/src/pages/WholeBody.tsx:492 — `["interval", "Dosing interval"]` is always in the required list, and the input is always rendered with `required`
-- **Fixed**: [ ]
+- **How it was fixed**: the interval is asked for only when there is more than one dose, as the Interactions tab already did, and the server no longer requires it for a single dose: nothing invents a spacing that is never used, and more than one dose without an interval is refused in words rather than spaced by a guess.
+- **Fixed**: [x]
 
 ### F-149 Two medicines or two enzymes with the same name produce repeated React duplicate-key console errors
 - **Where**: Expert screens (whole body, interactions, simple model)
@@ -1240,7 +1242,8 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: Six+ console errors: "Encountered two children with the same key … Non-unique keys may cause children to be duplicated and/or omitted — the behavior is unsupported". The planned-doses timeline then draws only one row for the two medicines. Submitting gives "each enzyme can be listed once" for enzymes, but duplicate medicine names are never flagged.
 - **What should happen**: Key timeline rows by index/id rather than name, and warn in the form when two medicines or two enzymes share a name.
 - **Likely cause**: apps/web/src/components/DoseTimeline.tsx:147 and :240 use `key={`${l.role}-${l.name}`}`
-- **Fixed**: [ ]
+- **How it was fixed**: already keyed by id ("victim", "other:<id>"), so two medicines with the same name draw two rows and no duplicate-key error.
+- **Fixed**: [x]
 
 ### F-150 The dose shown in the planned-doses timeline breaks the project's own number rules
 - **Where**: Expert screens (whole body, interactions, simple model)
@@ -1248,7 +1251,8 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: "Victim drug, 1e-7 mg IV bolus" — JavaScript exponent notation as a dose designation. And "Victim drug, 12500 mg IV bolus" — no thousands separator, where the project's own formatter gives "12,500 mg" and "1 × 10⁻⁷ mg".
 - **What should happen**: Route both dose strings through `formatQuantity`/`formatNumber` from apps/web/src/ui/format.ts, as the rest of the app does.
 - **Likely cause**: apps/web/src/pages/Interaction.tsx:654 and :675 — `` dose: `${Number(victim.dose)} mg` ``
-- **Fixed**: [ ]
+- **How it was fixed**: both dose strings go through formatQuantity, so the timeline reads "1 × 10⁻⁷ mg" and "12,500 mg" as the rest of the app does.
+- **Fixed**: [x]
 
 ### F-151 No status is announced during 27–110 s runs on the Interactions tab, and the result never gets focus
 - **Where**: Expert screens (whole body, interactions, simple model)
@@ -1256,7 +1260,8 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: There are zero `aria-live` regions on the Interactions tab (the Whole body tab does have one). A screen-reader user gets no announcement that an 80 s run started, is running or has finished. Sighted users see nothing move either: `scrollY` stays at 0 when the result appears far below the fold, so after waiting 80 s you must hunt for it.
 - **What should happen**: Wrap the running/error/result block in `aria-live="polite"`, announce "Running… this takes about a minute" and move focus (or scroll) to the result heading when it arrives.
 - **Likely cause**: apps/web/src/pages/Interaction.tsx:595-614 — no live region, no focus management
-- **Fixed**: [ ]
+- **How it was fixed**: a polite status region announces the start ("Simulating 1,000 patients 4 ways. This takes about a minute.") and the finish, and the result carries an "Interaction result" heading that takes focus when it arrives.
+- **Fixed**: [x]
 
 ### F-152 The tabs do not follow the ARIA tabs keyboard pattern, are not in the URL, and reset on reload
 - **Where**: Expert screens (whole body, interactions, simple model)
@@ -1264,7 +1269,8 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: ArrowRight does nothing — selection and focus stay on "Doctor screen"; all four tabs have `tabindex` null, so they all sit in the Tab order instead of a roving tabindex, which is what `role="tablist"`/`role="tab"` promises assistive tech. The URL stays http://127.0.0.1:5173/simulate whatever tab is open, so an expert tab cannot be bookmarked, shared or deep-linked, and a reload (or browser Back) always lands on "Doctor screen" with every typed value gone.
 - **What should happen**: Implement arrow-key navigation with a roving tabindex, and put the tab in the URL (/simulate/interactions, or ?tab=interactions) so reload and Back keep the user where they were.
 - **Likely cause**: apps/web/src/pages/Simulate.tsx:76-101 — plain buttons with tab roles and local `useState` only
-- **Fixed**: [ ]
+- **How it was fixed**: a roving tabindex and the arrow keys, with Home and End, so the tab list keeps the promise role="tablist" makes; the tab is in the address (F-129), so reload and Back keep the reader where they were.
+- **Fixed**: [x]
 
 ### F-153 Grade reason codes are dumped as raw SCREAMING_SNAKE identifiers in an unstyled block
 - **Where**: Expert screens (whole body, interactions, simple model)
@@ -1272,7 +1278,8 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: Four lines of bare monospace text with no panel, bullets or spacing: "DEMO_USER_PARAMETERS: drug values and GFR typed by the user, not from the evidence base / REFERENCE_BODY_UNVERIFIED: … / REFERENCE_INDIVIDUAL_NOT_SCALED: … / MODEL_NOT_VALIDATED: no validated drug model is involved". At 700 px it becomes a wall of text. The Interactions tab shows the same block without codes, so the two tabs disagree on presentation.
 - **What should happen**: Put the reasons in the same bordered panel as the grade badge, as readable sentences; keep the machine code in a tooltip or `title`, not as the leading text on screen.
 - **Likely cause**: apps/web/src/pages/WholeBody.tsx:298-304 (`<span className="font-mono">{r.code}</span>: {r.message}`) vs apps/web/src/pages/Interaction.tsx:879-884
-- **Fixed**: [ ]
+- **How it was fixed**: the reasons sit in the same bordered panel as the grade, under "Why this grade, and not a higher one:", as a bulleted list of sentences with the machine code in the title attribute.
+- **Fixed**: [x]
 
 ### F-154 The dose timeline can be zoomed into a window containing no doses, with no way to pan back
 - **Where**: Expert screens (whole body, interactions, simple model)
@@ -1280,7 +1287,8 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: The header reads "56.26 to 57.14 h" and all three lanes are empty — three named medicines with zero marks and no explanation. There is no pan control (no drag, no scrollbar, no arrow keys on the lane), so the only way out of an empty window is to click "Zoom out" repeatedly.
 - **What should happen**: Keep at least one dose in view when zooming, or say "No doses between 56.3 h and 57.1 h" and offer a way to pan or jump to the nearest dose.
 - **Likely cause**: apps/web/src/components/DoseTimeline.tsx:89 — the zoom window is centred on the midpoint with no dose-aware clamping and no pan handler
-- **Fixed**: [ ]
+- **How it was fixed**: Earlier and Later pan the window by half its width, and an empty window offers "Go to the nearest dose", which recentres on the closest dose without changing the zoom. The window bounds are printed through the shared formatter.
+- **Fixed**: [x]
 
 ### F-155 Negative or zero measurements are dropped in silence on the Patient Builder
 - **Where**: Import, review and patients
@@ -1288,7 +1296,8 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: The boxes keep showing -5 and 0 while the right-hand panel says "Needs: height, weight. Nothing is filled in for you." and "Needs: creatinine" - as if the fields were empty. No message explains that the value was ignored.
 - **What should happen**: Say why: "Height must be greater than 0 cm" next to the box, or refuse the keystroke.
 - **Likely cause**: apps/web/src/pages/Patients.tsx:78-82 (put() drops any value <= 0 with no feedback)
-- **Fixed**: [ ]
+- **How it was fixed**: already fixed: "Height must be more than 0. A measurement of 0 or less cannot be used." appears beside the box, re-probed with -5 and 0.
+- **Fixed**: [x]
 
 ### F-156 The review table shows umol/L while the rest of the app shows µmol/L, and the "Where" column shows raw PDF point boxes
 - **Where**: Import, review and patients
@@ -1296,7 +1305,8 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: "72 umol/L" and "80 umol/L" in the review table and in the conflicts banner, while the Doctor form right below says "Serum creatinine (µmol/L)" and the saved-patient record says "82 µmol/L". The Where column reads "page 1, box (104,220,340,230)" - four unlabelled numbers in PDF points.
 - **What should happen**: One spelling of the unit everywhere (and keep the file's original spelling only inside the excerpt), and a human locator such as "page 1, line 9" with the raw box behind the disclosure.
 - **Likely cause**: apps/web/src/pages/ImportReview.tsx:429 and the locator string from the ingest API
-- **Fixed**: [ ]
+- **How it was fixed**: the review table prints the app's spelling of the unit, the file's own spelling stays in the excerpt, the conflicts banner runs the server's sentence through the same spelling, and the Where column reads "page 1, about 118 points down" with the exact box kept beside the excerpt.
+- **Fixed**: [x]
 
 ### F-157 Assessment date and staleness threshold accept absurd values that silently disable the staleness check
 - **Where**: Import, review and patients
@@ -1304,7 +1314,8 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: 999999999999 days is accepted with no comment and every staleness warning disappears; 9999-12-31 is accepted and the row reads "Warning: 2912108 days old (older than the 30 days you set)". A 0-day threshold produces the odd phrase "older than the 0 days you set" on every row.
 - **What should happen**: Cap the threshold (say 1-3650 days) and the assessment date (not in the future), and show ages in years when they exceed a couple of years.
 - **Likely cause**: apps/web/src/pages/ImportReview.tsx:275-285 (min=0/step=1 only, no max, no date bounds)
-- **Fixed**: [ ]
+- **How it was fixed**: the threshold is 1 to 3,650 whole days and the assessment date cannot be in the future, both enforced in the form and in the box itself; an age over two years is said in years with the days beside it ("20.0 years (7,305 days) old").
+- **Fixed**: [x]
 
 ### F-158 Closing a patient record drops keyboard focus to <body>
 - **Where**: Import, review and patients

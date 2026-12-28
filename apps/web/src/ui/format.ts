@@ -96,6 +96,20 @@ export function formatUnit(unit: string): string {
   return u;
 }
 
+/**
+ * The app's spelling of any unit inside a sentence the server wrote.
+ *
+ * A conflict message read "72 umol/L and 80 umol/L" beside a form labelled "µmol/L" for the
+ * same quantity (docs/FAULT_LIST.md F-156). Only whole unit tokens are rewritten, so the
+ * words around them are left exactly as the server wrote them.
+ */
+export function unitsInText(text: string): string {
+  return text.replace(
+    /\b(?:u|µ|μ)(mol|g)\/(L|dL|mL|kg|h)\b/g,
+    (_m, what: string, per: string) => `µ${what}/${per}`,
+  );
+}
+
 /** "0.5 mg", "10,000 units", "12%". An empty unit gives the number alone. */
 export function formatQuantity(
   value: number,

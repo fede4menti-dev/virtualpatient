@@ -102,7 +102,8 @@ class PbpkRequest(BaseModel):
     infusion_duration: Time | None = None
     """Length of each constant-rate infusion (iv_infusion only)."""
     dose: Mass
-    interval: Time
+    interval: Time | None = None
+    """Time between doses. Not needed, and not used, for a single dose (F-148)."""
     number_of_doses: Annotated[int, Field(ge=1, le=MAX_DOSES)]
     horizon: Time
     target_lower: MassConcentration | None = None
@@ -249,7 +250,7 @@ class _PbpkBuilder:
         oral = _oral(req, p["ka"]) if req.route == "oral" else None
         doses: list[Bolus | Infusion | DepotDose] = []
         for i in range(req.number_of_doses):
-            t = req.interval * i
+            t = quantity(_interval_h(req) * i, "h")
             if oral is not None:
                 doses.append(oral_dose(t, req.dose, oral))
             elif req.infusion_duration is not None:
@@ -335,9 +336,27 @@ def _derived(req: PbpkRequest, phys: Physiology) -> list[Derived]:
     return out
 
 
+def _interval_h(req: PbpkRequest) -> float:
+    """Hours between doses.
+
+    A single dose has nothing between it and the next one, so no interval is asked for and
+    none is invented: the one dose is at hour 0 and the spacing is never used
+    (docs/FAULT_LIST.md F-148). More than one dose without an interval is refused rather
+    than spaced by a guess.
+    """
+    if req.interval is not None:
+        return float(req.interval.to("h").magnitude)
+    if req.number_of_doses > 1:
+        raise HTTPException(
+            422,
+            "interval: more than one dose needs the time between doses; none was given",
+        )
+    return 0.0
+
+
 def _grid(req: PbpkRequest) -> tuple[np.ndarray, float, float]:
     end = float(req.horizon.to("h").magnitude)
-    tau = float(req.interval.to("h").magnitude)
+    tau = _interval_h(req)
     last = tau * (req.number_of_doses - 1)
     if last + tau > end:
         raise HTTPException(422, "horizon must reach the end of the last dosing interval")
@@ -392,7 +411,7 @@ def _check(req: PbpkRequest, names: set[str]) -> None:
         dur = float(req.infusion_duration.to("h").magnitude)
         if dur <= 0:
             raise HTTPException(422, "the infusion duration must be greater than zero")
-        if req.number_of_doses > 1 and dur > float(req.interval.to("h").magnitude):
+        if req.number_of_doses > 1 and dur > _interval_h(req):
             raise HTTPException(422, "each infusion must end before the next one starts")
     if (req.target_lower is None) != (req.target_upper is None):
         raise HTTPException(422, "give both target limits or neither")

@@ -413,10 +413,10 @@ test("the controls are checked here, so no wire field name is ever shown", async
   const note = page.getByTestId("import-message");
   await days.fill("-5");
   await page.getByRole("button", { name: "Read file" }).click();
-  await expect(note).toContainText("whole number of days, 0 or more");
+  await expect(note).toContainText("whole number of days, 1 to 3,650");
   await days.fill("0.5");
   await page.getByRole("button", { name: "Read file" }).click();
-  await expect(note).toContainText("whole number of days, 0 or more");
+  await expect(note).toContainText("whole number of days, 1 to 3,650");
   expect(sent).toBe(0);
 
   await days.fill("365");
@@ -482,7 +482,7 @@ test("a slow read says it is reading, refuses a second press, and only the newes
   await page.goto("/simulate");
   await page.getByText("Import from a patient file").click();
   await page.getByRole("button", { name: "Load made-up FHIR file" }).click();
-  await page.getByLabel("Flag values older than (days)").fill("0");
+  await page.getByLabel("Flag values older than (days)").fill("30");
 
   const button = page.getByRole("button", { name: /Read file|Reading file/ });
   await button.click();
@@ -494,16 +494,16 @@ test("a slow read says it is reading, refuses a second press, and only the newes
   await expect(page.getByTestId("import-review")).toBeVisible({
     timeout: 10_000,
   });
-  expect(sent).toEqual([0]);
+  expect(sent).toEqual([30]);
   // The second read's answer is the one shown, and the first cannot overwrite it.
-  await page.getByLabel("Flag values older than (days)").fill("9999");
+  await page.getByLabel("Flag values older than (days)").fill("3650");
   await button.click();
   // The marker sits in the "not read" list, which the screen keeps folded away, so this
   // checks the answer that is in the page, not what is on screen.
-  await expect(page.getByText("answer 2, threshold 9999")).toHaveCount(1);
+  await expect(page.getByText("answer 2, threshold 3650")).toHaveCount(1);
   await page.waitForTimeout(1500);
-  await expect(page.getByText("answer 2, threshold 9999")).toHaveCount(1);
-  await expect(page.getByText("answer 1, threshold 0")).toHaveCount(0);
+  await expect(page.getByText("answer 2, threshold 3650")).toHaveCount(1);
+  await expect(page.getByText("answer 1, threshold 30")).toHaveCount(0);
 });
 
 test("an edited value is checked against the same range as the form's own boxes", async ({

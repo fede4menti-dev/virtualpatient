@@ -37,7 +37,8 @@ export interface PbpkRequest {
     fg: Quantity;
   };
   dose: Quantity;
-  interval: Quantity;
+  /** Time between doses. Left out for a single dose (F-148). */
+  interval?: Quantity;
   number_of_doses: number;
   horizon: Quantity;
   target_lower?: Quantity;

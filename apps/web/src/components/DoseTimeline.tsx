@@ -1,6 +1,7 @@
 import { Maximize2, ZoomIn, ZoomOut } from "lucide-react";
 import { useState, type KeyboardEvent, type PointerEvent } from "react";
 
+import { formatNumber } from "../ui/format";
 import { useChartWidth } from "../hooks/useChartWidth";
 
 /**
@@ -111,6 +112,29 @@ export function DoseTimeline({
     const next = { from: lo, to: lo + 2 * half };
     setView(next.from <= 0 && next.to >= full ? null : next);
   };
+  // Panning, so an empty window is never a dead end: there was no drag, no scrollbar and no
+  // arrow keys, so the only way out was to zoom all the way back out
+  // (docs/FAULT_LIST.md F-154).
+  const pan = (by: number) => {
+    const width = to - from;
+    const lo = Math.max(0, Math.min(from + by * width, full - width));
+    setView(
+      lo <= 0 && lo + width >= full ? null : { from: lo, to: lo + width },
+    );
+  };
+  const everyTime = lines.flatMap((l) => l.times);
+  const nearest = () => {
+    const mid = (from + to) / 2;
+    const target = everyTime.reduce(
+      (best, t) => (Math.abs(t - mid) < Math.abs(best - mid) ? t : best),
+      everyTime[0] ?? 0,
+    );
+    const width = to - from;
+    const lo = Math.max(0, Math.min(target - width / 2, full - width));
+    setView(
+      lo <= 0 && lo + width >= full ? null : { from: lo, to: lo + width },
+    );
+  };
   const snap = (t: number) => Math.max(0, Math.round(t / SNAP) * SNAP);
   const drag = (li: number, di: number) => (e: PointerEvent<SVGElement>) => {
     if (!onMoveDose) return;
@@ -196,6 +220,24 @@ export function DoseTimeline({
             <Maximize2 aria-hidden="true" size={14} strokeWidth={1.5} />
             Whole course
           </button>
+          <button
+            type="button"
+            className="vp-btn vp-btn-ghost vp-btn-sm"
+            onClick={() => pan(-0.5)}
+            disabled={!view || from <= 0}
+            data-testid="timeline-earlier"
+          >
+            Earlier
+          </button>
+          <button
+            type="button"
+            className="vp-btn vp-btn-ghost vp-btn-sm"
+            onClick={() => pan(0.5)}
+            disabled={!view || to >= full}
+            data-testid="timeline-later"
+          >
+            Later
+          </button>
         </div>
       </div>
       {view && !lines.some((l) => l.times.some((t) => visible(t))) && (
@@ -204,8 +246,18 @@ export function DoseTimeline({
           className="vp-notice vp-tone-caution text-sm"
           data-testid="timeline-empty-window"
         >
-          No dose falls between {+from.toPrecision(4)} and {+to.toPrecision(4)}{" "}
-          h. The course itself is unchanged.
+          No dose falls between {formatNumber(from)} and {formatNumber(to)} h.
+          The course itself is unchanged.{" "}
+          {everyTime.length > 0 && (
+            <button
+              type="button"
+              className="vp-btn vp-btn-ghost vp-btn-sm"
+              onClick={nearest}
+              data-testid="timeline-nearest"
+            >
+              Go to the nearest dose
+            </button>
+          )}
         </p>
       )}
       <div className="viz-root space-y-1">

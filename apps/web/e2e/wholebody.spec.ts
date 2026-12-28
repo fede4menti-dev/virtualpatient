@@ -204,7 +204,15 @@ test("results show grade, reasons, the body, formulas and every tissue", async (
 }) => {
   await runExample(page);
   await expect(page.getByTestId("pbpk-grade")).toHaveText("Confidence grade D");
-  await expect(page.getByText("REFERENCE_BODY_UNVERIFIED")).toBeVisible();
+  // The reason is a sentence in the grade panel; the machine code stays in the title, for a
+  // bug report (F-153).
+  const reason = page
+    .locator("li")
+    .filter({ hasText: "68 draft records nobody has checked yet" })
+    .first();
+  await expect(reason).toBeVisible();
+  await expect(reason).toHaveAttribute("title", /^[A-Z][A-Z0-9_]*$/);
+  await expect(page.getByText("REFERENCE_BODY_UNVERIFIED")).toHaveCount(0);
   await expect(page.getByTestId("pbpk-body")).toContainText(
     "Interpolated between the 40- and 50-year tables",
   );
@@ -266,6 +274,32 @@ test("a blocked age is shown as the server says it", async ({ page }) => {
   page.on("request", (r) => {
     if (r.url().includes("/demo/pbpk")) sent.push(r.url());
   });
+  // The box can only refuse an age it has been told about, so the range the live server
+  // serves is served here too.
+  await page.route("**/api/v1/demo/ranges", (r) =>
+    r.fulfill({
+      json: {
+        note: "test",
+        fields: [
+          {
+            field: "age",
+            ranges: [
+              {
+                kind: "validity",
+                label: "This model covers",
+                low: 30,
+                high: 100,
+                unit: "years",
+                qualifier: null,
+                source: "test",
+                source_locator: "test",
+              },
+            ],
+          },
+        ],
+      },
+    }),
+  );
   await openTab(page);
   await page.getByRole("button", { name: "Fill in made-up example" }).click();
 

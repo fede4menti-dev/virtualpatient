@@ -78,6 +78,20 @@ def normalise(  # noqa: PLR0911
     return f"{v:.6g}", target, issues
 
 
+DAYS_PER_YEAR = 365.25  # literal-ok: calendar arithmetic, not a clinical value
+
+
+def _age_words(days: int) -> str:
+    """How old a value is, in the unit a reader can picture.
+
+    "2,912,108 days old" told a reader nothing (docs/FAULT_LIST.md F-157). Past two years
+    the age is said in years, with a thousands separator either way.
+    """
+    if days < 2 * DAYS_PER_YEAR:
+        return f"{days:,} days"
+    return f"{days / DAYS_PER_YEAR:,.1f} years ({days:,} days)"
+
+
 def staleness(c: Candidate, reference: date, stale_after_days: int) -> Candidate:
     """Flag a dated value older than the user's threshold (no default: the user sets it)."""
     if c.observed_on is None:
@@ -90,7 +104,7 @@ def staleness(c: Candidate, reference: date, stale_after_days: int) -> Candidate
         msg = f"dated {c.observed_on.isoformat()}, after the reference date"
         return replace(c, issues=(*c.issues, Issue("FUTURE_DATE", Severity.BLOCKING, msg)))
     if age > stale_after_days:
-        msg = f"{age} days old (older than the {stale_after_days} days you set)"
+        msg = f"{_age_words(age)} old (older than the {stale_after_days} days you set)"
         return replace(c, issues=(*c.issues, Issue("STALE", Severity.WARNING, msg)))
     return c
 

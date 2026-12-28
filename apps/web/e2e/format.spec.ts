@@ -10,6 +10,7 @@ import {
   formatQuantity,
   formatRange,
   formatUnit,
+  unitsInText,
   ismpText,
   tallMan,
 } from "../src/ui/format";
@@ -95,4 +96,18 @@ test("ismpText: unit words inside a server sentence", () => {
   expect(ismpText("UGT1A1 and CYP3A4: U-shaped curve")).toBe(
     "UGT1A1 and CYP3A4: U-shaped curve",
   );
+});
+
+test("a unit inside a sentence the server wrote gets the app's spelling", () => {
+  // Covers: REQ-003
+  // A conflict message read "72 umol/L" beside a form labelled "µmol/L" for the same
+  // quantity (F-156).
+  expect(unitsInText("two values: 72 umol/L and 80 umol/L")).toBe(
+    "two values: 72 µmol/L and 80 µmol/L",
+  );
+  expect(unitsInText("the number 80 ug/L")).toBe("the number 80 µg/L");
+  // Units that are already right, and words that merely start with u, are left alone.
+  expect(unitsInText("fine at 5 mg/L")).toBe("fine at 5 mg/L");
+  expect(unitsInText("80 µmol/L")).toBe("80 µmol/L");
+  expect(unitsInText("units of urea")).toBe("units of urea");
 });

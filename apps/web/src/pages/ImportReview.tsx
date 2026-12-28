@@ -15,7 +15,13 @@ import {
   type ReviewedPatient,
 } from "../sim/ingestApi";
 import { rangeProblem, rangeText } from "../ui/Field";
-import { formatExact, formatNumber, formatUnit } from "../ui/format";
+import {
+  formatCount,
+  formatExact,
+  formatNumber,
+  formatUnit,
+  unitsInText,
+} from "../ui/format";
 import { useKept } from "../shell/keptState";
 import { useRanges } from "../shell/useRanges";
 import { PdfPages } from "../ui/PdfPages";
@@ -68,6 +74,31 @@ type Choice = {
 };
 
 const today = () => new Date().toISOString().slice(0, 10);
+
+/**
+ * The longest staleness threshold this screen accepts, in days.
+ *
+ * Ten years. A threshold beyond that turns the check off without saying so, which is what
+ * 999,999,999,999 days did (docs/FAULT_LIST.md F-157). It is a setting of this screen, not a
+ * clinical claim about how long a value stays useful.
+ */
+const MAX_STALE_DAYS = 3650;
+
+/**
+ * A locator a reader can act on, with the exact one kept beside the excerpt.
+ *
+ * The column read "page 1, box (72.02,118.3,180.5,129.4)": four PDF points, of no use to
+ * anyone checking the page (docs/FAULT_LIST.md F-156). The page is what a reader needs; the
+ * box is for a bug report.
+ */
+export function readableLocator(locator: string): string {
+  const box = /^page (\d+), box \(([\d.,\s-]+)\)$/.exec(locator);
+  if (!box) return locator;
+  const top = Number(box[2]!.split(",")[1]);
+  return Number.isFinite(top)
+    ? `page ${box[1]}, about ${formatNumber(Math.round(top))} points down`
+    : `page ${box[1]}`;
+}
 
 type Kind = ImportRequest["kind"];
 
@@ -195,9 +226,12 @@ export function ImportReview({
     if (stale === "")
       return setMessage("Enter how old a value can be before it is flagged.");
     const days = Number(stale);
-    if (!Number.isInteger(days) || days < 0)
+    // Bounded: 999,999,999,999 days was accepted and every staleness warning simply
+    // disappeared, and 0 days made the check fire on a value measured the same morning
+    // (docs/FAULT_LIST.md F-157). Ten years is longer than any clinical value stays useful.
+    if (!Number.isInteger(days) || days < 1 || days > MAX_STALE_DAYS)
       return setMessage(
-        "How old a value can be is a whole number of days, 0 or more.",
+        `How old a value can be is a whole number of days, 1 to ${formatCount(MAX_STALE_DAYS)}.`,
       );
     if (refDate.trim() === "")
       return setMessage(
@@ -206,6 +240,12 @@ export function ImportReview({
     if (Number.isNaN(Date.parse(refDate)))
       return setMessage(
         "The assessment date is not a date this screen can read.",
+      );
+    // A date in the future made every value "2,912,108 days old" (F-157). The assessment is
+    // when the patient was seen, which cannot be after today.
+    if (Date.parse(refDate) > Date.parse(today()))
+      return setMessage(
+        `The assessment date cannot be in the future. Today is ${today()}.`,
       );
     if (reading) return;
     const req: ImportRequest = {
@@ -427,6 +467,7 @@ export function ImportReview({
             <input
               type="date"
               required
+              max={today()}
               value={refDate}
               onChange={(e) => setRefDate(e.target.value)}
               className="mt-1 block vp-input"
@@ -438,7 +479,8 @@ export function ImportReview({
             Flag values older than (days)
             <input
               type="number"
-              min="0"
+              min="1"
+              max={String(MAX_STALE_DAYS)}
               step="1"
               value={stale}
               onChange={(e) => setStale(e.target.value)}
@@ -446,8 +488,8 @@ export function ImportReview({
               aria-describedby="stale-hint"
             />
             <span id="stale-hint" className="mt-1 block text-ink-2">
-              0 or more whole days. A value older than this is marked as old; it
-              is never dropped or changed.
+              1 to {formatCount(MAX_STALE_DAYS)} whole days. A value older than
+              this is marked as old; it is never dropped or changed.
             </span>
           </label>
           <button
@@ -485,7 +527,7 @@ export function ImportReview({
                 <ul className="text-sm">
                   {result.data.conflicts.map((x) => (
                     <li key={x.name}>
-                      {LABEL[x.name]}: {x.message}{" "}
+                      {LABEL[x.name]}: {unitsInText(x.message)}{" "}
                       {/* At most a handful of jump buttons: one per value turned a conflict
                           over hundreds of readings into hundreds of buttons (F-070). */}
                       {x.candidate_ids.slice(0, CONFLICT_JUMPS).map((id) => (
@@ -605,7 +647,11 @@ export function ImportReview({
                             <span className="block text-xs">{c.id}</span>
                           </th>
                           <td className="pr-2">
-                            {c.value} {c.unit}
+                            {/* The app's one spelling of the unit: this column printed the
+                                file's "umol/L" next to a form saying "µmol/L" for the same
+                                quantity (docs/FAULT_LIST.md F-156). The file's own spelling
+                                is kept in the excerpt below, where it belongs. */}
+                            {c.value} {c.unit ? formatUnit(c.unit) : ""}
                             {c.observed_on && (
                               <span className="block text-xs whitespace-nowrap">
                                 dated {c.observed_on}
@@ -616,7 +662,7 @@ export function ImportReview({
                             <details className="vp-fold">
                               <summary>
                                 <span className="grid">
-                                  <span>{c.locator}</span>
+                                  <span>{readableLocator(c.locator)}</span>
                                   <span className="text-xs font-normal text-ink-2">
                                     Confidence {c.confidence}
                                   </span>
@@ -625,6 +671,11 @@ export function ImportReview({
                               <code className="block break-all text-xs">
                                 {c.excerpt}
                               </code>
+                              {readableLocator(c.locator) !== c.locator && (
+                                <span className="block text-xs text-ink-2">
+                                  Exactly: {c.locator}
+                                </span>
+                              )}
                               <span className="text-xs">
                                 {c.extraction}, confidence {c.confidence}
                                 {c.code ? `, code ${c.code}` : ""}

@@ -621,6 +621,7 @@ export function Evidence() {
                 caption="Evidence records; open one to see its source"
                 columns={cols}
                 rows={items}
+                totalRows={shown.total}
                 rowKey={(r) => r.id}
                 onOpen={open}
                 selectedKey={selected}
