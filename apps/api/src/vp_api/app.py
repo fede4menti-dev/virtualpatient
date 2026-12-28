@@ -1,6 +1,7 @@
 """FastAPI application factory (P0-18)."""
 
 import math
+from collections.abc import Awaitable, Callable
 from functools import lru_cache
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated
@@ -8,7 +9,7 @@ from typing import TYPE_CHECKING, Annotated
 from fastapi import APIRouter, Depends, FastAPI, Request
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel
 
 from vp_api import messages
@@ -60,17 +61,35 @@ def _cached_engine(physiology: str, equations: str, drug: str) -> "ClinicianEngi
 
 CANNOT_READ = "The server could not read that request."
 
+MAX_BODY_BYTES = 14_000_000  # literal-ok: resource limit, not a clinical value
+"""Largest request body this API reads.
+
+Room for a base64 PDF of the largest size the import screen takes (vp_ingest.pdf_text
+MAX_BYTES, 10 MB, which grows by a third in base64) plus the JSON around it. Anything past
+this is refused with 413 before it is parsed: a 50 MB request used to be accepted and its
+whole 50 MB echoed back inside the error message (docs/FAULT_LIST.md F-118). The exact
+document limit is enforced by the import endpoint itself, which says so in its own words.
+"""
+
+
+MAX_ECHO_CHARS = 120  # literal-ok: message-size limit, not a clinical value
+"""Longest piece of the caller's own input that an error message repeats back."""
+
 
 def _json_safe(value: object) -> object:
-    """The same structure with every non-finite float written out as text.
+    """The same structure, safe to send back: no non-finite float, no unbounded echo.
 
     A request carrying the JSON token ``NaN`` or ``Infinity`` is refused with 422, and
     pydantic puts the offending input in the error. Serialising that error then failed,
     because NaN is not JSON, so the reader was sent a 500 for a request the server had
-    already understood and refused in words (docs/FAULT_LIST.md F-114).
+    already understood and refused in words (docs/FAULT_LIST.md F-114). A 50 MB string was
+    refused and then handed back in full, which the screen puts into an alert (F-118), so a
+    long value comes back as a short excerpt instead.
     """
     if isinstance(value, float) and not math.isfinite(value):
         return str(value)
+    if isinstance(value, str) and len(value) > MAX_ECHO_CHARS:
+        return f"{value[:MAX_ECHO_CHARS]}… ({len(value):,} characters in all)"
     if isinstance(value, dict):
         return {k: _json_safe(v) for k, v in value.items()}
     if isinstance(value, list | tuple):
@@ -90,6 +109,26 @@ def create_app(
     app = FastAPI(title="VirtualPatient API", version="0.0.0", description=DISCLAIMER)
     app.state.settings = settings
     app.state.resolve_key = resolve_key or jwks_key_resolver(settings.oidc_jwks_url)
+
+    # Nothing this API takes is larger than the largest document the import screen reads, so a
+    # body past that is refused before it is parsed. A 50 MB request used to be accepted, and
+    # its whole 50 MB echoed back inside the error message (docs/FAULT_LIST.md F-118).
+    @app.middleware("http")
+    async def _cap_body(
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
+        declared = request.headers.get("content-length")
+        if declared is not None and declared.isdigit() and int(declared) > MAX_BODY_BYTES:
+            return JSONResponse(
+                status_code=413,
+                content={
+                    "detail": (
+                        f"That request is larger than this server accepts "
+                        f"({MAX_BODY_BYTES // 1_000_000} MB). Nothing was read."
+                    )
+                },
+            )
+        return await call_next(request)
 
     @app.exception_handler(RequestValidationError)
     async def _plain_validation(_r: Request, exc: RequestValidationError) -> JSONResponse:

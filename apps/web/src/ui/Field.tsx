@@ -1,4 +1,6 @@
-import { useId, type ReactNode } from "react";
+import { useEffect, useId, type ReactNode } from "react";
+
+import { useRegisterIssue } from "./fieldIssues";
 
 import { formatExact, formatNumber, formatUnit } from "./format";
 
@@ -199,6 +201,12 @@ export function Num({
     overMax ||
     problem?.kind === "plausible" ||
     problem?.kind === "validity";
+  // The surrounding form hears about a refused box, so its button can name it (F-191).
+  const register = useRegisterIssue();
+  useEffect(() => {
+    register(id, blocking ? label : null);
+    return () => register(id, null);
+  }, [register, id, label, blocking]);
   const accepted = acceptedBounds(hints);
   const described = [hints.length ? hintId : null, help ? helpId : null]
     .filter(Boolean)

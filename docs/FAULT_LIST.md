@@ -85,7 +85,8 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: The entire page is replaced by the React Router dev error screen: "Unexpected Application Error! Maximum call stack size exceeded — RangeError: Maximum call stack size exceeded at DoseTimeline (http://127.0.0.1:5173/src/components/DoseTimeline.tsx:41:20) …" followed by ten frames of react-dom internals and "Hey developer 👋 You can provide a way better UX than this…". Nav rail, tabs and every typed value are gone; only a reload recovers, and the reload starts an empty Doctor-screen form. At 1000 doses (also a plausible typo) it does not crash but takes ≈3 s per keystroke and paints 1018 overlapping dots in a 780 px lane.
 - **What should happen**: Clamp "Number of doses" to a sane maximum (the server already refuses <1) and refuse to build a timeline beyond a few hundred marks, showing "1,000 doses — too many to draw; shown as a table". An error boundary around the Simulate page must keep the shell and the form alive.
 - **Likely cause**: apps/web/src/components/DoseTimeline.tsx:72 `Math.max(0, ...lines.flatMap(...))` spreads the whole array; fed by apps/web/src/pages/Interaction.tsx:179 `doseTimes` / :656 via `planned()`, which has no upper bound
-- **Fixed**: [ ]
+- **How it was fixed**: the count is capped at the server's own MAX_DOSES (200), served to the box, so 200,000 is refused in words ("Number of doses cannot be more than 200 here.") before any timeline is built. Re-probed at 200,000, 1,000 and 201: the shell stays, no page error, no stack trace.
+- **Fixed**: [x]
 
 ### F-011 Switching tabs throws away the entire expert form with no warning
 - **Where**: Expert screens (whole body, interactions, simple model)
@@ -93,7 +94,8 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: Age is "", every field is empty, enzymes are back to 1 and medicines back to 1. An in-flight run is orphaned: the button snaps back from "Simulating 1,000 patients 4 ways…" to "Run interaction" and the 80 s of computation is thrown away with no message. The same happens on Whole body (Dose 100 → ""). There is no confirmation and no way to get the values back.
 - **What should happen**: Tab panels must keep their state (lift it, or keep the panels mounted). At minimum, warn before discarding a filled expert form, and keep an in-flight run alive or say it was cancelled.
 - **Likely cause**: apps/web/src/pages/Simulate.tsx:95-104 — the tab switch unmounts `InteractionSim`/`WholeBodySim`, destroying all `useState`
-- **Fixed**: [ ]
+- **How it was fixed**: every field of both expert forms moved to useKept (apps/web/src/shell/keptState.ts), which holds the value in memory, outside React's tree, so a tab switch no longer touches it. Re-probed: 200,000 typed into the dose count survives Whole body → Interactions and back. In memory only, never in browser storage, because SPEC §12 forbids patient data at rest.
+- **Fixed**: [x]
 
 ### F-012 Staleness threshold and assessment date change after a read, but the shown checks still come from the old read
 - **Where**: Import, review and patients
@@ -109,7 +111,8 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: (a) 3 concurrent imports; during a 6 s import the panel shows nothing at all (no spinner, no "Reading..."), so a user clicks again. (b) The fast 9999 result renders first, then the slow 0-day result lands and replaces it, so the table ends up showing checks from the superseded request while the box reads 9999. Same with the 44 s import of a 4 MB bundle: the screen looks idle the whole time.
 - **What should happen**: Disable the button and show "Reading file..." while a read is in flight; abort the previous request (AbortController, as the Doctor screen does) so only the newest response can ever render.
 - **Likely cause**: apps/web/src/pages/ImportReview.tsx:107-123 (onImport: no state, no abort, no disabled attribute)
-- **Fixed**: [ ]
+- **How it was fixed**: the panel keeps a `reading` flag: the button is disabled, says "Reading file...", carries aria-busy, and the message line names the file. A read sequence number means only the newest answer can render. Tested in apps/web/e2e/import.spec.ts with a three-second first answer: one request, the button refuses a second press, and the slow first answer never replaces the fast second one.
+- **Fixed**: [x]
 
 ### F-014 Changing a decision after "Use reviewed values" leaves the filled-in patient and the applied panel stale with no warning
 - **Where**: Import, review and patients
@@ -117,7 +120,8 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: The Doctor screen's creatinine box still holds 72 and the panel still says "Weight 64 kg". No message says the applied values no longer match the review above them, and the Simulate button is live.
 - **What should happen**: Any change to a decision after an apply must mark the applied panel as out of date (or clear the filled-in fields) and say "Press Use reviewed values again".
 - **Likely cause**: apps/web/src/pages/ImportReview.tsx:203-217 / apps/web/src/pages/Doctor.tsx:240 (imported panel has no link back to the current choices)
-- **Fixed**: [ ]
+- **How it was fixed**: the panel stamps the decisions it was built from (`builtWith`) and compares that stamp with the current choices, so changing a decision after "Use reviewed values" says the filled-in patient no longer matches the review.
+- **Fixed**: [x]
 
 ### F-015 A second import keeps the first file's values in the form while saying those fields are not in the file
 - **Where**: Import, review and patients
@@ -125,7 +129,8 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: The panel says "Filled in from the reviewed file. Not in the file, enter by hand: sex, birth_date, creatinine." while the form still holds Female / 45 / 72 from the first document. The panel never names which file it came from, so values from document A are simulated under the heading of document B.
 - **What should happen**: Applying a new file should clear the fields it does not provide (or name the file and value for every field it kept), and the panel must name the document each value came from.
 - **Likely cause**: apps/web/src/pages/Doctor.tsx:122-127 (onBuilt only sets non-null fields and never clears)
-- **Fixed**: [ ]
+- **How it was fixed**: onBuilt in apps/web/src/pages/Doctor.tsx now replaces every field the file covers and clears every field it does not, so no value from an earlier document can survive into a later one.
+- **Fixed**: [x]
 
 ### F-016 Loading another file silently throws away an in-progress review
 - **Where**: Import, review and patients
@@ -133,7 +138,8 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: The whole review table and all decisions vanish instantly. The only new text is "Loaded: made-up-lab-report.pdf". No confirmation, no undo, no record of the work done.
 - **What should happen**: Ask before discarding a review with decisions in it ("Discard 4 reviewed values and read another file?"), or keep the previous review until the new file is actually read.
 - **Likely cause**: apps/web/src/pages/ImportReview.tsx:91-96 (load() resets result and choices unconditionally)
-- **Fixed**: [ ]
+- **How it was fixed**: load() counts the reviewed values and asks before discarding them ("Discard 3 reviewed values and read X instead?"). The review also survives a tab switch, because it is held in useKept.
+- **Fixed**: [x]
 
 ### F-017 An edited value gets no plausibility check: creatinine 999999 umol/L is accepted into the simulation
 - **Where**: Import, review and patients
@@ -149,7 +155,8 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: The New value box reads 80123 (not 123). Typing letters works too: "80123jar". That 80123 umol/L then passes straight through "Use reviewed values" into the creatinine field.
 - **What should happen**: Focusing the edit box from the keyboard flow should select the existing text (or start empty), and the box should reject non-numeric input for numeric fields.
 - **Likely cause**: apps/web/src/pages/ImportReview.tsx:190-195 (focus() without select())
-- **Fixed**: [ ]
+- **How it was fixed**: the edit box is selected, not just focused, so typing replaces the original number instead of being appended to it.
+- **Fixed**: [x]
 
 ### F-019 Every uncertainty range on the Doctor screen is printed without its unit
 - **Where**: Look, layout and typography
@@ -165,7 +172,8 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: Doctor screen reports plasma concentration in mcg/L and kidney function as "eGFR 79.5 mL/min/1.73 m²". The Whole body tab asks for "Target lower (mg/L)" / "Target upper (mg/L)" and "Glomerular filtration rate (mL/min)". The Simple model tab also uses "Target lower (mg/L)". So a target typed as 0.05 on one tab is the same number as 50 on another, and GFR is body-surface-normalised on one tab but not on the other, with nothing on screen saying so.
 - **What should happen**: One display unit per quantity across the whole product (mcg/L for plasma concentration), or an explicit unit selector with the conversion stated. GFR must be labelled consistently (mL/min/1.73 m² everywhere, or clearly marked as absolute mL/min).
 - **Likely cause**: /home/user/virtualpatient/apps/web/src/pages/WholeBody.tsx and pages/Simulate.tsx (Simple model) label strings vs pages/Doctor.tsx
-- **Fixed**: [ ]
+- **How it was fixed**: the expert boxes keep mg/L, which is the unit the models they reproduce are published in, and each one now prints its own value in the product's reporting unit under the box ("20 mg/L is 20,000 mcg/L, the unit every result in this app is reported in", apps/web/src/ui/format.ts alsoInMicrogramsPerLitre). The whole-body GFR box says what it is: "Absolute, not normalised to 1.73 m². The doctor screen reports eGFR in mL/min/1.73 m², which is a different number for the same kidney." No value is converted behind the reader's back, which SPEC §14 forbids.
+- **Fixed**: [x]
 
 ### F-021 HLA result stays on screen after the drug and the genotype are changed, contradicting both
 - **Where**: Regimen builder and regimens
@@ -205,7 +213,8 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: The whole page is replaced by "Unexpected Application Error! Maximum call stack size exceeded / RangeError … at DoseTimeline (…DoseTimeline.tsx:41:20)" plus the React Router developer note. Zero buttons or links remain (controls on crash screen: []), and the entire regimen is gone. Only a browser reload recovers, and that also discards the regimen.
 - **What should happen**: Cap the number of doses (and say so), and never let a typed value take down the route. The route needs an errorElement that keeps the user's work and offers a way back.
 - **Likely cause**: apps/web/src/components/DoseTimeline.tsx:72 — `Math.max(0, ...lines.flatMap(l => l.times.map(...)))` spreads one argument per dose and blows the call-stack limit; `doseTimes` in RegimenBuilder.tsx:67 builds the array with no upper bound.
-- **Fixed**: [ ]
+- **How it was fixed**: the timeline takes its bounds with reduce instead of spreading one argument per dose, and the builder refuses a course longer than the server's own MAX_DOSES (200) in words. Re-probed at 150,000 doses on /regimens: the shell, the rail and the whole regimen stay, with no page error.
+- **Fixed**: [x]
 
 ### F-026 Switching the dose unit writes a floating-point artefact into the dose box while the confirmation claims a clean number
 - **Where**: Regimen builder and regimens
@@ -213,7 +222,8 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: The Dose box now reads 1004.9999999999999 while the status line says "Converted 1.005 mg to 1,005 mcg, the same amount." and the timeline says "1,005 mcg". Three different renderings of one dose, and the editable box (the value that is actually sent) is the corrupted one. 360 of the 20,000 x.xxx mg values below 20 mg do this (1.001, 1.003, 1.005, 1.007 …).
 - **What should happen**: Round the converted value to a sensible dose precision before putting it back in the field, so the box, the status line and the timeline agree.
 - **Likely cause**: apps/web/src/pages/RegimenBuilder.tsx:253-254 — `const converted = unit === "mcg" ? x * 1000 : x / 1000; update(l.key, { unit, dose: String(converted) })`.
-- **Fixed**: [ ]
+- **How it was fixed**: convertDose works to a fixed precision, so 1.005 mg becomes exactly 1005 mcg in the box, in the message and on the timeline. Tested in apps/web/e2e/regimen-builder.spec.ts.
+- **Fixed**: [x]
 
 ### F-027 A dose below 0.0000005 mg is shown on the timeline as "0 mg", and converting it claims 0 mg equals 0.0001 mcg
 - **Where**: Regimen builder and regimens
@@ -221,7 +231,8 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: Timeline reads "0 mg Intravenous bolus". The status line then reads "Converted 0 mg to 0.0001 mcg, the same amount." — which asserts 0 mg = 0.0001 mcg. Switching back puts the string "1e-7" (scientific notation) into the dose box.
 - **What should happen**: Never render a non-zero dose as 0. Show it in a form that cannot be read as zero, and never print a conversion sentence whose two sides are not equal as written.
 - **Likely cause**: apps/web/src/pages/RegimenBuilder.tsx:54-55 — `exactDose` uses toLocaleString with maximumFractionDigits: 6, so anything under 5e-7 formats as "0"; the same helper formats both sides of the message at line 256.
-- **Fixed**: [ ]
+- **How it was fixed**: exactDose never writes a non-zero dose as "0": a dose under the places shown is written in full, so the conversion line reads "Converted 1 × 10⁻⁷ mg to 0.0001 mcg, the same amount." The box itself gets plain decimal text (doseBoxText), so converting back puts "0.0000001" in it rather than "1e-7". Tested in apps/web/e2e/regimen-builder.spec.ts.
+- **Fixed**: [x]
 
 ### F-028 Result stays on screen as current after the inputs are changed (100-fold misread)
 - **Where**: Resilience and failure handling
@@ -836,7 +847,7 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: All nine combinations give the identical "Rule not loaded yet" answer for abacavir/allopurinol — the radios are inert, and HLA-B*57:01 (abacavir) and HLA-B*58:01 (allopurinol) have no input at all. For oxcarbazepine, setting only HLA-A*31:01 gives "No HLA result entered"; the form gives no hint beforehand that A*31:01 is not used for that drug.
 - **What should happen**: Show only the alleles the selected drug's rule uses, name the allele the drug actually needs, and say before submission which entered results will be ignored.
 - **Likely cause**: apps/web/src/pages/HlaPanel.tsx:93-110 renders every allele from /hla/drugs for every drug, regardless of which the chosen drug's rule reads.
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-104 The headline HLA row asserts a genotype the user marked "Not tested"
 - **Where**: Regimen builder and regimens
@@ -844,7 +855,7 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: The bold headline reads "Guideline row found: HLA-B*15:02 negative and HLA-A*31:01 negative" and the body says "Normal risk of carbamazepine-induced SJS/TEN, DRESS, and MPE" — flatly contradicting the "Not tested" radio still selected on screen. The CPIC footnote that justifies assuming negative is several paragraphs lower in small text.
 - **What should happen**: The headline should state the assumption at the point of the claim, e.g. "HLA-B*15:02 not tested — assumed negative per CPIC footnote a; HLA-A*31:01 negative", so the row can never be read as a test result the patient does not have.
 - **Likely cause**: apps/web/src/pages/HlaPanel.tsx:132-139 prints `data.genotype_row` verbatim with no cross-check against the entered `geno`.
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-105 Duplicate medicines generate React duplicate-key errors in the pre-check list
 - **Where**: Regimen builder and regimens
@@ -950,7 +961,7 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: Body-mass index reads "6800000.0 kg/m²" and is badged "Exact (definition)" with an empty grade-reasons list — no out-of-range flag at all, even though the sibling rows do flag it (BSA is marked "Extrapolated, not validated" and lean body weight is "Blocked: outside the equation's validated range ... BMI_ABOVE_VALIDATED_RANGE"). The number itself breaks three of the project's own ISMP rules at once: a trailing zero (REQ-099, "6.00 read as 600"), no thousands separator, and it is presented as exact.
 - **What should happen**: BMI needs the same domain check as its neighbours (blocked or flagged above a plausible ceiling), and must go through the shared formatter: "6,800,000 kg/m²" at most, and ideally no value at all for an impossible body.
 - **Likely cause**: apps/api/src/vp_api/derive.py — the bmi item carries no domain rule and its value string is built with raw pint formatting rather than the display rules in apps/web/src/ui/format.ts.
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-118 A 50 MB request body is accepted and the whole 50 MB of user input is echoed back in the error message
 - **Where**: Resilience and failure handling
@@ -958,7 +969,7 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: HTTP 422 with a response of 50,000,033 bytes: the error detail is `no drug model for 'mmmm…'` containing the entire 50 MB string. There is no request body size limit, and unbounded user input is reflected verbatim. The web client would hand that string straight to `<p role="alert">`.
 - **What should happen**: Cap the request body size (reject oversize bodies with 413), and truncate any user-supplied value echoed in an error message to a short excerpt.
 - **Likely cause**: apps/api/src/vp_api/clinician.py — the unknown-drug HTTPException interpolates the raw `drug` value; no body-size middleware in apps/api/src/vp_api/app.py.
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-119 Collapsed nav rail renders a JavaScript function's source as its class attribute, so every icon looks like the current page
 - **Where**: Shell, navigation and safety notices
@@ -966,15 +977,16 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: In the rail, all nine links compute to backgroundColor rgb(227,243,245) and font-weight 600 — the 'current page' styling — even though only Evidence carries aria-current="page". The DOM class attribute is literally the stringified source of navClass: `function navClass({ isActive }) { const base = "relative flex ... hover:bg-accent-soft"; return isActive ? `${base} bg-accent-soft font-semibold before:absolute ...` : base; }`. Space-splitting that string hands every link both the base and the active utility classes plus junk tokens such as `hover:bg-accent-soft";`. In the expanded menu the same links behave correctly (only the active one is highlighted).
 - **What should happen**: The rail must highlight exactly the current screen. Radix's Tooltip.Trigger asChild merges a string className onto the child, which defeats React Router's function form of className — pass a plain string computed from useMatch/isActive, or move the Tooltip.Trigger inside/outside so the NavLink keeps its own className function.
 - **Likely cause**: apps/web/src/components/Layout.tsx:368 (`className={navClass}` on the NavLink) combined with apps/web/src/components/Layout.tsx:386-387 (`<Tooltip.Trigger asChild>{link}</Tooltip.Trigger>` in the railed branch).
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-120 Footer keeps claiming "API: connected" after the API has gone away
 - **Where**: Shell, navigation and safety notices
 - **How to see it**: Load any route with the API up (footer shows 'API: connected'), then make the API unreachable (here: page.route('**/health') and '**/api/**' set to abort). Navigate between Evidence, Reports and Compare and wait. Script: /tmp/claude-0/s/757014597005/scratchpad/probe/shell-12-api.cjs case B
 - **What happens**: The footer still reads 'API: connected' with the green dot, indefinitely, across three client-side navigations and 5+ extra seconds, while every API request is failing.
+- **How it was fixed**: under F-110, with the same mechanism: a 30 s interval, a re-read when the tab comes back, and an immediate re-read whenever any request fails.
 - **What should happen**: The system-state indicator should re-check periodically (and/or on route change, and on any failed API call) and flip to 'not reachable'. A status light that is only ever correct for the first second after load is worse than none in a tool whose numbers come from that API.
 - **Likely cause**: apps/web/src/components/SafetyFooter.tsx:14-23 — the fetch('/health') runs once in a useEffect with an empty dependency array and is never repeated.
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-121 Left nav slides under the sticky header when the page scrolls, clipping the top menu item
 - **Where**: Shell, navigation and safety notices
@@ -982,7 +994,7 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: The header occupies 0–109 px and sets --vp-header-h: 109px, but after scrolling the nav's getBoundingClientRect().top is 79.4 px — 30 px above the header's bottom edge. The 'Home' entry is sliced horizontally in half by the patient banner and its upper half is unclickable; on /evidence the same happens (navTop 79.7).
 - **What should happen**: The nav should stay pinned at exactly the header's bottom edge at every scroll position and never be overlapped.
 - **Likely cause**: apps/web/src/index.css:687-697 — `.vp-nav` is position:sticky with top:var(--vp-header-h) but also height:calc(100svh - var(--vp-header-h)); on short pages that height exceeds what the containing flex item can offer, so the sticky box clamps and is dragged up under the z-30 header.
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-122 Layout collapses at 768–1023 px whenever a page supplies context-panel content
 - **Where**: Shell, navigation and safety notices
@@ -990,7 +1002,8 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: At 820 px the nav keeps 208 px and the context panel keeps 377 px, leaving the main column 235 px. Headings break one word per line ('Regimen / builder', 'Find a drug / with a / model'), the 'Other medicine (' field label is cut off mid-word and the 'Add to timeline' button is clipped by the panel edge. The page is effectively unusable on a tablet or a half-screen laptop window.
 - **What should happen**: Below about 1024 px the context panel should drop below the page at full width, as the CSS comment there intends — the main column should never be squeezed to 235 px.
 - **Likely cause**: apps/web/src/index.css:716-724 stacks the panel only under @media (max-width: 63.99rem) using `width:auto !important`, which does not take it out of the flex row started at md (768 px) by apps/web/src/components/Layout.tsx:122 `md:flex-row`.
-- **Fixed**: [ ]
+- **How it was fixed**: already put right by the panel work for F-081 and F-082, and measured again here: at 820, 900 and 1010 px the panel takes no width and the body column gets 612, 692 and 802 px, with no sideways scroll.
+- **Fixed**: [x]
 
 ### F-123 Single-key shortcuts fire through open modal dialogs
 - **Where**: Shell, navigation and safety notices
@@ -998,7 +1011,7 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: [ collapses the left menu behind the modal (data-railed goes false → true). g p navigates the app to /patients while the Keyboard-shortcuts dialog stays open on top — the user ends up on a different screen with a modal still covering it, and the page behind the dialog has silently changed.
 - **What should happen**: While a modal dialog or the palette is open, the app-wide single-key shortcuts and the g-chord should be inert; only Esc (and the dialog's own keys) should act.
 - **Likely cause**: apps/web/src/shell/useShortcuts.ts:34 — the guard only skips text fields (typing()) and defaultPrevented events; it has no notion of an open modal.
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-124 Focus is dumped on <body> after closing the command palette or the shortcuts dialog
 - **Where**: Shell, navigation and safety notices
@@ -1006,7 +1019,7 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: In all four cases document.activeElement is BODY after Esc. A keyboard-only user loses their place entirely and has to Tab from the top of the document again.
 - **What should happen**: Closing either overlay must return focus to the control that opened it (the Search button, the shortcuts button) or, when opened by a keyboard shortcut, to the element that had focus beforehand.
 - **Likely cause**: apps/web/src/shell/CommandPalette.tsx:31 (cmdk Command.Dialog) and apps/web/src/shell/ShortcutsDialog.tsx:26 (Radix Dialog.Content) — neither supplies onCloseAutoFocus / a stored trigger ref, and the palette has no trigger element at all when opened via Ctrl+K.
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-125 Patient banner prints the age raw: no unit, no bounds, no thousands separator
 - **Where**: Shell, navigation and safety notices
@@ -1630,3 +1643,29 @@ wastes time or hides meaning; **minor** is polish.
 - (Shell, navigation and safety notices) Fix the nav geometry once: max-height instead of height on .vp-nav, its own internal scroll, a z-index above the content but below the header, and a single breakpoint shared by the flex row and the context panel so the 768–1023 px window stacks the panel instead of crushing the page to 235 px.
 - (Shell, navigation and safety notices) Give the collapsed rail a correct and obvious 'you are here' state (accent bar plus filled icon on the active item only), keep the tooltips, and add a 'pinned patient' chip so a clinician working in the rail still sees who the numbers are about.
 - (Shell, navigation and safety notices) A global status/alert area in the shell: a toast region for 'Run finished', 'Report saved', 'Connection lost', and a count of unresolved critical alerts in the patient banner that stays visible across routes rather than per page.
+
+### F-189 Section jump links on the patient builder are smaller than a touch target and too close together
+- **Where**: Patient Builder
+- **How to see it**: /patients, with any saved patient loaded. axe-core, rules target-size and target-offset, 80 violations.
+- **What happens**: Each jump link in the "Sections" strip is about 20 px tall, and the rows are 4 px apart, so the safe clickable space around one is 16.8 px across where WCAG 2.2 AA asks for 24 px. Two neighbouring links are easy to hit by mistake on a touch screen, and the brief's own quality bar names the same number.
+- **What should happen**: every link at least 24 px tall with at least 24 px of clear space.
+- **How it was fixed**: min-h-6 and py-1 on each link, and the strip's gaps widened to 24 px across and 12 px down. axe passes in light and dark.
+- **Fixed**: [x]
+
+### F-190 Both "first dose on the regimen clock" boxes refuse hour 0, which is the app's own example
+- **Where**: Expert screens (whole body, interactions, simple model)
+- **How to see it**: /simulate → Interactions (expert) → "Fill in made-up example". Read the second medicine's "First dose, on the regimen clock".
+- **What happens**: The example fills 0 h, and the same box prints "0 h is outside what is physically possible, so it looks like a typing mistake (1 to 8,760 h)." The screen's own help line two rows above says "0 h is the first dose of any medicine in the regimen", so the app contradicts itself and calls its own example impossible.
+- **What should happen**: hour 0 is the start of the regimen clock and the commonest answer; the box should accept it.
+- **Likely cause**: both start boxes were given `ranges.horizon`, the simulation horizon, which cannot be zero. A start time and a horizon are different quantities.
+- **How it was fixed**: a `start_h` range of 0 to 8,760 h added in apps/api/src/vp_api/ranges.py, and both boxes in apps/web/src/pages/Interaction.tsx read it. Re-probed: all three start boxes now read "Accepted here: 0 to 8,760 h" and the example raises nothing.
+- **Fixed**: [x]
+
+### F-191 Both expert screens let the run button be pressed while a box is refusing its value, and pressing it does nothing at all
+- **Where**: Expert screens (whole body, interactions, simple model)
+- **How to see it**: /simulate → Interactions (expert) → "Fill in made-up example" → set "Number of doses" to 201 → press "Run interaction".
+- **What happens**: The button stays live. Pressing it produces no run, no new message and no change anywhere: the only text on the screen is the field's own message, which is forty boxes up the page and easy to miss. The reader presses again, and nothing happens again.
+- **What should happen**: the button says it is waiting, and names the box to look at.
+- **Likely cause**: the field knew it was refusing the value; the form did not. `blocking` lived inside Num and was never lifted.
+- **How it was fixed**: a FieldIssues registry (apps/web/src/ui/fieldIssues.tsx) that each Num registers into while it refuses, and the form reads: the run button is disabled and one sentence under it names the boxes ("Run interaction is waiting on a box that cannot be used as typed: Number of doses. Each one says what it will take."). Both expert screens use it. A form with no provider is unaffected, so no screen is forced to adopt it.
+- **Fixed**: [x]

@@ -42,6 +42,14 @@ class HlaAssessment:
     reactions: tuple[str, ...]
     hypersensitivity_type: str
     notes: tuple[str, ...]
+    assumed_negative: tuple[str, ...]
+    """Alleles this row treats as negative that the patient was not tested for.
+
+    CPIC Table 2 footnote a allows one of the two to be assumed negative when the other was
+    tested, and the guideline's own row text then reads "negative" for both. Printed on its
+    own, that row asserts a result the patient does not have (docs/FAULT_LIST.md F-104), so
+    the assumption travels with it and the screen states it beside the claim.
+    """
     source: str
     source_locator: str
 
@@ -87,6 +95,7 @@ def _mk(  # noqa: PLR0913, PLR0917
     recs: tuple[Recommendation, ...],
     reactions: tuple[str, ...],
     notes: tuple[str, ...],
+    assumed: tuple[str, ...] = (),
 ) -> HlaAssessment:
     return HlaAssessment(
         drug=drug,
@@ -97,6 +106,7 @@ def _mk(  # noqa: PLR0913, PLR0917
         reactions=reactions,
         hypersensitivity_type=TYPE_IV,
         notes=notes,
+        assumed_negative=assumed,
         source=CBZ_SOURCE,
         source_locator=locator,
     )
@@ -116,6 +126,14 @@ def _carbamazepine(b1502: Hla, a3101: Hla) -> HlaAssessment:
         notes.append(FOOTNOTE_A)
     b = Hla.NEGATIVE if b1502 is Hla.NOT_TESTED and a3101 is not Hla.NOT_TESTED else b1502
     a = Hla.NEGATIVE if a3101 is Hla.NOT_TESTED and b1502 is not Hla.NOT_TESTED else a3101
+    assumed = tuple(
+        name
+        for name, entered, used in (
+            ("HLA-B*15:02", b1502, b),
+            ("HLA-A*31:01", a3101, a),
+        )
+        if entered is Hla.NOT_TESTED and used is Hla.NEGATIVE
+    )
     cbz, t2 = "carbamazepine", "Table 2"
     every = ("SJS/TEN", "DRESS", "MPE")
     if b is Hla.NOT_TESTED:
@@ -136,6 +154,7 @@ def _carbamazepine(b1502: Hla, a3101: Hla) -> HlaAssessment:
             ),
             ("SJS/TEN",),
             tuple(notes),
+            assumed,
         )
     if a is Hla.POSITIVE:
         return _mk(
@@ -158,6 +177,7 @@ def _carbamazepine(b1502: Hla, a3101: Hla) -> HlaAssessment:
             ),
             every,
             tuple(notes),
+            assumed,
         )
     return _mk(
         cbz,
@@ -167,6 +187,7 @@ def _carbamazepine(b1502: Hla, a3101: Hla) -> HlaAssessment:
         (_strong("Use carbamazepine per standard dosing guidelines."),),
         every,
         tuple(notes),
+        assumed,
     )
 
 
@@ -227,7 +248,7 @@ def assess(drug: str, genotypes: dict[str, Hla]) -> HlaAssessment:
         allele, doi = PENDING[drug]
         return HlaAssessment(
             drug=drug, status="pending_source", genotype_row=None, implication=None,
-            recommendations=(), reactions=(), hypersensitivity_type="",
+            recommendations=(), reactions=(), hypersensitivity_type="", assumed_negative=(),
             notes=(f"A CPIC guideline covers {allele} and {drug} ({doi}), but its "
                    "recommendation table has not been read yet (full text not in PubMed "
                    "Central), so no rule is applied. Check the guideline directly.",),
@@ -237,3 +258,15 @@ def assess(drug: str, genotypes: dict[str, Hla]) -> HlaAssessment:
 
 
 DRUGS = ("carbamazepine", "oxcarbazepine", *PENDING)
+
+ALLELES_USED: dict[str, tuple[str, ...]] = {
+    "carbamazepine": ("HLA-B*15:02", "HLA-A*31:01"),
+    "oxcarbazepine": ("HLA-B*15:02",),
+    **{drug: (allele,) for drug, (allele, _doi) in PENDING.items()},
+}
+"""Which alleles each drug's own table reads.
+
+The screen used to offer both of the carbamazepine alleles for every drug, so for abacavir
+and allopurinol nine combinations of radios gave the same answer and the allele those drugs
+actually need could not be entered at all (docs/FAULT_LIST.md F-103).
+"""

@@ -480,3 +480,68 @@ test("number of doses takes whole numbers only, and shows what is accepted", asy
   await doses.fill("2.5");
   await expect(page.getByText("must be a whole number").first()).toBeVisible();
 });
+
+test("hour 0 is accepted as a first dose, because it starts the regimen clock", async ({
+  page,
+}) => {
+  // Covers: REQ-102
+  // Both start boxes read the simulation horizon's range (1 h and up), so the screen called
+  // its own made-up example "outside what is physically possible" (F-190).
+  await page.route("**/api/v1/demo/ranges", (route) =>
+    route.fulfill({
+      json: {
+        note: "test",
+        fields: [
+          {
+            field: "start_h",
+            ranges: [
+              {
+                kind: "plausible",
+                label: "Accepted here",
+                low: 0,
+                high: 8760,
+                unit: "h",
+                qualifier: null,
+                source: "VirtualPatient input check, not a clinical range",
+                source_locator: "set by this app, not by a source",
+              },
+            ],
+          },
+        ],
+      },
+    }),
+  );
+  await open(page, fakeResult());
+  const start = page
+    .getByLabel("First dose of the victim drug, on the regimen clock")
+    .first();
+  await expect(start).toHaveAttribute("min", "0");
+  await start.fill("0");
+  await expect(
+    page.getByText("outside what is physically possible"),
+  ).toHaveCount(0);
+});
+
+test("the run button says which box it is waiting on, and will not fire meanwhile", async ({
+  page,
+}) => {
+  // Covers: REQ-102
+  // The button stayed live with a refused value in the form, and pressing it did nothing at
+  // all: no run, no message, and the field's own message forty boxes up the page (F-191).
+  const seen: object[] = [];
+  await open(page, fakeResult(), seen);
+  await page.getByRole("button", { name: /made-up example/ }).click();
+  const run = page.getByRole("button", { name: "Run interaction" });
+  await expect(run).toBeEnabled();
+
+  await page.getByLabel("Number of doses").first().fill("201");
+  await expect(page.getByTestId("interaction-blocked")).toContainText(
+    "Number of doses",
+  );
+  await expect(run).toBeDisabled();
+  expect(seen).toHaveLength(0);
+
+  await page.getByLabel("Number of doses").first().fill("6");
+  await expect(page.getByTestId("interaction-blocked")).toHaveCount(0);
+  await expect(run).toBeEnabled();
+});

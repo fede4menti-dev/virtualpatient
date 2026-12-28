@@ -359,7 +359,17 @@ test("an absurd horizon is refused, naming the limit", async ({ page }) => {
       json: { detail: "should not be reached" },
     });
   });
-  await page.getByRole("button", { name: "Run whole-body simulation" }).click();
+  // The run button is now held until the box is fixed, and says which box (F-191), so there
+  // is nothing to press and nothing is sent.
+  const run = page.getByRole("button", { name: "Run whole-body simulation" });
+  await expect(run).toBeDisabled();
+  await expect(page.getByTestId("wholebody-blocked")).toContainText(
+    "Simulate up to",
+  );
   await expect(page.getByTestId("pbpk-results")).toBeHidden();
   expect(sent).toBe(0);
+
+  await horizon.fill("24");
+  await expect(run).toBeEnabled();
+  await expect(page.getByTestId("wholebody-blocked")).toHaveCount(0);
 });

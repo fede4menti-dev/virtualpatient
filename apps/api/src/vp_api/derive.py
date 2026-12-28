@@ -16,6 +16,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, Field
 
+from vp_api import ranges
 from vp_core import Grade, GradeReason
 from vp_evidence.drafts import DraftBundle, load_bundle
 from vp_patient.coefficients import DraftBundleSource
@@ -28,6 +29,7 @@ from vp_patient.equations import (
     ffm_janmahasatian,
     qtc_fridericia,
 )
+from vp_reporting import display
 from vp_units.pydantic_types import Length, Mass, MassConcentration, MolarConcentration, Time
 
 
@@ -206,11 +208,34 @@ def _bmi_item(req: DeriveRequest) -> DerivedItem:
     if missing:
         return DerivedItem(key="bmi", label="Body-mass index", status="missing", missing=missing)
     b = bmi(req.height, req.weight)  # type: ignore[arg-type]
+    # The widest BMI the accepted input ranges can produce: the heaviest body this app will
+    # take over the shortest it will take. Above it the number cannot have come from values
+    # this app checked, and it was being printed as "Exact (definition)" with no flag at all
+    # (docs/FAULT_LIST.md F-117).
+    w_low, w_high, _w_unit = ranges.ACCEPTED["weight"]
+    h_low, _h_high, _h_unit = ranges.ACCEPTED["height"]
+    widest = w_high / (h_low / 100.0) ** 2
+    narrowest = w_low / (_h_high / 100.0) ** 2
+    value = b.to("kg/m**2").magnitude
+    outside = not narrowest <= value <= widest
     return DerivedItem(
         key="bmi",
         label="Body-mass index",
         status="ok",
-        value=f"{b.magnitude:.1f} kg/m²",
+        # The shared formatter, so a thousands separator is there and a trailing zero is not
+        # (REQ-099). Raw pint formatting printed "6800000.0 kg/m²".
+        value=display.quantity(value, "kg/m**2"),
+        domain="outside" if outside else None,
+        domain_reasons=(
+            [
+                "This value cannot come from a height and a weight this app accepts "
+                f"({display.span(narrowest, widest, 'kg/m**2')} is the whole range they can "
+                "produce), so it is not a measurement of a body. BMI itself is a definition, "
+                "so nothing above is wrong with the arithmetic."
+            ]
+            if outside
+            else []
+        ),
         formula="BMI = weight / height²",
         citation="Definition (no coefficients)",
         inputs={"height": f"{req.height:~P}", "weight": f"{req.weight:~P}"},

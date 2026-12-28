@@ -3,7 +3,7 @@
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict
 
-from vp_immune import DRUGS, Hla, assess
+from vp_immune import ALLELES_USED, DRUGS, Hla, assess
 
 ALLELES = ("HLA-B*15:02", "HLA-A*31:01")
 
@@ -25,6 +25,8 @@ class HlaResponse(BaseModel):
     drug: str
     status: str
     genotype_row: str | None
+    assumed_negative: list[str]
+    """Alleles the row treats as negative that the patient was not tested for (F-104)."""
     implication: str | None
     recommendations: list[RecommendationOut]
     reactions: list[str]
@@ -40,8 +42,17 @@ def router() -> APIRouter:
     r = APIRouter(prefix="/api/v1/demo/hla", tags=["demo"])
 
     @r.get("/drugs")
-    def drugs() -> dict[str, list[str]]:
-        return {"drugs": list(DRUGS), "alleles": list(ALLELES)}
+    def drugs() -> dict[str, object]:
+        """The drugs, the alleles this endpoint accepts, and which each drug's table reads.
+
+        The screen offered both carbamazepine alleles for every drug, so radios that changed
+        nothing sat beside drugs whose own allele could not be entered (F-103).
+        """
+        return {
+            "drugs": list(DRUGS),
+            "alleles": list(ALLELES),
+            "alleles_by_drug": {d: list(a) for d, a in ALLELES_USED.items()},
+        }
 
     @r.post("/assess")
     def do_assess(req: HlaRequest) -> HlaResponse:
@@ -56,6 +67,7 @@ def router() -> APIRouter:
             drug=a.drug,
             status=a.status,
             genotype_row=a.genotype_row,
+            assumed_negative=list(a.assumed_negative),
             implication=a.implication,
             recommendations=[
                 RecommendationOut(text=x.text, classification=x.classification)

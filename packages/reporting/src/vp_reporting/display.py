@@ -47,9 +47,13 @@ _UNIT_WORDS: list[tuple[re.Pattern[str], str]] = [
     (re.compile(r"(^|[^a-zA-Z])I?U(?![a-zA-Z])"), r"\1units"),
     # micromol: the wire's ASCII "umol" becomes the micro sign (the UK unit for creatinine).
     (re.compile(r"(^|[^a-zA-Z])umol(?![a-zA-Z])"), "\\1\u00b5mol"),
-    (re.compile(r"\*"), "\u00b7"),
+    # The powers come first: pint writes "kg/m**2", and turning "*" into "·" before them gave
+    # "kg/m··2" (docs/FAULT_LIST.md F-117, the same ordering bug as in the web formatter).
+    (re.compile(r"\*\*2"), "\u00b2"),
+    (re.compile(r"\*\*3"), "\u00b3"),
     (re.compile(r"\^2"), "\u00b2"),
     (re.compile(r"\^3"), "\u00b3"),
+    (re.compile(r"\*"), "\u00b7"),
     (re.compile(r"(\d)(m[\u00b2\u00b3])"), r"\1 \2"),
     (re.compile(r"^percent$"), "%"),
     (re.compile(r"^1/h$"), "/h"),

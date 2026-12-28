@@ -112,6 +112,15 @@ EXCLUSION_TEXT: dict[str, str] = {
 }
 
 
+MAX_NAME_CHARS = 120  # literal-ok: input-size limit, not a clinical value
+"""Longest drug name this endpoint takes.
+
+No medicine's name approaches it. Without it a 50 MB string was accepted and echoed back
+whole in "no drug model for ...", which the screen hands straight to an alert
+(docs/FAULT_LIST.md F-118).
+"""
+
+
 class ClinicianRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -121,7 +130,7 @@ class ClinicianRequest(BaseModel):
     exclusions: list[Exclusion]
     confirmed_none: bool
     """The clinician confirmed that nothing on the checklist applies."""
-    drug: str = Field(min_length=1)
+    drug: str = Field(min_length=1, max_length=MAX_NAME_CHARS)
     route: Literal["iv_bolus", "iv_infusion", "oral"]
     infusion_duration: Time | None = None
     """Length of each constant-rate infusion (iv_infusion only)."""

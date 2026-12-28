@@ -183,6 +183,11 @@ The other 23 were checked and kept as they are; each has a test or a CI step beh
 | P0-21 report | Done: `docs/reports/phase0.md` |
 | Phase 1 groundwork (ahead of review, W-22) | Linear PK engine, closed forms, NCA, GMFE, Monte Carlo, Sobol, demo pages |
 
+- **M-51**: numbered a new fault F-125 when the list already had an unfixed F-125 of its own, so
+  two different faults shared a number for one commit. Renumbered the new one F-189, the next
+  free number. Rule: read the last `### F-` heading in docs/FAULT_LIST.md and count the headings
+  before adding one, rather than counting the ticks.
+
 ## How to check this work
 - CI: GitHub → Actions, branch `claude/phase0-foundations`.
 - Locally: `tools/check_all.sh` (DB tests need `VP_TEST_ADMIN_URL`, see `conftest.py`).

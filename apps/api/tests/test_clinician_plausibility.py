@@ -72,3 +72,34 @@ def test_a_non_finite_number_is_refused_by_field(field: str, token: str) -> None
     detail = r.json()["detail"]
     said = detail if isinstance(detail, str) else json.dumps(detail)
     assert "not a measurable value" in said or field in said, said
+
+
+def test_a_name_too_long_to_be_a_name_is_refused_without_echoing_it() -> None:
+    """A 50 MB drug name was accepted and echoed back whole in the refusal.
+
+    The screen hands that message straight to an alert, so the reader's own 50 MB of input
+    came back at them (docs/FAULT_LIST.md F-118).
+    """
+    huge = "m" * 50_000
+    r = post(drug=huge)
+    assert r.status_code == 422, r.status_code
+    said = json.dumps(r.json())
+    assert len(said) < 2_000, len(said)
+    assert "m" * 500 not in said
+
+
+def test_a_body_larger_than_the_server_reads_is_refused_before_parsing() -> None:
+    """Over the cap the answer is 413 and nothing is read.
+
+    Covers: REQ-104
+    """
+    body = json.dumps(request())
+    padding = "x" * 15_000_000
+    r = CLIENT.post(
+        URL,
+        content=body[:-1] + f',"note":"{padding}"}}',
+        headers={"content-type": "application/json"},
+    )
+    assert r.status_code == 413, r.status_code
+    assert "larger than this server accepts" in r.json()["detail"]
+    assert len(r.content) < 1_000, len(r.content)

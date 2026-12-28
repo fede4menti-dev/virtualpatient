@@ -1,6 +1,7 @@
 import { useRef, useState, type FormEvent } from "react";
 import { runDeadline, runTimeoutMessage, runTimeoutMs } from "../sim/runLimit";
 import { useKept } from "../shell/keptState";
+import { alsoInMicrogramsPerLitre } from "../ui/format";
 import { inputStamp, StaleBanner } from "../ui/StaleResult";
 import { ErrorBoundary } from "../ui/ErrorBoundary";
 import { Num } from "../ui/Field";
@@ -316,12 +317,14 @@ function SimpleSim() {
             <Num
               label="Target lower"
               unit="mg/L"
+              help={alsoInMicrogramsPerLitre(v.lower)}
               value={v.lower}
               onChange={set("lower")}
             />
             <Num
               label="Target upper"
               unit="mg/L"
+              help={alsoInMicrogramsPerLitre(v.upper)}
               value={v.upper}
               onChange={set("upper")}
             />

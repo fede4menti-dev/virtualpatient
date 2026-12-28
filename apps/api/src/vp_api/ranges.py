@@ -190,6 +190,11 @@ def _request_limits() -> dict[str, tuple[float, float, str]]:
         "dose_interval": (0, float(MAX_HORIZON_H), "h"),
         "samples": (float(MIN_SAMPLES), float(MAX_SAMPLES), "patients"),
         "horizon": (1, float(MAX_HORIZON_H), "h"),
+        # When a medicine's first dose falls on the regimen clock. Hour 0 is the start of
+        # that clock, so 0 is the commonest answer, not a mistake: both start boxes read the
+        # horizon's range by mistake and called the app's own example "outside what is
+        # physically possible" (docs/FAULT_LIST.md F-190).
+        "start_h": (0, float(MAX_HORIZON_H), "h"),
     }
 
 

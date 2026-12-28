@@ -10,6 +10,8 @@ export interface HlaResponse {
   drug: string;
   status: "rule_applied" | "genotype_needed" | "pending_source";
   genotype_row: string | null;
+  /** Alleles the row treats as negative that the patient was not tested for (F-104). */
+  assumed_negative?: string[];
   implication: string | null;
   recommendations: { text: string; classification: string }[];
   reactions: string[];
@@ -26,9 +28,14 @@ const UNREACHABLE = (e: unknown) =>
 const OLD_SERVER =
   "The demo server that is running has no HLA check. Stop it (Ctrl+C in its window) and start it again with ./demo.sh";
 
-export async function listHla(): Promise<
-  Outcome<{ drugs: string[]; alleles: string[] }>
-> {
+export interface HlaListing {
+  drugs: string[];
+  alleles: string[];
+  /** Which alleles each drug's own guideline table reads (F-103). */
+  alleles_by_drug?: Record<string, string[]>;
+}
+
+export async function listHla(): Promise<Outcome<HlaListing>> {
   let r: Response;
   try {
     r = await fetch("/api/v1/demo/hla/drugs");
@@ -37,10 +44,16 @@ export async function listHla(): Promise<
   }
   if (r.status === 404) return { ok: false, message: OLD_SERVER };
   if (!r.ok) return { ok: false, message: await serverMessage(r) };
-  return {
-    ok: true,
-    data: (await r.json()) as { drugs: string[]; alleles: string[] },
-  };
+  // A body that is not the JSON it claims to be is an answer with a message, not a thrown
+  // promise the caller never hears about (F-109).
+  try {
+    return { ok: true, data: (await r.json()) as HlaListing };
+  } catch (e) {
+    return {
+      ok: false,
+      message: `The server's answer could not be read (${e instanceof Error ? e.message : String(e)}).`,
+    };
+  }
 }
 
 /** The fields the HLA check reads before it draws anything. */
@@ -69,7 +82,15 @@ export async function assessHla(
   }
   if (r.status === 404) return { ok: false, message: OLD_SERVER };
   if (!r.ok) return { ok: false, message: await serverMessage(r) };
-  const body: unknown = await r.json();
+  let body: unknown;
+  try {
+    body = await r.json();
+  } catch (e) {
+    return {
+      ok: false,
+      message: `The server's answer could not be read (${e instanceof Error ? e.message : String(e)}).`,
+    };
+  }
   const bad = firstBadField(body, HLA_SHAPE);
   if (bad !== null)
     return { ok: false, message: wrongShapeMessage(bad, "HLA answer") };

@@ -5,7 +5,7 @@ Covers: REQ-045, REQ-034, REQ-001
 
 import pytest
 
-from vp_immune import Hla, assess
+from vp_immune import ALLELES_USED, DRUGS, Hla, assess
 
 B, A = "HLA-B*15:02", "HLA-A*31:01"
 P, N, U = Hla.POSITIVE, Hla.NEGATIVE, Hla.NOT_TESTED
@@ -68,3 +68,55 @@ def test_guidelines_not_read_apply_no_rule() -> None:
         assert "not been read" in r.notes[0]
     with pytest.raises(KeyError):
         assess("penicillin", {})
+
+
+def test_an_assumed_negative_travels_with_the_row() -> None:
+    """A row that rests on footnote a names the allele it assumed.
+
+    Covers: REQ-061
+    With HLA-B*15:02 not tested and HLA-A*31:01 negative, the guideline's own row reads
+    "HLA-B*15:02 negative and HLA-A*31:01 negative". Printed alone it asserts a result the
+    patient does not have (docs/FAULT_LIST.md F-104).
+    """
+    a = assess(
+        "carbamazepine",
+        {"HLA-B*15:02": Hla.NOT_TESTED, "HLA-A*31:01": Hla.NEGATIVE},
+    )
+    assert a.genotype_row == "HLA-B*15:02 negative and HLA-A*31:01 negative"
+    assert a.assumed_negative == ("HLA-B*15:02",)
+    # The footnote that allows it is still quoted.
+    assert any("footnote a" in n for n in a.notes)
+
+    # The other way round.
+    b = assess(
+        "carbamazepine",
+        {"HLA-B*15:02": Hla.NEGATIVE, "HLA-A*31:01": Hla.NOT_TESTED},
+    )
+    assert b.assumed_negative == ("HLA-A*31:01",)
+
+    # Both tested: nothing is assumed.
+    c = assess(
+        "carbamazepine",
+        {"HLA-B*15:02": Hla.NEGATIVE, "HLA-A*31:01": Hla.NEGATIVE},
+    )
+    assert c.assumed_negative == ()
+
+    # Neither tested: no row at all, so nothing to qualify.
+    d = assess("carbamazepine", {})
+    assert d.genotype_row is None
+    assert d.assumed_negative == ()
+
+
+def test_each_drug_names_the_alleles_its_own_table_reads() -> None:
+    """The screen offers only what the chosen drug's rule uses.
+
+    Covers: REQ-061
+    Both carbamazepine alleles were offered for every drug, so nine combinations of radios
+    gave abacavir the same answer and HLA-B*57:01 could not be entered (F-103).
+    """
+    assert ALLELES_USED["carbamazepine"] == ("HLA-B*15:02", "HLA-A*31:01")
+    assert ALLELES_USED["oxcarbazepine"] == ("HLA-B*15:02",)
+    assert ALLELES_USED["abacavir"] == ("HLA-B*57:01",)
+    assert ALLELES_USED["allopurinol"] == ("HLA-B*58:01",)
+    # Every drug the app lists has an entry, so the screen never has to guess.
+    assert set(ALLELES_USED) == set(DRUGS)

@@ -14,8 +14,10 @@ import {
   type ImportResponse,
   type ReviewedPatient,
 } from "../sim/ingestApi";
-import { formatNumber } from "../ui/format";
+import { rangeProblem, rangeText } from "../ui/Field";
+import { formatExact, formatNumber, formatUnit } from "../ui/format";
 import { useKept } from "../shell/keptState";
+import { useRanges } from "../shell/useRanges";
 import { PdfPages } from "../ui/PdfPages";
 import { TableScroller } from "../ui/TableScroller";
 
@@ -42,6 +44,20 @@ const LABEL: Record<string, string> = {
   allergy: "Allergy",
   medication: "Medication",
   condition: "Condition",
+};
+
+/**
+ * The served range field that judges each kind of value, where one exists.
+ *
+ * An edited value had no check of any kind: a creatinine of 999,999 umol/L typed into the
+ * review went straight into the form and the audit entry, and the only range check in the
+ * whole path was the one the extractor ran on the file's own value
+ * (docs/FAULT_LIST.md F-017).
+ */
+const RANGE_FIELD: Record<string, string> = {
+  creatinine: "serum_creatinine",
+  weight: "weight",
+  height: "height",
 };
 
 type Choice = {
@@ -95,6 +111,7 @@ export function ImportReview({
 }: {
   onBuilt: (p: ReviewedPatient) => void;
 }) {
+  const ranges = useRanges();
   // Kept across tab switches and nav: the panel unmounts with its tab, and a half-finished
   // review used to vanish without a word (docs/FAULT_LIST.md F-072). In memory only, like
   // every other kept form: nothing a patient typed reaches the browser's storage (SPEC §12).
@@ -240,6 +257,29 @@ export function ImportReview({
           open.push(`${LABEL[c.name]} (${c.id}) edited without a reason`);
         if (ch.value.trim() === "")
           open.push(`${LABEL[c.name]} (${c.id}) edited to an empty value`);
+        // The same check the form's own boxes run, so a slipped keystroke is caught here
+        // rather than being carried into the simulation and the audit entry (F-017).
+        const field = RANGE_FIELD[c.name];
+        const hints = field ? (ranges[field] ?? []) : [];
+        if (hints.length > 0 && ch.value.trim() !== "") {
+          const n = Number(ch.value);
+          if (!Number.isFinite(n))
+            open.push(
+              `${LABEL[c.name]} (${c.id}) edited to "${ch.value.trim()}", which is not a number`,
+            );
+          else {
+            const bad = rangeProblem(ch.value, hints);
+            if (bad)
+              open.push(
+                // The typed number exactly as typed: rounding it to three figures would
+                // print 999,999 as "1,000,000", a different number from the one refused.
+                `${LABEL[c.name]} (${c.id}) edited to ${formatExact(n)}` +
+                  `${ch.unit ? ` ${formatUnit(ch.unit)}` : ""}, which is outside ` +
+                  `${bad.kind === "plausible" ? "what this app accepts here" : `the ${bad.label.toLowerCase()}`}: ` +
+                  `${rangeText(bad)}`,
+              );
+          }
+        }
       }
       // A value the server will refuse: accepting it here only buys a 422 later (F-069).
       const blocking = c.issues.filter((i) => i.severity === "blocking");

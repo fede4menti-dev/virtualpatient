@@ -447,3 +447,114 @@ test("the review survives a tab switch", async ({ page }) => {
   );
   await expect(page.getByRole("radio", { name: "Accept c1" })).toBeChecked();
 });
+
+test("a slow read says it is reading, refuses a second press, and only the newest answer lands", async ({
+  page,
+}) => {
+  // Covers: REQ-073
+  // Three quick presses used to fire three imports with the panel looking idle, and a slow
+  // first answer landed on top of a fast second one, so the table showed one request's
+  // values with another request's settings in the boxes (F-013).
+  let n = 0;
+  const sent: number[] = [];
+  await page.route("**/api/v1/demo/clinician/drugs", (r) =>
+    r.fulfill({ json: [] }),
+  );
+  await page.route("**/api/v1/demo/clinician/routes", (r) =>
+    r.fulfill({ json: [] }),
+  );
+  await page.route("**/api/v1/demo/ingest/import", async (r) => {
+    const body = r.request().postDataJSON() as { stale_after_days: number };
+    sent.push(body.stale_after_days);
+    n += 1;
+    const slow = n === 1;
+    const answer = {
+      ...IMPORTED,
+      // The marker rides in a field the screen shows, so the test can see which answer won.
+      unread: [
+        ...IMPORTED.unread,
+        `answer ${n}, threshold ${body.stale_after_days}`,
+      ],
+    };
+    if (slow) await new Promise((done) => setTimeout(done, 3000));
+    await r.fulfill({ json: answer });
+  });
+  await page.goto("/simulate");
+  await page.getByText("Import from a patient file").click();
+  await page.getByRole("button", { name: "Load made-up FHIR file" }).click();
+  await page.getByLabel("Flag values older than (days)").fill("0");
+
+  const button = page.getByRole("button", { name: /Read file|Reading file/ });
+  await button.click();
+  // It says so, and a second press cannot start a second read.
+  await expect(button).toHaveText("Reading file...");
+  await expect(button).toBeDisabled();
+  await expect(page.getByText(/Reading made-up-patient/)).toBeVisible();
+
+  await expect(page.getByTestId("import-review")).toBeVisible({
+    timeout: 10_000,
+  });
+  expect(sent).toEqual([0]);
+  // The second read's answer is the one shown, and the first cannot overwrite it.
+  await page.getByLabel("Flag values older than (days)").fill("9999");
+  await button.click();
+  // The marker sits in the "not read" list, which the screen keeps folded away, so this
+  // checks the answer that is in the page, not what is on screen.
+  await expect(page.getByText("answer 2, threshold 9999")).toHaveCount(1);
+  await page.waitForTimeout(1500);
+  await expect(page.getByText("answer 2, threshold 9999")).toHaveCount(1);
+  await expect(page.getByText("answer 1, threshold 0")).toHaveCount(0);
+});
+
+test("an edited value is checked against the same range as the form's own boxes", async ({
+  page,
+}) => {
+  // Covers: REQ-073, REQ-102
+  // An edited value had no check at all: 999,999 umol/L went from the review into the
+  // creatinine box and into the audit entry, with no warning anywhere (F-017).
+  await page.route("**/api/v1/demo/ranges", (r) =>
+    r.fulfill({
+      json: {
+        note: "test",
+        fields: [
+          {
+            field: "serum_creatinine",
+            ranges: [
+              {
+                kind: "plausible",
+                label: "Accepted here",
+                low: 1,
+                high: 5000,
+                unit: "umol/L",
+                qualifier: null,
+                source: "VirtualPatient input check, not a clinical range",
+                source_locator: "set by this app, not by a source",
+              },
+            ],
+          },
+        ],
+      },
+    }),
+  );
+  await open(page);
+  await read(page);
+  const row = page
+    .locator("[data-testid=import-review] tbody tr")
+    .filter({ hasText: "Serum creatinine" })
+    .first();
+  await row.getByRole("radio", { name: /Edit/ }).click();
+  await row.getByLabel(/New value/).fill("999999");
+  await row.getByLabel(/^Reason for /).fill("typed by hand for this test");
+
+  const still = page.getByTestId("import-open");
+  await expect(still).toContainText(
+    "edited to 999,999 µmol/L, which is outside what this app accepts here: 1 to 5,000 µmol/L",
+  );
+  await expect(
+    page.getByRole("button", { name: /Use reviewed values/ }),
+  ).toBeDisabled();
+
+  // A value inside the range is accepted, and the warning goes.
+  await row.getByLabel(/New value/).fill("88");
+  await expect(still).not.toContainText("what this app accepts here");
+});

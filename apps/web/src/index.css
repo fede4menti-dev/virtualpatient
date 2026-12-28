@@ -764,16 +764,23 @@ button.vp-cell[aria-pressed="true"] {
   border-bottom: 1px solid var(--vp-line);
 }
 @media (min-width: 48rem) {
+  /* The column itself fills the row, so its divider runs the whole height; the links inside
+     it are what sticks. The nav used to be sticky and a whole viewport tall, so on a short
+     page the end of the scroll pulled it up under the header and clipped the top menu item
+     (docs/FAULT_LIST.md F-121). */
   .vp-nav {
     width: var(--vp-nav);
     padding-block: calc(var(--spacing) * 4);
     border-bottom: 0;
     border-right: 1px solid var(--vp-line);
+    align-self: stretch;
+  }
+  .vp-nav-inner {
     position: sticky;
     top: var(--vp-header-h, calc(var(--vp-topbar) + var(--vp-banner)));
-    align-self: flex-start;
-    height: calc(
-      100svh - var(--vp-header-h, calc(var(--vp-topbar) + var(--vp-banner)))
+    max-height: calc(
+      100svh - var(--vp-header-h, calc(var(--vp-topbar) + var(--vp-banner))) -
+        var(--spacing) * 8
     );
     overflow-y: auto;
   }

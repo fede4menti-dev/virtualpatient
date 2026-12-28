@@ -94,6 +94,21 @@ export function convertDose(value: number, to: DoseUnit): number {
   const scaled = to === "mcg" ? value * MCG_PER_MG : value / MCG_PER_MG;
   return Number(scaled.toPrecision(DOSE_PLACES + 6));
 }
+
+/**
+ * A dose as plain decimal text for the box itself, never in exponent form.
+ *
+ * `String(1e-7)` is "1e-7", so converting a very small dose to mcg and back wrote scientific
+ * notation into an editable dose box (docs/FAULT_LIST.md F-027). The value is unchanged;
+ * only its spelling is. No thousands separators here: the box is typed in, not read.
+ */
+export function doseBoxText(value: number): string {
+  if (!Number.isFinite(value)) return "";
+  const plain = String(value);
+  if (!plain.includes("e") && !plain.includes("E")) return plain;
+  // Enough places for the smallest dose the app takes, then the trailing zeros removed.
+  return value.toFixed(20).replace(/0+$/, "").replace(/\.$/, "");
+}
 const num = (s: string) => (s.trim() === "" ? NaN : Number(s));
 
 /** Dose times on the regimen clock, or null while the schedule is incomplete. */
@@ -358,7 +373,7 @@ export function RegimenBuilder() {
     const x = num(l.dose);
     if (!Number.isFinite(x)) return update(l.key, { unit });
     const converted = convertDose(x, unit);
-    update(l.key, { unit, dose: String(converted) });
+    update(l.key, { unit, dose: doseBoxText(converted) });
     setNote(
       `Converted ${exactDose(x)} ${l.unit} to ${exactDose(converted)} ${unit}, the same amount.`,
     );

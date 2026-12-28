@@ -18,13 +18,21 @@ import {
   type KeyboardEvent,
   type PointerEvent,
 } from "react";
-import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router";
+import {
+  Link,
+  NavLink,
+  Outlet,
+  useLocation,
+  useMatch,
+  useNavigate,
+} from "react-router";
 
 import { AuthStatus } from "../auth/AuthStatus";
 import { CommandPalette } from "../shell/CommandPalette";
 import { GO_KEYS, GROUPS, HOME, ICONS, labelFor } from "../shell/nav";
 import { ShellProvider, useShell } from "../shell/ShellContext";
 import { ShortcutsDialog } from "../shell/ShortcutsDialog";
+import { useReturnFocus } from "../shell/useReturnFocus";
 import { usePrefs, useStored } from "../shell/usePrefs";
 import { useShortcuts } from "../shell/useShortcuts";
 import { usePanelDocks } from "../shell/useWide";
@@ -75,7 +83,10 @@ function Shell() {
   const [panelW, setPanelW] = useStored<number>("vp-panel-width", 340);
   const panelDocks = usePanelDocks();
   const [palette, setPalette] = useState(false);
+  useReturnFocus(palette);
   const [help, setHelp] = useState(false);
+  // Closing either overlay returns focus to whatever opened it (F-124).
+  useReturnFocus(help);
   const toggleNav = () => setRailed(!railed);
   // Where the panel floats, "open" is this visit's choice, not a stored preference: it would
   // otherwise come back covering the page on the next load.
@@ -107,7 +118,9 @@ function Shell() {
     const ro = new ResizeObserver(() =>
       document.documentElement.style.setProperty(
         "--vp-header-h",
-        `${Math.round(el.getBoundingClientRect().height)}px`,
+        // Rounded up, not to the nearest: a header 111.3 px tall rounded to 111 left the
+        // sticky menu a third of a pixel under it (F-121).
+        `${Math.ceil(el.getBoundingClientRect().height)}px`,
       ),
     );
     ro.observe(el);
@@ -145,7 +158,10 @@ function Shell() {
         <NavMenu railed={railed} onToggle={toggleNav} />
         <main
           id="main"
-          className="min-w-0 flex-1 overflow-x-clip px-4 py-4 md:px-8 md:py-6"
+          // Focusable only from code: where an overlay closes with nothing to go back to,
+          // focus lands here rather than on <body> (F-124).
+          tabIndex={-1}
+          className="min-w-0 flex-1 overflow-x-clip px-4 py-4 outline-none md:px-8 md:py-6"
         >
           <div className="max-w-6xl">
             <ErrorBoundary key={pathname} what={pageName(pathname)}>
@@ -387,7 +403,7 @@ function NavMenu({
           </li>
         ))}
       </ul>
-      <div className="hidden md:flex md:flex-1 md:flex-col md:gap-4">
+      <div className="vp-nav-inner hidden md:flex md:flex-col md:gap-4">
         <ul>
           <NavEntry item={HOME} railed={railed} />
         </ul>
@@ -427,11 +443,18 @@ function NavMenu({
 
 function NavEntry({ item, railed }: { item: NavItem; railed: boolean }) {
   const Icon = ICONS[item.path]!;
+  const end = item.path === "/";
+  // The class is worked out here rather than left to NavLink's function form. In the
+  // collapsed rail the link is the child of a Radix Tooltip.Trigger with asChild, which
+  // merges className as a string: the function was stringified, so every link in the rail
+  // carried its own source code as its class, with no layout and no current-page mark
+  // (docs/FAULT_LIST.md F-119).
+  const active = useMatch({ path: item.path, end }) !== null;
   const link = (
     <NavLink
       to={item.path}
-      end={item.path === "/"}
-      className={navClass}
+      end={end}
+      className={navClass({ isActive: active })}
       aria-label={railed ? item.label : undefined}
     >
       <span className="flex items-center gap-2">

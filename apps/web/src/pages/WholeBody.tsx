@@ -1,6 +1,7 @@
 import { useRef, useState, type FormEvent } from "react";
 import { useKept } from "../shell/keptState";
 import { useRanges } from "../shell/useRanges";
+import { FieldIssues, issuesSentence, useFieldIssues } from "../ui/fieldIssues";
 
 import { BandChart } from "../components/BandChart";
 import {
@@ -12,7 +13,7 @@ import {
 } from "../sim/pbpkApi";
 import { ErrorBoundary } from "../ui/ErrorBoundary";
 import { Num } from "../ui/Field";
-import { formatNumber } from "../ui/format";
+import { alsoInMicrogramsPerLitre, formatNumber } from "../ui/format";
 import { inputStamp, StaleBanner } from "../ui/StaleResult";
 
 /**
@@ -139,7 +140,8 @@ type Run =
   | { kind: "error"; message: string }
   | { kind: "done"; data: PbpkResponse; request: PbpkRequest };
 
-export function WholeBodySim() {
+function WholeBodyForm() {
+  const issues = useFieldIssues();
   const ranges = useRanges();
   // Kept across tab switches: see src/shell/keptState.ts.
   const [sex, setSex] = useKept<"female" | "male">("whole.sex", "female");
@@ -259,6 +261,7 @@ export function WholeBodySim() {
             <Num
               label="Glomerular filtration rate"
               unit="mL/min"
+              help="Absolute, not normalised to 1.73 m². The doctor screen reports eGFR in mL/min/1.73 m², which is a different number for the same kidney."
               value={v.gfr}
               onChange={set("gfr")}
             />
@@ -451,6 +454,7 @@ export function WholeBodySim() {
           <Num
             label="Target lower"
             unit="mg/L"
+            help={alsoInMicrogramsPerLitre(v.lower)}
             value={v.lower}
             onChange={set("lower")}
             required={false}
@@ -458,6 +462,7 @@ export function WholeBodySim() {
           <Num
             label="Target upper"
             unit="mg/L"
+            help={alsoInMicrogramsPerLitre(v.upper)}
             value={v.upper}
             onChange={set("upper")}
             required={false}
@@ -485,7 +490,7 @@ export function WholeBodySim() {
         <div className="flex flex-wrap gap-3">
           <button
             type="submit"
-            disabled={run.kind === "running"}
+            disabled={run.kind === "running" || issues.length > 0}
             className="vp-btn vp-btn-primary"
           >
             {run.kind === "running"
@@ -504,6 +509,15 @@ export function WholeBodySim() {
             >
               Stop this run
             </button>
+          )}
+          {issues.length > 0 && (
+            <p
+              role="alert"
+              className="vp-field-message vp-field-message-blocking"
+              data-testid="wholebody-blocked"
+            >
+              {issuesSentence(issues, "Run whole-body simulation")}
+            </p>
           )}
           <button
             type="button"
@@ -882,4 +896,18 @@ export function toPbpkRequest(
     req.target_upper = q(hi, "mg/L");
   }
   return req;
+}
+
+/**
+ * The form, with the registry of refused boxes around it (docs/FAULT_LIST.md F-191).
+ *
+ * The provider has to sit outside the component that reads the list, so the screen is this
+ * wrapper and the form itself is WholeBodyForm.
+ */
+export function WholeBodySim() {
+  return (
+    <FieldIssues>
+      <WholeBodyForm />
+    </FieldIssues>
+  );
 }

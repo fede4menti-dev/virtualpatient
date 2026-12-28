@@ -14,6 +14,23 @@ function typing(e: KeyboardEvent): boolean {
 const CHORD_MS = 1200;
 
 /**
+ * True while a modal dialog or the command palette is open.
+ *
+ * The guard only knew about text fields, so "[" collapsed the menu behind an open dialog and
+ * "g" then "p" navigated the app underneath one, leaving the reader on a different screen
+ * with the dialog still over it (docs/FAULT_LIST.md F-123). Radix marks the rest of the page
+ * inert while a modal is open, which is what this reads.
+ */
+function modalOpen(): boolean {
+  return (
+    document.querySelector('[role="dialog"][data-state="open"]') !== null ||
+    document.querySelector("[data-vp-modal-open]") !== null ||
+    document.body.hasAttribute("data-scroll-locked") ||
+    document.body.style.pointerEvents === "none"
+  );
+}
+
+/**
  * App-wide keys (brief §5): Ctrl or Cmd+K opens the command palette everywhere; "?", "[", "]"
  * and "g" then a letter work when no text field has focus.
  */
@@ -31,11 +48,19 @@ export function useShortcuts(h: {
     const on = (e: KeyboardEvent) => {
       const k = ref.current;
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        if (modalOpen()) return;
         e.preventDefault();
         k.palette();
         return;
       }
-      if (e.metaKey || e.ctrlKey || e.altKey || typing(e) || e.defaultPrevented)
+      if (
+        e.metaKey ||
+        e.ctrlKey ||
+        e.altKey ||
+        typing(e) ||
+        e.defaultPrevented ||
+        modalOpen()
+      )
         return;
       if (chord && Date.now() - chord < CHORD_MS) {
         chord = 0;

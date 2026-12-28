@@ -257,14 +257,16 @@ export function Patients() {
         className="vp-progress-strip"
         data-testid="section-progress"
       >
-        <ol className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+        {/* A jump link is a touch target: 24 px tall and 24 px apart, which WCAG 2.2 AA
+            asks for and axe caught here (docs/FAULT_LIST.md F-189). */}
+        <ol className="flex flex-wrap items-center gap-x-6 gap-y-3 text-sm">
           {sectionStatus(f).map((sec) => {
             const { icon: Icon, word } = STATE_META[sec.state];
             return (
               <li key={sec.id}>
                 <a
                   href={`#${sec.id}`}
-                  className="inline-flex items-center gap-1 underline-offset-2 hover:underline"
+                  className="inline-flex min-h-6 items-center gap-1 py-1 underline-offset-2 hover:underline"
                   data-state={sec.state}
                 >
                   <Icon aria-hidden="true" size={16} strokeWidth={1.5} />
@@ -280,7 +282,7 @@ export function Patients() {
           <li>
             <a
               href="#sec-genetics"
-              className="inline-flex items-center gap-1 underline-offset-2 hover:underline"
+              className="inline-flex min-h-6 items-center gap-1 py-1 underline-offset-2 hover:underline"
             >
               <span className="font-semibold">Genetics</span>
               <span className="text-ink-2">CYP2D6, optional</span>

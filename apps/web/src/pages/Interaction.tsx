@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useKept } from "../shell/keptState";
 import { useRanges } from "../shell/useRanges";
+import { FieldIssues, issuesSentence, useFieldIssues } from "../ui/fieldIssues";
 
 import { BandChart } from "../components/BandChart";
 import { DoseTimeline, type TimelineLine } from "../components/DoseTimeline";
@@ -186,7 +187,8 @@ const blank = (s: string) => s.trim() === "";
 const doseTimes = (start: number, n: number, tau: number) =>
   Array.from({ length: n }, (_, k) => start + k * tau);
 
-export function InteractionSim() {
+function InteractionForm() {
+  const issues = useFieldIssues();
   const [drugs, setDrugs] = useState<DrugInfo[] | string | null>(null);
   const ranges = useRanges();
   const [drug, setDrug] = useState("");
@@ -533,7 +535,7 @@ export function InteractionSim() {
               unit="h"
               value={victim.start}
               onChange={setV("start")}
-              hints={ranges.horizon}
+              hints={ranges.start_h}
             />
             <p className="text-sm text-ink-2">
               0 h is the first dose of any medicine in the regimen.
@@ -655,10 +657,20 @@ export function InteractionSim() {
           />
         )}
 
+        {issues.length > 0 && (
+          <p
+            role="alert"
+            className="vp-field-message vp-field-message-blocking"
+            data-testid="interaction-blocked"
+          >
+            {issuesSentence(issues, "Run interaction")}
+          </p>
+        )}
+
         <div className="flex flex-wrap gap-2">
           <button
             type="submit"
-            disabled={run.kind === "running"}
+            disabled={run.kind === "running" || issues.length > 0}
             className="vp-btn vp-btn-primary"
           >
             {run.kind === "running"
@@ -836,7 +848,7 @@ function MedicineFields({
           unit="h"
           value={m.start}
           onChange={set("start")}
-          hints={ranges.horizon}
+          hints={ranges.start_h}
         />
         <Num
           label="Dose (by mouth)"
@@ -1276,5 +1288,19 @@ function InteractionMatrix({ data }: { data: InteractionResponse }) {
         </p>
       )}
     </section>
+  );
+}
+
+/**
+ * The form, with the registry of refused boxes around it (docs/FAULT_LIST.md F-191).
+ *
+ * The provider has to sit outside the component that reads the list, so the screen is this
+ * wrapper and the form itself is InteractionForm.
+ */
+export function InteractionSim() {
+  return (
+    <FieldIssues>
+      <InteractionForm />
+    </FieldIssues>
   );
 }

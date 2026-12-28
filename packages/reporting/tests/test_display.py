@@ -40,3 +40,20 @@ def test_micrograms_inside_a_sentence_are_rewritten() -> None:
 def test_a_value_that_is_not_a_number_says_so_rather_than_printing_nan() -> None:
     assert number(float("nan")) == "not available"
     assert number(float("inf")) == "not available"
+
+
+def test_a_squared_unit_keeps_its_power() -> None:
+    """pint writes "kg/m**2", and the "*" rule used to reach it first.
+
+    Covers: REQ-099
+    The patient screen printed "6800000.0 kg/m··2" (docs/FAULT_LIST.md F-117): two bugs in
+    one string, the ordering here and the raw formatting at the call site.
+    """
+    assert unit("kg/m**2") == "kg/m²"
+    assert unit("m**2") == "m²"
+    assert unit("cm**3") == "cm³"
+    # A genuine product still reads as one.
+    assert unit("mg*h/L") == "mg·h/L"
+    assert quantity(6_800_000, "kg/m**2") == "6,800,000 kg/m²"
+    # No trailing zero, and a thousands separator (REQ-099).
+    assert quantity(24.2, "kg/m**2") == "24.2 kg/m²"

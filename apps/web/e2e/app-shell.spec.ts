@@ -177,3 +177,96 @@ test("a floating context panel never covers the controls under it", async ({
   await page.getByTestId("context-panel-open").click();
   await expect(page.getByTestId("context-panel")).toBeVisible();
 });
+
+test("the collapsed rail carries real classes and marks the current page", async ({
+  page,
+}) => {
+  // Covers: REQ-100
+  // Radix's Tooltip.Trigger asChild merges className as a string, so NavLink's function form
+  // was stringified: every link in the rail carried its own source code as its class, with
+  // no layout and no current-page mark (F-119).
+  await page.goto("/regimens");
+  await page.getByTestId("nav-toggle").click();
+  const links = page.locator("nav[aria-label='Main'] a");
+  const classes = await links.evaluateAll((els) =>
+    els.map((e) => String(e.className)),
+  );
+  expect(classes.filter((c) => /isActive|=>|function/.test(c))).toEqual([]);
+  // Exactly one link in the rail is the current page, and it is this one. (The phone list is
+  // in the DOM too, hidden at this width, with its own mark.)
+  const current = page.locator(".vp-nav-inner a[aria-current='page']");
+  await expect(current).toHaveCount(1);
+  await expect(current).toHaveAttribute("href", "/regimens");
+});
+
+test("the menu never slides under the header, at the end of the scroll either", async ({
+  page,
+}) => {
+  // Covers: REQ-100
+  // The menu was itself sticky and a whole viewport tall, so on a short page the end of the
+  // scroll pulled it up under the header and clipped the top item (F-121).
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await page.goto("/regimens");
+  for (const y of [0, 100000]) {
+    await page.evaluate((v) => window.scrollTo(0, v), y);
+    const clear = await page.evaluate(() => {
+      const header = document.querySelector(
+        'header[aria-label="Patient safety banner"]',
+      )!;
+      const first = document.querySelector(".vp-nav-inner a")!;
+      return (
+        first.getBoundingClientRect().top >=
+        header.getBoundingClientRect().bottom
+      );
+    });
+    expect(clear).toBe(true);
+  }
+});
+
+test("single-key shortcuts are inert while a dialog is open", async ({
+  page,
+}) => {
+  // Covers: REQ-100
+  // "[" collapsed the menu behind the dialog and "g" then "p" navigated the app underneath
+  // it, leaving the reader on another screen with the dialog still over it (F-123).
+  await page.goto("/evidence");
+  const nav = page.locator("nav[aria-label='Main']");
+  const before = await nav.getAttribute("data-railed");
+  await page.keyboard.press("?");
+  await expect(page.getByRole("dialog")).toBeVisible();
+
+  await page.keyboard.press("[");
+  await expect(nav).toHaveAttribute("data-railed", before!);
+  await page.keyboard.press("g");
+  await page.keyboard.press("p");
+  await expect(page).toHaveURL(/\/evidence$/);
+  await expect(page.getByRole("dialog")).toBeVisible();
+
+  // Escape still works, and the shortcuts come back with it.
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.keyboard.press("[");
+  await expect(nav).not.toHaveAttribute("data-railed", before!);
+});
+
+test("closing an overlay puts focus back, never on the body", async ({
+  page,
+}) => {
+  // Covers: REQ-100
+  // Both overlays are opened by a key press, so Radix had nothing to return focus to and
+  // left it on <body>: the next Tab started again from the top of the page (F-124).
+  await page.goto("/evidence");
+  await page.getByRole("button", { name: /Keyboard shortcuts/ }).click();
+  await page.keyboard.press("Escape");
+  await expect(
+    page.getByRole("button", { name: /Keyboard shortcuts/ }),
+  ).toBeFocused();
+
+  await page.keyboard.press("Control+k");
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  const where = await page.evaluate(
+    () => document.activeElement?.tagName ?? "",
+  );
+  expect(where).not.toBe("BODY");
+});

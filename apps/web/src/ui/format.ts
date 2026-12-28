@@ -182,3 +182,20 @@ const TALL_MAN: Record<string, string> = {
 export function tallMan(name: string): string {
   return name.replace(/[A-Za-z]+/g, (w) => TALL_MAN[w.toLowerCase()] ?? w);
 }
+
+/**
+ * The same concentration in the unit the result screens use, for a box that takes mg/L.
+ *
+ * The expert screens take their targets in mg/L, which is the unit the models they
+ * reproduce are published in, while every result in the product is reported in mcg/L. A
+ * target typed as 0.05 on one tab was the same number as 50 on another, with nothing on
+ * screen saying so (docs/FAULT_LIST.md F-020). Returns null for an empty or unreadable box,
+ * which has nothing to say yet.
+ */
+export function alsoInMicrogramsPerLitre(mgPerL: string): string | null {
+  const text = mgPerL.trim();
+  if (text === "") return null;
+  const n = Number(text);
+  if (!Number.isFinite(n)) return null;
+  return `${formatQuantity(n, "mg/L")} is ${formatQuantity(n * 1000, "mcg/L")}, the unit every result in this app is reported in.`;
+}

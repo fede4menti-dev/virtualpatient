@@ -475,3 +475,31 @@ test("a catalogue that failed to load is not reported as a spelling mistake", as
   await expect(list).toContainText("could not be loaded");
   await expect(list).not.toContainText("Check the spelling");
 });
+
+test("a tiny dose keeps its own spelling through a unit change and back", async ({
+  page,
+}) => {
+  // Covers: REQ-099
+  // The timeline drew a sub-microgram dose as "0 mg" and the conversion line then claimed
+  // 0 mg was 0.0001 mcg (F-027); converting back wrote "1e-7" into the box, an editable
+  // clinical value in exponent form.
+  await open(page);
+  await addMidazolam(page);
+  const dose = page.getByLabel(/^Dose/).first();
+  const unit = page.getByLabel(/Dose unit/i).first();
+  await dose.fill("0.0000001");
+  await unit.selectOption("mcg");
+  await expect(page.getByRole("status")).toContainText(
+    "Converted 1 × 10⁻⁷ mg to 0.0001 mcg, the same amount.",
+  );
+  await expect(dose).toHaveValue("0.0001");
+  await unit.selectOption("mg");
+  await expect(dose).toHaveValue("0.0000001");
+  // And the common case keeps its exact decimal, with no floating-point tail (F-026).
+  await dose.fill("1.005");
+  await unit.selectOption("mcg");
+  await expect(dose).toHaveValue("1005");
+  await expect(page.getByRole("status")).toContainText(
+    "Converted 1.005 mg to 1,005 mcg, the same amount.",
+  );
+});
