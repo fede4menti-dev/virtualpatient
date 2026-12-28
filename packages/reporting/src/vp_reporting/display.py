@@ -55,6 +55,10 @@ _UNIT_WORDS: list[tuple[re.Pattern[str], str]] = [
     (re.compile(r"\^3"), "\u00b3"),
     (re.compile(r"\*"), "\u00b7"),
     (re.compile(r"(\d)(m[\u00b2\u00b3])"), r"\1 \2"),
+    # pint's short form for a year is "yr"; a clinician reads "years". The plural is right
+    # because the unit only ever follows a number, and "1 years" does not appear: an age of
+    # one year is shown in months on every screen that can show one.
+    (re.compile(r"(^|[^a-zA-Z])yr(?![a-zA-Z])"), r"\1years"),
     (re.compile(r"^percent$"), "%"),
     (re.compile(r"^1/h$"), "/h"),
 ]

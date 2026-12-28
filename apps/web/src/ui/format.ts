@@ -85,6 +85,9 @@ const UNIT_WORDS: [RegExp, string][] = [
   [/\^2/g, "²"],
   [/\^3/g, "³"],
   [/(\d)(m[²³])/g, "$1 $2"],
+  // pint's short form for a year is "yr"; a clinician reads "years". The unit only ever
+  // follows a number here, so the plural is right.
+  [/(^|[^a-zA-Z])yr(?![a-zA-Z])/g, "$1years"],
   [/^percent$/, "%"],
   [/^1\/h$/, "/h"],
 ];

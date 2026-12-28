@@ -22,6 +22,7 @@ from vp_patient.equations import (
     bmi,
     bsa_mosteller,
     creatinine_clearance_cockcroft_gault,
+    egfr_as_printed_wei_2022,
     egfr_ckd_epi_2021_cr,
     ffm_janmahasatian,
     qtc_fridericia,
@@ -322,3 +323,72 @@ def test_cockcroft_gault_says_where_every_number_came_from() -> None:
     assert "levetiracetam" in out.citation
     assert len(out.records) >= 2
     assert out.ceiling.grade is not None
+
+
+def wei_reference(scr_mg_dl: float, age_y: float, female: bool) -> float:
+    """Wei 2022 Equation 4, typed in independently from the paper."""
+    if female:
+        a = 0.7
+        b = -0.329 if scr_mg_dl <= a else -1.209
+    else:
+        a = 0.9
+        b = -0.411 if scr_mg_dl <= a else -1.210
+    return 144 * (scr_mg_dl / a) ** b * 0.993**age_y
+
+
+@pytest.mark.parametrize("scr", [0.4, 0.7, 0.71, 0.9, 0.91, 1.5, 4.0])
+@pytest.mark.parametrize("age_y", [18, 52, 89])
+@pytest.mark.parametrize("female", [True, False])
+def test_the_printed_egfr_matches_the_equation_as_published(
+    scr: float, age_y: float, female: bool
+) -> None:
+    """Every branch of the sex-and-threshold table, against the arithmetic typed in by hand.
+
+    Covers: REQ-101
+    """
+    got = egfr_as_printed_wei_2022(
+        q(scr, "mg/dL"), q(age_y, "year"), "female" if female else "male", SRC
+    )
+    assert got.value.to("mL/min").magnitude == pytest.approx(
+        wei_reference(scr, age_y, female), rel=1e-9
+    )
+
+
+def test_the_printed_egfr_converts_micromoles_with_the_recorded_factor() -> None:
+    """88.4 umol/L is 1 mg/dL, and the paper writes creatinine both ways.
+
+    Covers: REQ-101
+    """
+    si = egfr_as_printed_wei_2022(q(88.4, "umol/L"), q(52, "year"), "male", SRC)
+    conventional = egfr_as_printed_wei_2022(q(1.0, "mg/dL"), q(52, "year"), "male", SRC)
+    assert si.value.to("mL/min").magnitude == pytest.approx(
+        conventional.value.to("mL/min").magnitude, rel=1e-9
+    )
+
+
+def test_the_printed_egfr_is_not_the_2021_equation() -> None:
+    """The two must differ, or reproducing the paper's own would be pointless.
+
+    The vancomycin model's coefficients were fitted against the printed equation, so this
+    app keeps both and never substitutes one for the other (A-0046).
+
+    Covers: REQ-101
+    """
+    printed = egfr_as_printed_wei_2022(q(1.0, "mg/dL"), q(52, "year"), "male", SRC)
+    modern = egfr_ckd_epi_2021_cr(q(1.0, "mg/dL"), q(52, "year"), "male", SRC, acute_care=False)
+    assert printed.value.to("mL/min").magnitude != pytest.approx(
+        modern.value.to("mL/min").magnitude, rel=1e-3
+    )
+    assert printed.equation_id == "egfr_as_printed_wei_2022"
+    assert "Wei" in printed.citation
+
+
+def test_the_printed_egfr_refuses_an_age_the_study_did_not_include() -> None:
+    """The study took adults only, so a child is blocked rather than answered (Q5).
+
+    Covers: REQ-101
+    """
+    got = egfr_as_printed_wei_2022(q(1.0, "mg/dL"), q(52, "year"), "male", SRC)
+    assert got.verdict.status is DomainStatus.IN
+    with pytest.raises(OutsideValidityError, match="AGE_BELOW_VALIDATED_RANGE"):
+        egfr_as_printed_wei_2022(q(1.0, "mg/dL"), q(17, "year"), "male", SRC)

@@ -1,0 +1,301 @@
+{
+  "bundle_id": "poppk_vancomycin",
+  "extracted_by": "claude-assisted-draft",
+  "extraction_method": "assisted",
+  "sources": [
+    {
+      "key": "wei_2022",
+      "kind": "doi",
+      "identifier": "10.3389/fphar.2022.1005791",
+      "pmid": "36225566",
+      "title": "Population pharmacokinetic model of vancomycin in postoperative neurosurgical patients",
+      "year": 2022,
+      "url": "https://doi.org/10.3389/fphar.2022.1005791",
+      "full_text_access": "PMC9548544, full text read 2026-12-28 through PubMed Central. The article page states: 'This is an open-access article distributed under the terms of the Creative Commons Attribution License (CC BY).' with 'Copyright (c) 2022 Wei, Zhang, Zhao and Mei.'; no licence version and no licence URL are printed on that page, and PubMed's own licence field is empty, so the version is not recorded here."
+    }
+  ],
+  "records": [
+    {
+      "key": "vancomycin.cl_typical",
+      "entity_type": "drug",
+      "value": "7.98",
+      "unit": "L/h",
+      "dimension": "[length] ** 3 / [time]",
+      "population": {
+        "description": "Chinese adults after neurosurgery, 560 patients, 895 vancomycin concentrations"
+      },
+      "source": "wei_2022",
+      "source_locator": "Table 3, 'Final model' column, row 'CL (L/h)': 7.98 (%RSE 1.90), 95% CI 7.68-8.28",
+      "check": "primary_text",
+      "dosing_critical": true,
+      "ci_low": "7.68",
+      "ci_high": "8.28",
+      "ci_level": "0.95",
+      "note": "Typical plasma clearance of a patient at the model's reference eGFR and body weight, with no mannitol. One-compartment model with first-order elimination."
+    },
+    {
+      "key": "vancomycin.cl_egfr_reference",
+      "entity_type": "drug",
+      "value": "115.2",
+      "unit": "mL/min",
+      "dimension": "[length] ** 3 / [time]",
+      "population": {
+        "description": "Chinese adults after neurosurgery, 560 patients, 895 vancomycin concentrations"
+      },
+      "source": "wei_2022",
+      "source_locator": "Equation 5 in section 3.2 and the Abstract: CL (L/h) = 7.98 x (eGFR/115.2)^0.8 x (BW/70)^0.3 x e^A: the eGFR the ratio is taken against",
+      "check": "primary_text",
+      "dosing_critical": true,
+      "note": "The study centred every continuous covariate on its median (Methods 2.2.2); 115.2 mL/min is the median eGFR of this population, whose mean was 112.74 mL/min (Table 1)."
+    },
+    {
+      "key": "vancomycin.cl_egfr_exponent",
+      "entity_type": "drug",
+      "value": "0.80",
+      "unit": "dimensionless",
+      "dimension": "[]",
+      "population": {
+        "description": "Chinese adults after neurosurgery, 560 patients, 895 vancomycin concentrations"
+      },
+      "source": "wei_2022",
+      "source_locator": "Table 3, 'Final model' column, row 'eGFR on CL (L/h)': 0.80 (%RSE 4.30), 95% CI 0.74-0.87; and Equation 5 in section 3.2 and the Abstract: CL (L/h) = 7.98 x (eGFR/115.2)^0.8 x (BW/70)^0.3 x e^A",
+      "check": "primary_text",
+      "dosing_critical": true,
+      "ci_low": "0.74",
+      "ci_high": "0.87",
+      "ci_level": "0.95"
+    },
+    {
+      "key": "vancomycin.cl_weight_reference",
+      "entity_type": "drug",
+      "value": "70",
+      "unit": "kg",
+      "dimension": "[mass]",
+      "population": {
+        "description": "Chinese adults after neurosurgery, 560 patients, 895 vancomycin concentrations"
+      },
+      "source": "wei_2022",
+      "source_locator": "Equation 5 in section 3.2 and the Abstract: CL (L/h) = 7.98 x (eGFR/115.2)^0.8 x (BW/70)^0.3 x e^A: the body weight the ratio is taken against",
+      "check": "primary_text",
+      "dosing_critical": true,
+      "note": "The median body weight this population was centred on; the mean was 69.74 kg (Table 1)."
+    },
+    {
+      "key": "vancomycin.cl_weight_exponent",
+      "entity_type": "drug",
+      "value": "0.30",
+      "unit": "dimensionless",
+      "dimension": "[]",
+      "population": {
+        "description": "Chinese adults after neurosurgery, 560 patients, 895 vancomycin concentrations"
+      },
+      "source": "wei_2022",
+      "source_locator": "Table 3, 'Final model' column, row 'BW on CL (L/h)': 0.30 (%RSE 20.19), 95% CI 0.18-0.42; and Equation 5 in section 3.2 and the Abstract: CL (L/h) = 7.98 x (eGFR/115.2)^0.8 x (BW/70)^0.3 x e^A",
+      "check": "primary_text",
+      "dosing_critical": true,
+      "ci_low": "0.18",
+      "ci_high": "0.42",
+      "ci_level": "0.95",
+      "note": "Not the allometric 0.75: this is what the study estimated for its own population."
+    },
+    {
+      "key": "vancomycin.cl_mannitol_coefficient",
+      "entity_type": "drug",
+      "value": "0.13",
+      "unit": "dimensionless",
+      "dimension": "[]",
+      "population": {
+        "description": "Chinese adults after neurosurgery, 560 patients, 895 vancomycin concentrations"
+      },
+      "source": "wei_2022",
+      "source_locator": "Table 3, 'Final model' column, row 'Mannitol on CL (L/h)': 0.13 (%RSE 17.85), 95% CI 0.08-0.17; and Equation 5 in section 3.2 and the Abstract: CL (L/h) = 7.98 x (eGFR/115.2)^0.8 x (BW/70)^0.3 x e^A with the note 'When co-medicated with mannitol, A = 0.13; otherwise, A = 0.'",
+      "check": "primary_text",
+      "dosing_critical": true,
+      "ci_low": "0.08",
+      "ci_high": "0.17",
+      "ci_level": "0.95",
+      "note": "Clearance is multiplied by e^0.13, about 1.14, when mannitol is given with the vancomycin, and by 1 when it is not. 60.32% of this population had mannitol (Table 1)."
+    },
+    {
+      "key": "vancomycin.v1_typical",
+      "entity_type": "drug",
+      "value": "60.2",
+      "unit": "L",
+      "dimension": "[length] ** 3",
+      "population": {
+        "description": "Chinese adults after neurosurgery, 560 patients, 895 vancomycin concentrations"
+      },
+      "source": "wei_2022",
+      "source_locator": "Table 3, 'Final model' column, row 'V (L)': 60.2, with no confidence interval because the value was fixed",
+      "check": "primary_text",
+      "dosing_critical": true,
+      "note": "FIXED, not estimated: 'The sparse trough concentration data led to the inaccurate estimation of the V. Therefore, the population typical value of V was fixed at 60.2 L according to a PPK model in Chinese neurosurgery adult patients (Jing et al., 2020)' (Methods 2.2.1). The volume this model reports therefore rests on a study this bundle has not read; a verifier should read Jing et al. 2020."
+    },
+    {
+      "key": "vancomycin.cl_iiv_cv",
+      "entity_type": "drug",
+      "value": "0.2145",
+      "unit": "dimensionless",
+      "dimension": "[]",
+      "population": {
+        "description": "Chinese adults after neurosurgery, 560 patients, 895 vancomycin concentrations"
+      },
+      "source": "wei_2022",
+      "source_locator": "Table 3, 'Final model' column, row 'IIV_CL (CV%)': 21.45 in the final model (48.19 in the base model)",
+      "check": "primary_text",
+      "dosing_critical": true,
+      "note": "Between-patient variability in clearance as a coefficient of variation, written here as a fraction of 1: the paper prints it as a percentage."
+    },
+    {
+      "key": "vancomycin.residual_proportional_cv",
+      "entity_type": "drug",
+      "value": "0.25",
+      "unit": "dimensionless",
+      "dimension": "[]",
+      "population": {
+        "description": "Chinese adults after neurosurgery, 560 patients, 895 vancomycin concentrations"
+      },
+      "source": "wei_2022",
+      "source_locator": "Table 3, 'Final model' column, row 'sigma_1 (multiplicative, CV)': 0.25 (%RSE 6.45), 95% CI 0.22-0.28",
+      "check": "primary_text",
+      "dosing_critical": false,
+      "ci_low": "0.22",
+      "ci_high": "0.28",
+      "ci_level": "0.95",
+      "note": "The proportional half of the combined residual error model in Equation 2."
+    },
+    {
+      "key": "vancomycin.residual_additive",
+      "entity_type": "drug",
+      "value": "1.51",
+      "unit": "mg/L",
+      "dimension": "[mass] / [length] ** 3",
+      "population": {
+        "description": "Chinese adults after neurosurgery, 560 patients, 895 vancomycin concentrations"
+      },
+      "source": "wei_2022",
+      "source_locator": "Table 3, 'Final model' column, row 'sigma_2 (additive, mg/L)': 1.51 (%RSE 25.83), 95% CI 0.75-2.28",
+      "check": "primary_text",
+      "dosing_critical": false,
+      "ci_low": "0.75",
+      "ci_high": "2.28",
+      "ci_level": "0.95",
+      "note": "The additive half of the combined residual error model in Equation 2."
+    },
+    {
+      "key": "vancomycin.age_minimum",
+      "entity_type": "drug",
+      "value": "18",
+      "unit": "years",
+      "dimension": "[time]",
+      "population": {
+        "description": "Chinese adults after neurosurgery, 560 patients, 895 vancomycin concentrations"
+      },
+      "source": "wei_2022",
+      "source_locator": "Table 1, 'Mean +/- standard deviation (minimum to maximum)', row 'Age (years)': 52.41 +/- 15.11 (18-89)",
+      "check": "primary_text",
+      "dosing_critical": true,
+      "note": "The youngest patient in the study, and its inclusion criterion was age >= 18 years (Methods 2.1)."
+    },
+    {
+      "key": "vancomycin.age_maximum",
+      "entity_type": "drug",
+      "value": "89",
+      "unit": "years",
+      "dimension": "[time]",
+      "population": {
+        "description": "Chinese adults after neurosurgery, 560 patients, 895 vancomycin concentrations"
+      },
+      "source": "wei_2022",
+      "source_locator": "Table 1, 'Mean +/- standard deviation (minimum to maximum)', row 'Age (years)': 52.41 +/- 15.11 (18-89)",
+      "check": "primary_text",
+      "dosing_critical": true
+    },
+    {
+      "key": "vancomycin.weight_minimum",
+      "entity_type": "drug",
+      "value": "37.5",
+      "unit": "kg",
+      "dimension": "[mass]",
+      "population": {
+        "description": "Chinese adults after neurosurgery, 560 patients, 895 vancomycin concentrations"
+      },
+      "source": "wei_2022",
+      "source_locator": "Table 1, 'Mean +/- standard deviation (minimum to maximum)', row 'Body weight (kg)': 69.74 +/- 13.05 (37.5-130)",
+      "check": "primary_text",
+      "dosing_critical": true
+    },
+    {
+      "key": "vancomycin.weight_maximum",
+      "entity_type": "drug",
+      "value": "130",
+      "unit": "kg",
+      "dimension": "[mass]",
+      "population": {
+        "description": "Chinese adults after neurosurgery, 560 patients, 895 vancomycin concentrations"
+      },
+      "source": "wei_2022",
+      "source_locator": "Table 1, 'Mean +/- standard deviation (minimum to maximum)', row 'Body weight (kg)': 69.74 +/- 13.05 (37.5-130)",
+      "check": "primary_text",
+      "dosing_critical": true
+    },
+    {
+      "key": "vancomycin.egfr_minimum",
+      "entity_type": "drug",
+      "value": "3.52",
+      "unit": "mL/min",
+      "dimension": "[length] ** 3 / [time]",
+      "population": {
+        "description": "Chinese adults after neurosurgery, 560 patients, 895 vancomycin concentrations"
+      },
+      "source": "wei_2022",
+      "source_locator": "Table 1, 'Mean +/- standard deviation (minimum to maximum)', row 'eGFR (ml/min)': 112.74 +/- 30.91 (3.52-244.48)",
+      "check": "primary_text",
+      "dosing_critical": true
+    },
+    {
+      "key": "vancomycin.egfr_maximum",
+      "entity_type": "drug",
+      "value": "244.48",
+      "unit": "mL/min",
+      "dimension": "[length] ** 3 / [time]",
+      "population": {
+        "description": "Chinese adults after neurosurgery, 560 patients, 895 vancomycin concentrations"
+      },
+      "source": "wei_2022",
+      "source_locator": "Table 1, 'Mean +/- standard deviation (minimum to maximum)', row 'eGFR (ml/min)': 112.74 +/- 30.91 (3.52-244.48)",
+      "check": "primary_text",
+      "dosing_critical": true
+    },
+    {
+      "key": "vancomycin.auc24_target_low",
+      "entity_type": "drug",
+      "value": "400",
+      "unit": "mg*h/L",
+      "dimension": "[mass] * [time] / [length] ** 3",
+      "population": {
+        "description": "adults treated for serious Gram-positive infection, as cited by this paper from Rybak et al. 2020"
+      },
+      "source": "wei_2022",
+      "source_locator": "Methods 2.2.4: 'The AUC_24 within 400-600 h mg/L is pharmacokinetic/pharmacodynamic index for vancomycin (Rybak et al., 2020)'; the same range heads Table 4",
+      "check": "primary_text",
+      "dosing_critical": true,
+      "note": "Not this paper's own finding: it cites the 2020 consensus guideline (Rybak et al.). It is shown beside a result as the published target, never applied as a dose."
+    },
+    {
+      "key": "vancomycin.auc24_target_high",
+      "entity_type": "drug",
+      "value": "600",
+      "unit": "mg*h/L",
+      "dimension": "[mass] * [time] / [length] ** 3",
+      "population": {
+        "description": "adults treated for serious Gram-positive infection, as cited by this paper from Rybak et al. 2020"
+      },
+      "source": "wei_2022",
+      "source_locator": "Methods 2.2.4: 'The AUC_24 within 400-600 h mg/L is pharmacokinetic/pharmacodynamic index for vancomycin (Rybak et al., 2020)'; the same range heads Table 4",
+      "check": "primary_text",
+      "dosing_critical": true,
+      "note": "Not this paper's own finding: it cites the 2020 consensus guideline (Rybak et al.)."
+    }
+  ]
+}

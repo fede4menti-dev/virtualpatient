@@ -104,6 +104,50 @@ def _json_safe(value: object) -> object:
     return value
 
 
+def _mount_demo(app: FastAPI, settings: Settings) -> None:
+    """Mount the demo-mode routers, each only when the bundle it reads is configured.
+
+    Separate from ``create_app`` so that adding a demo screen does not make the
+    application factory harder to read (and so ruff's statement limit still passes).
+    """
+    from vp_api.demo import router as demo_router  # noqa: PLC0415
+
+    app.include_router(demo_router())
+    from vp_api.ddi_demo import router as ddi_router  # noqa: PLC0415
+
+    app.include_router(ddi_router())
+    from vp_api.ingest_api import router as ingest_router  # noqa: PLC0415
+
+    app.include_router(ingest_router())
+    from vp_api.hla_api import router as hla_router  # noqa: PLC0415
+
+    app.include_router(hla_router())
+    if settings.draft_bundle is not None:
+        from vp_api.derive import router as derive_router  # noqa: PLC0415
+
+        app.include_router(derive_router(Path(settings.draft_bundle)))
+    if settings.pgx_bundle is not None:
+        from vp_api.pgx import router as pgx_router  # noqa: PLC0415
+
+        app.include_router(pgx_router(Path(settings.pgx_bundle)))
+    # The population models are driven by an eGFR worked out from the patient-equation
+    # bundle (A-0046), so both bundles are needed or the screen is not offered at all.
+    if settings.poppk_bundle is not None and settings.draft_bundle is not None:
+        from vp_api.poppk import router as poppk_router  # noqa: PLC0415
+
+        app.include_router(poppk_router(Path(settings.poppk_bundle), Path(settings.draft_bundle)))
+    if settings.physiology_bundle is not None:
+        from vp_api.pbpk_demo import router as pbpk_router  # noqa: PLC0415
+
+        app.include_router(pbpk_router(Path(settings.physiology_bundle)))
+        app.include_router(_ranges_router(settings))
+        sim_engine = _clinician_engine(settings)
+        if sim_engine is not None:
+            from vp_api.clinician import router as clinician_router  # noqa: PLC0415
+
+            app.include_router(clinician_router(sim_engine))
+
+
 def create_app(
     settings: Settings | None = None,
     resolve_key: KeyResolver | None = None,
@@ -157,36 +201,7 @@ def create_app(
         )
 
     if settings.demo_mode:
-        from vp_api.demo import router as demo_router  # noqa: PLC0415
-
-        app.include_router(demo_router())
-        from vp_api.ddi_demo import router as ddi_router  # noqa: PLC0415
-
-        app.include_router(ddi_router())
-        from vp_api.ingest_api import router as ingest_router  # noqa: PLC0415
-
-        app.include_router(ingest_router())
-        from vp_api.hla_api import router as hla_router  # noqa: PLC0415
-
-        app.include_router(hla_router())
-        if settings.draft_bundle is not None:
-            from vp_api.derive import router as derive_router  # noqa: PLC0415
-
-            app.include_router(derive_router(Path(settings.draft_bundle)))
-        if settings.pgx_bundle is not None:
-            from vp_api.pgx import router as pgx_router  # noqa: PLC0415
-
-            app.include_router(pgx_router(Path(settings.pgx_bundle)))
-        if settings.physiology_bundle is not None:
-            from vp_api.pbpk_demo import router as pbpk_router  # noqa: PLC0415
-
-            app.include_router(pbpk_router(Path(settings.physiology_bundle)))
-            app.include_router(_ranges_router(settings))
-            sim_engine = _clinician_engine(settings)
-            if sim_engine is not None:
-                from vp_api.clinician import router as clinician_router  # noqa: PLC0415
-
-                app.include_router(clinician_router(sim_engine))
+        _mount_demo(app, settings)
 
     if settings.database_url is not None:
         from sqlalchemy import create_engine  # noqa: PLC0415

@@ -26,6 +26,8 @@ class Settings(BaseModel):
     database_url: str | None = None
     """PostgreSQL URL (SQLAlchemy form). With it, /api/v1/evidence serves the knowledge base
     behind login. Without it, demo mode serves the draft bundles read-only."""
+    poppk_bundle: str | None = None
+    """Path to the population-PK draft bundle served by /api/v1/demo/poppk (demo only)."""
     reference_bundle: str | None = None
     """Path to the reference-interval bundle served by /api/v1/demo/ranges (demo only)."""
     evidence_bundles: tuple[str, ...] = ()
@@ -50,5 +52,6 @@ class Settings(BaseModel):
             pgx_bundle=os.environ.get("VP_PGX_BUNDLE") or None,
             physiology_bundle=os.environ.get("VP_PHYSIOLOGY_BUNDLE") or None,
             drug_bundle=os.environ.get("VP_DRUG_BUNDLE") or None,
+            poppk_bundle=os.environ.get("VP_POPPK_BUNDLE") or None,
             reference_bundle=os.environ.get("VP_REFERENCE_BUNDLE") or None,
         )

@@ -24,6 +24,7 @@ tissues. It is also empirical: it describes the study population it was fitted t
 model carries the covariate ranges of that population and refuses to extrapolate past them.
 """
 
+import math
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
@@ -46,6 +47,7 @@ class Covariate(StrEnum):
     CREATININE_CLEARANCE = "creatinine_clearance"
     AGE = "age"
     FAT_FREE_MASS = "fat_free_mass"
+    ESTIMATED_GFR = "estimated_gfr"
 
 
 COVARIATE_DIMENSION: Mapping[Covariate, Dimension] = {
@@ -53,6 +55,7 @@ COVARIATE_DIMENSION: Mapping[Covariate, Dimension] = {
     Covariate.CREATININE_CLEARANCE: Dimension.VOLUMETRIC_FLOW,
     Covariate.AGE: Dimension.TIME,
     Covariate.FAT_FREE_MASS: Dimension.MASS,
+    Covariate.ESTIMATED_GFR: Dimension.VOLUMETRIC_FLOW,
 }
 
 COVARIATE_LABEL: Mapping[Covariate, str] = {
@@ -60,6 +63,22 @@ COVARIATE_LABEL: Mapping[Covariate, str] = {
     Covariate.CREATININE_CLEARANCE: "creatinine clearance",
     Covariate.AGE: "age",
     Covariate.FAT_FREE_MASS: "fat-free mass",
+    Covariate.ESTIMATED_GFR: "estimated glomerular filtration rate",
+}
+
+
+class PatientFact(StrEnum):
+    """A yes-or-no fact about the patient that a published model multiplies a parameter by.
+
+    Separate from :class:`Covariate` because it is not a measurement to be scaled by a ratio:
+    the model gives one coefficient that applies when the fact is true and not otherwise.
+    """
+
+    MANNITOL_CO_ADMINISTERED = "mannitol_co_administered"
+
+
+PATIENT_FACT_LABEL: Mapping[PatientFact, str] = {
+    PatientFact.MANNITOL_CO_ADMINISTERED: "mannitol given with this drug",
 }
 
 
@@ -86,6 +105,17 @@ class PatientCovariates:
     creatinine_clearance: pint.Quantity
     age: pint.Quantity
     fat_free_mass: pint.Quantity | None = None
+    estimated_gfr: pint.Quantity | None = None
+    facts: Mapping[PatientFact, bool] = field(default_factory=dict)
+
+    def fact(self, which: PatientFact) -> bool:
+        """Whether ``which`` is true of this patient. Never assumed: an absent fact is refused."""
+        if which not in self.facts:
+            raise DrugModelError(
+                f"this model needs to know whether {PATIENT_FACT_LABEL[which]}, "
+                "which has not been said either way"
+            )
+        return self.facts[which]
 
     def value(self, covariate: Covariate) -> pint.Quantity:
         got = {
@@ -93,6 +123,7 @@ class PatientCovariates:
             Covariate.CREATININE_CLEARANCE: self.creatinine_clearance,
             Covariate.AGE: self.age,
             Covariate.FAT_FREE_MASS: self.fat_free_mass,
+            Covariate.ESTIMATED_GFR: self.estimated_gfr,
         }[covariate]
         if got is None:
             raise DrugModelError(
@@ -112,11 +143,25 @@ class CovariateTermSpec:
 
 
 @dataclass(frozen=True)
+class CategoricalTermSpec:
+    """One exponential factor of a published model: e**coefficient when a fact is true.
+
+    Several analyses write a categorical effect this way, e.g. Wei et al. (2022) multiply
+    vancomycin clearance by ``exp(0.13)`` when mannitol is co-administered. It is not a power
+    of a ratio, so it cannot be squeezed into :class:`CovariateTermSpec` (SPEC rule 1).
+    """
+
+    fact: PatientFact
+    coefficient_key: str
+
+
+@dataclass(frozen=True)
 class ScaledParameterSpec:
     """A parameter: a base record, times zero or more covariate factors."""
 
     base_key: str
     terms: tuple[CovariateTermSpec, ...] = ()
+    categorical: tuple[CategoricalTermSpec, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -173,9 +218,13 @@ class ScaledParameter:
 
     base: SourcedValue
     terms: tuple[tuple[Covariate, SourcedValue, SourcedValue], ...]
+    categorical: tuple[tuple[PatientFact, SourcedValue], ...] = ()
 
     def value(self, covariates: PatientCovariates) -> pint.Quantity:
         out = self.base.value
+        for fact, coefficient in self.categorical:
+            if covariates.fact(fact):
+                out = out * math.exp(float(coefficient.value.to("dimensionless").magnitude))
         for covariate, reference, exponent in self.terms:
             ref = reference.value
             got = covariates.value(covariate).to(ref.units)
@@ -193,6 +242,12 @@ class ScaledParameter:
     def explain(self, covariates: PatientCovariates) -> str:
         """The arithmetic in words, for the 'how was this worked out' view."""
         parts = [f"{self.base.value:~P}"]
+        for fact, coefficient in self.categorical:
+            if covariates.fact(fact):
+                parts.append(
+                    f"e^{coefficient.value.to('dimensionless').magnitude:g} "
+                    f"({PATIENT_FACT_LABEL[fact]})"
+                )
         for covariate, reference, exponent in self.terms:
             got = covariates.value(covariate).to(reference.value.units)
             parts.append(
@@ -206,6 +261,7 @@ class ScaledParameter:
         out = [self.base]
         for _, reference, exponent in self.terms:
             out.extend((reference, exponent))
+        out.extend(coefficient for _, coefficient in self.categorical)
         return tuple(out)
 
 
@@ -216,6 +272,8 @@ class LoadedTarget:
     target_id: str
     label: str
     metric: str
+    unit: str
+    """The unit the source publishes the target in; both bounds are converted to it."""
     low: SourcedValue | None
     high: SourcedValue | None
     population: str
@@ -248,7 +306,13 @@ class PopulationPkModel:
                 raise OutsidePopulationError(
                     f"{self.spec.name}: {COVARIATE_LABEL[covariate]} {got:~P} is outside the "
                     f"{low.value:~P} to {high.value:~P} covered by the study this model comes "
-                    f"from ({low.source}), so the model would be extrapolating"
+                    f"from ({low.source}), so the model would be extrapolating",
+                    drug_name=self.spec.name,
+                    covariate=covariate,
+                    got=got,
+                    low=low.value,
+                    high=high.value,
+                    source=low.source,
                 )
 
     def parameters(self, covariates: PatientCovariates) -> PopulationParameters:
@@ -274,7 +338,30 @@ class PopulationPkModel:
 
 
 class OutsidePopulationError(ValueError):
-    """The patient is outside the covariate ranges the published model covers."""
+    """The patient is outside the covariate ranges the published model covers.
+
+    Carries the pieces as well as the sentence, so a screen can word it in its own units and
+    labels rather than reprinting a library's formatting (REQ-105).
+    """
+
+    def __init__(  # noqa: PLR0913
+        self,
+        message: str,
+        *,
+        drug_name: str,
+        covariate: Covariate,
+        got: pint.Quantity,
+        low: pint.Quantity,
+        high: pint.Quantity,
+        source: str,
+    ) -> None:
+        super().__init__(message)
+        self.drug_name = drug_name
+        self.covariate = covariate
+        self.got = got
+        self.low = low
+        self.high = high
+        self.source = source
 
 
 @dataclass(frozen=True)
@@ -341,7 +428,10 @@ def load_population_model(bundle: DraftBundle, spec: PopulationPkSpec) -> Popula
             )
             for t in s.terms
         )
-        return ScaledParameter(base=base, terms=terms)
+        categorical = tuple(
+            (c.fact, rec(c.coefficient_key, Dimension.DIMENSIONLESS)) for c in s.categorical
+        )
+        return ScaledParameter(base=base, terms=terms, categorical=categorical)
 
     cl = scaled(spec.clearance, Dimension.VOLUMETRIC_FLOW)
     v1 = scaled(spec.central_volume, Dimension.VOLUME)
@@ -381,6 +471,7 @@ def load_population_model(bundle: DraftBundle, spec: PopulationPkSpec) -> Popula
             target_id=t.target_id,
             label=t.label,
             metric=t.metric,
+            unit=t.unit,
             low=None if t.low_key is None else reader.in_unit(t.low_key, t.unit),
             high=None if t.high_key is None else reader.in_unit(t.high_key, t.unit),
             population=t.population,

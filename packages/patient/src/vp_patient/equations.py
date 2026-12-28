@@ -89,6 +89,10 @@ TABLES: dict[str, DomainRuleTable] = {
     # it is BLOCKED (Q5: if in doubt, blocked). Listing a gap here is a reviewed decision.
     "ffm_janmahasatian_2005": _rules("ffm_janmahasatian_2005", "1"),
     "ckd_epi_2021_cr": _rules("ckd_epi_2021_cr", "1"),
+    # The eGFR the vancomycin population model was fitted against, reproduced as that paper
+    # prints it. The only range it carries is the study's own "age 18 and over", and an age
+    # outside it is blocked rather than classified, as for CKD-EPI above (Q5).
+    "egfr_as_printed_wei_2022": _rules("egfr_as_printed_wei_2022", "1"),
     # The label states no validity range for Cockcroft-Gault, and it is used for renal dosing
     # in adults every day, so a missing range is extrapolated rather than blocked, as for the
     # other range-less equations above.
@@ -120,6 +124,11 @@ EQUATIONS = {
             "ckd_epi_2021_cr",
             "eGFR = μ · min(Scr/κ,1)^a1 · max(Scr/κ,1)^a2 · c^Age · d[female]",
             "Inker LA, et al. N Engl J Med 2021;385:1737-49 (Table 2)",
+        ),
+        _Equation(
+            "egfr_as_printed_wei_2022",
+            "eGFR = 144 · (Scr/a)^b · 0.993^Age, a and b by sex and whether Scr is above a",
+            "Wei X, et al. Front Pharmacol 2022;13:1005791, Equation 4, as printed there",
         ),
         _Equation(
             "cockcroft_gault",
@@ -352,6 +361,58 @@ def egfr_ckd_epi_2021_cr(
     egfr = check_quantity((mu.value * factor).to("mL/min"), Dimension.VOLUMETRIC_FLOW)
     inputs = {"creatinine": creatinine, "creatinine_mg_dl": scr, "age": a, "sex": sex}
     return run.finish("egfr", egfr, inputs, reference_bsa=ref_bsa.value)
+
+
+def egfr_as_printed_wei_2022(
+    creatinine: pint.Quantity,
+    age: pint.Quantity,
+    sex: Sex,
+    src: CoefficientSource,
+) -> Derived:
+    """eGFR exactly as Wei et al. (2022) print it, for the vancomycin population model.
+
+    Citation: Wei X, Zhang J, Zhao Y, Mei S. Front Pharmacol 2022;13:1005791, Equation 4 in
+    Methods 2.2.2. doi:10.3389/fphar.2022.1005791.
+    Equation: eGFR = 144 · (Scr/a)^b · 0.993^Age, with Scr in mg/dL and Age in years;
+    a = 0.7 and b = -0.329 or -1.209 for women, a = 0.9 and b = -0.411 or -1.210 for men,
+    the first b when Scr is at or below a and the second when it is above.
+    Why not :func:`egfr_ckd_epi_2021_cr`: the vancomycin model's coefficients were fitted
+    against eGFR worked out this way, so using a different eGFR would feed that model a
+    covariate it was not estimated on. The paper prints one intercept for both sexes where
+    the 2009 CKD-EPI equation it cites prints 141 with a separate female factor; reproduced
+    as printed (assumption A-0046).
+    Validity: adults, age >= 18 years, which is the study's own inclusion criterion and the
+    only range it states (a record). An age below it is BLOCKED, not extrapolated. The paper
+    states no creatinine range for the equation itself; the population's measured creatinine
+    range is carried by the vancomycin model, which refuses outside it.
+    Units: creatinine [mass]/[length]³ or [substance]/[length]³, age [time] -> mL/min.
+    """
+    run = _Run("egfr_as_printed_wei_2022", src)
+    a = _positive("age", age, Dimension.TIME)
+    if not isinstance(creatinine, pint.Quantity):
+        raise TypeError("creatinine must be a pint Quantity with units")
+    if creatinine.check(Dimension.MOLAR_CONCENTRATION.value):
+        scr_molar = _positive("creatinine", creatinine, Dimension.MOLAR_CONCENTRATION)
+        per_mg_dl = run.get("creatinine_conversion", Dimension.MOLAR_CONCENTRATION)
+        ratio_to_mg_dl = check_quantity(scr_molar / per_mg_dl.value, Dimension.DIMENSIONLESS).to("")
+        scr = check_quantity(
+            float(ratio_to_mg_dl.magnitude) * quantity(1, "mg/dL"), Dimension.MASS_CONCENTRATION
+        )
+    else:
+        scr = _positive("creatinine", creatinine, Dimension.MASS_CONCENTRATION).to("mg/dL")
+    run.check_range("age", a, Dimension.TIME, has_max=False)
+    intercept = run.get("intercept", Dimension.VOLUMETRIC_FLOW)
+    kappa = run.get(f"kappa_{sex}", Dimension.MASS_CONCENTRATION)
+    ratio = float(check_quantity(scr / kappa.value, Dimension.DIMENSIONLESS).to("").magnitude)
+    high = scr > kappa.value
+    b = _number(run.get(f"b_{sex}_{'high' if high else 'low'}", Dimension.DIMENSIONLESS))
+    c = _number(run.get("age_base", Dimension.DIMENSIONLESS))
+    egfr = check_quantity(
+        (intercept.value * ratio**b * c ** float(a.to("year").magnitude)).to("mL/min"),
+        Dimension.VOLUMETRIC_FLOW,
+    )
+    inputs = {"creatinine": creatinine, "creatinine_mg_dl": scr, "age": a, "sex": sex}
+    return run.finish("egfr", egfr, inputs)
 
 
 def qtc_fridericia(qt: pint.Quantity, rr: pint.Quantity, src: CoefficientSource) -> Derived:
