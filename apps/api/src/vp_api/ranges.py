@@ -61,7 +61,7 @@ NOTE = (
 )
 
 # field -> (label, qualifier, low record key, high record key)
-_REFERENCE: dict[str, tuple[str, str | None, str, str]] = {
+_REFERENCE: dict[str, tuple[str, str | None, str, str | None]] = {
     "serum_creatinine": (
         "Usual adult range",
         "men",
@@ -73,6 +73,22 @@ _REFERENCE: dict[str, tuple[str, str | None, str, str]] = {
         "women",
         "creatinine_serum.reference_female_low",
         "creatinine_serum.reference_female_high",
+    ),
+    # Bands for the numbers the app works out rather than takes in, so a derived readout says
+    # whether it is ordinary (F-093). Both sources are all-rights-reserved or no-derivatives,
+    # so only the numbers and the citation travel, never the guideline's own table text.
+    "bmi": (
+        "WHO normal range",
+        None,
+        "body_mass_index.normal_low",
+        "body_mass_index.normal_high",
+    ),
+    "egfr": (
+        "KDIGO G1, normal or high",
+        "without kidney damage, G2 (60 and above) is not chronic kidney disease either",
+        "glomerular_filtration_rate.normal_or_high_low",
+        # One-sided: the guideline's first category has no upper bound.
+        None,
     ),
     "weight": (
         "Most adults (5th to 95th percentile)",
@@ -141,6 +157,21 @@ ACCEPTED: dict[str, tuple[float, float, str]] = {
     # 100 ms is not a QT. Outside these the entry is a slipped keystroke (F-074).
     "qt_ms": (100.0, 1000.0, "ms"),
     "rr_ms": (200.0, 6000.0, "ms"),
+    # The interaction screen's own model parameters. These are not clinical ranges and no
+    # source states them: each is what arithmetic allows, so the expert screen says what its
+    # box will take instead of refusing the value later (F-093).
+    # A share of clearance is a share: 0 to 100 per cent, nothing outside.
+    "fm_percent": (0.0, 100.0, "%"),
+    # An unbound fraction is a share of the drug in plasma, so the same arithmetic.
+    "fu_percent": (0.0, 100.0, "%"),
+    # A fraction escaping gut-wall metabolism is a fraction of one.
+    "fg_fraction": (0.0, 1.0, ""),
+    # An enzyme's turnover must be positive for the pool to turn over at all. The upper end is
+    # a complete turnover every minute, far faster than any enzyme measured in man.
+    "kdeg_per_h": (0.0, 60.0, "1/h"),
+    # A concentration in the body cannot be negative, and a molar concentration of a drug
+    # cannot approach that of water (about 55 mol/L).
+    "concentration_umol_l": (0.0, 1000000.0, "umol/L"),
 }
 
 
@@ -153,6 +184,10 @@ def _request_limits() -> dict[str, tuple[float, float, str]]:
 
     return {
         "number_of_doses": (1, float(MAX_DOSES), "doses"),
+        # The interval itself has no clinical limit here, only arithmetic: it must be
+        # positive, and the whole course has to fit inside the longest window this app
+        # simulates. Served so the box can say so (F-093).
+        "dose_interval": (0, float(MAX_HORIZON_H), "h"),
         "samples": (float(MIN_SAMPLES), float(MAX_SAMPLES), "patients"),
         "horizon": (1, float(MAX_HORIZON_H), "h"),
     }
@@ -187,16 +222,17 @@ def _reference_ranges(bundle: DraftBundle) -> list[FieldRanges]:
     by_field: dict[str, list[RangeOut]] = {}
     keys = {r.key for r in bundle.records}
     for field, (label, qualifier, low_key, high_key) in _REFERENCE.items():
-        if low_key not in keys or high_key not in keys:
+        if low_key not in keys or (high_key is not None and high_key not in keys):
             continue
-        low, high = bundle.record(low_key), bundle.record(high_key)
+        low = bundle.record(low_key)
+        high = bundle.record(high_key) if high_key is not None else None
         name = _FIELD_ALIAS.get(field, field)
         by_field.setdefault(name, []).append(
             RangeOut(
                 kind="reference",
                 label=label,
                 low=float(low.value),
-                high=float(high.value),
+                high=float(high.value) if high is not None else None,
                 unit=low.unit,
                 qualifier=qualifier,
                 source=_citation(bundle, low.source),

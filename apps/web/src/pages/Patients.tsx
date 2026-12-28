@@ -4,7 +4,8 @@ import { useBannerPatient } from "../shell/ShellContext";
 import { useRanges } from "../shell/useRanges";
 import type { RangeMap } from "../sim/rangesApi";
 import { ConfidenceBadge, type Grade } from "../ui/ConfidenceBadge";
-import { Num, rangeProblem, type RangeHint } from "../ui/Field";
+import { Num, rangeProblem, rangeText, type RangeHint } from "../ui/Field";
+import { Reason } from "../ui/Reason";
 import { Cyp2d6Panel } from "../components/Cyp2d6Panel";
 import { SavedPatients } from "../components/SavedPatients";
 
@@ -295,9 +296,14 @@ export function Patients() {
       <div className="grid gap-6 lg:grid-cols-[minmax(0,22rem)_1fr]">
         <form
           className="space-y-4"
-          aria-label="Patient measurements"
+          aria-labelledby="measurements-title"
           onSubmit={(e) => e.preventDefault()}
         >
+          {/* The two columns are peers, so they carry headings of the same size: a fieldset
+              legend beside a column title read as a label beside a section (F-080). */}
+          <h2 id="measurements-title" className="text-xl font-semibold">
+            Measurements you enter
+          </h2>
           <fieldset className="space-y-2" id="sec-body">
             <legend className="font-semibold">Demographics and body</legend>
             <fieldset>
@@ -483,7 +489,13 @@ export function Patients() {
             <>
               <ul className="space-y-3" data-testid="derived-list">
                 {panel.data.items.map((it) => (
-                  <DerivedCard key={it.key} item={it} />
+                  <DerivedCard
+                    key={it.key}
+                    item={it}
+                    band={(ranges[it.key] ?? []).find(
+                      (h) => h.kind === "reference",
+                    )}
+                  />
                 ))}
               </ul>
               <p className="text-sm text-ink-2">
@@ -503,7 +515,14 @@ export function Patients() {
   );
 }
 
-function DerivedCard({ item }: { item: DerivedItem }) {
+function DerivedCard({
+  item,
+  band,
+}: {
+  item: DerivedItem;
+  /** The published band this readout is ordinarily in, when one is sourced (F-093). */
+  band?: RangeHint;
+}) {
   const extrapolated = item.domain === "extrapolated_not_validated";
   return (
     <li
@@ -533,6 +552,12 @@ function DerivedCard({ item }: { item: DerivedItem }) {
           {item.per && <span className="text-base">{item.per}</span>}
         </p>
       )}
+      {item.status === "ok" && band && (
+        <p className="text-sm text-ink-2" data-testid={`band-${item.key}`}>
+          {band.label}: {rangeText(band)}. A patient outside it is ordinary, and
+          nothing is blocked by it. {band.source}
+        </p>
+      )}
       {item.status === "missing" && (
         <p>Needs: {item.missing.join(", ")}. Nothing is filled in for you.</p>
       )}
@@ -543,14 +568,22 @@ function DerivedCard({ item }: { item: DerivedItem }) {
           </p>
           <ul className="list-disc pl-4 text-sm">
             {item.domain_reasons.map((r) => (
-              <li key={r}>{r}</li>
+              <li key={r}>
+                <Reason text={r} />
+              </li>
             ))}
           </ul>
         </div>
       )}
       {extrapolated && (
         <p className="text-sm text-warning">
-          Extrapolated, not validated: {item.domain_reasons.join("; ")}
+          Extrapolated, not validated:{" "}
+          {item.domain_reasons.map((r, i) => (
+            <span key={r}>
+              {i > 0 ? "; " : ""}
+              <Reason text={r} />
+            </span>
+          ))}
         </p>
       )}
       {item.status === "ok" && item.formula && (

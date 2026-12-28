@@ -47,6 +47,21 @@ export function formatNumber(value: number, sig: number = DEFAULT_SIG): string {
   }).format(value);
 }
 
+/**
+ * A stated number, printed as stated: separators and a leading zero, but no rounding.
+ *
+ * A published band's bound is not a measurement to round. Three significant figures turned the
+ * WHO normal range's upper bound of 24.99 into 25, which is the first value of the next class
+ * (docs/FAULT_LIST.md F-093). Use this for a value a source states, formatNumber for one the
+ * engine works out.
+ */
+export function formatExact(value: number): string {
+  if (!Number.isFinite(value)) return "not available";
+  return new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 20 }).format(
+    value,
+  );
+}
+
 /** Whole numbers with separators, no rounding to significant figures (counts, IDs, runs). */
 export function formatCount(value: number): string {
   return new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 0 }).format(
@@ -61,6 +76,10 @@ const UNIT_WORDS: [RegExp, string][] = [
   [/(^|[^a-zA-Z])I?U(?![a-zA-Z])/g, "$1units"],
   // micromol: the wire's ASCII "umol" becomes µmol (not on the ISMP list; the UK unit for creatinine).
   [/(^|[^a-zA-Z])umol(?![a-zA-Z])/g, "$1µmol"],
+  // Powers first: pint writes a square metre as "m**2", and the multiplication rule below
+  // would otherwise leave "m··2" (F-093).
+  [/\*\*2/g, "²"],
+  [/\*\*3/g, "³"],
   [/\*/g, "·"],
   // Powers as superscripts, and a space between a body-surface number and its unit: 1.73 m².
   [/\^2/g, "²"],

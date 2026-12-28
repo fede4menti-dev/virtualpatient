@@ -27,6 +27,7 @@ import { ShellProvider, useShell } from "../shell/ShellContext";
 import { ShortcutsDialog } from "../shell/ShortcutsDialog";
 import { usePrefs, useStored } from "../shell/usePrefs";
 import { useShortcuts } from "../shell/useShortcuts";
+import { usePanelDocks } from "../shell/useWide";
 import { NAV, pageName, type NavItem } from "../routes";
 import { setDensity } from "../theme";
 import { PatientBanner } from "../ui/PatientBanner";
@@ -71,10 +72,15 @@ function Shell() {
   const [railed, setRailed] = useStored<boolean>("vp-nav-rail", false);
   const [panelOpen, setPanelOpen] = useStored<boolean>("vp-panel-open", true);
   const [panelW, setPanelW] = useStored<number>("vp-panel-width", 340);
+  const panelDocks = usePanelDocks();
   const [palette, setPalette] = useState(false);
   const [help, setHelp] = useState(false);
   const toggleNav = () => setRailed(!railed);
-  const togglePanel = () => setPanelOpen(!panelOpen);
+  // Where the panel floats, "open" is this visit's choice, not a stored preference: it would
+  // otherwise come back covering the page on the next load.
+  const [floatOpen, setFloatOpen] = useState(false);
+  const togglePanel = () =>
+    panelDocks ? setPanelOpen(!panelOpen) : setFloatOpen(!floatOpen);
   useShortcuts({
     palette: () => setPalette(true),
     help: () => setHelp(true),
@@ -87,7 +93,10 @@ function Shell() {
       return true;
     },
   });
-  const showPanel = shell.panelTitle !== null && panelOpen;
+  // Open by default only where it docks beside the content; where it floats, the reader
+  // opens it from the tab, so it never covers what they are working on.
+  const showPanel =
+    shell.panelTitle !== null && (panelDocks ? panelOpen : floatOpen);
   // Stable, so React calls it only when the panel body mounts or unmounts.
   const { set } = shell;
   // The sticky header's real height (it holds the research-use label too), so the menu and the
@@ -124,6 +133,9 @@ function Shell() {
         <TopBar
           onSearch={() => setPalette(true)}
           onHelp={() => setHelp(true)}
+          panelTitle={shell.panelTitle}
+          panelShown={showPanel}
+          onPanel={togglePanel}
         />
         <PatientBanner patient={shell.patient} alerts={shell.alerts} />
       </header>
@@ -148,7 +160,9 @@ function Shell() {
           >
             <Resizer width={panelW} onWidth={setPanelW} />
             <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-2">
-              <h2 className="font-semibold">{shell.panelTitle}</h2>
+              {/* Not a heading: the aside is already named by its aria-label, and an H2 here
+                  put a second, smaller H2 size on a page whose sections are 23 px (F-080). */}
+              <p className="font-semibold">{shell.panelTitle}</p>
               <button
                 type="button"
                 className="vp-btn vp-btn-ghost vp-btn-sm"
@@ -164,17 +178,6 @@ function Shell() {
             </div>
             <div ref={panelRef} className="space-y-3 overflow-y-auto p-4" />
           </aside>
-        )}
-        {shell.panelTitle !== null && !showPanel && (
-          <button
-            type="button"
-            className="vp-context-tab"
-            onClick={togglePanel}
-            data-testid="context-panel-open"
-          >
-            <PanelRightOpen aria-hidden="true" size={16} strokeWidth={1.5} />
-            {shell.panelTitle}
-          </button>
         )}
       </div>
       <PrintMarks />
@@ -192,9 +195,16 @@ function Shell() {
 function TopBar({
   onSearch,
   onHelp,
+  panelTitle,
+  panelShown,
+  onPanel,
 }: {
   onSearch: () => void;
   onHelp: () => void;
+  /** Null on a screen with no context panel, and then no toggle is drawn. */
+  panelTitle: string | null;
+  panelShown: boolean;
+  onPanel: () => void;
 }) {
   const { pathname } = useLocation();
   const { crumb } = useShell();
@@ -269,6 +279,19 @@ function TopBar({
         )}
       </IconButton>
       <ThemeToggle compact />
+      {panelTitle !== null && (
+        <IconButton
+          label={`${panelShown ? "Hide" : "Show"} ${panelTitle}`}
+          onClick={onPanel}
+          testId="context-panel-open"
+        >
+          {panelShown ? (
+            <PanelRightClose aria-hidden="true" size={16} strokeWidth={1.5} />
+          ) : (
+            <PanelRightOpen aria-hidden="true" size={16} strokeWidth={1.5} />
+          )}
+        </IconButton>
+      )}
       <AuthStatus />
     </div>
   );

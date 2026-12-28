@@ -1,6 +1,6 @@
 // Body map on the doctor screen: organ levels at a chosen time (SPEC §11.3 item 5).
 // The API is mocked with made-up levels (fixtures/doctor.ts).
-// Covers: REQ-086, REQ-080, REQ-082
+// Covers: REQ-086, REQ-080, REQ-082, REQ-048
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
@@ -24,10 +24,11 @@ test("opens at the first time after the dose's first hour, with every organ list
   const map = await result(page);
   await expect(map.getByTestId("body-map-time")).toHaveText("1 h");
   await expect(map.getByTestId("body-map-early")).toHaveCount(0);
-  const rows = map.getByRole("list").last().getByRole("button");
+  const rows = map.getByTestId("organ-list").getByRole("button");
   await expect(rows).toHaveCount(11);
-  await expect(rows.first()).toContainText("Brain");
-  await expect(rows.last()).toContainText("Skin (body outline)");
+  // Ranked, highest first (F-088): fat has the largest Kp in the fixture, brain the smallest.
+  await expect(rows.first()).toContainText("Fat");
+  await expect(rows.last()).toContainText("Brain");
   // Liver at 1 h: 30·e^(−0.3)·3 = 66.7, range ×0.5 and ×1.8 (fixture values).
   const liver = map.getByTestId("organ-liver");
   await expect(liver).toContainText("66.7 mcg/L");
@@ -134,13 +135,17 @@ for (const scheme of ["light", "dark"] as const) {
   });
 }
 
-// The scale (brief §3.3: perceptually uniform, viridis) must rise in lightness step by step, and
-// every organ must keep an outline of at least 3:1 against the body fill (WCAG 2.2 SC 1.4.11), so
-// a step close to the body colour still has a visible edge. The value is always in text too.
-// This replaces the earlier rule that the faintest step itself be 2:1 against the body (M-31), which
-// a viridis scale cannot meet at both ends; the outline carries the edge instead (W-61).
+// The scale is one hue, the app's accent, and its lightness must move one way step by step,
+// away from the surface: in light mode each step is darker than the one below it, in dark mode
+// lighter. It was viridis, which rose in lightness but put its most saturated, most
+// eye-catching swatch on the LOWEST band, so colour pointed away from meaning (F-087).
+// Every organ must also keep an outline of at least 3:1 against the body fill (WCAG 2.2
+// SC 1.4.11), so a step close to the body colour still has a visible edge. The value is
+// always in text too. This replaces the earlier rule that the faintest step itself be 2:1
+// against the body (M-31), which no five-step ramp meets at both ends; the outline carries
+// the edge instead (W-61).
 for (const scheme of ["light", "dark"] as const) {
-  test(`organ scale rises in lightness and every organ keeps a 3:1 outline (${scheme})`, async ({
+  test(`organ scale moves one way in lightness and every organ keeps a 3:1 outline (${scheme})`, async ({
     page,
   }) => {
     await page.emulateMedia({ colorScheme: scheme });
@@ -174,10 +179,16 @@ for (const scheme of ["light", "dark"] as const) {
     const ratio = (a: number, b: number) =>
       (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
     const s = lum.steps;
+    const darker = scheme === "light";
     for (let i = 1; i < s.length; i++)
-      expect(s[i]!, `step ${i + 1} lighter than step ${i}`).toBeGreaterThan(
-        s[i - 1]!,
-      );
+      if (darker)
+        expect(s[i]!, `step ${i + 1} darker than step ${i}`).toBeLessThan(
+          s[i - 1]!,
+        );
+      else
+        expect(s[i]!, `step ${i + 1} lighter than step ${i}`).toBeGreaterThan(
+          s[i - 1]!,
+        );
     expect(
       ratio(lum.outline, lum.body),
       "organ outline vs body fill",
@@ -190,3 +201,32 @@ for (const scheme of ["light", "dark"] as const) {
     for (const w of strokes) expect(parseFloat(w)).toBeGreaterThanOrEqual(1);
   });
 }
+
+test("organs are ranked by level, highest first", async ({ page }) => {
+  // Covers: REQ-048
+  // Anatomical order put the largest level ninth of eleven with nothing ranking them (F-088).
+  await result(page);
+
+  const values = async () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll('[data-testid^="organ-"]')]
+        .filter((el) => el.getAttribute("data-testid") !== "organ-order")
+        .map((el) => {
+          const text = el.querySelector(".tabular-nums")?.textContent ?? "";
+          return Number(text.replace(/,/g, "").match(/[\d.]+/)?.[0] ?? NaN);
+        }),
+    );
+
+  const ranked = await values();
+  expect(ranked.length).toBeGreaterThan(5);
+  for (let i = 1; i < ranked.length; i++)
+    expect(ranked[i]!).toBeLessThanOrEqual(ranked[i - 1]!);
+
+  // Anatomical order is one click away, and says so.
+  await page.getByTestId("organ-order").click();
+  await expect(
+    page.getByText("Head to foot, as the body map is drawn."),
+  ).toBeVisible();
+  const anatomical = await values();
+  expect(anatomical).not.toEqual(ranked);
+});

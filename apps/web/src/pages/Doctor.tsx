@@ -276,6 +276,15 @@ export function DoctorSim() {
     e.preventDefault();
     const req = build();
     if (Array.isArray(req)) {
+      // Take the reader to the first thing that is missing, instead of leaving them to find
+      // it in a form of forty boxes (F-084). The form's own message lists them all.
+      const form = e.currentTarget as HTMLFormElement;
+      form.dataset.checked = "true";
+      const first = form.querySelector<HTMLElement>(
+        "input:invalid, select:invalid, textarea:invalid",
+      );
+      first?.focus();
+      first?.scrollIntoView({ block: "center", behavior: "smooth" });
       setRun((r) => ({
         kind: "error",
         message: req.join(" "),
@@ -384,6 +393,10 @@ export function DoctorSim() {
       )}
       <form
         onSubmit={onSubmit}
+        // The boxes keep required, min and max for assistive technology and the constraint
+        // API; what is turned off is the browser's own grey bubble, which fired first and
+        // hid this screen's message, the one that names every missing field (F-084).
+        noValidate
         className="space-y-4"
         aria-label="Doctor screen inputs"
       >
@@ -539,6 +552,7 @@ export function DoctorSim() {
               integer
               min="1"
               max={String(MAX_DOSES)}
+              hints={ranges.number_of_doses}
               value={doses}
               onChange={(e) => setDoses(e.target.value)}
             />
@@ -546,6 +560,7 @@ export function DoctorSim() {
               <Num
                 label="Time between doses"
                 unit="hours"
+                hints={ranges.dose_interval}
                 value={interval}
                 onChange={(e) => setInterval(e.target.value)}
               />
@@ -821,24 +836,49 @@ function Headline({ m }: { m: Metric }) {
       </p>
       <RangeBar m={m} />
       <p className="text-sm text-ink-2">
-        90% of simulated patients: {formatSpan(m.p05, m.p95, m.unit)}
+        <span className="sr-only">
+          90% of simulated patients: {formatSpan(m.p05, m.p95, m.unit)}
+        </span>
+        <span aria-hidden="true">
+          90% of simulated patients{hasBar(m) ? ", on a log scale" : ""}
+          {hasBar(m) ? "" : `: ${formatSpan(m.p05, m.p95, m.unit)}`}
+        </span>
       </p>
     </div>
   );
 }
 
-/** The 5th to 95th percentile as a bar with the median marked, on a log scale so a
- * skewed range reads honestly. Decorative: the same numbers are in the text below it. */
+/** Whether a metric's range can be drawn: a log scale needs a positive, non-zero span. */
+function hasBar(m: Metric): boolean {
+  return m.p05 > 0 && m.p95 > m.p05;
+}
+
+/**
+ * The 5th to 95th percentile as a bar with the median marked, on a log scale so a skewed
+ * range reads honestly.
+ *
+ * Its ends are printed. Unlabelled, with no scale and no caption, it read as a progress bar
+ * in the most important tile on the screen (docs/FAULT_LIST.md F-089). The numbers are also
+ * in the sentence under it, which is what a screen reader is given.
+ */
 function RangeBar({ m }: { m: Metric }) {
-  if (!(m.p05 > 0 && m.p95 > m.p05)) return null;
+  if (!hasBar(m)) return null;
   const lo = Math.log(m.p05);
   const span = Math.log(m.p95) - lo;
   const mid =
     ((Math.log(Math.min(Math.max(m.p50, m.p05), m.p95)) - lo) / span) * 100;
   return (
-    <div className="vp-range" aria-hidden="true">
-      <span className="vp-range-track" />
-      <span className="vp-range-mid" style={{ left: `${mid}%` }} />
+    <div className="flex items-center gap-2" aria-hidden="true">
+      <span className="shrink-0 text-xs tabular-nums text-ink-2">
+        {fmt(m.p05)}
+      </span>
+      <div className="vp-range grow">
+        <span className="vp-range-track" />
+        <span className="vp-range-mid" style={{ left: `${mid}%` }} />
+      </div>
+      <span className="shrink-0 text-xs tabular-nums text-ink-2">
+        {fmt(m.p95)}
+      </span>
     </div>
   );
 }

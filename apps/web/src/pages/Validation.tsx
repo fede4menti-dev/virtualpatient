@@ -5,6 +5,8 @@ import { Link } from "react-router";
 import { listDrugs, type DrugInfo } from "../sim/clinicianApi";
 import { EmptyState } from "../ui/EmptyState";
 import { TableScroller } from "../ui/TableScroller";
+import { FoldErrorAxes } from "../components/FoldErrorAxes";
+import { Formula, Frac, Var } from "../ui/Formula";
 import { formatNumber } from "../ui/format";
 import { routeName } from "../ui/routeNames";
 import { Loading, Skeleton } from "../ui/Skeleton";
@@ -43,16 +45,17 @@ function Rules() {
       className="space-y-2"
       data-testid="validation-rules"
     >
-      <h2 id="rules-title" className="text-lg font-semibold">
+      <h2 id="rules-title" className="text-xl font-semibold">
         How a drug model passes
       </h2>
       <ul className="max-w-prose list-disc space-y-1 pl-6">
         <li>
           Each prediction is compared with a published observation of the same
           thing (exposure AUC, peak level Cmax) in the same kind of patient:
-          <code className="mt-1 block font-mono">
-            fold error = predicted / observed
-          </code>
+          <Formula label="fold error equals predicted divided by observed">
+            <Var>fold error</Var> ={" "}
+            <Frac over={<Var>predicted</Var>} under={<Var>observed</Var>} />
+          </Formula>
         </li>
         <li>
           A model passes when at least {pct(a.fractionWithinTwoFold)} of its
@@ -62,9 +65,14 @@ function Rules() {
         <li>
           Overall accuracy is the geometric mean fold error (GMFE). 1 is
           perfect; 2 means off by a factor of 2 on average:
-          <code className="mt-1 block font-mono">
-            GMFE = 10^( (1/n) · Σ |log10(fold error)| )
-          </code>
+          {/* Written as a logarithm rather than with a stacked exponent: nesting a fraction
+              inside a superscript drove the glyphs under the 12 px legibility floor, and this
+              form is the same equation (F-094). */}
+          <Formula label="log base ten of GMFE equals one over n times the sum of the absolute values of log base ten of each fold error">
+            log<sub className="vp-math-small">10</sub>(<Var>GMFE</Var>) ={" "}
+            <Frac over="1" under={<Var>n</Var>} /> &sum; |log
+            <sub className="vp-math-small">10</sub>(<Var>fold error</Var>)|
+          </Formula>
         </li>
         <li>
           {a.reportedBands
@@ -101,11 +109,11 @@ function Status() {
 function DrugTable({ drugs }: { drugs: DrugInfo[] }) {
   return (
     <section aria-labelledby="drugs-title" className="space-y-2">
-      <h2 id="drugs-title" className="text-lg font-semibold">
+      <h2 id="drugs-title" className="text-xl font-semibold">
         Drug models
       </h2>
       <TableScroller label="the GMFE and whether each drug is within 2-fold">
-        <table className="text-sm" data-testid="validation-drugs">
+        <table className="w-full text-sm" data-testid="validation-drugs">
           <thead>
             <tr className="border-b border-line-strong text-left">
               <th scope="col" className="py-2 pr-4 pl-2">
@@ -156,9 +164,21 @@ function Coverage({ drugs }: { drugs: DrugInfo[] }) {
       drugs.flatMap((d) => [...d.routes, ...Object.keys(d.blocked_routes)]),
     ),
   ];
+  // Why a route is blocked is a sentence or two, and inside a cell it made one row five lines
+  // tall with the drug's name stranded at the top (F-094). The cell carries a marker and the
+  // reason is read under the table.
+  const notes: { mark: number; drug: string; route: string; why: string }[] =
+    [];
+  const noteFor = (drug: string, route: string, why: string) => {
+    const seen = notes.find((n) => n.why === why && n.route === route);
+    if (seen) return seen.mark;
+    const mark = notes.length + 1;
+    notes.push({ mark, drug, route, why });
+    return mark;
+  };
   return (
     <section aria-labelledby="coverage-title" className="space-y-2">
-      <h2 id="coverage-title" className="text-lg font-semibold">
+      <h2 id="coverage-title" className="text-xl font-semibold">
         Coverage by route
       </h2>
       <p className="max-w-prose text-ink-2">
@@ -167,7 +187,7 @@ function Coverage({ drugs }: { drugs: DrugInfo[] }) {
         pregnancy) will get their own columns once studies are compared.
       </p>
       <TableScroller label="every route">
-        <table className="text-sm" data-testid="validation-coverage">
+        <table className="w-full text-sm" data-testid="validation-coverage">
           <thead>
             <tr className="border-b border-line-strong text-left">
               <th scope="col" className="py-2 pr-4 pl-2">
@@ -202,16 +222,22 @@ function Coverage({ drugs }: { drugs: DrugInfo[] }) {
                       }
                     >
                       {blocked ? (
-                        <>
-                          <span className="inline-flex items-center gap-1 font-semibold">
-                            <Ban
-                              aria-hidden="true"
-                              className="size-4 shrink-0"
-                            />
-                            Blocked
-                          </span>
-                          <span className="block text-ink-2">{blocked}</span>
-                        </>
+                        <span className="inline-flex items-center gap-1 font-semibold">
+                          <Ban aria-hidden="true" className="size-4 shrink-0" />
+                          Blocked
+                          {/* The visible marker leads the accessible name, so the two agree
+                              (WCAG 2.5.3 label in name). */}
+                          <a
+                            href={`#coverage-note-${noteFor(d.name, r, blocked)}`}
+                            className="font-normal text-accent"
+                          >
+                            [{noteFor(d.name, r, blocked)}]
+                            <span className="sr-only">
+                              {" "}
+                              why {d.name} is blocked for this route
+                            </span>
+                          </a>
+                        </span>
                       ) : simulated ? (
                         <span className="inline-flex items-center gap-1">
                           <FlaskConical
@@ -231,6 +257,18 @@ function Coverage({ drugs }: { drugs: DrugInfo[] }) {
           </tbody>
         </table>
       </TableScroller>
+      {notes.length > 0 && (
+        <ol
+          className="max-w-prose space-y-1 text-sm text-ink-2"
+          data-testid="coverage-notes"
+        >
+          {notes.map((n) => (
+            <li key={n.mark} id={`coverage-note-${n.mark}`}>
+              [{n.mark}] {n.drug}, {routeName(n.route)}: {n.why}
+            </li>
+          ))}
+        </ol>
+      )}
     </section>
   );
 }
@@ -302,27 +340,30 @@ export function ValidationPage() {
       )}
 
       <section aria-labelledby="pvo-title" className="space-y-2">
-        <h2 id="pvo-title" className="text-lg font-semibold">
+        <h2 id="pvo-title" className="text-xl font-semibold">
           Predicted against observed
         </h2>
-        <EmptyState
-          title="No observed data to compare with yet"
-          body={
-            <>
-              Each point will be one published study: the model's prediction
-              against what was measured, on log axes with the 2-fold lines
-              drawn. Study data must first be digitised from the papers, with
-              the exact table or figure recorded. The Doctor screen does compare
-              predicted clearance with one published study of healthy adults;
-              that is a cross-check of one number, not a validation.
-            </>
-          }
-          action={
-            <Link to="/simulate" className="vp-btn">
-              Open the Doctor screen
-            </Link>
-          }
-        />
+        <div className="grid items-start gap-6 lg:grid-cols-[20rem_minmax(0,1fr)]">
+          <FoldErrorAxes />
+          <EmptyState
+            title="No observed data to compare with yet"
+            body={
+              <>
+                Each point will be one published study: the model's prediction
+                against what was measured, on log axes with the 2-fold lines
+                drawn. Study data must first be digitised from the papers, with
+                the exact table or figure recorded. The Doctor screen does
+                compare predicted clearance with one published study of healthy
+                adults; that is a cross-check of one number, not a validation.
+              </>
+            }
+            action={
+              <Link to="/simulate" className="vp-btn">
+                Open the Doctor screen
+              </Link>
+            }
+          />
+        </div>
       </section>
     </section>
   );

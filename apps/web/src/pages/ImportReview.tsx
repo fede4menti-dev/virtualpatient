@@ -392,6 +392,8 @@ export function ImportReview({
               className="mt-1 block vp-input"
             />
           </label>
+          {/* This box is a setting of this screen, not a measurement, so no source states a
+              range for it: what it accepts is said under it all the same (F-093). */}
           <label className="block text-sm">
             Flag values older than (days)
             <input
@@ -401,7 +403,12 @@ export function ImportReview({
               value={stale}
               onChange={(e) => setStale(e.target.value)}
               className="mt-1 block w-32 vp-input"
+              aria-describedby="stale-hint"
             />
+            <span id="stale-hint" className="mt-1 block text-ink-2">
+              0 or more whole days. A value older than this is marked as old; it
+              is never dropped or changed.
+            </span>
           </label>
           <button
             type="button"

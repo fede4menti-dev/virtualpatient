@@ -195,10 +195,44 @@
   textarea.vp-input {
     padding: calc(var(--spacing) * 2);
   }
+  /* A select is a box like any other: the platform control came with its own border colour,
+     its own height and the OS arrow, so a row of filters next to a text box looked like two
+     different apps (F-086). The arrow is drawn here, in the app's own ink. */
+  select.vp-input {
+    appearance: none;
+    padding-right: calc(var(--spacing) * 7);
+    background-image:
+      linear-gradient(45deg, transparent 50%, currentColor 50%),
+      linear-gradient(135deg, currentColor 50%, transparent 50%);
+    background-position:
+      right calc(var(--spacing) * 3.5) center,
+      right calc(var(--spacing) * 2) center;
+    background-size:
+      6px 6px,
+      6px 6px;
+    background-repeat: no-repeat;
+  }
+  select.vp-input:disabled {
+    opacity: 0.6;
+  }
   .vp-input:hover {
     border-color: var(--vp-ink-2);
   }
+  /* Mathematics: an exponent and a subscript are sized against the expression they sit in,
+     not against the page's type scale, so they are set here (F-094). */
+  .vp-math-small {
+    font-size: 0.75em; /* tokens-ok: relative to the expression, not a step on the scale */
+  }
+
   .vp-input[aria-invalid="true"] {
+    border-color: var(--vp-critical-line);
+  }
+
+  /* After a Run that could not start, every box the form is still waiting for is marked,
+     and stays marked while the reader works through them. Before this the only sign was
+     the browser's own grey bubble, which vanished on the next click (F-084). */
+  form[data-checked="true"] .vp-input:invalid,
+  form[data-checked="true"] select.vp-input:invalid {
     border-color: var(--vp-critical-line);
   }
 
@@ -771,6 +805,20 @@ button.vp-cell[aria-pressed="true"] {
     border-top: 1px solid var(--vp-line);
   }
 }
+/* Between those two: the panel floats over the page instead of taking a column from it.
+   Docked, it cost the content 324 px of measure on one screen out of eight, so the body
+   column changed width as the reader moved between screens (docs/FAULT_LIST.md F-081,
+   F-082). Above 110rem there is room for both, and it docks. */
+@media (min-width: 64rem) and (max-width: 109.99rem) {
+  .vp-context {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    z-index: 20;
+    max-height: none;
+    box-shadow: var(--vp-shadow-popover);
+  }
+}
 /* Section progress on long forms: stays under the sticky header while the form scrolls. */
 .vp-progress-strip {
   position: sticky;
@@ -801,18 +849,6 @@ button.vp-cell[aria-pressed="true"] {
 }
 .vp-context.hidden {
   display: none;
-}
-.vp-context-tab {
-  display: inline-flex;
-  align-items: center;
-  gap: calc(var(--spacing) * 2);
-  align-self: flex-start;
-  margin: calc(var(--spacing) * 4);
-  padding: calc(var(--spacing) * 1) calc(var(--spacing) * 3);
-  border: 1px solid var(--vp-line);
-  border-radius: var(--radius-sm);
-  background: var(--vp-surface);
-  font-size: var(--text-sm);
 }
 .vp-resizer {
   position: absolute;
@@ -982,8 +1018,7 @@ button.vp-cell[aria-pressed="true"] {
   header[aria-label="Patient safety banner"],
   nav,
   .vp-footer,
-  .vp-context,
-  .vp-context-tab {
+  .vp-context {
     display: none !important;
   }
   body,

@@ -149,6 +149,9 @@ export function BodyMap({ data }: { data: ClinicianResponse }) {
     lastEarly >= 0 && lastEarly + 1 < n ? lastEarly + 1 : 0,
   );
   const [scale, setScale] = useState<"now" | "run">("now");
+  // Highest first by default: in anatomical order the largest level sat ninth of eleven, with
+  // nothing on screen ranking them (F-088). Anatomical order is one click away.
+  const [order, setOrder] = useState<"level" | "body">("level");
   // "now": organs compared with each other at this time (the scale moves with the slider).
   // "run": one scale for the whole run, outside the first hour after each dose.
   const runEdges = useMemo(
@@ -160,6 +163,13 @@ export function BodyMap({ data }: { data: ClinicianResponse }) {
   );
   const edges =
     scale === "run" ? runEdges : binEdges(levels.map((l) => l.band.p50[ti]!));
+  const ordered = useMemo(
+    () =>
+      order === "body"
+        ? levels
+        : [...levels].sort((a, b) => b.band.p50[ti]! - a.band.p50[ti]!),
+    [levels, order, ti],
+  );
   const [playing, setPlaying] = useState(false);
   const [selected, setSelected] = useState("liver");
 
@@ -299,7 +309,9 @@ export function BodyMap({ data }: { data: ClinicianResponse }) {
                   s={s}
                   fill="none"
                   stroke="var(--vp-organ-line)"
-                  strokeWidth={9}
+                  // Thin: the skin's own level is drawn as the body's outline, and at nine
+                  // pixels that outline was the loudest thing in the panel (F-087).
+                  strokeWidth={5}
                 />
               ))}
               {SILHOUETTE.map((s, i) => (
@@ -308,7 +320,7 @@ export function BodyMap({ data }: { data: ClinicianResponse }) {
                   s={s}
                   fill="none"
                   stroke={fill("skin")}
-                  strokeWidth={selected === "skin" ? 8 : 7}
+                  strokeWidth={selected === "skin" ? 4 : 3}
                 />
               ))}
               {SILHOUETTE.map((s, i) => (
@@ -352,8 +364,27 @@ export function BodyMap({ data }: { data: ClinicianResponse }) {
 
         <div className="space-y-3">
           <Legend edges={edges} unit={unit} id={ids.legend} scale={scale} />
-          <ul className="divide-y divide-line" aria-describedby={ids.legend}>
-            {levels.map((l) => (
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-sm text-ink-2" id={`${ids.legend}-order`}>
+              {order === "level"
+                ? "Highest level first."
+                : "Head to foot, as the body map is drawn."}
+            </p>
+            <button
+              type="button"
+              className="vp-btn vp-btn-ghost vp-btn-sm"
+              onClick={() => setOrder(order === "level" ? "body" : "level")}
+              data-testid="organ-order"
+            >
+              {order === "level" ? "Order head to foot" : "Order by level"}
+            </button>
+          </div>
+          <ul
+            className="divide-y divide-line"
+            aria-describedby={ids.legend}
+            data-testid="organ-list"
+          >
+            {ordered.map((l) => (
               <li key={l.tissue}>
                 <button
                   type="button"
@@ -372,7 +403,7 @@ export function BodyMap({ data }: { data: ClinicianResponse }) {
                   <span className="flex-1 font-semibold">
                     {NAMES[l.tissue] ?? l.tissue}
                   </span>
-                  <span className="text-right tabular-nums">
+                  <span className="w-40 shrink-0 text-right tabular-nums">
                     {fmt(l.band.p50[ti]!)} {unit}
                     <span className="block text-sm text-ink-2">
                       90% range{" "}

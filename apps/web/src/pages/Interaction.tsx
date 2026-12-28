@@ -459,10 +459,11 @@ export function InteractionSim() {
               ))}
             </div>
             <Num
-              label="Age (30 to 100)"
+              label="Age"
               unit="years"
               value={victim.age}
               onChange={setV("age")}
+              hints={ranges.age}
             />
             <Num
               label="Serum creatinine"
@@ -505,6 +506,7 @@ export function InteractionSim() {
               unit="mg"
               value={victim.dose}
               onChange={setV("dose")}
+              hints={ranges.dose}
             />
             <Num
               label="Number of doses"
@@ -523,6 +525,7 @@ export function InteractionSim() {
                 unit="h"
                 value={victim.interval}
                 onChange={setV("interval")}
+                hints={ranges.dose_interval}
               />
             )}
             <Num
@@ -530,6 +533,7 @@ export function InteractionSim() {
               unit="h"
               value={victim.start}
               onChange={setV("start")}
+              hints={ranges.horizon}
             />
             <p className="text-sm text-ink-2">
               0 h is the first dose of any medicine in the regimen.
@@ -562,12 +566,14 @@ export function InteractionSim() {
                   unit="1/h"
                   value={e.kdeg}
                   onChange={setEnzyme(e.id, "kdeg")}
+                  hints={ranges.kdeg_per_h}
                 />
                 <Num
                   label="Share of the victim's liver clearance through it (fm)"
                   unit="%"
                   value={e.fm}
                   onChange={setEnzyme(e.id, "fm")}
+                  hints={ranges.fm_percent}
                 />
                 {enzymes.length > 1 && (
                   <button
@@ -787,6 +793,7 @@ function MedicineFields({
   onChange: (change: (m: MedicineForm) => MedicineForm) => void;
   onRemove?: () => void;
 }) {
+  const ranges = useRanges();
   const set =
     (k: keyof Omit<MedicineForm, "id" | "effects">) =>
     (e: { target: { value: string } }) =>
@@ -827,12 +834,14 @@ function MedicineFields({
           unit="h"
           value={m.start}
           onChange={set("start")}
+          hints={ranges.horizon}
         />
         <Num
           label="Dose (by mouth)"
           unit="mg"
           value={m.dose}
           onChange={set("dose")}
+          hints={ranges.dose}
         />
         <Num
           label="Number of doses"
@@ -840,6 +849,7 @@ function MedicineFields({
           step="1"
           value={m.doses}
           onChange={set("doses")}
+          hints={ranges.number_of_doses}
         />
         {Number(m.doses) > 1 && (
           <Num
@@ -847,6 +857,7 @@ function MedicineFields({
             unit="h"
             value={m.interval}
             onChange={set("interval")}
+            hints={ranges.dose_interval}
           />
         )}
         <Num
@@ -872,6 +883,7 @@ function MedicineFields({
           unit="%"
           value={m.fu}
           onChange={set("fu")}
+          hints={ranges.fu_percent}
         />
       </div>
       {enzymes.map((e, k) => {

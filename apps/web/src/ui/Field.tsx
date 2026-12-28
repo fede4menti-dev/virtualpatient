@@ -1,6 +1,6 @@
 import { useId, type ReactNode } from "react";
 
-import { formatNumber, formatUnit } from "./format";
+import { formatExact, formatNumber, formatUnit } from "./format";
 
 /**
  * One labelled number input with the ranges that make its value readable.
@@ -48,8 +48,9 @@ const WORDING: Record<RangeKind, string> = {
 
 export function rangeText(hint: RangeHint): string {
   const unit = formatUnit(hint.unit);
-  const low = hint.low === undefined ? null : formatNumber(hint.low);
-  const high = hint.high === undefined ? null : formatNumber(hint.high);
+  // A band's bounds are stated, not measured: printed as stated, never rounded.
+  const low = hint.low === undefined ? null : formatExact(hint.low);
+  const high = hint.high === undefined ? null : formatExact(hint.high);
   const span =
     low !== null && high !== null
       ? `${low} to ${high}${unit ? ` ${unit}` : ""}`

@@ -1,4 +1,6 @@
 import { useRef, useState, type FormEvent } from "react";
+
+import { useRanges } from "../shell/useRanges";
 import { HlaPanel } from "./HlaPanel";
 import { RegimenBuilder } from "./RegimenBuilder";
 import { Num } from "../ui/Field";
@@ -146,6 +148,7 @@ export function toDdiRequest(
 }
 
 export function Regimens() {
+  const ranges = useRanges();
   const [v, setV] = useState<Values>(EMPTY);
   // The numbers the shown answer was worked out from, and a counter so that a slow first
   // reply cannot land after a fast second one and be shown for the newer inputs.
@@ -261,12 +264,14 @@ export function Regimens() {
                 unit="%"
                 value={v.fm}
                 onChange={set("fm")}
+                hints={ranges.fm_percent}
               />
               <Num
                 label="Fg: fraction escaping gut-wall metabolism"
                 unit="%"
                 value={v.fg}
                 onChange={set("fg")}
+                hints={ranges.fm_percent}
               />
             </fieldset>
             <fieldset className="space-y-2">
@@ -278,12 +283,14 @@ export function Regimens() {
                 unit="µmol/L"
                 value={v.iLiver}
                 onChange={set("iLiver")}
+                hints={ranges.concentration_umol_l}
               />
               <Num
                 label="In the gut wall"
                 unit="µmol/L"
                 value={v.iGut}
                 onChange={set("iGut")}
+                hints={ranges.concentration_umol_l}
               />
             </fieldset>
             <fieldset className="space-y-2 md:col-span-2">

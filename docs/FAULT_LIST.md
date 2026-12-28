@@ -636,7 +636,7 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: The warning box body is "RANGE_NOT_STATED_IN_SOURCE: the source gives no validity range; in routine clinical use for adults, so shown as extrapolated rather than blocked (W-33, product owner to confirm)". The right panel ends "Modelling assumptions used: A-0025, A-0026, A-0027, A-0028." with no way to read them. The Patients BSA card repeats the same SHOUTY_SNAKE constant and the same "(W-33, product owner to confirm)" ticket note. The Evidence detail panel prints "(MODEL_ASSUMPTIONS A-0022)" and "JATS XML parsed by kb/scripts/build_reference_physiology.py".
 - **What should happen**: The warning box shows only the sentence a clinician can act on. Machine codes, ticket references ("W-33, product owner to confirm") and repository script paths belong in a collapsed technical detail or a tooltip, never as the first words of a safety warning.
 - **Likely cause**: /home/user/virtualpatient/apps/web/src/pages/Doctor.tsx (warning rendering), ui/SeverityAlert.tsx
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-079 Evidence table is a 2329 px table squeezed into a 678 px scroller with 554 px of the page empty beside it
 - **Where**: Look, layout and typography
@@ -644,7 +644,7 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: Measured in the DOM: table intrinsic width 2329 px, scroll container clientWidth 678 px, inside a <main> of 1232 px. The "Dosing-critical" header is cut mid-word as "Dosing-critica" at x=919, and the Type / Source / Kind-of-source columns are entirely off-screen behind a horizontal scrollbar. The "Source" column alone is 1319 px — wider than the whole visible area. To the right of the cut-off table sits 554 px of empty page, and a stray helper sentence ("Open a record (click it, or move with the arrow keys and press Enter)…") floating in that whitespace with nothing aligned to it.
 - **What should happen**: The table uses the full 1232 px of main; the Source column is truncated with an ellipsis (full text in the detail panel) so all columns fit without horizontal scroll at 1280 px and up.
 - **Likely cause**: /home/user/virtualpatient/apps/web/src/ui/DataTable.tsx (no column max-width) and pages/Evidence.tsx
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-080 H2 is rendered at three different sizes, and parallel column headings differ by 9 px
 - **Where**: Look, layout and typography
@@ -652,7 +652,7 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: H2 is 23 px on Home ("Recent patients"), Patients ("Derived physiology") and Regimens ("Medicines and doses"), but 19 px on Validation ("How a drug model passes", "Drug models", "Coverage by route", "Predicted against observed"), and the Regimens side panel uses an H2 at 14 px for "Pre-check" — a 14 px H2 on the same page as 23 px H2s. On /patients the two side-by-side column headings are "Demographics and body" at 14 px and "Derived physiology" at 23 px, so two peers look like a label and a section title.
 - **What should happen**: One type scale: a single H2 size used on every screen, and the two parallel columns on Patients given the same heading size.
 - **Likely cause**: /home/user/virtualpatient/apps/web/src/pages/Validation.tsx, pages/Patients.tsx, pages/Regimens.tsx
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-081 The content column jumps 324 px sideways as you move between screens
 - **Where**: Look, layout and typography
@@ -660,7 +660,7 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: Measured content block widths: 1152 px on Home, Patients, Evidence, Validate, Compare and Reports; 1024 px on Simulate; 828 px on Regimens (because a 340 px aside is reserved). The body text column therefore changes width by up to 324 px between adjacent screens in the same nav group, and the content's right edge never lands in the same place twice.
 - **What should happen**: One content measure for every screen, with optional side panels overlaying or docking without re-flowing the main measure.
 - **Likely cause**: /home/user/virtualpatient/apps/web/src/pages/Simulate.tsx (max-w-5xl) vs other pages (max-w-6xl); components/Layout.tsx aside reservation
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-082 Regimens reserves a 340 px column for a 114 px box, for the whole page height
 - **Where**: Look, layout and typography
@@ -668,7 +668,7 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: The <aside> measures 340 px wide × 113.6 px tall at x=1100. Below it, roughly 790 px of the column is empty for the entire scroll of a 1046 px page, while the main content is compressed from 1152 px to 828 px — the "Medicines and doses" row, the dose timeline and the HLA section all lose a quarter of their width to serve a box the height of two lines of text.
 - **What should happen**: The pre-check panel collapses to its content height and the main column reclaims the width, or the panel becomes an inline banner above the medicine list until it has something to say.
 - **Likely cause**: /home/user/virtualpatient/apps/web/src/components/Layout.tsx / pages/Regimens.tsx context-panel slot
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-083 Whole-body Kp grid: one wrapped label knocks its input out of the row
 - **Where**: Look, layout and typography
@@ -676,7 +676,7 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: "Gut (GI, pancreas, spleen)" wraps to two lines, so its input box sits ~20 px lower than the Lung, Liver, Kidney, Brain and Heart boxes in the same row. The second row then has 5 cells in a 6-column grid, leaving a hole. The result is a ragged, broken-looking grid of eleven numeric inputs.
 - **What should happen**: Fixed-height label area (or a two-line reserve) so every input in a row shares one baseline, and a grid that fills or balances the final row.
 - **Likely cause**: /home/user/virtualpatient/apps/web/src/pages/WholeBody.tsx (Kp grid)
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-084 Empty required fields fall back to the browser's own grey validation bubble; there is no inline error style anywhere
 - **Where**: Look, layout and typography
@@ -684,7 +684,7 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: A native OS tooltip "⚠ Please fill out this field." pops out of the field in Chrome's own dark-grey chrome, overhanging the content area and vanishing on the next click. The field itself gets no error border, no error text, no error colour. I found no inline error treatment on any form in the app.
 - **What should happen**: The design system's own error state: red/critical border on the field, a persistent message beneath it naming what is missing, and focus moved to the first offending field.
 - **Likely cause**: /home/user/virtualpatient/apps/web/src/pages/Doctor.tsx (relies on HTML required + browser validation)
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-085 The "research use only" watermark paints over modal dialogs
 - **Where**: Look, layout and typography
@@ -692,7 +692,7 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: Faint diagonal "RESEARCH USE ONLY" text runs across the inside of both dialogs. The watermark element is `fixed inset-0 z-50`, above the dialog layer. It is also the fourth simultaneous copy of the same warning on every screen (amber top banner + per-page caution callout + footer "Research use" + watermark), and it is the only one of the four that degrades the legibility of data tables and charts.
 - **What should happen**: The watermark sits below dialogs and popovers, and is dropped from screens that already carry the banner plus a caution callout — the banner alone is unmissable.
 - **Likely cause**: /home/user/virtualpatient/apps/web/src/components/Watermark.tsx:34
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-086 Unstyled native selects sit next to design-system inputs on every form
 - **Where**: Look, layout and typography
@@ -700,7 +700,7 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: Text inputs use the app's .vp-input style (teal focus ring, token border, 40 px height); every <select> is the raw platform control with a different border colour, a different height and the OS arrow. On /evidence the three filter selects are also three different widths (115 / 165 / 205 px) for no reason, and the "Dosing-critical only (468)" checkbox beside them is off the selects' centre line. On /regimens the dose unit select has no label at all, sitting bare beside "Dose".
 - **What should happen**: One styled select component matching .vp-input; filter selects on a shared width grid; every control labelled, including the dose unit.
 - **Likely cause**: /home/user/virtualpatient/apps/web/src/pages/Evidence.tsx, pages/RegimenBuilder.tsx, pages/Doctor.tsx
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-087 Body map reads as a cartoon, and its colour scale points the eye at the lowest values
 - **Where**: Look, layout and typography
@@ -708,7 +708,7 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: The figure is a thick magenta-outlined human silhouette with blue/green/yellow blobs for organs — in dark mode the skin outline and limb bars glow bright magenta and dominate the panel. The legend is a 5-step viridis ramp ("below 29.6" purple → "77.4 and above" yellow); the most saturated, most eye-catching swatch is the *lowest* band, so colour is pointing away from meaning. A third colour system fights it: the selected organ row (Liver) gets a teal highlight while its own swatch is purple.
 - **What should happen**: One sequential ramp built from the app's single accent, light = low → dark/saturated = high, a thin neutral outline for the body, and selection expressed with the accent only.
 - **Likely cause**: /home/user/virtualpatient/apps/web/src/components/BodyMap.tsx
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-088 Organ levels are unsorted, so the highest tissue concentration is ninth in the list
 - **Where**: Look, layout and typography
@@ -716,7 +716,7 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: Order is anatomical: Brain, Lungs, Heart, Liver, Kidneys, Gut, Gonads, Muscle, Fat, Bone, Skin. Fat (adipose) at 107 mcg/L is the highest value by a wide margin and is ninth of eleven; Lungs 57.7 and Heart 55.7 are second and third but appear before Liver 32.9. There is no sort control and no visual ranking cue. Values are right-aligned with the "90% range …" sub-line also right-aligned, so the numeric column has a ragged left edge and cannot be scanned down.
 - **What should happen**: Default sort by level, descending, with a toggle back to anatomical order; tabular-nums values on a shared decimal alignment so the column scans.
 - **Likely cause**: /home/user/virtualpatient/apps/web/src/components/BodyMap.tsx:255-278
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-089 An unlabelled bar under each headline number reads as a progress bar
 - **Where**: Look, layout and typography
@@ -724,7 +724,7 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: Under "33.8 mcg/L median" there is a horizontal track, part teal part grey, with a small vertical tick. It has no end labels, no scale, no legend and no caption. At 1280 px it spans the full tile and looks exactly like a loading/progress bar or a disabled slider. The source comments it as "Decorative" — but it is the only graphic in the most important tile on the screen, and it is on a log scale, which nothing on screen says.
 - **What should happen**: Either label it (low and high endpoints printed at the bar's ends, "log scale" noted) so it earns its place, or remove it and let the number and its range be the hero.
 - **Likely cause**: /home/user/virtualpatient/apps/web/src/pages/Doctor.tsx:683 (RangeBar)
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-090 Charts are weakly labelled: no band legend, series label floats outside the plot, export links are bare 12 px words
 - **Where**: Look, layout and typography
@@ -732,7 +732,7 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: The shaded 5th-95th percentile band has no legend entry at all — its meaning is only in a prose sentence below the chart. The single series label "Median" is printed outside the plot area at the right edge, floating against the panel border rather than in a legend. The x axis is labelled 0, 10, 20, 30 while the data runs to 36 h, so the curve and band end past the last tick with no terminal label. The export affordances are a download glyph and the bare words "PNG SVG CSV" at 12 px with no button, border or separators, next to a "Log scale" checkbox — hard to see and a small hit target.
 - **What should happen**: A proper legend containing both the median line and the band swatch; an axis that ends on a labelled tick at the simulated horizon; export offered as one labelled button or menu.
 - **Likely cause**: /home/user/virtualpatient/apps/web/src/components/BandChart.tsx, ui/chartExport.ts
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-091 The dose timeline degrades to a meaningless 0-1 h axis and a garbled row label
 - **Where**: Look, layout and typography
@@ -740,7 +740,7 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: The x axis renders 0, 0.2, 0.4, 0.6, 0.8, 1 "Hours on the regimen clock" with both medicines drawn as a single dot at t=0 — a one-hour axis with 12-minute ticks representing nothing. Zoom in / Zoom out buttons are live on this empty axis. Each row's caption wraps into "dose not entered route not chosen", which reads as one garbled phrase rather than two separate missing facts.
 - **What should happen**: Until at least one schedule is entered, show an honest empty state instead of an axis; when partially entered, write the missing facts as a list ("Dose not entered · Route not chosen") so wrapping cannot fuse them.
 - **Likely cause**: /home/user/virtualpatient/apps/web/src/components/DoseTimeline.tsx
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-092 Evidence values carry trailing zeros and the micro prefix is spelled two ways in one product
 - **Where**: Look, layout and typography
@@ -748,7 +748,7 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: Values print as "6.00 percent", "18.00 percent", "-1.200", and the detail panel repeats "6.00 percent" as its hero value — trailing zeros, against the project's stated rule. The creatinine conversion row shows "88.4 umol/L/(mg/dL)" with a plain "u", while Patients and Simulate label the same quantity "µmol/L" with the micro sign. One row also shows a garbled unit, "3600 cm·kg/m··4" (doubled middot, orphan exponent).
 - **What should happen**: No trailing zeros (6 percent, 18 percent, -1.2); one spelling of the micro prefix throughout; unit strings rendered from a formatter that cannot emit a doubled separator.
 - **Likely cause**: /home/user/virtualpatient/apps/web/src/pages/Evidence.tsx value rendering / ui/format.ts
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-093 No reference range is shown beside any input anywhere in the app
 - **Where**: Look, layout and typography
@@ -756,7 +756,7 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: "Age (30 to 100) (years)" on Simulate is the only field in the entire product that states a range — and it states it twice-bracketed. Serum creatinine, Height, Weight, QT interval, RR interval, Dose (mg), Number of doses, Time between doses, Glomerular filtration rate, Fraction unbound in plasma, Blood:plasma ratio, Hepatic intrinsic clearance, CL/F, V/F, ka, fu, fm, kdeg and all eleven Kp boxes have no typical or plausible range at all. Nor do the derived outputs: the Patients page prints "1.84 m²" and "24.9 kg/m²" and the banner prints "eGFR 79.5 mL/min/1.73 m²" with no normal band, so nothing on screen says whether a number is ordinary or alarming.
 - **What should happen**: A quiet reference range under or beside every input ("Typical 60–110 µmol/L"), and a normal band on every derived readout (BMI 18.5–24.9 kg/m², eGFR ≥ 90 mL/min/1.73 m², QTc < 450 ms), with out-of-range values marked by colour.
 - **Likely cause**: /home/user/virtualpatient/apps/web/src/pages/Patients.tsx, pages/Doctor.tsx, pages/WholeBody.tsx, pages/Interaction.tsx
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-094 Validation page stacks four different content widths, leaving a ragged right edge and half the screen empty
 - **Where**: Look, layout and typography
@@ -764,7 +764,7 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: On a 1152 px content area the bullet list ends at ~780 px, the "Drug models" table at ~780 px, the "Coverage by route" table at ~1000 px and the "Predicted against observed" box at ~1150 px — four right edges in one scroll. The "Coverage by route" table has one row whose "By mouth" cell holds a five-line paragraph, making the row ~130 px tall with "Midazolam" stranded at the top. The GMFE definition is rendered as ASCII monospace, "GMFE = 10^( (1/n) · Σ |log10(fold error)| )". The page's own subject — predicted vs observed — has no chart, only a dashed empty box.
 - **What should happen**: One measure for prose, one for tables; long explanatory cells moved to a footnote row; the formula set as typography rather than code; and the pred-vs-obs panel given a placeholder axis so the page shows what it is for.
 - **Likely cause**: /home/user/virtualpatient/apps/web/src/pages/Validation.tsx
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-095 The whole unsaved regimen is destroyed by any navigation or reload, while the status bar says "Nothing unsaved"
 - **Where**: Regimen builder and regimens
@@ -772,7 +772,7 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: Back returns to /regimens showing "No medicines yet"; the reload does the same. No confirmation, no beforeunload prompt, no draft. Throughout, the status bar in the footer reads "Nothing unsaved" even with a two-drug regimen with doses on screen.
 - **What should happen**: Either keep the regimen (sessionStorage / router state) or warn before discarding it; at minimum the status bar must not claim "Nothing unsaved" when there is unsaved work.
 - **Likely cause**: apps/web/src/pages/RegimenBuilder.tsx:190 — `lines` is plain component state with no persistence and nothing feeding the shell's unsaved indicator.
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-096 Undo after two removals silently restores only one medicine
 - **Where**: Regimen builder and regimens
@@ -780,7 +780,7 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: Only Bisoprolol (200) and Clopidogrel (300) are on screen; Amiodarone 100 mg is gone for good. The status says "Bisoprolol restored." and the Undo link disappears, so nothing tells the user a second medicine was lost. Adding any new medicine also silently drops the pending Undo.
 - **What should happen**: Either keep an undo stack, or state plainly that only the last removal can be undone. A prescribing screen must not drop a medicine with no trace.
 - **Likely cause**: apps/web/src/pages/RegimenBuilder.tsx:239-248 — each `remove` overwrites `undo` with a closure over the list as it was at that moment, so the second removal's snapshot already excludes the first removed row.
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-097 Moving one dose on the timeline silently re-times the entire course
 - **Where**: Regimen builder and regimens
@@ -788,7 +788,7 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: All four doses move together: 2, 8, 14, 20 h — "First dose at (h)" changed from 0 to 2. Each dose's own label says "Left and right arrows move it", implying only that dose moves. Dragging the 2nd dose 200 px right jumped the whole course to 9.25, 15.25, 21.25, 27.25 h.
 - **What should happen**: Either move only the dose being dragged, or label the control honestly ("moves the whole course") and say in the status line what changed.
 - **Likely cause**: apps/web/src/pages/RegimenBuilder.tsx:389-398 — onMoveDose always rewrites `start`, so every dose index shifts.
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-098 "B against A" says "Ranges overlap" when the dose was doubled and every result doubled
 - **Where**: Regimen builder and regimens

@@ -358,3 +358,103 @@ for (const scheme of ["light", "dark"] as const) {
     expect(results.violations).toEqual([]);
   });
 }
+
+test("a run that cannot start marks every box it is waiting for", async ({
+  page,
+}) => {
+  // Covers: REQ-082
+  // The only sign used to be Chrome's grey bubble, which overhung the page and vanished on
+  // the next click; no field carried an error border or message (F-084).
+  await open(page);
+  await page.getByRole("button", { name: "Simulate", exact: true }).click();
+
+  const alert = page
+    .getByRole("alert")
+    .filter({ hasText: "Choose a medicine" });
+  await expect(alert).toContainText("Choose the patient's sex.");
+  await expect(alert).toContainText("Enter age and serum creatinine.");
+
+  const marked = await page.evaluate(() => {
+    const form = document.querySelector<HTMLFormElement>(
+      'form[aria-label="Doctor screen inputs"]',
+    )!;
+    const bad = [...form.querySelectorAll<HTMLElement>(".vp-input:invalid")];
+    return {
+      checked: form.dataset.checked,
+      count: bad.length,
+      coloured: bad.every(
+        (el) =>
+          getComputedStyle(el).borderColor !==
+          getComputedStyle(form).borderColor,
+      ),
+      focusedIsWaiting: bad.includes(document.activeElement as HTMLElement),
+    };
+  });
+  expect(marked.checked).toBe("true");
+  expect(marked.count).toBeGreaterThan(0);
+  expect(marked.coloured).toBe(true);
+  expect(marked.focusedIsWaiting).toBe(true);
+});
+
+test("the headline bar prints its own ends and names its scale", async ({
+  page,
+}) => {
+  // Covers: REQ-082
+  // Unlabelled, with no scale and no caption, it read as a progress bar in the most
+  // important tile on the screen (F-089).
+  await open(page);
+  await fill(page);
+  await page.getByRole("button", { name: "Simulate", exact: true }).click();
+  await expect(page.getByTestId("doctor-results")).toBeVisible();
+
+  const tile = page.locator(".vp-readout").first();
+  await expect(tile).toContainText("90% of simulated patients, on a log scale");
+  const ends = await tile.locator(".vp-range").evaluate((bar) => {
+    const row = bar.parentElement!;
+    return [...row.children]
+      .filter((c) => c !== bar)
+      .map((c) => c.textContent?.trim());
+  });
+  expect(ends).toHaveLength(2);
+  for (const e of ends) expect(e).toMatch(/[0-9]/);
+});
+
+test("the chart names its band and ends on the simulated horizon", async ({
+  page,
+}) => {
+  // Covers: REQ-082
+  // The band's meaning lived only in prose below the chart, the one series was named by text
+  // floating outside the plot, and the axis stopped at the last round number below the
+  // horizon (F-090).
+  await open(page);
+  await fill(page);
+  await page.getByRole("button", { name: "Simulate", exact: true }).click();
+  await expect(page.getByTestId("doctor-results")).toBeVisible();
+
+  const legend = page.getByRole("list", { name: /^Marks on / }).first();
+  await expect(legend).toContainText("Median");
+  await expect(legend).toContainText("5th to 95th percentile");
+
+  // The last x tick is the horizon itself: the curve no longer runs on past the last label.
+  const axis = await page
+    .getByTestId("median-line")
+    .first()
+    .evaluate((line) => {
+      const svg = (line as SVGPathElement).ownerSVGElement!;
+      const ticks = [...svg.querySelectorAll('text.viz-tick[data-axis="x"]')]
+        .map((t) => ({
+          v: Number((t.textContent ?? "").replace(/,/g, "")),
+          x: Number(t.getAttribute("x")),
+        }))
+        .filter((t) => Number.isFinite(t.v) && Number.isFinite(t.x));
+      const lastX = Math.max(...ticks.map((t) => t.x));
+      return {
+        lastTick: ticks.find((t) => t.x === lastX)!.v,
+        ticks: ticks.map((t) => t.v).sort((a, b) => a - b),
+      };
+    });
+  // 25 hourly points, so the run ends at hour 24 and that is the last label.
+  expect(axis.lastTick).toBe(24);
+  // It is a tick the round sequence does not give: 0, 10, 20 stopped four hours short.
+  expect(axis.ticks).toEqual([0, 10, 20, 24]);
+});

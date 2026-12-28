@@ -16,6 +16,8 @@ export interface TimelineLine {
   role: "victim" | "other";
   dose: string;
   route: string;
+  /** Facts the row is still waiting for, each written out on its own line. */
+  waiting?: readonly string[];
   times: number[];
   infusion_hours: number | null;
 }
@@ -77,6 +79,9 @@ export function DoseTimeline({
     0,
   );
   const full = Math.max(end ?? last * 1.05, last, 1);
+  // Nothing is scheduled yet: every dose sits at hour zero. An axis of 0 to 1 h with
+  // twelve-minute ticks stood for nothing, and the zoom buttons were live on it (F-091).
+  const noClock = last <= 0;
   const [view, setView] = useState<{ from: number; to: number } | null>(null);
   const from = view?.from ?? 0;
   const to = view?.to ?? full;
@@ -143,6 +148,7 @@ export function DoseTimeline({
           className="flex items-center gap-1 text-sm"
           role="group"
           aria-label="Zoom the timeline"
+          hidden={noClock}
         >
           {view && (
             <span
@@ -188,6 +194,13 @@ export function DoseTimeline({
                   {victim ? "Victim drug, " : ""}
                   {l.dose} {l.route}
                 </span>
+                {/* One line each: wrapped together they fused into "dose not entered route
+                    not chosen", read as one garbled phrase (F-091). */}
+                {l.waiting?.map((w) => (
+                  <span key={w} className="block text-sm text-warning">
+                    {w}
+                  </span>
+                ))}
               </p>
               <svg
                 width={width}
@@ -215,7 +228,7 @@ export function DoseTimeline({
                     ? {
                         role: "button",
                         tabIndex: 0,
-                        "aria-label": `${label}${l.infusion_hours ? `, over ${hours(l.infusion_hours)}` : ""}.${onEditDose ? " Enter to edit." : ""}${onMoveDose ? " Left and right arrows move it." : ""}`,
+                        "aria-label": `${label}${l.infusion_hours ? `, over ${hours(l.infusion_hours)}` : ""}.${onEditDose ? " Enter to edit." : ""}${onMoveDose ? " Left and right arrows move the whole course." : ""}`,
                         onPointerDown: drag(lineIndex, i),
                         onKeyDown: keys(lineIndex, i, t),
                         className: "vp-dose-control",
@@ -272,12 +285,18 @@ export function DoseTimeline({
         <div className="grid gap-x-3 md:grid-cols-[12rem_minmax(0,1fr)]">
           <span aria-hidden="true" />
           <div ref={ref} className="min-w-0">
+            {noClock && (
+              <p className="text-sm text-ink-2" data-testid="timeline-no-clock">
+                No schedule yet, so there is no clock to draw. Enter how many
+                doses and how far apart, and the timeline appears here.
+              </p>
+            )}
             <svg
               width={width}
               height={AXIS_H}
               viewBox={`0 0 ${width} ${AXIS_H}`}
               aria-hidden="true"
-              className="block max-w-full"
+              className={`block max-w-full ${noClock ? "hidden" : ""}`}
             >
               <line
                 x1={pad}
@@ -308,9 +327,12 @@ export function DoseTimeline({
                 </g>
               ))}
             </svg>
-            <p className="text-sm text-ink-2">
-              Hours on the regimen clock (0 h is the first dose of any medicine)
-            </p>
+            {!noClock && (
+              <p className="text-sm text-ink-2">
+                Hours on the regimen clock (0 h is the first dose of any
+                medicine)
+              </p>
+            )}
           </div>
         </div>
       </div>

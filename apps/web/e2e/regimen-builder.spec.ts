@@ -148,10 +148,7 @@ test("remove has undo; a duplicate medicine is flagged", async ({ page }) => {
   );
   await page.getByRole("button", { name: "Remove, Midazolam" }).first().click();
   await expect(page.getByTestId("dose-row")).toHaveCount(1);
-  await page
-    .getByTestId("builder-status")
-    .getByRole("button", { name: "Undo" })
-    .click();
+  await page.getByTestId("builder-undo").click();
   await expect(page.getByTestId("dose-row")).toHaveCount(2);
 });
 
@@ -211,4 +208,139 @@ test("a drug list that fails to load is a caution, not an alert, and other medic
   await expect(note).toHaveAttribute("role", "status");
   await expect(note).toHaveAttribute("data-urgency", "Caution");
   await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
+test("no schedule means no clock, and missing facts stay separate", async ({
+  page,
+}) => {
+  // Covers: REQ-071
+  // A medicine with nothing scheduled drew a 0 to 1 h axis with twelve-minute ticks standing
+  // for nothing, live zoom buttons on it, and a caption that wrapped into "dose not entered
+  // route not chosen" as one phrase (F-091).
+  await open(page);
+  await page.getByLabel("Other medicine (no model)").fill("Warfarin 5 mg");
+  await page.getByRole("button", { name: /Add to timeline/ }).click();
+
+  const timeline = page.getByTestId("builder-timeline");
+  await expect(timeline.getByTestId("timeline-no-clock")).toContainText(
+    "No schedule yet, so there is no clock to draw.",
+  );
+  await expect(
+    timeline.getByRole("group", { name: "Zoom the timeline" }),
+  ).toBeHidden();
+  const row = timeline.getByTestId("timeline-row").first();
+  await expect(row).toContainText("Dose not entered");
+  await expect(row).toContainText("Route not chosen");
+
+  // Two facts, two lines: they cannot fuse however the column wraps.
+  const lines = await row.evaluate((el) =>
+    [...el.querySelectorAll(".text-warning")].map((n) => n.textContent),
+  );
+  expect(lines).toEqual(["Dose not entered", "Route not chosen"]);
+
+  // Once a schedule is entered the clock appears.
+  await page
+    .getByLabel(/^Number of doses, /)
+    .first()
+    .fill("3");
+  await page
+    .getByLabel(/^Every \(h\), /)
+    .first()
+    .fill("8");
+  await expect(timeline.getByTestId("timeline-no-clock")).toBeHidden();
+  await expect(
+    timeline.getByRole("group", { name: "Zoom the timeline" }),
+  ).toBeVisible();
+});
+
+test("two removals, two undos, nothing lost", async ({ page }) => {
+  // Covers: REQ-085
+  // Each removal used to overwrite one undo closure taken over the list as it then stood, so
+  // after two removals the first medicine was gone for good and nothing said so (F-096).
+  await open(page);
+  for (const [name, dose] of [
+    ["Amiodarone", "100"],
+    ["Bisoprolol", "200"],
+    ["Clopidogrel", "300"],
+  ] as const) {
+    await page.getByLabel("Other medicine (no model)").fill(name);
+    await page.getByRole("button", { name: /Add to timeline/ }).click();
+    await page.getByLabel(`Dose, ${name}`, { exact: true }).fill(dose);
+  }
+
+  await page.getByRole("button", { name: "Remove, Amiodarone" }).click();
+  await page.getByRole("button", { name: "Remove, Bisoprolol" }).click();
+  await expect(page.getByTestId("builder-status")).toContainText(
+    "2 removed, newest first",
+  );
+
+  const doses = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll('input[aria-label^="Dose, "]')].map(
+        (el) =>
+          `${el.getAttribute("aria-label")!.replace("Dose, ", "")}=${(el as HTMLInputElement).value}`,
+      ),
+    );
+  expect(await doses()).toEqual(["Clopidogrel=300"]);
+
+  await page.getByTestId("builder-undo").click();
+  await page.getByTestId("builder-undo").click();
+  // Both are back, with their doses and in their original order.
+  expect(await doses()).toEqual([
+    "Amiodarone=100",
+    "Bisoprolol=200",
+    "Clopidogrel=300",
+  ]);
+  await expect(page.getByTestId("builder-undo")).toHaveCount(0);
+});
+
+test("the regimen survives leaving the screen and coming back", async ({
+  page,
+}) => {
+  // Covers: REQ-085
+  // Back used to return to "No medicines yet" while the footer still read "Nothing unsaved"
+  // (F-095).
+  await open(page);
+  await page.getByLabel("Other medicine (no model)").fill("Ceftriaxone");
+  await page.getByRole("button", { name: /Add to timeline/ }).click();
+  await page.getByLabel("Dose, Ceftriaxone", { exact: true }).fill("2000");
+  await expect(page.getByTestId("save-status")).toContainText(
+    "Unsaved changes",
+  );
+
+  await page.getByRole("link", { name: /^Simulate/ }).click();
+  await expect(page).toHaveURL(/simulate/);
+  await page.goBack();
+
+  await expect(
+    page.getByLabel("Dose, Ceftriaxone", { exact: true }),
+  ).toHaveValue("2000");
+});
+
+test("moving a dose says the whole course moved", async ({ page }) => {
+  // Covers: REQ-085
+  // A course is a first dose, an interval and a count, so one dose cannot move alone. The
+  // arrow keys claimed to "move it" and silently re-timed every dose (F-097).
+  await open(page);
+  await addMidazolam(page);
+  await page.getByLabel("Dose, Midazolam", { exact: true }).fill("5");
+  await page
+    .getByLabel("Route, Midazolam", { exact: true })
+    .selectOption("iv_bolus");
+  await page.getByLabel(/^Number of doses, /).fill("4");
+  await page.getByLabel(/^Every \(h\), /).fill("6");
+
+  const dose = page
+    .getByTestId("builder-timeline")
+    .getByRole("button", { name: /Midazolam 5 mg/ })
+    .last();
+  await expect(dose).toHaveAttribute(
+    "aria-label",
+    /Left and right arrows move the whole course/,
+  );
+  await dose.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByTestId("builder-status")).toContainText(
+    "the whole course moved, first dose 0 h to 0.5 h",
+  );
 });

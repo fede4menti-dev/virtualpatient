@@ -21,6 +21,24 @@
    "year": 2021,
    "url": "https://www.cdc.gov/nchs/data/series/sr_03/sr03-046-508.pdf",
    "full_text_access": "CDC/NCHS report PDF, US public domain, read 2026-12-23"
+  },
+  {
+   "key": "who_trs894_2000",
+   "kind": "guideline",
+   "identifier": "WHO Technical Report Series 894, ISBN 9241208945",
+   "title": "Obesity: preventing and managing the global epidemic. Report of a WHO consultation",
+   "year": 2000,
+   "url": "https://iris.who.int/handle/10665/42330",
+   "full_text_access": "WHO IRIS PDF, read in full 2026-12-28. All rights reserved: its copyright page requires written permission to reproduce or translate, so only the numbers and the citation are carried here, never the table's own wording"
+  },
+  {
+   "key": "kdigo_2024_ckd",
+   "kind": "guideline",
+   "identifier": "Kidney International 105 (Suppl 4S), S117-S314, doi:10.1016/j.kint.2023.10.018",
+   "title": "KDIGO 2024 Clinical Practice Guideline for the Evaluation and Management of Chronic Kidney Disease",
+   "year": 2024,
+   "url": "https://kdigo.org/wp-content/uploads/2024/03/KDIGO-2024-CKD-Guideline.pdf",
+   "full_text_access": "KDIGO PDF, read in full 2026-12-28. Published CC BY-NC-ND 4.0, and the same notice also asks for written permission to reproduce any part, so only the numbers and the citation are carried here, never the table's own wording"
   }
  ],
  "records": [
@@ -413,6 +431,78 @@
    "check": "primary_text",
    "dosing_critical": false,
    "note": "95th percentile of adult height."
+  },
+  {
+   "key": "body_mass_index.normal_low",
+   "entity_type": "reference_interval",
+   "value": "18.5",
+   "unit": "kg/m**2",
+   "dimension": "[mass] / [length] ** 2",
+   "population": {
+    "age_group": "adult",
+    "country": "international",
+    "setting": "WHO classification of adults by body mass index",
+    "sex": "any"
+   },
+   "source": "who_trs894_2000",
+   "source_locator": "Section 2.3 'Body mass index', Table 2.1 'Classification of adults according to BMI', printed page 9, row 'Normal range', BMI column. The table prints the band to two decimals as 18.50 to 24.99",
+   "check": "primary_text",
+   "dosing_critical": false,
+   "note": "Lower bound of the band the WHO classification calls the normal range. Its own footnote says the values are age-independent and the same for both sexes, that the same index does not mean the same degree of fatness in every population, and that risk rises continuously rather than at a step. For orientation beside a derived number, never a rule."
+  },
+  {
+   "key": "body_mass_index.normal_high",
+   "entity_type": "reference_interval",
+   "value": "24.99",
+   "unit": "kg/m**2",
+   "dimension": "[mass] / [length] ** 2",
+   "population": {
+    "age_group": "adult",
+    "country": "international",
+    "setting": "WHO classification of adults by body mass index",
+    "sex": "any"
+   },
+   "source": "who_trs894_2000",
+   "source_locator": "Section 2.3 'Body mass index', Table 2.1 'Classification of adults according to BMI', printed page 9, row 'Normal range', BMI column, upper bound, printed as 24.99 (not 24.9)",
+   "check": "primary_text",
+   "dosing_critical": false,
+   "note": "Upper bound of the normal range as printed. The next row up begins at 25.00. A 2004 WHO expert consultation on Asian populations (Lancet 2004;363:157-63, PMID 14726171) found the risk cut-off varies between 22 and 25 in different Asian populations and, per its abstract, agreed the WHO cut-off points should be retained as the international classification; its full text is paywalled and was not read."
+  },
+  {
+   "key": "glomerular_filtration_rate.normal_or_high_low",
+   "entity_type": "reference_interval",
+   "value": "90",
+   "unit": "mL/min",
+   "dimension": "[length] ** 3 / [time]",
+   "population": {
+    "age_group": "adult",
+    "country": "international",
+    "setting": "KDIGO GFR categories, indexed to 1.73 m2 of body surface area",
+    "sex": "any"
+   },
+   "source": "kdigo_2024_ckd",
+   "source_locator": "Table 2 'GFR categories in CKD', printed page S137, row G1, GFR column, lower bound of the G1 band",
+   "check": "primary_text",
+   "dosing_critical": false,
+   "note": "At or above this, the guideline's first category. Its footnote says the categories are relative to the young adult level, and that without evidence of kidney damage neither G1 nor G2 meets the criteria for chronic kidney disease: a filtration rate of 60 to 89 on its own is not CKD. The same bounds appear in the 2012 guideline (Table 5, page 27). Indexed per 1.73 m2."
+  },
+  {
+   "key": "glomerular_filtration_rate.mildly_decreased_low",
+   "entity_type": "reference_interval",
+   "value": "60",
+   "unit": "mL/min",
+   "dimension": "[length] ** 3 / [time]",
+   "population": {
+    "age_group": "adult",
+    "country": "international",
+    "setting": "KDIGO GFR categories, indexed to 1.73 m2 of body surface area",
+    "sex": "any"
+   },
+   "source": "kdigo_2024_ckd",
+   "source_locator": "Table 2 'GFR categories in CKD', printed page S137, row G2, GFR column, lower bound of the G2 band (60 to 89)",
+   "check": "primary_text",
+   "dosing_critical": false,
+   "note": "Below this the guideline's categories G3a and lower begin. Between this and the G1 bound the guideline's own footnote says kidney damage must also be present for CKD. Indexed per 1.73 m2."
   }
  ]
 }

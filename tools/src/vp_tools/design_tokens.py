@@ -105,7 +105,8 @@ def render_css(t: dict[str, Any]) -> str:
     lines += [f"  --font-weight-{k}: {v};" for k, v in t["weight"].items()]
     lines += [f"  --radius-{k}: {v}px;" for k, v in t["radius"].items()]
     lines += _vars("color-neutral-", t["neutral"])
-    lines += [f"  --color-seq-{i}: {c};" for i, c in enumerate(t["sequential"]["stops"], start=1)]
+    # The sequential ramp is per mode, so --color-seq-N points at the mode's own step.
+    lines += [f"  --color-seq-{i}: var(--vp-seq-{i});" for i in range(1, 6)]
     lines += [f"  --ease-out: {t['motion']['ease']};", "}", "", "@theme inline {"]
     lines += [f"  --color-{k}: var(--vp-{k});" for k in roles_light]
     lines += [f"  --color-series-{i}: var(--vp-series-{i});" for i in range(1, 9)]
@@ -118,6 +119,7 @@ def render_css(t: dict[str, Any]) -> str:
         lines += [
             f"  --vp-series-{i}: {c};" for i, c in enumerate(t["categorical"][theme], start=1)
         ]
+        lines += [f"  --vp-seq-{i}: {c};" for i, c in enumerate(t["sequential"][theme], start=1)]
         lines.append(f"  --vp-shadow-popover: {t['shadow']['popover'][theme]};")
         if theme == "light":
             m = t["motion"]

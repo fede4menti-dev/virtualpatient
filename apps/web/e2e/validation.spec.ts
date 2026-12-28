@@ -1,4 +1,4 @@
-// Covers: REQ-060, REQ-062, REQ-002
+// Covers: REQ-060, REQ-062, REQ-002, REQ-061
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
@@ -55,9 +55,9 @@ test("acceptance rules are shown with their numbers and formulas", async ({
   await expect(rules).toContainText(
     "at least 90% of its predictions are within 2-fold",
   );
-  await expect(rules).toContainText(
-    "GMFE = 10^( (1/n) · Σ |log10(fold error)| )",
-  );
+  await expect(
+    rules.getByRole("math", { name: /^log base ten of GMFE equals/ }),
+  ).toBeVisible();
   await expect(rules).toContainText("1.25-fold and 1.5-fold are reported too");
   await expect(rules).toContainText("more than 10% worse");
 });
@@ -84,7 +84,7 @@ test("coverage shows simulated routes as untested and blocked routes with the re
   const oral = cov.locator("td[data-route=oral]");
   await expect(oral).toHaveAttribute("data-coverage", "blocked");
   await expect(oral).toContainText("Blocked");
-  await expect(oral).toContainText(
+  await expect(page.getByTestId("coverage-notes")).toContainText(
     "absorption values are not in the knowledge base",
   );
 });
@@ -134,3 +134,48 @@ for (const scheme of ["light", "dark"] as const) {
     });
   }
 }
+
+test("one right edge for the tables, footnotes for the long reasons", async ({
+  page,
+}) => {
+  // Covers: REQ-061
+  // Four right edges in one scroll, a five-line cell that made a row 130 px tall, the GMFE
+  // formula set as monospace code, and no picture of the page's own subject (F-094).
+  await mock(page);
+  await page.goto("/validate");
+  await expect(page.getByTestId("validation-drugs")).toBeVisible();
+
+  const edges = await page.evaluate(() =>
+    ["validation-drugs", "validation-coverage"].map((id) =>
+      Math.round(
+        document.querySelector(`[data-testid="${id}"]`)!.getBoundingClientRect()
+          .right,
+      ),
+    ),
+  );
+  expect(new Set(edges).size).toBe(1);
+
+  // The reason a route is blocked is read under the table, not inside a cell.
+  const notes = page.getByTestId("coverage-notes");
+  await expect(notes).toContainText(
+    "absorption values are not in the knowledge base",
+  );
+  const tallest = await page.evaluate(() =>
+    Math.max(
+      ...[
+        ...document.querySelectorAll(
+          '[data-testid="validation-coverage"] tbody tr',
+        ),
+      ].map((r) => r.getBoundingClientRect().height),
+    ),
+  );
+  expect(tallest).toBeLessThan(70);
+
+  // Formulas are mathematics, not code; and the empty plot shows its axes.
+  await expect(page.locator("code.font-mono")).toHaveCount(0);
+  await expect(page.getByRole("math").first()).toHaveAttribute(
+    "aria-label",
+    /fold error equals predicted divided by observed/,
+  );
+  await expect(page.getByTestId("pvo-axes")).toBeVisible();
+});

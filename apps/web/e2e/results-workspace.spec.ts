@@ -104,7 +104,8 @@ test("the focused result heading is not hidden under the sticky header", async (
 test("the context panel explains the grade and links to the working", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  // Wide enough for the panel to dock beside the body column rather than float over it.
+  await page.setViewportSize({ width: 1800, height: 900 });
   await run(page);
   const why = page.getByTestId("context-panel").getByTestId("why-panel");
   await expect(why).toContainText("Grade D because of the 2 reasons");

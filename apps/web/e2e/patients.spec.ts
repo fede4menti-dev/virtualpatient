@@ -428,3 +428,66 @@ test("an impossible measurement is refused at the box, with nothing sent", async
     expect(body.qt).toBeUndefined();
   }
 });
+
+test("a derived readout carries its published band, open end and all", async ({
+  page,
+}) => {
+  // Covers: REQ-102
+  // A number the app works out said nothing about whether it was ordinary (F-093). The band
+  // is printed as the source states it: 24.99 is not rounded up into the next class, and a
+  // category with no upper bound keeps its open end.
+  await mock(page, [
+    { ...OK_ITEM, key: "bmi", label: "Body-mass index", value: "25.5" },
+    { ...OK_ITEM, key: "egfr", label: "eGFR", value: "99", per: "per 1.73 m²" },
+  ]);
+  await page.route("**/api/v1/demo/ranges", (r) =>
+    r.fulfill({
+      json: {
+        note: "test",
+        fields: [
+          {
+            field: "bmi",
+            ranges: [
+              {
+                kind: "reference",
+                label: "WHO normal range",
+                low: 18.5,
+                high: 24.99,
+                unit: "kg/m**2",
+                qualifier: null,
+                source: "WHO consultation (2000)",
+                source_locator: "Table 2.1, printed page 9",
+              },
+            ],
+          },
+          {
+            field: "egfr",
+            ranges: [
+              {
+                kind: "reference",
+                label: "KDIGO G1, normal or high",
+                low: 90,
+                high: null,
+                unit: "mL/min",
+                qualifier: "without kidney damage, G2 is not CKD either",
+                source: "KDIGO 2024 (2024)",
+                source_locator: "Table 2, printed page S137",
+              },
+            ],
+          },
+        ],
+      },
+    }),
+  );
+  await page.goto("/patients");
+  await page.getByLabel("Height (cm)").fill("175");
+
+  const bmi = page.getByTestId("band-bmi");
+  await expect(bmi).toContainText("18.5 to 24.99 kg/m²");
+  await expect(bmi).toContainText("WHO consultation (2000)");
+  await expect(bmi).not.toContainText("25 kg");
+
+  const egfr = page.getByTestId("band-egfr");
+  await expect(egfr).toContainText("90 mL/min or more");
+  await expect(egfr).toContainText("G2 is not CKD either");
+});

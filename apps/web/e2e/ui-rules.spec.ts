@@ -591,3 +591,59 @@ test("ISMP patterns catch the forms they ban and pass the correct ones", () => {
     ]),
   ).toEqual([]);
 });
+
+test("one content measure on every screen, and one heading size", async ({
+  page,
+}) => {
+  // Covers: REQ-082
+  // A docked context panel used to take 324 px from the body column on one screen in eight,
+  // so the measure changed as the reader moved between them (F-081, F-082). Heading sizes
+  // differed by screen as well (F-080).
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const widths = new Set<number>();
+  const sizes = new Set<number>();
+  for (const route of ROUTES) {
+    await page.goto(route);
+    await expect(page.locator("main")).toBeVisible();
+    const seen = await page.evaluate(() => {
+      const inner = document.querySelector("main")?.firstElementChild;
+      return {
+        width: Math.round(inner?.getBoundingClientRect().width ?? 0),
+        h2: [...document.querySelectorAll("h2")].map((h) =>
+          Math.round(parseFloat(getComputedStyle(h).fontSize)),
+        ),
+      };
+    });
+    widths.add(seen.width);
+    seen.h2.forEach((s) => sizes.add(s));
+  }
+  expect([...widths]).toEqual([1152]);
+  expect([...sizes]).toEqual([23]);
+});
+
+test("every select is the app's own box, not the platform control", async ({
+  page,
+}) => {
+  // Covers: REQ-082
+  // Raw selects sat beside .vp-input text boxes with another border, another height and the
+  // OS arrow (F-086).
+  await page.goto("/evidence");
+  // The filter row is drawn before any record arrives, so this needs no evidence service.
+  await expect(page.getByLabel("Status")).toBeVisible();
+  const boxes = await page.evaluate(() =>
+    [...document.querySelectorAll("select")].map((s) => ({
+      styled: s.classList.contains("vp-input"),
+      appearance: getComputedStyle(s).appearance,
+      width: Math.round(s.getBoundingClientRect().width),
+      height: Math.round(s.getBoundingClientRect().height),
+    })),
+  );
+  expect(boxes.length).toBeGreaterThan(2);
+  for (const b of boxes) {
+    expect(b.styled).toBe(true);
+    expect(b.appearance).toBe("none");
+  }
+  // The filter row shares one width and one height.
+  expect(new Set(boxes.map((b) => b.width)).size).toBe(1);
+  expect(new Set(boxes.map((b) => b.height)).size).toBe(1);
+});

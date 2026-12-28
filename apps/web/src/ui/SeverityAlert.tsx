@@ -1,6 +1,7 @@
 import { Info, OctagonAlert, TriangleAlert } from "lucide-react";
 import type { ReactNode } from "react";
 
+import { Reason } from "./Reason";
 import { ConfidenceBadge, type Grade } from "./ConfidenceBadge";
 
 export type Severity = "critical" | "warning" | "info";
@@ -62,7 +63,9 @@ export function SeverityAlert(p: SeverityAlertProps) {
             <span className="text-ink-2"> ({p.count} times)</span>
           ) : null}
         </p>
-        <p className="text-ink">{p.reason}</p>
+        <p className="text-ink">
+          {typeof p.reason === "string" ? <Reason text={p.reason} /> : p.reason}
+        </p>
         <div className="flex flex-wrap items-center gap-3 pt-1">
           {p.grade && <ConfidenceBadge grade={p.grade} size="sm" />}
           {p.evidence &&

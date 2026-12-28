@@ -6,7 +6,7 @@ import { Highlight } from "../components/Highlight";
 import { apiFetch, currentSession, loginAvailable } from "../auth/oidc";
 import { DataTable, type Column } from "../ui/DataTable";
 import { EmptyState } from "../ui/EmptyState";
-import { formatCount } from "../ui/format";
+import { formatCount, formatUnit } from "../ui/format";
 
 /**
  * Evidence Library (SPEC §6 "Show evidence", §11.3 item 8; P0-18). Lists every parameter record
@@ -92,12 +92,14 @@ const SUPERSCRIPT: Record<string, string> = {
 const unitLabel = (u: string) =>
   u === "dimensionless"
     ? "(no unit)"
-    : u
+    : // One spelling of the micro prefix across the product: this column printed the wire's
+      // "umol/L" beside screens that write "µmol/L" for the same quantity (F-092).
+      formatUnit(u)
         // Any exponent, not only 2 and 3: a fourth power used to leave its ** behind, which the
         // next rule then turned into two middle dots (docs/FAULT_LIST.md F-051).
         .replace(
           /\*\*(-?)(\d+)/g,
-          (_m, sign: string, digits: string) =>
+          (_m: string, sign: string, digits: string) =>
             (sign ? "\u207b" : "") +
             [...digits].map((d) => SUPERSCRIPT[d] ?? d).join(""),
         )
@@ -442,7 +444,7 @@ export function Evidence() {
             <select
               value={status}
               onChange={(e) => setStatus(e.target.value)}
-              className="mt-1 vp-input"
+              className="mt-1 w-44 vp-input"
             >
               <option value="">Any</option>
               <option value="unverified">Unverified</option>
@@ -456,7 +458,7 @@ export function Evidence() {
             <select
               value={type}
               onChange={(e) => setType(e.target.value)}
-              className="mt-1 vp-input"
+              className="mt-1 w-44 vp-input"
             >
               <option value="">Any</option>
               {types.map((t) => (
@@ -471,7 +473,7 @@ export function Evidence() {
             <select
               value={kind}
               onChange={(e) => setKind(e.target.value)}
-              className="mt-1 vp-input"
+              className="mt-1 w-44 vp-input"
               disabled={!complete}
               data-testid="facet-kind"
             >

@@ -177,7 +177,10 @@ export function BandChart(props: BandChartProps) {
       tMax,
       yTicks: log ? decades(logBottom, logTop) : ticks(yTop),
       logBottom,
-      xTicks: ticks(niceMax(tMax)).filter((t) => t <= tMax),
+      xTicks: endTick(
+        ticks(niceMax(tMax)).filter((t) => t <= tMax),
+        tMax,
+      ),
       line,
       band: area(p95, p05),
       outerBand: outer ? area(outer.hi, outer.lo) : null,
@@ -307,20 +310,20 @@ export function BandChart(props: BandChartProps) {
               Log scale
             </label>
           )}
+          {/* Named, bordered and on the button height: a download glyph beside three bare
+              12 px words was both hard to see and a small target (F-090). */}
           <span
-            className="flex items-center gap-1"
+            className="flex items-center gap-2"
             role="group"
             aria-label={`Download ${props.title}`}
           >
-            <Download
-              aria-hidden="true"
-              size={14}
-              strokeWidth={1.5}
-              className="text-ink-2"
-            />
+            <span className="flex items-center gap-1 text-ink-2">
+              <Download aria-hidden="true" size={14} strokeWidth={1.5} />
+              Download
+            </span>
             <button
               type="button"
-              className="vp-btn vp-btn-ghost vp-btn-sm"
+              className="vp-btn vp-btn-sm"
               onClick={() =>
                 svgRef.current && downloadPng(svgRef.current, props.title)
               }
@@ -329,7 +332,7 @@ export function BandChart(props: BandChartProps) {
             </button>
             <button
               type="button"
-              className="vp-btn vp-btn-ghost vp-btn-sm"
+              className="vp-btn vp-btn-sm"
               onClick={() =>
                 svgRef.current && downloadSvg(svgRef.current, props.title)
               }
@@ -338,7 +341,7 @@ export function BandChart(props: BandChartProps) {
             </button>
             <button
               type="button"
-              className="vp-btn vp-btn-ghost vp-btn-sm"
+              className="vp-btn vp-btn-sm"
               onClick={csv}
               data-testid="chart-csv"
             >
@@ -347,6 +350,42 @@ export function BandChart(props: BandChartProps) {
           </span>
         </div>
       </div>
+      {/* A legend for both marks. The band's meaning used to live only in a sentence below
+          the chart, and the one series was named by a label floating outside the plot at the
+          right edge (F-090). */}
+      <ul
+        className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-ink-2"
+        aria-label={`Marks on ${props.title}`}
+      >
+        <li className="flex items-center gap-2">
+          <svg width="18" height="8" aria-hidden="true" className="viz-root">
+            <line x1="0" y1="4" x2="18" y2="4" className="viz-line" />
+          </svg>
+          {props.single?.name ?? "Median"}
+        </li>
+        {!props.single && (
+          <li className="flex items-center gap-2">
+            <svg width="18" height="8" aria-hidden="true" className="viz-root">
+              <rect x="0" y="0" width="18" height="8" className="viz-band" />
+            </svg>
+            5th to 95th percentile
+          </li>
+        )}
+        {outer && (
+          <li className="flex items-center gap-2">
+            <svg width="18" height="8" aria-hidden="true" className="viz-root">
+              <rect
+                x="0"
+                y="0"
+                width="18"
+                height="8"
+                className="viz-band-outer"
+              />
+            </svg>
+            2.5th to 97.5th percentile
+          </li>
+        )}
+      </ul>
       <div className="relative" ref={box}>
         <svg
           ref={svgRef}
@@ -395,6 +434,7 @@ export function BandChart(props: BandChartProps) {
               y={M.top + PH + 18}
               textAnchor="middle"
               className="viz-tick"
+              data-axis="x"
             >
               {tickLabel(t)}
             </text>
@@ -594,7 +634,9 @@ export function BandChart(props: BandChartProps) {
             </text>
           ))}
 
-          {medianInline && (
+          {/* Kept for one series only: with a legend above, a second name inside the plot is
+              noise, but a single-series chart reads better with the line named at its end. */}
+          {medianInline && props.single && (
             <text
               x={geom.x(times[lastVisible]!) - 6}
               y={geom.y(p50[lastVisible]!) - 10}
@@ -770,6 +812,20 @@ function tableRows(n: number): number[] {
 }
 
 /** Smallest 1/2/5 x 10^k at or above v, so the axis ends on a round number. */
+/**
+ * The axis ends on a labelled tick at the horizon that was simulated.
+ *
+ * Round ticks stop at the last round number below it, so a 36 h run was labelled 0, 10, 20,
+ * 30 and the curve and its band ran on past the last tick with nothing to read them against
+ * (docs/FAULT_LIST.md F-090). A round tick within a twelfth of the end is dropped, so the
+ * two labels cannot sit on top of each other.
+ */
+function endTick(ts: number[], tMax: number): number[] {
+  if (!(tMax > 0) || ts.at(-1) === tMax) return ts;
+  const near = tMax / 12;
+  return [...ts.filter((t) => t === 0 || tMax - t > near), tMax];
+}
+
 function niceMax(v: number): number {
   if (!(v > 0)) return 1;
   const p = 10 ** Math.floor(Math.log10(v));

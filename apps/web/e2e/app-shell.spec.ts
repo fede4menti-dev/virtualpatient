@@ -152,3 +152,28 @@ test("footer says whether there is unsaved work", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByTestId("save-status")).toHaveText("Nothing unsaved");
 });
+
+test("a floating context panel never covers the controls under it", async ({
+  page,
+}) => {
+  // Covers: REQ-082
+  // My own fix for the narrow content measure floated the panel over the page, where it took
+  // the clicks meant for the form beneath (mistake M-45).
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/regimens");
+
+  // Below the docking width the panel starts closed, with its tab offering it.
+  await expect(page.getByTestId("context-panel")).toBeHidden();
+  await expect(page.getByTestId("context-panel-open")).toBeVisible();
+
+  // And the form under it takes a click.
+  await page.getByLabel("Other medicine (no model)").fill("Ceftriaxone");
+  await page.getByRole("button", { name: /Add to timeline/ }).click();
+  await expect(
+    page.getByLabel("Dose, Ceftriaxone", { exact: true }),
+  ).toBeVisible();
+
+  // Opening it is still one click, and closing gives the page back.
+  await page.getByTestId("context-panel-open").click();
+  await expect(page.getByTestId("context-panel")).toBeVisible();
+});

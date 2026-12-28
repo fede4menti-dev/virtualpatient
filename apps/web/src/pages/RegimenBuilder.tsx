@@ -3,7 +3,8 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 
 import { DoseTimeline, type TimelineLine } from "../components/DoseTimeline";
-import { ContextPanelContent } from "../shell/ShellContext";
+import { useKept } from "../shell/keptState";
+import { ContextPanelContent, useUnsavedWork } from "../shell/ShellContext";
 import {
   listDrugs,
   listRoutes,
@@ -75,8 +76,11 @@ const DOSE_PLACES = 6;
  */
 export const exactDose = (x: number) => {
   if (!Number.isFinite(x)) return "not a number";
-  const text = x.toLocaleString("en-GB", { maximumFractionDigits: DOSE_PLACES });
-  if (x !== 0 && Number(text.replace(/,/g, "")) === 0) return formatNumber(x, 3);
+  const text = x.toLocaleString("en-GB", {
+    maximumFractionDigits: DOSE_PLACES,
+  });
+  if (x !== 0 && Number(text.replace(/,/g, "")) === 0)
+    return formatNumber(x, 3);
   return text;
 };
 
@@ -245,10 +249,18 @@ export function RegimenBuilder() {
   const [drugs, setDrugs] = useState<DrugInfo[]>([]);
   const [routes, setRoutes] = useState<RouteListing[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [lines, setLines] = useState<RegimenLine[]>([]);
-  const [other, setOther] = useState("");
+  // Kept across a nav away and back, in memory only (SPEC §12, nothing at rest). Navigating
+  // to Simulate and pressing Back used to return to "No medicines yet", with the footer still
+  // reading "Nothing unsaved" (docs/FAULT_LIST.md F-095).
+  const [lines, setLines] = useKept<RegimenLine[]>("regimen.lines", []);
+  const [other, setOther] = useKept("regimen.other", "");
   const [note, setNote] = useState<string | null>(null);
-  const [undo, setUndo] = useState<(() => void) | null>(null);
+  // One entry per removal, newest last. It used to be a single closure over the list as it
+  // stood, so after two removals Undo restored one medicine and dropped the other with no
+  // trace (docs/FAULT_LIST.md F-096).
+  const [removed, setRemoved] = useState<
+    readonly { line: RegimenLine; at: number }[]
+  >([]);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -257,6 +269,9 @@ export function RegimenBuilder() {
     );
     void listRoutes().then((o) => o.ok && setRoutes(o.data));
   }, []);
+
+  // The footer tells the truth about unsaved work, and the leave guard is armed with it.
+  useUnsavedWork(lines.length > 0);
 
   const byRoute = useMemo(
     () => new Map(routes.map((r) => [r.id, r])),
@@ -295,14 +310,21 @@ export function RegimenBuilder() {
   const update = (key: number, patch: Partial<RegimenLine>) =>
     setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
   const remove = (l: RegimenLine) => {
-    const before = lines;
+    const at = lines.findIndex((x) => x.key === l.key);
     setLines((ls) => ls.filter((x) => x.key !== l.key));
+    setRemoved((r) => [...r, { line: l, at }]);
     setNote(`${tallMan(l.name)} removed.`);
-    setUndo(() => () => {
-      setLines(before);
-      setNote(`${tallMan(l.name)} restored.`);
-      setUndo(null);
+  };
+  const undoRemove = () => {
+    const last = removed.at(-1);
+    if (!last) return;
+    setRemoved((r) => r.slice(0, -1));
+    setLines((ls) => {
+      const next = [...ls];
+      next.splice(Math.min(last.at, next.length), 0, last.line);
+      return next;
     });
+    setNote(`${tallMan(last.line.name)} put back.`);
   };
   const changeUnit = (l: RegimenLine, unit: DoseUnit) => {
     if (unit === l.unit) return;
@@ -322,11 +344,12 @@ export function RegimenBuilder() {
       {
         name: tallMan(l.name),
         role: "other" as const,
-        dose:
-          num(l.dose) > 0
-            ? `${exactDose(num(l.dose))} ${l.unit}`
-            : "dose not entered",
-        route: byRoute.get(l.route)?.name ?? "route not chosen",
+        dose: num(l.dose) > 0 ? `${exactDose(num(l.dose))} ${l.unit}` : "",
+        route: byRoute.get(l.route)?.name ?? "",
+        waiting: [
+          ...(num(l.dose) > 0 ? [] : ["Dose not entered"]),
+          ...(byRoute.get(l.route) ? [] : ["Route not chosen"]),
+        ],
         times,
         infusion_hours:
           l.route === "iv_infusion" && num(l.infusionHours) > 0
@@ -407,14 +430,23 @@ export function RegimenBuilder() {
         data-testid="builder-status"
       >
         {note}{" "}
-        {undo && (
-          <button
-            type="button"
-            className="text-accent underline underline-offset-2"
-            onClick={undo}
-          >
-            Undo
-          </button>
+        {removed.length > 0 && (
+          <>
+            <button
+              type="button"
+              className="text-accent underline underline-offset-2"
+              onClick={undoRemove}
+              data-testid="builder-undo"
+            >
+              Put back {tallMan(removed.at(-1)!.line.name)}
+            </button>
+            {removed.length > 1 && (
+              <span className="text-ink-2">
+                {" "}
+                ({removed.length} removed, newest first)
+              </span>
+            )}
+          </>
         )}
       </p>
 
@@ -448,6 +480,9 @@ export function RegimenBuilder() {
           onEditDose={(i) =>
             document.getElementById(`dose-${shownLines[i]!.key}`)?.focus()
           }
+          // A course is stored as a first dose, an interval and a count, so moving one dose
+          // moves them all. The control says so and the status line names the change, rather
+          // than letting a drag silently re-time a whole course (F-097).
           onMoveDose={(i, d, t) => {
             const l = shownLines[i]!;
             const every = num(l.interval);
@@ -455,7 +490,13 @@ export function RegimenBuilder() {
               0,
               t - d * (Number.isFinite(every) ? every : 0),
             );
-            update(l.key, { start: String(Math.round(start * 4) / 4) });
+            const to = Math.round(start * 4) / 4;
+            const from = num(l.start || "0");
+            update(l.key, { start: String(to) });
+            if (to !== from)
+              setNote(
+                `${tallMan(l.name)}: the whole course moved, first dose ${from} h to ${to} h.`,
+              );
           }}
         />
       )}
