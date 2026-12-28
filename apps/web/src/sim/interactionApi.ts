@@ -1,4 +1,4 @@
-import { errorDetail } from "./demoApi";
+import { serverMessage } from "./demoApi";
 import { firstBadField, wrongShapeMessage } from "./shape";
 import type { ClinicianRequest, Outcome } from "./clinicianApi";
 
@@ -146,7 +146,7 @@ export async function runInteraction(
       message:
         "The demo server that is running has no interactions screen. Stop it (Ctrl+C in its window) and start it again with ./demo.sh",
     };
-  if (!r.ok) return { ok: false, message: await errorDetail(r) };
+  if (!r.ok) return { ok: false, message: await serverMessage(r) };
   const body: unknown = await r.json();
   const bad = firstBadField(body, INTERACTION_SHAPE);
   if (bad !== null)

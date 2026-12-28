@@ -1,3 +1,4 @@
+import { serverMessage } from "../sim/demoApi";
 import { useEffect, useState } from "react";
 
 /**
@@ -64,7 +65,8 @@ export function Cyp2d6Panel() {
             throw new Error(
               "the demo server is not running (start it with: uv run vp-api-demo)",
             );
-          if (!r.ok) throw new Error(`HTTP ${r.status}`);
+          // A bare "HTTP 422" told the reader nothing about their own typing (F-071).
+          if (!r.ok) throw new Error(await serverMessage(r));
           setState({ kind: "ready", data: (await r.json()) as PgxResponse });
         })
         .catch((e: unknown) => {

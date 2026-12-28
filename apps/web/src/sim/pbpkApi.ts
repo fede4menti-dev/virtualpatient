@@ -1,6 +1,6 @@
 /** Wire types for POST /api/v1/demo/pbpk (apps/api/src/vp_api/pbpk_demo.py). */
 
-import { errorDetail, type GradeReason, type Quantity } from "./demoApi";
+import { serverMessage, type GradeReason, type Quantity } from "./demoApi";
 import { firstBadField, wrongShapeMessage } from "./shape";
 
 export const TISSUES = [
@@ -140,7 +140,7 @@ export async function runPbpk(
   if (!r.ok) {
     return {
       ok: false,
-      message: `The server refused the run (HTTP ${r.status}): ${await errorDetail(r)}`,
+      message: `The server refused the run: ${await serverMessage(r)}`,
     };
   }
   const body: unknown = await r.json();

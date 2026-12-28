@@ -4,11 +4,13 @@ Covers: REQ-070, REQ-091
 """
 
 import base64
+import json
 from pathlib import Path
 from typing import Any
 
 from fastapi.testclient import TestClient
 
+from vp_api import ingest_api
 from vp_api.app import create_app
 from vp_api.settings import Settings
 
@@ -127,3 +129,42 @@ def test_pdf_refusals() -> None:
     r = CLIENT.post(url, json=notpdf)
     assert r.status_code == 422
     assert "not a PDF" in r.text
+
+
+def test_a_file_with_more_values_than_anyone_can_review_is_refused() -> None:
+    """20,000 observations built a page nobody could finish reviewing.
+
+    It rendered a two-million-pixel page where one click took thirteen seconds
+    (docs/FAULT_LIST.md F-070), so the file is refused instead, in words that say
+    what to do.
+
+    Covers: REQ-104
+    """
+    entries = [
+        {
+            "resource": {
+                "resourceType": "Observation",
+                "id": f"o{i}",
+                "status": "final",
+                "code": {"coding": [{"system": "http://loinc.org", "code": "2160-0"}]},
+                "effectiveDateTime": "2026-11-01",
+                "valueQuantity": {"value": 72, "unit": "umol/L"},
+            }
+        }
+        for i in range(ingest_api.MAX_CANDIDATES + 1)
+    ]
+    body = {
+        "filename": "many.fhir.json",
+        "kind": "fhir",
+        "content": json.dumps({"resourceType": "Bundle", "type": "collection", "entry": entries}),
+        "reference_date": "2026-12-01",
+        "stale_after_days": 365,
+    }
+    r = CLIENT.post("/api/v1/demo/ingest/import", json=body)
+    assert r.status_code == 422
+    said = r.json()["detail"]
+    assert f"{ingest_api.MAX_CANDIDATES} at a time" in said
+    assert "Split the file" in said
+    # The same guard protects the build path, so a client cannot walk around it.
+    r2 = CLIENT.post("/api/v1/demo/ingest/build", json={**body, "decisions": []})
+    assert r2.status_code == 422

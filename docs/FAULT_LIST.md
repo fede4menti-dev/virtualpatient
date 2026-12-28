@@ -508,7 +508,7 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: The label "Gut (GI, pancreas, spleen)" wraps to two lines, so the Gut input box is pushed ≈20 px below the Lung/Liver/Kidney/Brain/Heart boxes in the same row; the row of eleven boxes reads as broken. At 700 px it happens again in the 3-column layout. It is the only two-line label, so the misalignment looks like a rendering fault.
 - **What should happen**: Give the grid cells a consistent label block height (`items-end` on the row, a fixed `min-h` on the label, or shorten the label to "Gut" with the organs as helper text) so every input in a row lines up.
 - **Likely cause**: apps/web/src/pages/WholeBody.tsx:231-235 (`grid gap-2 sm:grid-cols-3 lg:grid-cols-6` with variable-height labels)
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-063 No field carries a plausible or accepted range, even where the server enforces one
 - **Where**: Expert screens (whole body, interactions, simple model)
@@ -516,7 +516,7 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: "The server refused the run (HTTP 422): samples: Input should be greater than or equal to 50" — the label is just "Simulated patients" with no hint that the accepted range is 50 to 2000. Only "Age (30 to 100)" carries a range anywhere on either tab. The inputs carry `min="0"` and nothing else, so creatinine 0, fm 400%, kdeg 0, Ki 1e-9 and seed 1e9 are all typed without a murmur and only bounce off the server (or run).
 - **What should happen**: Show the accepted/plausible range beside or beneath every box ("Serum creatinine — typical 45 to 90 µmol/L", "Simulated patients — 50 to 2,000", "fm — 0 to 100%, all enzymes together ≤ 100%"), set matching `min`/`max`, and flag physiologically absurd but accepted values before the run.
 - **Likely cause**: apps/web/src/pages/WholeBody.tsx:446-472 (`Num` has no min/max/hint prop); ranges exist only in the server schema
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-064 "Number of doses" accepts 0 and decimals; 0 is only caught by the server, which answers with a wire field path
 - **Where**: Expert screens (whole body, interactions, simple model)
@@ -524,7 +524,7 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: 0: a POST is sent, 422 comes back, and the alert reads "victim.number_of_doses: Input should be greater than or equal to 1" — the dotted wire path of the request body, not a field name the user can see. 2.5: the client sends 2.5 and the "Planned doses" timeline silently draws 2 doses, so the screen shows a schedule the user did not ask for.
 - **What should happen**: Catch 0 and non-integers in the browser with a message naming the on-screen field ("Number of doses must be a whole number of at least 1"), and never surface `victim.number_of_doses` style paths.
 - **Likely cause**: apps/web/src/pages/Interaction.tsx:219-237 `build()` checks only for blanks; `doseTimes` at :179 truncates via `Array.from({length: n})`
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-065 The Interactions tab has no Clear or Reset, unlike every other tab
 - **Where**: Expert screens (whole body, interactions, simple model)
@@ -532,7 +532,7 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: The only buttons are "Fill in made-up example", "Add an enzyme", "Add another medicine", per-row "Remove …" and "Run interaction". To empty a form of up to 4 medicines × 4 enzymes (over 60 inputs) the user must clear each box by hand or reload the page — and reloading drops back to the Doctor-screen tab, losing everything.
 - **What should happen**: Add "Clear" beside "Run interaction", matching the other two tabs, and ideally a confirm since it discards a lot of typing.
 - **Likely cause**: apps/web/src/pages/Interaction.tsx:595-612 — no clear control is rendered
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-066 An unexpected API response destroys the whole app instead of showing an error
 - **Where**: Expert screens (whole body, interactions, simple model)
@@ -540,7 +540,7 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: "TypeError: Cannot read properties of undefined (reading 'p95') at InteractionResults" and the entire page is replaced by the React Router dev error screen; the shell, the tabs and all typed values are gone. `#tab-interaction` no longer exists in the document.
 - **What should happen**: An error boundary around the Simulate page (or the result block) so a bad payload shows "The server sent a result this screen could not read" while the form and everything typed into it survive.
 - **Likely cause**: apps/web/src/pages/Interaction.tsx:869+ `InteractionResults` trusts the payload shape; no `errorElement`/boundary on the route in apps/web/src/router.tsx
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-067 An absurd horizon is accepted and produces an empty chart with overlapping axis labels, presented as a valid result
 - **Where**: Expert screens (whole body, interactions, simple model)
@@ -548,7 +548,7 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: The run succeeds and grade D is shown. The plasma chart is completely blank with an x-axis running "0 … 1,000,000,000 Time (h)" (114,000 years), while the tissue table underneath still reports "Lung … peak 42.6 mg/L at 36 h" as if all were well. The "Median" series label is printed on top of the "0.01" y-axis tick, so both are unreadable. Nothing warns the horizon is implausible or that the curve is off-scale.
 - **What should happen**: Warn above a sane horizon (say 30 days) before running, and when a chart would be empty at the chosen scale say so ("No points in this window") instead of drawing an empty grid. Series labels must never overlap tick labels.
 - **Likely cause**: apps/web/src/pages/WholeBody.tsx:210/494 (no bound on `horizon`); the label collision is in apps/web/src/components/BandChart.tsx
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-068 On a phone the Accept/Edit/Reject column is clipped off-screen and cannot be reached at all
 - **Where**: Import, review and patients
@@ -556,7 +556,7 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: The table is 515-574 px wide inside a 324 px container; the radios sit at x=484-544 while the document scrollWidth stays 390 because <main> is overflow-x-clip. Playwright reports "element is outside of the viewport" after scrolling; a real user can read the values but can never accept, edit or reject one. The page cannot be scrolled sideways (window.scrollX stays 0 after a horizontal wheel).
 - **What should happen**: Wrap the review table in an overflow-x-auto scroller (as the Recent patients table does) or stack each row into a card below ~640 px.
 - **Likely cause**: apps/web/src/pages/ImportReview.tsx:367 (bare <table class="w-full">, no scroll wrapper)
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-069 "Use reviewed values" is enabled on rows with a blocking check and on files with no values at all
 - **Where**: Import, review and patients
@@ -564,7 +564,7 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: (a) The button is live and the only feedback is the raw alert "HTTP 422: not ready: c1 (creatinine) cannot be accepted as it is: -5 is not > 0"; the "Still open:" list never mentions the blocking check. (b) With 0 candidates the button is live and produces "Filled in from the reviewed file. Not in the file, enter by hand: sex, birth_date, creatinine." - it claims a fill-in from a file that gave nothing.
 - **What should happen**: Add "Still open: c1 has a blocking check - edit or reject it" and keep the button disabled; disable it entirely when there are no candidates.
 - **Likely cause**: apps/web/src/pages/ImportReview.tsx:139-151 (open[] checks only 'reviewed' and conflicts, never issue severity or cands.length)
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-070 A file with many observations builds an unusable page: 20 000 rows, 20 000 conflict buttons, 13 s per click
 - **Where**: Import, review and patients
@@ -572,7 +572,7 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: 44 s with no progress indicator, then: "0 of 20000 reviewed", a conflicts panel containing 20 000 inline id buttons, a "Still open" list of 20 001 items, document height 2 064 351 px, and ticking one radio takes 13 013 ms. The review can never be completed, and nothing warns the user beforehand.
 - **What should happen**: Cap or paginate the candidate list (virtualise as DataTable does), group same-field duplicates, and refuse/limit the file with a plain message such as "This file has 20000 values; import at most 200 at a time."
 - **Likely cause**: apps/web/src/pages/ImportReview.tsx:391 (unvirtualised map over every candidate) and :306-336 (conflict ids rendered one button each)
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-071 Every server refusal reaches the clinician as a raw HTTP status and internal field names
 - **Where**: Import, review and patients
@@ -580,7 +580,7 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: "HTTP 422: stale_after_days: Input should be greater than or equal to 0"; "HTTP 422: stale_after_days: Input should be a valid integer, got a number with a fractional part"; "HTTP 422: reference_date: Input should be a valid date or datetime, input is too short"; "HTTP 422: content: String should have at most 13333337 characters" (after 3.3 s of base64 and a 27 MB upload); "CYP2D6 translation unavailable: HTTP 422" with no reason at all.
 - **What should happen**: Validate these client-side before sending (non-negative whole number of days, a date, a file size limit) and never show a bare status code or a wire field name; say what to do instead.
 - **Likely cause**: apps/web/src/sim/ingestApi.ts:104 (`HTTP ${r.status}: ...`), apps/web/src/components/Cyp2d6Panel.tsx:64, apps/web/src/pages/ImportReview.tsx:107-117 (no client validation)
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-072 Switching the Simulate tab, reloading or pressing Back silently discards the whole review
 - **Where**: Import, review and patients
@@ -588,7 +588,7 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: In all three cases the import panel is collapsed and empty, every decision is gone, and nothing is said about it. Case (c) lost 4 of 7 decisions after a single stray click.
 - **What should happen**: Keep the review in state across the tab switch (it is the same screen), and persist in-progress decisions (sessionStorage) or at least warn with beforeunload while decisions exist.
 - **Likely cause**: apps/web/src/pages/Simulate.tsx:110-120 (the tab panel unmounts DoctorSim, which owns ImportReview's state)
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-073 An edit is accepted with no reason, so the audit log records a changed clinical value with an empty justification
 - **Where**: Import, review and patients
@@ -596,7 +596,7 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: Accepted. The returned log entry is {action: "edit", before: "0.9 mg/dL", after: "1e+06 umol/L", reason: ""}. Pressing E in the keyboard flow also marks a row "edited" (and counts it as reviewed) even if nothing is typed afterwards.
 - **What should happen**: A reason must be required before an edited row counts as reviewed, and "Still open" should list "c3 edited without a reason".
 - **Likely cause**: apps/web/src/pages/ImportReview.tsx:205-212 (reason passed through unchecked) and :184-195
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-074 Patient Builder accepts 1e9 and prints BSA 16666666.67 m2 and BMI 100000000000.0 kg/m2 as graded values
 - **Where**: Import, review and patients
@@ -604,7 +604,7 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: "Body-surface area (Mosteller) Grade C 16666666.67 m2", "Body-mass index 0.0 kg/m2" (and 100000000000.0 kg/m2 with tiny inputs), "QTc 10000000 ms" - all with a confidence badge and a "How calculated" panel. Only Lean body weight is blocked. With age 200 / weight 680 kg it prints BSA 5.67 m2 and BMI 235.3 kg/m2 with no comment. The trailing zeros (0.0 kg/m2, 0.00 m2) also break the project's no-trailing-zero rule, and seven-digit numbers carry no separators.
 - **What should happen**: Reject or flag physiologically impossible inputs at the box (age 0-120 y, weight 0.5-400 kg, height 30-250 cm) and never badge an impossible derived number as a grade C result.
 - **Likely cause**: apps/web/src/pages/Patients.tsx:575-598 (Field has only min=0; no max, no plausible range)
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-075 Saved-patients CSV export has no formula-injection guard
 - **Where**: Import, review and patients
@@ -612,7 +612,7 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: saved-patients.csv contains the line `=cmd|' /C calc'!A0,3,0,dr.smith@example.test,...` verbatim. Opening it in Excel triggers the DDE prompt. The file also has no UTF-8 BOM, so "ünïcode café" is mangled in Excel.
 - **What should happen**: Prefix any cell starting with = + - @ tab or CR with an apostrophe (or wrap it), and write a BOM.
 - **Likely cause**: apps/web/src/ui/DataTable.tsx:136 (esc only handles quote, comma, newline)
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-076 One long patient reference pushes Version, Runs, Saved by and Saved out of the saved-patients table
 - **Where**: Import, review and patients
@@ -620,7 +620,7 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: The Reference column grows from 175 px to 886 px and the table to 1382 px inside a 678 px scroller, so the other four columns are entirely off-view for every row with no visible scrollbar; the truncate class on the label button does not clamp because the column width is not enforced.
 - **What should happen**: Keep the configured column width (table-layout fixed with an explicit table width) and ellipsise the label, so the other columns stay visible whatever the reference is.
 - **Likely cause**: apps/web/src/ui/DataTable.tsx:173-186 (colgroup widths are not enforced against long unbroken content)
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-077 The saved-patient record renders only when the list is NOT ready, so "saving is off" is shown above a full stored record
 - **Where**: Import, review and patients
@@ -628,7 +628,7 @@ wastes time or hides meaning; **minor** is polish.
 - **What happens**: The page shows "Saving patients is off here. It needs the hospital database and a login, so the demo never stores what you type." and immediately below it a full record: "Bed 4 test / Version 1: Female, 64 y, creatinine 82 µmol/L". The condition is inverted - the record is deliberately rendered only when the list is unavailable.
 - **What should happen**: Never show stored patient data on a screen that states nothing is stored; if the list is unavailable, say the record cannot be opened.
 - **Likely cause**: apps/web/src/components/SavedPatients.tsx:138 (`open && a?.state !== "ready"`)
-- **Fixed**: [ ]
+- **Fixed**: [x]
 
 ### F-078 Internal engineering strings are printed inside clinician-facing warning boxes
 - **Where**: Look, layout and typography

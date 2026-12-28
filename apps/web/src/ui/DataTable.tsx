@@ -1,3 +1,4 @@
+import { csvText } from "./csv";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import {
   ArrowDown,
@@ -177,19 +178,13 @@ export function DataTable<T>({
   };
 
   const download = () => {
-    const esc = (v: string) =>
-      /[",\n]/.test(v) ? `"${v.replaceAll('"', '""')}"` : v;
-    const lines = [
-      columns.map((c) => esc(c.header)).join(","),
-      ...sorted.map((r) =>
-        columns
-          .map((c) => esc(c.csv ? c.csv(r) : String(c.sortValue?.(r) ?? "")))
-          .join(","),
+    const text = csvText(
+      columns.map((c) => c.header),
+      sorted.map((r) =>
+        columns.map((c) => (c.csv ? c.csv(r) : String(c.sortValue?.(r) ?? ""))),
       ),
-    ];
-    const url = URL.createObjectURL(
-      new Blob([lines.join("\n") + "\n"], { type: "text/csv" }),
     );
+    const url = URL.createObjectURL(new Blob([text], { type: "text/csv" }));
     const a = document.createElement("a");
     a.href = url;
     a.download = `${csvFileName ?? caption.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.csv`;

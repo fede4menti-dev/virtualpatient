@@ -1,4 +1,10 @@
-import { useRef, useState, type ChangeEvent, type KeyboardEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type KeyboardEvent,
+} from "react";
 import {
   buildPatient,
   importDocument,
@@ -8,7 +14,10 @@ import {
   type ImportResponse,
   type ReviewedPatient,
 } from "../sim/ingestApi";
+import { formatNumber } from "../ui/format";
+import { useKept } from "../shell/keptState";
 import { PdfPages } from "../ui/PdfPages";
+import { TableScroller } from "../ui/TableScroller";
 
 /**
  * Document Import Review (SPEC §5, §11.3 item 3): upload, then accept, edit or reject every
@@ -69,6 +78,12 @@ const EXAMPLES = [
 ] as const;
 
 /** Every check says its level in words, never by colour alone (brief §6.2). */
+/** Jump buttons shown per conflict; the rest are reached in the table. */
+const CONFLICT_JUMPS = 6;
+
+/** What vp_ingest.pdf_text.MAX_BYTES allows, so the refusal happens before the upload. */
+const MAX_FILE_BYTES = 10_000_000;
+
 const SEVERITY_WORD = {
   blocking: "Blocking",
   warning: "Warning",
@@ -80,18 +95,24 @@ export function ImportReview({
 }: {
   onBuilt: (p: ReviewedPatient) => void;
 }) {
-  const [file, setFile] = useState<{
+  // Kept across tab switches and nav: the panel unmounts with its tab, and a half-finished
+  // review used to vanish without a word (docs/FAULT_LIST.md F-072). In memory only, like
+  // every other kept form: nothing a patient typed reaches the browser's storage (SPEC §12).
+  const [file, setFile] = useKept<{
     name: string;
     kind: Kind;
     content: string;
-  } | null>(null);
-  const [refDate, setRefDate] = useState(today());
-  const [stale, setStale] = useState("");
-  const [result, setResult] = useState<{
+  } | null>("import.file", null);
+  const [refDate, setRefDate] = useKept("import.refDate", today());
+  const [stale, setStale] = useKept("import.stale", "");
+  const [result, setResult] = useKept<{
     req: ImportRequest;
     data: ImportResponse;
-  } | null>(null);
-  const [choices, setChoices] = useState<Record<string, Choice>>({});
+  } | null>("import.result", null);
+  const [choices, setChoices] = useKept<Record<string, Choice>>(
+    "import.choices",
+    {},
+  );
   const [message, setMessage] = useState<string | null>(null);
   const [focusRow, setFocusRow] = useState(0);
   const rows = useRef(new Map<number, HTMLTableRowElement>());
@@ -100,7 +121,22 @@ export function ImportReview({
   const [reading, setReading] = useState(false);
   const readSeq = useRef(0);
   // The decisions the applied patient was built from, so a changed decision marks it stale.
-  const [builtWith, setBuiltWith] = useState<string | null>(null);
+  const [panelOpen, setPanelOpen] = useKept("import.panelOpen", false);
+  const [builtWith, setBuiltWith] = useKept<string | null>(
+    "import.builtWith",
+    null,
+  );
+
+  // Decisions that have not been applied are lost on a reload or a Back; the browser's own
+  // prompt is the only way to warn before the page goes (F-072).
+  const unapplied =
+    Object.keys(choices).length > 0 && builtWith !== decisionStamp(choices);
+  useEffect(() => {
+    if (!unapplied) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [unapplied]);
 
   const load = (name: string, content: string) => {
     const reviewed = Object.keys(choices).length;
@@ -120,24 +156,47 @@ export function ImportReview({
 
   const onFile = (e: ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0];
-    if (f)
-      void readFile(f, kindOf(f.name)).then(
-        (t) => load(f.name, t),
-        () => setMessage(`Could not read ${f.name}.`),
+    if (!f) return;
+    // The server reads at most 10 MB. Sending more meant 3 s of base64, a 27 MB upload and
+    // then "String should have at most 13333337 characters" (F-071).
+    if (f.size > MAX_FILE_BYTES) {
+      setMessage(
+        `${f.name} is ${formatNumber(f.size / 1_000_000, 1)} MB. ` +
+          `This screen reads files up to ${MAX_FILE_BYTES / 1_000_000} MB.`,
       );
+      e.target.value = "";
+      return;
+    }
+    void readFile(f, kindOf(f.name)).then(
+      (t) => load(f.name, t),
+      () => setMessage(`Could not read ${f.name}.`),
+    );
   };
 
   const onImport = async () => {
     if (!file) return setMessage("Choose a file first.");
     if (stale === "")
       return setMessage("Enter how old a value can be before it is flagged.");
+    const days = Number(stale);
+    if (!Number.isInteger(days) || days < 0)
+      return setMessage(
+        "How old a value can be is a whole number of days, 0 or more.",
+      );
+    if (refDate.trim() === "")
+      return setMessage(
+        "Enter the assessment date, so ages can be worked out.",
+      );
+    if (Number.isNaN(Date.parse(refDate)))
+      return setMessage(
+        "The assessment date is not a date this screen can read.",
+      );
     if (reading) return;
     const req: ImportRequest = {
       filename: file.name,
       kind: file.kind,
       content: file.content,
       reference_date: refDate,
-      stale_after_days: Number(stale),
+      stale_after_days: days,
     };
     const mine = ++readSeq.current;
     setReading(true);
@@ -168,9 +227,28 @@ export function ImportReview({
 
   const open: string[] = [];
   if (result) {
-    for (const c of result.data.candidates)
+    if (result.data.candidates.length === 0)
+      open.push("this file gave no values to review");
+    for (const c of result.data.candidates) {
       if (c.critical && !choices[c.id])
         open.push(`${LABEL[c.name]} (${c.id}) not reviewed`);
+      // An edit is a changed clinical value: the audit entry must say why, or it records
+      // {before, after, reason: ""} and nobody can tell what happened (F-073).
+      const ch = choices[c.id];
+      if (ch?.action === "edit") {
+        if (ch.reason.trim() === "")
+          open.push(`${LABEL[c.name]} (${c.id}) edited without a reason`);
+        if (ch.value.trim() === "")
+          open.push(`${LABEL[c.name]} (${c.id}) edited to an empty value`);
+      }
+      // A value the server will refuse: accepting it here only buys a 422 later (F-069).
+      const blocking = c.issues.filter((i) => i.severity === "blocking");
+      if (blocking.length > 0 && choices[c.id]?.action === "accept")
+        open.push(
+          `${LABEL[c.name]} (${c.id}) cannot be accepted as it is: ` +
+            `${blocking[0]!.message}. Edit it or reject it.`,
+        );
+    }
     for (const x of result.data.conflicts) {
       const kept = x.candidate_ids.filter(
         (id) => choices[id] && choices[id]!.action !== "reject",
@@ -252,7 +330,14 @@ export function ImportReview({
   };
 
   return (
-    <details className="vp-fold vp-panel px-4 py-1" data-testid="import">
+    <details
+      className="vp-fold vp-panel px-4 py-1"
+      data-testid="import"
+      // Open across a tab switch while a review is in progress: the panel used to come back
+      // collapsed and looked as though the work had been thrown away (F-072).
+      open={panelOpen}
+      onToggle={(e) => setPanelOpen((e.target as HTMLDetailsElement).open)}
+    >
       <summary className="font-semibold">
         Import from a patient file (optional): lab report PDF, FHIR R4 JSON or
         CSV labs
@@ -334,6 +419,7 @@ export function ImportReview({
             role="alert"
             className="vp-notice vp-tone-danger"
             data-urgency="Action needed"
+            data-testid="import-message"
           >
             {message}
           </p>
@@ -353,7 +439,9 @@ export function ImportReview({
                   {result.data.conflicts.map((x) => (
                     <li key={x.name}>
                       {LABEL[x.name]}: {x.message}{" "}
-                      {x.candidate_ids.map((id) => (
+                      {/* At most a handful of jump buttons: one per value turned a conflict
+                          over hundreds of readings into hundreds of buttons (F-070). */}
+                      {x.candidate_ids.slice(0, CONFLICT_JUMPS).map((id) => (
                         <button
                           key={id}
                           type="button"
@@ -366,6 +454,12 @@ export function ImportReview({
                           {id}
                         </button>
                       ))}
+                      {x.candidate_ids.length > CONFLICT_JUMPS && (
+                        <span className="text-ink-2">
+                          and {x.candidate_ids.length - CONFLICT_JUMPS} more in
+                          the table below
+                        </span>
+                      )}
                     </li>
                   ))}
                 </ul>
@@ -401,184 +495,195 @@ export function ImportReview({
                   onSelect={(id) => goRow(cands.findIndex((c) => c.id === id))}
                 />
               )}
-              <table className="w-full text-sm">
-                <caption className="text-left font-semibold">
-                  Fields found in {result.data.document}
-                </caption>
-                <thead>
-                  <tr>
-                    <th scope="col" className="pl-2 text-left">
-                      Field
-                    </th>
-                    <th scope="col" className="text-left">
-                      Value
-                    </th>
-                    <th scope="col" className="text-left">
-                      Where
-                    </th>
-                    <th scope="col" className="text-left">
-                      Checks
-                    </th>
-                    <th scope="col" className="text-left">
-                      Decision
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {result.data.candidates.map((c, i) => {
-                    const ch = choices[c.id];
-                    return (
-                      <tr
-                        key={c.id}
-                        ref={(el) => {
-                          if (el) rows.current.set(i, el);
-                        }}
-                        tabIndex={i === focusRow ? 0 : -1}
-                        onFocus={(e) =>
-                          e.target === e.currentTarget && setFocusRow(i)
-                        }
-                        onKeyDown={(e) => onRowKey(e, i, c)}
-                        aria-label={`${LABEL[c.name] ?? c.name} ${c.value} ${c.unit ?? ""}, ${ch ? `${ch.action}ed` : "not reviewed"}${inConflict.has(c.id) ? ", in conflict" : ""}`}
-                        className={`vp-review-row border-t border-line align-top ${inConflict.has(c.id) ? "vp-review-conflict" : ""}`}
-                        data-selected={c.id === selected}
-                        data-testid={`cand-${c.id}`}
-                        data-decision={ch?.action ?? "none"}
-                        data-candidate={c.id}
-                      >
-                        <th
-                          scope="row"
-                          className="py-1 pr-2 pl-2 text-left font-normal"
+              <TableScroller label="the Accept, Edit and Reject column">
+                <table className="w-full min-w-[42rem] text-sm">
+                  <caption className="text-left font-semibold">
+                    Fields found in {result.data.document}
+                  </caption>
+                  <thead>
+                    <tr>
+                      <th scope="col" className="pl-2 text-left">
+                        Field
+                      </th>
+                      <th scope="col" className="text-left">
+                        Value
+                      </th>
+                      <th scope="col" className="text-left">
+                        Where
+                      </th>
+                      <th scope="col" className="text-left">
+                        Checks
+                      </th>
+                      <th scope="col" className="text-left">
+                        Decision
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {result.data.candidates.map((c, i) => {
+                      const ch = choices[c.id];
+                      return (
+                        <tr
+                          key={c.id}
+                          ref={(el) => {
+                            if (el) rows.current.set(i, el);
+                          }}
+                          tabIndex={i === focusRow ? 0 : -1}
+                          onFocus={(e) =>
+                            e.target === e.currentTarget && setFocusRow(i)
+                          }
+                          onKeyDown={(e) => onRowKey(e, i, c)}
+                          aria-label={`${LABEL[c.name] ?? c.name} ${c.value} ${c.unit ?? ""}, ${ch ? `${ch.action}ed` : "not reviewed"}${inConflict.has(c.id) ? ", in conflict" : ""}`}
+                          className={`vp-review-row border-t border-line align-top ${inConflict.has(c.id) ? "vp-review-conflict" : ""}`}
+                          data-selected={c.id === selected}
+                          data-testid={`cand-${c.id}`}
+                          data-decision={ch?.action ?? "none"}
+                          data-candidate={c.id}
                         >
-                          {LABEL[c.name] ?? c.name}
-                          {c.critical && (
-                            <span className="block text-xs font-semibold">
-                              needed
-                            </span>
-                          )}
-                          {inConflict.has(c.id) && (
-                            <span className="block text-xs font-semibold text-warning">
-                              in conflict
-                            </span>
-                          )}
-                          <span className="block text-xs">{c.id}</span>
-                        </th>
-                        <td className="pr-2">
-                          {c.value} {c.unit}
-                          {c.observed_on && (
-                            <span className="block text-xs whitespace-nowrap">
-                              dated {c.observed_on}
-                            </span>
-                          )}
-                        </td>
-                        <td className="pr-2">
-                          <details className="vp-fold">
-                            <summary>
-                              <span className="grid">
-                                <span>{c.locator}</span>
-                                <span className="text-xs font-normal text-ink-2">
-                                  Confidence {c.confidence}
-                                </span>
-                              </span>
-                            </summary>
-                            <code className="block break-all text-xs">
-                              {c.excerpt}
-                            </code>
-                            <span className="text-xs">
-                              {c.extraction}, confidence {c.confidence}
-                              {c.code ? `, code ${c.code}` : ""}
-                            </span>
-                          </details>
-                        </td>
-                        <td className="pr-2">
-                          <ul>
-                            {c.issues.map((i) => (
-                              <li
-                                key={i.code}
-                                className={
-                                  i.severity === "blocking"
-                                    ? "font-semibold text-critical"
-                                    : ""
-                                }
-                              >
-                                {SEVERITY_WORD[i.severity]}: {i.message}
-                              </li>
-                            ))}
-                          </ul>
-                        </td>
-                        <td>
-                          <div
-                            role="radiogroup"
-                            aria-label={`Decision for ${c.id}`}
-                            className="flex flex-col xl:flex-row xl:gap-3"
+                          <th
+                            scope="row"
+                            className="py-1 pr-2 pl-2 text-left font-normal"
                           >
-                            {(["accept", "edit", "reject"] as const).map(
-                              (a) => (
-                                <label
-                                  key={a}
-                                  className="flex min-h-target items-center gap-1"
-                                >
-                                  <input
-                                    type="radio"
-                                    className="h-4 w-4"
-                                    name={`d-${c.id}`}
-                                    checked={ch?.action === a}
-                                    onChange={() => set(c, { action: a })}
-                                  />
-                                  {a === "accept"
-                                    ? "Accept"
-                                    : a === "edit"
-                                      ? "Edit"
-                                      : "Reject"}
-                                </label>
-                              ),
+                            {LABEL[c.name] ?? c.name}
+                            {c.critical && (
+                              <span className="block text-xs font-semibold">
+                                needed
+                              </span>
                             )}
-                          </div>
-                          {ch?.action === "edit" && (
-                            <div className="mt-1 grid gap-1">
-                              <label className="grid text-xs">
-                                New value
-                                <input
-                                  id={`edit-value-${c.id}`}
-                                  aria-label={`New value for ${c.id}`}
-                                  value={ch.value}
-                                  onChange={(e) =>
-                                    set(c, { value: e.target.value })
+                            {inConflict.has(c.id) && (
+                              <span className="block text-xs font-semibold text-warning">
+                                in conflict
+                              </span>
+                            )}
+                            <span className="block text-xs">{c.id}</span>
+                          </th>
+                          <td className="pr-2">
+                            {c.value} {c.unit}
+                            {c.observed_on && (
+                              <span className="block text-xs whitespace-nowrap">
+                                dated {c.observed_on}
+                              </span>
+                            )}
+                          </td>
+                          <td className="pr-2">
+                            <details className="vp-fold">
+                              <summary>
+                                <span className="grid">
+                                  <span>{c.locator}</span>
+                                  <span className="text-xs font-normal text-ink-2">
+                                    Confidence {c.confidence}
+                                  </span>
+                                </span>
+                              </summary>
+                              <code className="block break-all text-xs">
+                                {c.excerpt}
+                              </code>
+                              <span className="text-xs">
+                                {c.extraction}, confidence {c.confidence}
+                                {c.code ? `, code ${c.code}` : ""}
+                              </span>
+                            </details>
+                          </td>
+                          <td className="pr-2">
+                            <ul>
+                              {c.issues.map((i) => (
+                                <li
+                                  key={i.code}
+                                  className={
+                                    i.severity === "blocking"
+                                      ? "font-semibold text-critical"
+                                      : ""
                                   }
-                                  className="vp-input w-32"
-                                />
-                              </label>
-                              {c.unit !== null && (
+                                >
+                                  {SEVERITY_WORD[i.severity]}: {i.message}
+                                </li>
+                              ))}
+                            </ul>
+                          </td>
+                          <td>
+                            <div
+                              role="radiogroup"
+                              aria-label={`Decision for ${c.id}`}
+                              className="flex flex-col xl:flex-row xl:gap-3"
+                            >
+                              {(["accept", "edit", "reject"] as const).map(
+                                (a) => {
+                                  const word =
+                                    a === "accept"
+                                      ? "Accept"
+                                      : a === "edit"
+                                        ? "Edit"
+                                        : "Reject";
+                                  return (
+                                    <label
+                                      key={a}
+                                      className="flex min-h-target items-center gap-1"
+                                    >
+                                      <input
+                                        type="radio"
+                                        className="h-4 w-4"
+                                        name={`d-${c.id}`}
+                                        // Five rows of a bare "Accept" tell a screen
+                                        // reader nothing about which value it accepts.
+                                        aria-label={`${word} ${c.id}, ${
+                                          LABEL[c.name] ?? c.name
+                                        }`}
+                                        checked={ch?.action === a}
+                                        onChange={() => set(c, { action: a })}
+                                      />
+                                      {word}
+                                    </label>
+                                  );
+                                },
+                              )}
+                            </div>
+                            {ch?.action === "edit" && (
+                              <div className="mt-1 grid gap-1">
                                 <label className="grid text-xs">
-                                  Unit
+                                  New value
                                   <input
-                                    aria-label={`New unit for ${c.id}`}
-                                    value={ch.unit}
+                                    id={`edit-value-${c.id}`}
+                                    aria-label={`New value for ${c.id}`}
+                                    value={ch.value}
                                     onChange={(e) =>
-                                      set(c, { unit: e.target.value })
+                                      set(c, { value: e.target.value })
                                     }
                                     className="vp-input w-32"
                                   />
                                 </label>
-                              )}
-                              <label className="grid text-xs">
-                                Reason for the change
-                                <input
-                                  aria-label={`Reason for ${c.id}`}
-                                  value={ch.reason}
-                                  onChange={(e) =>
-                                    set(c, { reason: e.target.value })
-                                  }
-                                  className="vp-input w-32"
-                                />
-                              </label>
-                            </div>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+                                {c.unit !== null && (
+                                  <label className="grid text-xs">
+                                    Unit
+                                    <input
+                                      aria-label={`New unit for ${c.id}`}
+                                      value={ch.unit}
+                                      onChange={(e) =>
+                                        set(c, { unit: e.target.value })
+                                      }
+                                      className="vp-input w-32"
+                                    />
+                                  </label>
+                                )}
+                                <label className="grid text-xs">
+                                  Reason for the change
+                                  <input
+                                    aria-label={`Reason for ${c.id}`}
+                                    value={ch.reason}
+                                    onChange={(e) =>
+                                      set(c, { reason: e.target.value })
+                                    }
+                                    className="vp-input w-32"
+                                  />
+                                </label>
+                              </div>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </TableScroller>
             </div>
             {result.data.unread.length > 0 && (
               <details className="vp-fold text-sm">

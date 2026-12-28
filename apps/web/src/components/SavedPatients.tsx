@@ -135,8 +135,20 @@ export function SavedPatients({ compact = false }: { compact?: boolean }) {
         <PatientList patients={a.patients} open={open} onOpen={setOpen} />
       )}
       {!compact && <OpenFromLink onOpen={setOpen} />}
-      {!compact && open && a?.state !== "ready" && (
-        <PatientRecord key={open} id={open} onClose={() => setOpen(null)} />
+      {/* The list renders the record for a row it opened (PatientList). This branch is only
+          for a ?open= link, and it must never fetch one while the screen is saying that
+          nothing is stored here: that printed a full record under "saving patients is off"
+          (docs/FAULT_LIST.md F-077). */}
+      {!compact && open && a !== null && a.state !== "ready" && (
+        <p
+          role="alert"
+          className="vp-notice vp-tone-caution"
+          data-urgency="Action needed"
+          data-testid="record-unavailable"
+        >
+          That patient cannot be opened here, because the saved-patient list is
+          not available on this screen. Nothing stored was read.
+        </p>
       )}
     </section>
   );

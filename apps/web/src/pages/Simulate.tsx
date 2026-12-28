@@ -1,6 +1,7 @@
 import { useRef, useState, type FormEvent } from "react";
 import { useKept } from "../shell/keptState";
 import { inputStamp, StaleBanner } from "../ui/StaleResult";
+import { ErrorBoundary } from "../ui/ErrorBoundary";
 import { Num } from "../ui/Field";
 
 import { BandChart } from "../components/BandChart";
@@ -189,6 +190,18 @@ function SimpleSim() {
 
       <form
         onSubmit={onSubmit}
+        onKeyDown={(e) => {
+          // A stray Enter used to start a long run from any of the boxes
+          // (docs/FAULT_LIST.md F-060). The Run button and Enter on it still work.
+          const el = e.target as HTMLElement;
+          if (
+            e.key === "Enter" &&
+            el.tagName === "INPUT" &&
+            (el as HTMLInputElement).type !== "submit"
+          ) {
+            e.preventDefault();
+          }
+        }}
         className="space-y-4"
         aria-label="Demo simulation inputs"
       >
@@ -330,6 +343,19 @@ function SimpleSim() {
           >
             {run.kind === "running" ? "Running..." : "Run simulation"}
           </button>
+          {run.kind === "running" && (
+            <button
+              type="button"
+              className="vp-btn"
+              data-testid="simple-stop"
+              onClick={() => {
+                abort.current?.abort();
+                setRun({ kind: "idle" });
+              }}
+            >
+              Stop this run
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setV(EXAMPLE)}
@@ -358,7 +384,12 @@ function SimpleSim() {
         )}
         <StaleBanner ranWith={ranWith} now={stamp} />
         {run.kind === "done" && (
-          <Results data={run.data} req={run.request} stale={stale} />
+          <ErrorBoundary
+            what="this result"
+            note="Everything you typed is still in the form above."
+          >
+            <Results data={run.data} req={run.request} stale={stale} />
+          </ErrorBoundary>
         )}
       </div>
     </div>

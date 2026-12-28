@@ -575,6 +575,15 @@ opacity, which axe caught as a 2.86:1 contrast failure on the keyboard hint in t
 Fixed by removing the duplicate and checking that every rule it carried is still present
 once. Lesson: after a scripted insert, read back the region and count the occurrences.
 
+### Mistake M-43
+
+I ticked F-060 ("Enter starts an 80-second run that cannot be cancelled") after adding a
+Stop button to the Doctor screen, but the fault names the Interactions tab, and neither the
+Enter guard nor a Stop button existed on any of the three expert forms. A tick on a fault
+list is a claim that a reader cannot check without re-testing, so a half-fix ticked is worse
+than one left open. From now on: before ticking, grep for the control the fault asks for on
+every screen the fault names, not only the one I was looking at.
+
 ## Blocked / waiting for you
 - Make the GitHub repo private (Q9; only you can change visibility).
 - Verifiers (Q3): until two qualified people check records, every result stays at grade C or below.

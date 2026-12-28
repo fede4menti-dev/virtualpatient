@@ -1,4 +1,4 @@
-import { errorDetail } from "./demoApi";
+import { serverMessage } from "./demoApi";
 import { firstBadField, wrongShapeMessage } from "./shape";
 import type { Outcome } from "./clinicianApi";
 
@@ -36,7 +36,7 @@ export async function listHla(): Promise<
     return { ok: false, message: UNREACHABLE(e) };
   }
   if (r.status === 404) return { ok: false, message: OLD_SERVER };
-  if (!r.ok) return { ok: false, message: await errorDetail(r) };
+  if (!r.ok) return { ok: false, message: await serverMessage(r) };
   return {
     ok: true,
     data: (await r.json()) as { drugs: string[]; alleles: string[] },
@@ -68,7 +68,7 @@ export async function assessHla(
     return { ok: false, message: UNREACHABLE(e) };
   }
   if (r.status === 404) return { ok: false, message: OLD_SERVER };
-  if (!r.ok) return { ok: false, message: await errorDetail(r) };
+  if (!r.ok) return { ok: false, message: await serverMessage(r) };
   const body: unknown = await r.json();
   const bad = firstBadField(body, HLA_SHAPE);
   if (bad !== null)

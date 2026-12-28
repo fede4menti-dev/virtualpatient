@@ -1,6 +1,6 @@
 import { apiFetch, loginAvailable } from "../auth/oidc";
 import type { ClinicianRequest, ClinicianResponse } from "./clinicianApi";
-import { errorDetail } from "./demoApi";
+import { serverMessage } from "./demoApi";
 
 /** Wire types for /api/v1/patients (apps/api/src/vp_api/patients.py). */
 
@@ -108,7 +108,7 @@ async function call<T>(path: string, init?: RequestInit): Promise<Outcome<T>> {
     };
   }
   if (!r.ok)
-    return { ok: false, status: r.status, message: await errorDetail(r) };
+    return { ok: false, status: r.status, message: await serverMessage(r) };
   return { ok: true, data: (await r.json()) as T };
 }
 

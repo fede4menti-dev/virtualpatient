@@ -1,7 +1,10 @@
 import { CircleCheck, CircleDashed, CircleMinus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useBannerPatient } from "../shell/ShellContext";
+import { useRanges } from "../shell/useRanges";
+import type { RangeMap } from "../sim/rangesApi";
 import { ConfidenceBadge, type Grade } from "../ui/ConfidenceBadge";
+import { Num, rangeProblem, type RangeHint } from "../ui/Field";
 import { Cyp2d6Panel } from "../components/Cyp2d6Panel";
 import { SavedPatients } from "../components/SavedPatients";
 
@@ -71,13 +74,38 @@ const EMPTY: Form = {
   rr: "",
 };
 
-/** Only fields the user filled in are sent. Nothing is defaulted or imputed. */
-export function toDeriveRequest(f: Form): Record<string, unknown> {
+/** Which box each range field belongs to, so a value is checked before it is sent. */
+const RANGE_FIELD: Record<string, string> = {
+  age: "age",
+  qt: "qt_ms",
+  rr: "rr_ms",
+};
+
+/**
+ * Only fields the user filled in are sent. Nothing is defaulted or imputed, and nothing
+ * outside what a measurement could be: age 1e9 used to come back as "body-surface area
+ * 16666666.67 m2" with a grade C badge beside it (docs/FAULT_LIST.md F-074).
+ */
+export function toDeriveRequest(
+  f: Form,
+  ranges: RangeMap = {},
+): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   const num = (s: string) => (s.trim() === "" ? null : Number(s));
+  const sexed = (base: string) =>
+    ranges[f.sex === "female" ? `${base}_female` : base] ?? ranges[base] ?? [];
+  const hintsFor = (k: string): readonly RangeHint[] => {
+    if (k === "height" || k === "weight") return sexed(k);
+    if (k === "creatinine")
+      return f.creatinineUnit === "umol/L" ? sexed("serum_creatinine") : [];
+    return ranges[RANGE_FIELD[k] ?? k] ?? [];
+  };
   const put = (k: string, s: string, unit: string) => {
     const v = num(s);
-    if (v !== null && Number.isFinite(v) && v > 0)
+    // Only a plausibility failure blocks: a patient outside a model's validity range or a
+    // laboratory's usual range is ordinary clinical reality and must still be answered.
+    const impossible = rangeProblem(s, hintsFor(k))?.kind === "plausible";
+    if (v !== null && Number.isFinite(v) && v > 0 && !impossible)
       out[k] = { value: v, unit } satisfies Quantity;
   };
   if (f.sex) out.sex = f.sex;
@@ -140,6 +168,7 @@ const STATE_META: Record<
 };
 
 export function Patients() {
+  const ranges = useRanges();
   const [f, setF] = useState<Form>(EMPTY);
   const [panel, setPanel] = useState<Panel>({ kind: "idle" });
   const [unitNote, setUnitNote] = useState<string | null>(null);
@@ -178,7 +207,7 @@ export function Patients() {
       fetch("/api/v1/demo/derive", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify(toDeriveRequest(f)),
+        body: JSON.stringify(toDeriveRequest(f, ranges)),
         signal: ctl.signal,
       })
         .then(async (r) => {
@@ -201,7 +230,7 @@ export function Patients() {
       clearTimeout(t);
       ctl.abort();
     };
-  }, [f]);
+  }, [f, ranges]);
 
   const set = (k: keyof Form) => (e: { target: { value: string } }) =>
     setF((o) => ({ ...o, [k]: e.target.value }));
@@ -292,18 +321,21 @@ export function Patients() {
               unit="years"
               value={f.age}
               onChange={set("age")}
+              hints={ranges.age}
             />
             <Field
               label="Height"
               unit="cm"
               value={f.height}
               onChange={set("height")}
+              hints={f.sex === "female" ? ranges.height_female : ranges.height}
             />
             <Field
               label="Weight"
               unit="kg"
               value={f.weight}
               onChange={set("weight")}
+              hints={f.sex === "female" ? ranges.weight_female : ranges.weight}
             />
           </fieldset>
           <fieldset className="space-y-2" id="sec-kidney">
@@ -315,6 +347,15 @@ export function Patients() {
                   unit={f.creatinineUnit === "umol/L" ? "µmol/L" : "mg/dL"}
                   value={f.creatinine}
                   onChange={set("creatinine")}
+                  hints={
+                    // The sourced range is in µmol/L; it says nothing about a mg/dL entry,
+                    // so none is shown rather than a converted one (SPEC §14).
+                    f.creatinineUnit === "umol/L"
+                      ? f.sex === "female"
+                        ? ranges.serum_creatinine_female
+                        : ranges.serum_creatinine
+                      : []
+                  }
                 />
               </div>
               <label className="block">
@@ -379,12 +420,14 @@ export function Patients() {
               unit="ms"
               value={f.qt}
               onChange={set("qt")}
+              hints={ranges.qt_ms}
             />
             <Field
               label="RR interval"
               unit="ms"
               value={f.rr}
               onChange={set("rr")}
+              hints={ranges.rr_ms}
             />
           </fieldset>
           <div className="flex flex-wrap items-center gap-3">
@@ -572,28 +615,29 @@ function DerivedCard({ item }: { item: DerivedItem }) {
   );
 }
 
+/**
+ * One measurement box. The shared `Num` carries the sourced ranges, the app's own accepted
+ * limits and the blocking message; this wrapper only keeps the page's own wording.
+ *
+ * Before this, every box here had `min="0"` and nothing else, so 1e9 was accepted and the
+ * page printed "Body-surface area 16666666.67 m2" with a grade C badge (F-074).
+ */
 function Field(props: {
   label: string;
   unit: string;
   value: string;
   onChange: (e: { target: { value: string } }) => void;
+  hints?: readonly RangeHint[];
 }) {
   return (
-    <label className="block">
-      <span className="block text-sm">
-        {props.label} <span className="text-ink-2">({props.unit})</span>
-      </span>
-      <input
-        type="number"
-        inputMode="decimal"
-        step="any"
-        min="0"
-        value={props.value}
-        onChange={props.onChange}
-        className={`mt-1 w-full vp-input ${
-          props.value.trim() === "" ? "vp-hatched" : ""
-        }`}
-      />
-    </label>
+    <Num
+      label={props.label}
+      unit={props.unit}
+      value={props.value}
+      onChange={props.onChange}
+      hints={props.hints ?? []}
+      required={false}
+      hatchWhenEmpty
+    />
   );
 }

@@ -496,3 +496,84 @@ for (const scheme of ["light", "dark"] as const) {
     });
   }
 }
+
+test("a very long reference does not push the other columns out of the table", async ({
+  page,
+}) => {
+  // Covers: REQ-082
+  await store(page, [
+    {
+      ...SUMMARY,
+      label: "Bay 3 side room, left of the door, afternoon round, long label",
+    },
+  ]);
+  await page.goto("/patients");
+  await expect(page.getByTestId("patient-count")).toHaveText("1 patient");
+  const box = await page.evaluate(() => {
+    const table = document.querySelector("table[aria-rowcount]")!;
+    const cells = [...table.querySelectorAll("tbody td")];
+    const t = table.getBoundingClientRect();
+    return {
+      firstWidth: Math.round(cells[0]!.getBoundingClientRect().width),
+      lastRight: Math.round(
+        cells[cells.length - 1]!.getBoundingClientRect().right,
+      ),
+      tableRight: Math.round(t.right),
+      cells: cells.length,
+    };
+  });
+  expect(box.cells).toBeGreaterThan(3);
+  // The Reference column keeps its configured width whatever is in it.
+  expect(box.firstWidth).toBeLessThan(400);
+  // The last column still ends inside the table, so none is pushed out of reach.
+  expect(box.lastRight).toBeLessThanOrEqual(box.tableRight + 2);
+});
+
+test("a reference that reads as a spreadsheet formula is exported as text", async ({
+  page,
+}) => {
+  // Covers: REQ-082
+  await store(page, [{ ...SUMMARY, label: "=cmd|'/C calc'!A0" }]);
+  await page.goto("/patients");
+  // The file's own bytes, caught where the app makes them: the test needs no file system.
+  await page.evaluate(() => {
+    const real = URL.createObjectURL.bind(URL);
+    URL.createObjectURL = (o: Blob | MediaSource) => {
+      if (o instanceof Blob && o.type === "text/csv")
+        (window as unknown as { csvBytes?: Promise<number[]> }).csvBytes = o
+          .arrayBuffer()
+          .then((b) => [...new Uint8Array(b)]);
+      return real(o);
+    };
+  });
+  await page.getByRole("button", { name: "Download CSV" }).click();
+  const bytes = await page.evaluate(
+    () => (window as unknown as { csvBytes: Promise<number[]> }).csvBytes,
+  );
+  // Byte for byte, as a spreadsheet will read the file.
+  expect(bytes.slice(0, 3)).toEqual([0xef, 0xbb, 0xbf]);
+  const text = new TextDecoder().decode(new Uint8Array(bytes));
+  // The apostrophe keeps the cell text in Excel, Numbers and LibreOffice.
+  expect(text).toContain("'=cmd|'/C calc'!A0");
+  expect(text).not.toContain("\n=cmd");
+});
+
+test("a screen that says nothing is stored never prints a stored record", async ({
+  page,
+}) => {
+  // Covers: REQ-096
+  // The list is unavailable (as in demo mode), but the record endpoint answers.
+  let recordAsked = 0;
+  await page.route("**/api/v1/patients", (r) =>
+    r.request().method() === "GET" ? r.fulfill({ status: 404 }) : r.fallback(),
+  );
+  await page.route(`**/api/v1/patients/${PID}`, (r) => {
+    recordAsked += 1;
+    return r.fulfill({ json: DETAIL });
+  });
+  await page.goto(`/patients?open=${PID}`);
+  await expect(page.getByTestId("record-unavailable")).toBeVisible();
+  await expect(page.getByTestId("patient-record")).toBeHidden();
+  // Nothing stored was even asked for.
+  expect(recordAsked).toBe(0);
+});

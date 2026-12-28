@@ -3,6 +3,7 @@
  * classes, so the exported copy has the computed paint written onto each element; it then
  * looks the same outside the app (a report, a slide) in whichever theme was on screen.
  */
+import { csvText } from "./csv";
 
 const PAINT = [
   "fill",
@@ -94,11 +95,7 @@ export function downloadPng(svg: SVGSVGElement, title: string, scale = 2) {
 
 /** CSV with a header row; values are written in full precision, not display rounding. */
 export function toCsv(header: string[], rows: (string | number)[][]): string {
-  const esc = (v: string | number) => {
-    const s = String(v);
-    return /[",\n]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s;
-  };
-  return [header, ...rows].map((r) => r.map(esc).join(",")).join("\n") + "\n";
+  return csvText(header, rows);
 }
 
 export function downloadCsv(

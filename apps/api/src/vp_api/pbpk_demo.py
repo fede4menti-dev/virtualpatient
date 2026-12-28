@@ -61,6 +61,10 @@ from vp_units import Dimension, quantity, quantity_array
 from vp_units.pydantic_types import Dimensionless, Mass, MassConcentration, Time, VolumetricFlow
 
 MIN_SAMPLES = 50  # literal-ok: request-size limit, not a clinical value
+# The longest window the app will simulate. Not a clinical number: it is here so that a
+# slipped keystroke (1000000000 h is 114,000 years) is refused instead of returning an empty
+# chart presented as a result (docs/FAULT_LIST.md F-067).
+MAX_HORIZON_H = 8760  # literal-ok: request-size limit (one year), not a clinical value
 CI_LEVEL = 0.95  # literal-ok: confidence level of the reported interval
 P_LOW, P_MID, P_HIGH = 5, 50, 95  # literal-ok: percentile levels shown (SPEC §9)
 EARLY_START_H = 1e-4  # literal-ok: numerical resolution after each dose (h), not clinical
@@ -337,6 +341,12 @@ def _grid(req: PbpkRequest) -> tuple[np.ndarray, float, float]:
     last = tau * (req.number_of_doses - 1)
     if last + tau > end:
         raise HTTPException(422, "horizon must reach the end of the last dosing interval")
+    if end > MAX_HORIZON_H:
+        raise HTTPException(
+            422,
+            f"the longest window this app simulates is {MAX_HORIZON_H} hours (one year); "
+            f"you asked for {end:,.0f}",
+        )
     doses = tau * np.arange(req.number_of_doses)
     step = end / (OUTPUT_POINTS - 1)
     # Dense, log-spaced points just after each dose: an IV bolus first mixes into the venous

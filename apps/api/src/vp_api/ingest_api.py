@@ -33,6 +33,11 @@ from vp_ingest.model import CRITICAL
 from vp_ingest.pdf_text import MAX_BYTES
 
 MAX_DOCUMENT_CHARS = 4 * MAX_BYTES // 3 + 4  # base64 of the largest PDF read (resource guard)
+# How many values one person can actually review in one sitting. A 20,000-observation bundle
+# built a page two million pixels tall where a single click took thirteen seconds, and the
+# review could never be finished (docs/FAULT_LIST.md F-070). Not a clinical number: it is the
+# point past which this screen stops being a review.
+MAX_CANDIDATES = 200  # literal-ok: review-size limit, not a clinical value
 
 
 class ImportRequest(BaseModel):
@@ -164,6 +169,18 @@ def _import(req: ImportRequest) -> ImportResult:
         raise HTTPException(422, str(e)) from e
 
 
+def _check_size(res: ImportResult) -> None:
+    """Refuse a file that cannot be reviewed, before a page is built from it."""
+    found = len(res.candidates)
+    if found > MAX_CANDIDATES:
+        raise HTTPException(
+            422,
+            f"this file holds {found:,} values to review. This screen takes up to "
+            f"{MAX_CANDIDATES} at a time, so that every one of them can be looked at. "
+            "Split the file, or narrow it to the values you need.",
+        )
+
+
 def _out(res: ImportResult) -> ImportResponse:
     return ImportResponse(
         document=res.document,
@@ -209,7 +226,9 @@ def router() -> APIRouter:
 
     @r.post("/import")
     def do_import(req: ImportRequest) -> ImportResponse:
-        out = _out(_import(req))
+        res = _import(req)
+        _check_size(res)
+        out = _out(res)
         if req.kind == "pdf":
             out.pages = [
                 PageOut(
@@ -225,6 +244,7 @@ def router() -> APIRouter:
     @r.post("/build")
     def build(req: BuildRequest) -> PatientOut:
         res = _import(req)
+        _check_size(res)
         ds = [Decision(d.candidate_id, d.action, d.value, d.unit, d.reason) for d in req.decisions]
         try:
             p = build_patient(res, ds, req.reference_date)

@@ -280,9 +280,11 @@ test.describe("interactions", () => {
       () => (window as unknown as { lastCsv?: string }).lastCsv,
     );
     const text = (await csv.jsonValue()) as string;
-    expect(text.split("\n")[0]).toBe(
+    // CRLF and a byte-order mark, so a spreadsheet reads the file as UTF-8 (F-075).
+    const lines = text.replace(/^\uFEFF/, "").split("\r\n");
+    expect(lines[0]).toBe(
       "Time (h),2.5th (ng/mL),5th (ng/mL),Median (ng/mL),95th (ng/mL),97.5th (ng/mL)",
     );
-    expect(text.trim().split("\n")).toHaveLength(98);
+    expect(lines.filter((l) => l !== "")).toHaveLength(98);
   });
 });

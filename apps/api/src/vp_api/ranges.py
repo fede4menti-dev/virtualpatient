@@ -133,7 +133,35 @@ ACCEPTED: dict[str, tuple[float, float, str]] = {
     # A dose: 0.1 mcg is below anything that can be measured or given, and no single dose in
     # any licensed adult regimen approaches 50 g. ``clinician._plausible`` reads this row.
     "dose": (0.0001, 50000.0, "mg"),
+    # An age in years: nobody has lived past 122, and a negative age is a typing mistake. The
+    # model's own age range is narrower and is served separately as a validity range.
+    "age": (0.0, 130.0, "years"),
+    # An ECG interval in milliseconds. One cardiac cycle cannot be longer than a few seconds
+    # (a 10-second pause is an arrest, not a measurement to enter here), and a QT shorter than
+    # 100 ms is not a QT. Outside these the entry is a slipped keystroke (F-074).
+    "qt_ms": (100.0, 1000.0, "ms"),
+    "rr_ms": (200.0, 6000.0, "ms"),
 }
+
+
+# The request-size limits the engine already enforces, so the expert screens can print them
+# beside their boxes instead of letting the reader find them by being refused (F-063). Each
+# number is imported from the module that enforces it: there is one definition, not two.
+def _request_limits() -> dict[str, tuple[float, float, str]]:
+    from vp_api.demo import MAX_DOSES, MAX_SAMPLES  # noqa: PLC0415  (avoids an import cycle)
+    from vp_api.pbpk_demo import MAX_HORIZON_H, MIN_SAMPLES  # noqa: PLC0415
+
+    return {
+        "number_of_doses": (1, float(MAX_DOSES), "doses"),
+        "samples": (float(MIN_SAMPLES), float(MAX_SAMPLES), "patients"),
+        "horizon": (1, float(MAX_HORIZON_H), "h"),
+    }
+
+
+_LIMIT_LOCATOR = (
+    "the size of request this app will run, so a slipped keystroke is caught in the form "
+    "instead of after a long simulation; set by this app, not by a source"
+)
 _ACCEPTED_LABEL = "Accepted here"
 _ACCEPTED_SOURCE = "VirtualPatient input check, not a clinical range"
 _ACCEPTED_LOCATOR = (
@@ -191,6 +219,19 @@ def _reference_ranges(bundle: DraftBundle) -> list[FieldRanges]:
                 source_locator=_ACCEPTED_LOCATOR,
             )
         )
+    for field, (low_limit, high_limit, limit_unit) in _request_limits().items():
+        by_field.setdefault(field, []).append(
+            RangeOut(
+                kind="plausible",
+                label=_ACCEPTED_LABEL,
+                low=low_limit,
+                high=high_limit,
+                unit=limit_unit,
+                qualifier=None,
+                source=_ACCEPTED_SOURCE,
+                source_locator=_LIMIT_LOCATOR,
+            )
+        )
     return [FieldRanges(field=k, ranges=tuple(v)) for k, v in sorted(by_field.items())]
 
 
@@ -223,7 +264,17 @@ def build_response(  # units-ok: age_bins are years, named in the response's ``u
     ages = sorted(age_bins)
     if ages:
         fields.append(_age_validity(ages[0], ages[-1], physiology_source))
-    return RangesResponse(fields=tuple(sorted(fields, key=lambda f: f.field)), note=NOTE)
+    # One entry per field, holding every range for it. Two entries named "age" meant a screen
+    # showed whichever it read last and silently dropped the other (F-074).
+    merged: dict[str, list[RangeOut]] = {}
+    for f in fields:
+        merged.setdefault(f.field, []).extend(f.ranges)
+    return RangesResponse(
+        fields=tuple(
+            FieldRanges(field=name, ranges=tuple(rs)) for name, rs in sorted(merged.items())
+        ),
+        note=NOTE,
+    )
 
 
 def router(  # units-ok: age_bins are years, named in the response's ``unit``

@@ -311,3 +311,55 @@ for (const scheme of ["light", "dark"] as const) {
     expect(results.violations).toEqual([]);
   });
 }
+
+test("every box in a Kp row lines up, even the one whose label wraps", async ({
+  page,
+}) => {
+  // Covers: REQ-102
+  await openTab(page);
+  await page.getByRole("button", { name: "Fill in made-up example" }).click();
+  const tops = await page.evaluate(() => {
+    const labels = ["Lung", "Liver", "Gut (GI, pancreas, spleen)", "Kidney"];
+    return labels.map((l) => {
+      const el = [...document.querySelectorAll("label")].find((x) =>
+        x.textContent?.trim().startsWith(l),
+      );
+      const input = el?.htmlFor ? document.getElementById(el.htmlFor) : null;
+      return input ? Math.round(input.getBoundingClientRect().top) : -1;
+    });
+  });
+  expect(tops.every((t) => t > 0)).toBe(true);
+  expect(Math.max(...tops) - Math.min(...tops)).toBeLessThanOrEqual(1);
+});
+
+test("an absurd horizon is refused, naming the limit", async ({ page }) => {
+  // Covers: REQ-104, REQ-105
+  await page.route("**/api/v1/demo/pbpk", (route) =>
+    route.fulfill({
+      status: 422,
+      json: {
+        detail:
+          "the longest window this app simulates is 8760 hours (one year); you asked for 1,000,000,000",
+      },
+    }),
+  );
+  await openTab(page);
+  await page.getByRole("button", { name: "Fill in made-up example" }).click();
+  const horizon = page.getByLabel("Simulate up to (h)");
+  await expect(horizon).toHaveAttribute("max", "8760");
+  await horizon.fill("1000000000");
+  await expect(page.getByText("cannot be more than 8,760 here")).toBeVisible();
+  // The box is marked invalid, so pressing Run sends nothing at all.
+  await expect(horizon).toHaveJSProperty("validity.rangeOverflow", true);
+  let sent = 0;
+  await page.route("**/api/v1/demo/pbpk", async (route) => {
+    sent += 1;
+    await route.fulfill({
+      status: 422,
+      json: { detail: "should not be reached" },
+    });
+  });
+  await page.getByRole("button", { name: "Run whole-body simulation" }).click();
+  await expect(page.getByTestId("pbpk-results")).toBeHidden();
+  expect(sent).toBe(0);
+});

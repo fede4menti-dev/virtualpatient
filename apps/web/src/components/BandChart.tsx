@@ -251,7 +251,18 @@ export function BandChart(props: BandChartProps) {
   const inPlot = (y: number) => y >= M.top && y <= M.top + PH;
   let lastVisible = last;
   while (lastVisible > 0 && !inPlot(geom.y(p50[lastVisible]!))) lastVisible--;
-  const medianInline = lastVisible < last && inPlot(geom.y(p50[lastVisible]!));
+  // Inline only when the label has room to its left: with an absurd horizon every real
+  // point sits against the y axis, and the label landed on top of a tick (F-067).
+  const INLINE_MIN_X = 56;
+  const medianInline =
+    lastVisible < last &&
+    inPlot(geom.y(p50[lastVisible]!)) &&
+    geom.x(times[lastVisible]!) - M.left > INLINE_MIN_X;
+  /** How much of the chosen window the curve actually occupies, as a fraction. */
+  const drawnShare =
+    times[last]! > times[0]!
+      ? (times[lastVisible]! - times[0]!) / (times[last]! - times[0]!)
+      : 1;
   const tipLeft = h === null ? 0 : (geom.x(times[h]!) / W) * 100;
 
   const csv = () => {
@@ -715,6 +726,18 @@ export function BandChart(props: BandChartProps) {
           </tbody>
         </table>
       </details>
+      {drawnShare < 0.05 && (
+        <p
+          role="note"
+          className="vp-notice vp-tone-caution text-sm"
+          data-urgency="Caution"
+          data-testid="chart-window-too-wide"
+        >
+          The curve finishes in the first {formatNumber(drawnShare * 100, 2)}%
+          of this window, so almost all of the chart is empty. Shorten
+          &ldquo;simulate up to&rdquo; to see it.
+        </p>
+      )}
     </figure>
   );
 }

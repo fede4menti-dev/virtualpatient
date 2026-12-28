@@ -1,4 +1,4 @@
-import { errorDetail } from "./demoApi";
+import { serverMessage } from "./demoApi";
 
 /** Wire types for /api/v1/demo/ingest (apps/api/src/vp_api/ingest_api.py). */
 
@@ -101,7 +101,7 @@ async function post<T>(path: string, body: unknown): Promise<Outcome<T>> {
     if (!r.ok)
       return {
         ok: false,
-        message: `HTTP ${r.status}: ${await errorDetail(r)}`,
+        message: await serverMessage(r),
       };
     return { ok: true, data: (await r.json()) as T };
   } catch (e) {

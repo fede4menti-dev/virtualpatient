@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useKept } from "../shell/keptState";
+import { useRanges } from "../shell/useRanges";
 
 import { BandChart } from "../components/BandChart";
 import { DoseTimeline, type TimelineLine } from "../components/DoseTimeline";
@@ -14,6 +15,7 @@ import {
   type OtherMedicineInput,
   type Ratio,
 } from "../sim/interactionApi";
+import { ErrorBoundary } from "../ui/ErrorBoundary";
 import { Num } from "../ui/Field";
 import { formatNumber, ismpText } from "../ui/format";
 import { inputStamp, StaleBanner } from "../ui/StaleResult";
@@ -58,6 +60,9 @@ interface MedicineForm {
   /** Keyed by enzyme id: what this medicine does to that enzyme. */
   effects: Record<number, EffectForm>;
 }
+
+/** The number of doses the server accepts (vp_api.interaction). Shown as a range too. */
+const MAX_DOSES = 200;
 
 const VICTIM = {
   age: "",
@@ -183,6 +188,7 @@ const doseTimes = (start: number, n: number, tau: number) =>
 
 export function InteractionSim() {
   const [drugs, setDrugs] = useState<DrugInfo[] | string | null>(null);
+  const ranges = useRanges();
   const [drug, setDrug] = useState("");
   // Kept across tab switches: see src/shell/keptState.ts.
   const [sex, setSex] = useKept<"female" | "male" | null>(
@@ -400,6 +406,18 @@ export function InteractionSim() {
 
       <form
         onSubmit={onSubmit}
+        onKeyDown={(e) => {
+          // A stray Enter in any of forty boxes used to start an 80-second run
+          // (docs/FAULT_LIST.md F-060). The Run button and Enter inside it still work.
+          const el = e.target as HTMLElement;
+          if (
+            e.key === "Enter" &&
+            el.tagName === "INPUT" &&
+            (el as HTMLInputElement).type !== "submit"
+          ) {
+            e.preventDefault();
+          }
+        }}
         className="space-y-4"
         aria-label="Interaction inputs"
       >
@@ -451,6 +469,11 @@ export function InteractionSim() {
               unit="µmol/L"
               value={victim.creat}
               onChange={setV("creat")}
+              hints={
+                sex === "female"
+                  ? ranges.serum_creatinine_female
+                  : ranges.serum_creatinine
+              }
             />
             {typeof drugs === "string" && (
               <p role="alert" className="text-sm text-critical">
@@ -487,8 +510,12 @@ export function InteractionSim() {
               label="Number of doses"
               unit=""
               step="1"
+              integer
+              min="1"
+              max={String(MAX_DOSES)}
               value={victim.doses}
               onChange={setV("doses")}
+              hints={ranges.number_of_doses}
             />
             {Number(victim.doses) > 1 && (
               <Num
@@ -622,15 +649,54 @@ export function InteractionSim() {
           />
         )}
 
-        <button
-          type="submit"
-          disabled={run.kind === "running"}
-          className="vp-btn vp-btn-primary"
-        >
-          {run.kind === "running"
-            ? `Simulating 1,000 patients ${runs} ways…`
-            : "Run interaction"}
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="submit"
+            disabled={run.kind === "running"}
+            className="vp-btn vp-btn-primary"
+          >
+            {run.kind === "running"
+              ? `Simulating 1,000 patients ${runs} ways, about a minute…`
+              : "Run interaction"}
+          </button>
+          {run.kind === "running" && (
+            <button
+              type="button"
+              className="vp-btn"
+              data-testid="interaction-stop"
+              onClick={() => {
+                abort.current?.abort();
+                setRun({ kind: "idle" });
+              }}
+            >
+              Stop this run
+            </button>
+          )}
+          <button
+            type="button"
+            className="vp-btn"
+            data-testid="interaction-clear"
+            disabled={run.kind === "running"}
+            onClick={() => {
+              if (
+                !confirm("Empty every box on this tab? Typed values are lost.")
+              ) {
+                return;
+              }
+              abort.current?.abort();
+              setSex(null);
+              setDrug("");
+              setVictim(VICTIM);
+              setEnzymes([emptyEnzyme()]);
+              setMedicines([emptyMedicine()]);
+              setIsExample(false);
+              setRun({ kind: "idle" });
+              setRanWith(null);
+            }}
+          >
+            Clear
+          </button>
+        </div>
       </form>
 
       {run.kind === "error" && (
@@ -644,7 +710,12 @@ export function InteractionSim() {
       )}
       <StaleBanner ranWith={ranWith} now={stamp} />
       {run.kind === "done" && (
-        <InteractionResults data={run.data} stale={stale} />
+        <ErrorBoundary
+          what="this interaction result"
+          note="Everything you typed is still in the form above."
+        >
+          <InteractionResults data={run.data} stale={stale} />
+        </ErrorBoundary>
       )}
     </div>
   );

@@ -215,3 +215,19 @@ def test_every_tissue_needs_a_kp() -> None:
 
 def test_oral_values_only_with_oral_route() -> None:
     assert post(request(route="oral")).status_code == 422
+
+
+def test_an_absurd_horizon_is_refused_in_words() -> None:
+    """114,000 years is a slipped keystroke, not a window to simulate.
+
+    It used to run, return grade D and draw a blank chart presented as a result
+    (docs/FAULT_LIST.md F-067).
+
+    Covers: REQ-104
+    """
+    r = post(request(horizon=q(1_000_000_000, "h")))
+    assert r.status_code == 422
+    said = r.json()["detail"]
+    assert "8760 hours" in said
+    assert "one year" in said
+    assert "1,000,000,000" in said

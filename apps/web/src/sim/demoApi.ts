@@ -106,7 +106,7 @@ export async function runDemo(
   if (!r.ok) {
     return {
       ok: false,
-      message: `The server refused the run (HTTP ${r.status}): ${await errorDetail(r)}`,
+      message: `The server refused the run: ${await serverMessage(r)}`,
     };
   }
   const body: unknown = await r.json();
@@ -132,4 +132,23 @@ export async function errorDetail(r: Response): Promise<string> {
   } catch {
     return r.statusText;
   }
+}
+
+/**
+ * What the reader is told when the server refuses. No status code and no wire field path:
+ * those named nothing a clinician could act on (docs/FAULT_LIST.md F-071). The server's own
+ * sentence is used when it sends one; otherwise the class of failure is said in words.
+ */
+export async function serverMessage(r: Response): Promise<string> {
+  const said = (await errorDetail(r)).trim();
+  const usable = said !== "" && said !== r.statusText && !/^\{/.test(said);
+  if (usable) return said;
+  if (r.status === 404)
+    return "This part of the app is not available on this server.";
+  if (r.status === 413) return "That file is too large for this screen.";
+  if (r.status === 401 || r.status === 403)
+    return "You are not signed in for this, so nothing was read or written.";
+  if (r.status >= 500)
+    return "The server could not finish that. Nothing was saved. Try again in a moment.";
+  return "The server would not accept that. Nothing was sent anywhere.";
 }

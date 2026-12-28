@@ -362,3 +362,69 @@ for (const mode of ["light", "dark"] as const) {
     ).toEqual([]);
   });
 }
+
+test("an impossible measurement is refused at the box, with nothing sent", async ({
+  page,
+}) => {
+  // Covers: REQ-102, REQ-104
+  const sent: Record<string, unknown>[] = [];
+  await mock(page, [OK_ITEM], sent);
+  await page.route("**/api/v1/demo/ranges", (r) =>
+    r.fulfill({
+      json: {
+        note: "test",
+        fields: [
+          {
+            field: "age",
+            ranges: [
+              {
+                kind: "plausible",
+                label: "Accepted here",
+                low: 0,
+                high: 130,
+                unit: "years",
+                qualifier: null,
+                source: "VirtualPatient input check, not a clinical range",
+                source_locator: "set by this app, not by a source",
+              },
+            ],
+          },
+          {
+            field: "qt_ms",
+            ranges: [
+              {
+                kind: "plausible",
+                label: "Accepted here",
+                low: 100,
+                high: 1000,
+                unit: "ms",
+                qualifier: null,
+                source: "VirtualPatient input check, not a clinical range",
+                source_locator: "set by this app, not by a source",
+              },
+            ],
+          },
+        ],
+      },
+    }),
+  );
+  await page.goto("/patients");
+  // The accepted range is on the screen before anything is typed.
+  await expect(page.getByText("Accepted here: 0 to 130 years")).toBeVisible();
+
+  await page.getByLabel("Age (years)").fill("1000000000");
+  await expect(
+    page.getByText(
+      "1,000,000,000 years is outside what is physically possible",
+    ),
+  ).toBeVisible();
+  await page.getByLabel("QT interval (ms)").fill("10000000");
+  await expect(
+    page.getByText("10,000,000 ms is outside what is physically possible"),
+  ).toBeVisible();
+  // Nothing impossible was ever sent to be derived from.
+  for (const body of sent) {
+    expect(body.age).toBeUndefined();
+    expect(body.qt).toBeUndefined();
+  }
+});

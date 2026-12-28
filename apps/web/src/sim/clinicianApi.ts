@@ -1,4 +1,4 @@
-import { errorDetail } from "./demoApi";
+import { serverMessage } from "./demoApi";
 import { firstBadField, wrongShapeMessage } from "./shape";
 import type { PbpkResponse } from "./pbpkApi";
 import { formatUnit } from "../ui/format";
@@ -184,7 +184,7 @@ export async function listDrugs(): Promise<Outcome<DrugInfo[]>> {
     if (!r.ok)
       return {
         ok: false,
-        message: `HTTP ${r.status}: ${await errorDetail(r)}`,
+        message: await serverMessage(r),
       };
     return { ok: true, data: (await r.json()) as DrugInfo[] };
   } catch (e) {
@@ -209,7 +209,7 @@ export async function listRoutes(): Promise<Outcome<RouteListing[]>> {
     if (!r.ok)
       return {
         ok: false,
-        message: `HTTP ${r.status}: ${await errorDetail(r)}`,
+        message: await serverMessage(r),
       };
     return { ok: true, data: (await r.json()) as RouteListing[] };
   } catch (e) {
@@ -233,7 +233,7 @@ export async function downloadReport(
     if (!r.ok)
       return {
         ok: false,
-        message: `HTTP ${r.status}: ${await errorDetail(r)}`,
+        message: await serverMessage(r),
       };
     const cd = r.headers.get("Content-Disposition") ?? "";
     const name =
@@ -281,7 +281,7 @@ export async function runClinician(
     };
   }
   if (r.status === 404) return { ok: false, message: await notRunning() };
-  if (!r.ok) return { ok: false, message: await errorDetail(r) };
+  if (!r.ok) return { ok: false, message: await serverMessage(r) };
   const body: unknown = await r.json();
   const bad = firstBadField(body, SIMULATE_SHAPE);
   if (bad !== null)

@@ -258,3 +258,192 @@ test("edit fields have visible labels, not placeholders", async ({ page }) => {
     await expect(cell.getByText(text, { exact: true })).toBeVisible();
   await expect(cell.locator("input[placeholder]")).toHaveCount(0);
 });
+
+test("a value the server would refuse cannot be accepted here", async ({
+  page,
+}) => {
+  // Covers: REQ-104
+  const blocked = {
+    ...IMPORTED,
+    candidates: [
+      IMPORTED.candidates[0]!,
+      IMPORTED.candidates[1]!,
+      cand("c3", "creatinine", "-5", "umol/L", true, [
+        {
+          code: "NOT_POSITIVE",
+          severity: "blocking",
+          message: "-5 is not greater than 0",
+        },
+      ]),
+    ],
+    conflicts: [],
+  };
+  const built: unknown[] = [];
+  await page.route("**/api/v1/demo/clinician/drugs", (r) =>
+    r.fulfill({ json: [] }),
+  );
+  await page.route("**/api/v1/demo/clinician/routes", (r) =>
+    r.fulfill({ json: [] }),
+  );
+  await page.route("**/api/v1/demo/ingest/import", (r) =>
+    r.fulfill({ json: blocked }),
+  );
+  await page.route("**/api/v1/demo/ingest/build", async (r) => {
+    built.push(r.request().postDataJSON());
+    await r.fulfill({ json: BUILT });
+  });
+  await page.goto("/simulate");
+  await page.getByText("Import from a patient file").click();
+  await read(page);
+
+  for (const id of ["c1", "c2", "c3"]) {
+    await page.getByRole("radio", { name: `Accept ${id}` }).check();
+  }
+  await expect(page.getByTestId("import-open")).toContainText(
+    "cannot be accepted as it is",
+  );
+  await expect(
+    page.getByRole("button", { name: "Use reviewed values" }),
+  ).toBeDisabled();
+  expect(built).toHaveLength(0);
+
+  // Rejecting it clears the way: nothing unusable is sent.
+  await page.getByRole("radio", { name: "Reject c3" }).check();
+  await expect(
+    page.getByRole("button", { name: "Use reviewed values" }),
+  ).toBeEnabled();
+});
+
+test("a file with no values cannot be applied", async ({ page }) => {
+  // Covers: REQ-104
+  await page.route("**/api/v1/demo/clinician/drugs", (r) =>
+    r.fulfill({ json: [] }),
+  );
+  await page.route("**/api/v1/demo/clinician/routes", (r) =>
+    r.fulfill({ json: [] }),
+  );
+  await page.route("**/api/v1/demo/ingest/import", (r) =>
+    r.fulfill({
+      json: { ...IMPORTED, candidates: [], conflicts: [], unread: [] },
+    }),
+  );
+  await page.goto("/simulate");
+  await page.getByText("Import from a patient file").click();
+  await read(page);
+  await expect(page.getByTestId("import-open")).toContainText(
+    "gave no values to review",
+  );
+  await expect(
+    page.getByRole("button", { name: "Use reviewed values" }),
+  ).toBeDisabled();
+});
+
+test("on a phone the accept column can be reached", async ({ page }) => {
+  // Covers: REQ-082
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page);
+  await read(page);
+  // Before anything is scrolled, the hint says what is cut off.
+  await expect(page.getByTestId("scroll-hint")).toContainText(
+    "Accept, Edit and Reject",
+  );
+  const accept = page.getByRole("radio", { name: "Accept c1" });
+  await accept.scrollIntoViewIfNeeded();
+  await accept.check();
+  await expect(accept).toBeChecked();
+});
+
+test("an edit needs a reason and a value before it counts as reviewed", async ({
+  page,
+}) => {
+  // Covers: REQ-104
+  const built: unknown[] = [];
+  await open(page, built);
+  await read(page);
+  for (const id of ["c1", "c2"]) {
+    await page.getByRole("radio", { name: `Accept ${id}` }).check();
+  }
+  await page.getByRole("radio", { name: "Accept c4" }).check();
+  await page.getByRole("radio", { name: "Reject c5" }).check();
+  await page.getByRole("radio", { name: "Edit c3" }).check();
+
+  await expect(page.getByTestId("import-open")).toContainText(
+    "edited without a reason",
+  );
+  await expect(
+    page.getByRole("button", { name: "Use reviewed values" }),
+  ).toBeDisabled();
+
+  await page.getByLabel("New value for c3").fill("");
+  await expect(page.getByTestId("import-open")).toContainText(
+    "edited to an empty value",
+  );
+
+  await page.getByLabel("New value for c3").fill("81");
+  await page.getByLabel("Reason for c3").fill("re-checked against the sample");
+  await expect(
+    page.getByRole("button", { name: "Use reviewed values" }),
+  ).toBeEnabled();
+  expect(built).toHaveLength(0);
+});
+
+test("the controls are checked here, so no wire field name is ever shown", async ({
+  page,
+}) => {
+  // Covers: REQ-105
+  let sent = 0;
+  await page.route("**/api/v1/demo/clinician/drugs", (r) =>
+    r.fulfill({ json: [] }),
+  );
+  await page.route("**/api/v1/demo/clinician/routes", (r) =>
+    r.fulfill({ json: [] }),
+  );
+  await page.route("**/api/v1/demo/ingest/import", (r) => {
+    sent += 1;
+    return r.fulfill({ json: IMPORTED });
+  });
+  await page.goto("/simulate");
+  await page.getByText("Import from a patient file").click();
+  await page.getByRole("button", { name: "Load made-up FHIR file" }).click();
+  await expect(
+    page.getByText("Loaded: made-up-patient.fhir.json"),
+  ).toBeVisible();
+
+  const days = page.getByLabel("Flag values older than (days)");
+  const note = page.getByTestId("import-message");
+  await days.fill("-5");
+  await page.getByRole("button", { name: "Read file" }).click();
+  await expect(note).toContainText("whole number of days, 0 or more");
+  await days.fill("0.5");
+  await page.getByRole("button", { name: "Read file" }).click();
+  await expect(note).toContainText("whole number of days, 0 or more");
+  expect(sent).toBe(0);
+
+  await days.fill("365");
+  await page.getByRole("button", { name: "Read file" }).click();
+  await expect(page.getByTestId("import-review")).toBeVisible();
+  expect(sent).toBe(1);
+});
+
+test("the review survives a tab switch", async ({ page }) => {
+  // Covers: REQ-070
+  await open(page);
+  await read(page);
+  await page.getByRole("radio", { name: "Accept c1" }).check();
+  await expect(page.getByTestId("import-progress")).toContainText(
+    "1 of 5 reviewed",
+  );
+
+  await page.getByRole("tab", { name: /Simple model/ }).click();
+  await page.getByRole("tab", { name: /Doctor screen/ }).click();
+
+  // Open, with the file, the rows and the decision still there.
+  await expect(page.getByTestId("import-review")).toBeVisible();
+  await expect(
+    page.getByText("Loaded: made-up-patient.fhir.json"),
+  ).toBeVisible();
+  await expect(page.getByTestId("import-progress")).toContainText(
+    "1 of 5 reviewed",
+  );
+  await expect(page.getByRole("radio", { name: "Accept c1" })).toBeChecked();
+});

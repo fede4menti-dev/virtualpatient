@@ -393,3 +393,94 @@ for (const scheme of ["light", "dark"] as const) {
     expect(results.violations).toEqual([]);
   });
 }
+
+test("Enter in a field does not start the run, and a run can be stopped", async ({
+  page,
+}) => {
+  // Covers: REQ-104
+  let release: () => void = () => {};
+  const held = new Promise<void>((r) => {
+    release = r;
+  });
+  let sent = 0;
+  await page.route("**/api/v1/demo/clinician/drugs", (route) =>
+    route.fulfill({ json: DRUGS }),
+  );
+  await page.route("**/api/v1/demo/clinician/interaction", async (route) => {
+    sent += 1;
+    await held;
+    await route.fulfill({ json: fakeResult() });
+  });
+  await page.goto("/simulate");
+  await page.getByRole("tab", { name: "Interactions (expert)" }).click();
+  await page.getByTestId("interaction-example").click();
+
+  // A stray Enter on a forty-field form must not start an eighty-second run.
+  await page.getByLabel("Age (30 to 100) (years)").press("Enter");
+  await expect(page.getByTestId("interaction-stop")).toBeHidden();
+  expect(sent).toBe(0);
+
+  await page.getByRole("button", { name: "Run interaction" }).click();
+  const stop = page.getByTestId("interaction-stop");
+  await expect(stop).toBeVisible();
+  await stop.click();
+  await expect(stop).toBeHidden();
+  await expect(page.getByTestId("interaction-results")).toBeHidden();
+  // The form is usable again at once.
+  await expect(
+    page.getByRole("button", { name: "Run interaction" }),
+  ).toBeEnabled();
+  release();
+});
+
+test("Clear empties the whole tab, after asking", async ({ page }) => {
+  // Covers: REQ-104
+  await open(page, fakeResult());
+  await page.getByTestId("interaction-example").click();
+  await expect(page.getByLabel("Age (30 to 100) (years)")).not.toHaveValue("");
+
+  page.once("dialog", (d) => void d.dismiss());
+  await page.getByTestId("interaction-clear").click();
+  await expect(page.getByLabel("Age (30 to 100) (years)")).not.toHaveValue("");
+
+  page.once("dialog", (d) => void d.accept());
+  await page.getByTestId("interaction-clear").click();
+  await expect(page.getByLabel("Age (30 to 100) (years)")).toHaveValue("");
+  await expect(page.getByTestId("int-drug")).toHaveValue("");
+});
+
+test("number of doses takes whole numbers only, and shows what is accepted", async ({
+  page,
+}) => {
+  // Covers: REQ-102, REQ-104
+  await page.route("**/api/v1/demo/ranges", (route) =>
+    route.fulfill({
+      json: {
+        note: "test",
+        fields: [
+          {
+            field: "number_of_doses",
+            ranges: [
+              {
+                kind: "plausible",
+                label: "Accepted here",
+                low: 1,
+                high: 200,
+                unit: "doses",
+                qualifier: null,
+                source: "VirtualPatient input check, not a clinical range",
+                source_locator: "set by this app, not by a source",
+              },
+            ],
+          },
+        ],
+      },
+    }),
+  );
+  await open(page, fakeResult());
+  const doses = page.getByLabel("Number of doses").first();
+  await expect(doses).toHaveAttribute("max", "200");
+  await expect(doses).toHaveAttribute("min", "1");
+  await doses.fill("2.5");
+  await expect(page.getByText("must be a whole number").first()).toBeVisible();
+});

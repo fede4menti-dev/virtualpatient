@@ -1,5 +1,6 @@
 import { useRef, useState, type FormEvent } from "react";
 import { useKept } from "../shell/keptState";
+import { useRanges } from "../shell/useRanges";
 
 import { BandChart } from "../components/BandChart";
 import {
@@ -9,6 +10,7 @@ import {
   type PbpkResponse,
   type Tissue,
 } from "../sim/pbpkApi";
+import { ErrorBoundary } from "../ui/ErrorBoundary";
 import { Num } from "../ui/Field";
 import { formatNumber } from "../ui/format";
 import { inputStamp, StaleBanner } from "../ui/StaleResult";
@@ -110,6 +112,13 @@ const EXAMPLE: Values = {
   },
 };
 
+/** The request-size limits the server enforces (vp_api.demo, vp_api.pbpk_demo). The server
+ *  serves them as ranges too, so the box shows them; these are for the browser's own check. */
+const MAX_DOSES = 200;
+const MIN_SAMPLES = 50;
+const MAX_SAMPLES = 2000;
+const MAX_HORIZON_H = 8760;
+
 const LABEL: Record<Tissue, string> = {
   lung: "Lung",
   liver: "Liver",
@@ -131,6 +140,7 @@ type Run =
   | { kind: "done"; data: PbpkResponse; request: PbpkRequest };
 
 export function WholeBodySim() {
+  const ranges = useRanges();
   // Kept across tab switches: see src/shell/keptState.ts.
   const [sex, setSex] = useKept<"female" | "male">("whole.sex", "female");
   const [route, setRoute] = useKept<"iv_bolus" | "oral">(
@@ -200,6 +210,18 @@ export function WholeBodySim() {
 
       <form
         onSubmit={onSubmit}
+        onKeyDown={(e) => {
+          // A stray Enter used to start a long run from any of the boxes
+          // (docs/FAULT_LIST.md F-060). The Run button and Enter on it still work.
+          const el = e.target as HTMLElement;
+          if (
+            e.key === "Enter" &&
+            el.tagName === "INPUT" &&
+            (el as HTMLInputElement).type !== "submit"
+          ) {
+            e.preventDefault();
+          }
+        }}
         className="space-y-4"
         aria-label="Whole-body simulation inputs"
       >
@@ -341,12 +363,19 @@ export function WholeBodySim() {
               value={v.doses}
               onChange={set("doses")}
               step="1"
+              integer
+              min="1"
+              max={String(MAX_DOSES)}
+              hints={ranges.number_of_doses}
             />
             <Num
               label="Simulate up to"
               unit="h"
               value={v.horizon}
               onChange={set("horizon")}
+              min="1"
+              max={String(MAX_HORIZON_H)}
+              hints={ranges.horizon}
             />
           </fieldset>
         </div>
@@ -400,7 +429,9 @@ export function WholeBodySim() {
               </button>
             )}
           </div>
-          <div className="grid gap-2 sm:grid-cols-3 lg:grid-cols-6">
+          {/* items-end: "Gut (GI, pancreas, spleen)" is the only label that wraps, and without
+              this its box sat 20 px below the rest of its row (docs/FAULT_LIST.md F-062). */}
+          <div className="grid items-end gap-2 sm:grid-cols-3 lg:grid-cols-6">
             {TISSUES.map((t) => (
               <Num
                 key={t}
@@ -435,6 +466,10 @@ export function WholeBodySim() {
             value={v.samples}
             onChange={set("samples")}
             step="1"
+            integer
+            min={String(MIN_SAMPLES)}
+            max={String(MAX_SAMPLES)}
+            hints={ranges.samples}
           />
           <Num
             label="Random seed"
@@ -455,6 +490,19 @@ export function WholeBodySim() {
               ? "Running..."
               : "Run whole-body simulation"}
           </button>
+          {run.kind === "running" && (
+            <button
+              type="button"
+              className="vp-btn"
+              data-testid="wholebody-stop"
+              onClick={() => {
+                abort.current?.abort();
+                setRun({ kind: "idle" });
+              }}
+            >
+              Stop this run
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setV(EXAMPLE)}
@@ -492,7 +540,12 @@ export function WholeBodySim() {
         )}
         <StaleBanner ranWith={ranWith} now={stamp} />
         {run.kind === "done" && (
-          <PbpkResults data={run.data} req={run.request} stale={stale} />
+          <ErrorBoundary
+            what="this whole-body result"
+            note="Everything you typed is still in the form above."
+          >
+            <PbpkResults data={run.data} req={run.request} stale={stale} />
+          </ErrorBoundary>
         )}
       </div>
     </div>
