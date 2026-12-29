@@ -54,6 +54,7 @@ from vp_api.pbpk_demo import (
     pbpk_response,
     run_pbpk,
 )
+from vp_api.ranges import RangesResponse
 from vp_api.report import to_report
 from vp_api.tdm import TdmInput, TdmUpdate, bayes_update, plasma_clearance
 from vp_core import DomainStatus, Grade, GradeReason
@@ -989,7 +990,7 @@ def build_engine(
     return ClinicianEngine(run=run_clinician, interaction=interaction, drugs=drugs)
 
 
-def router(engine: ClinicianEngine) -> APIRouter:
+def router(engine: ClinicianEngine, ranges: "RangesResponse | None" = None) -> APIRouter:
     """Doctor-screen endpoints (demo mode): typed-in values only, nothing stored."""
     r = APIRouter(prefix="/api/v1/demo/clinician", tags=["demo"])
 
@@ -1027,7 +1028,7 @@ def router(engine: ClinicianEngine) -> APIRouter:
         res = engine.run(req)
         name = f"virtualpatient-report-{res.snapshot.snapshot_id[:12]}.html"
         return HTMLResponse(
-            render_report(to_report(req, res)),
+            render_report(to_report(req, res, ranges)),
             headers={"Content-Disposition": f'attachment; filename="{name}"'},
         )
 

@@ -1859,3 +1859,24 @@ them look like ideas rather than faults.
 - **What the sort buttons needed was not a minimum height**: giving them one moved the columns. The ID column grew by about 50px and a patient name that used to fit was truncated, which a visual baseline caught. The cell's own vertical padding moves onto the button instead: the target becomes the full height of the header cell, the cell is exactly as tall as it was, and the dark and light baselines are unchanged pixel for pixel. That is not what shipped: it passed here and failed in CI, twice, where the columns moved and a name was truncated, for a reason that does not reproduce in this container (M-59). What shipped cannot have the effect at all: the button keeps the box it always had, and an absolutely positioned overlay inside it covers the header cell. Being out of flow it changes no measurement in any browser, the whole cell now sorts on a click, and a test clicks the corner of a cell to prove it.
 - **One thing deliberately left at 8px**: a column resize handle sits on the line between two headers, and a 24px one would cover the sort button beside it. WCAG 2.2 AA 2.5.8 allows that under Essential, and 2.5.7 is met because the handle also works with the arrow keys. The test exempts it by name and a third test presses the arrow keys and checks the width really changes, so the exemption is earned rather than assumed.
 - **Fixed**: [x]
+
+### F-205 The screen said a creatinine was far outside the usual range; the saved report did not
+- **Found by**: feeding the doctor screen impossible numbers, one at a time, and reading what
+  came back. A serum creatinine of 3,000 µmol/L, which no living person has, runs: it is
+  inside the 1 to 5,000 µmol/L this app accepts, and the box says plainly that it is outside
+  the usual range. The report the run produces is a file people save, print and attach to a
+  record, away from the form, and it printed "Serum creatinine: 3,000 µmol/L" with nothing
+  to say that was remarkable. The report's own docstring says it repeats what the screen
+  showed.
+- **Not a fault, checked while looking**: the grade was D, "must not inform any treatment",
+  at both an ordinary and an impossible creatinine, so there was never false confidence, and
+  the report already carried "the source gives no validity range ... shown as extrapolated
+  rather than blocked" for the eGFR equation.
+- **How it was fixed**: the server now builds the same sentence the box builds, from the same
+  ranges, and the report carries it as an alert. Nothing new was invented to do it: the
+  comparison is against the reference interval already in the knowledge base, and a bound in
+  another unit is skipped rather than converted, which SPEC §14 forbids. The four sentences
+  live twice, once in the browser and once on the server, so a test reads the screen's copy
+  out of `Field.tsx` and compares; changing one word of the screen's wording makes it fail,
+  which was checked. Twelve tests cover it, two of them end to end against the real report.
+- **Fixed**: [x]

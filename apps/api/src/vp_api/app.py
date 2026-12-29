@@ -25,6 +25,7 @@ from vp_api.settings import Settings
 
 if TYPE_CHECKING:
     from vp_api.clinician import ClinicianEngine
+    from vp_api.ranges import RangesResponse
 
 DISCLAIMER = (
     "Decision support only. Not a prescription. Research use only: not validated for clinical use."
@@ -147,12 +148,15 @@ def _mount_demo(app: FastAPI, settings: Settings) -> None:
         from vp_api.pbpk_demo import router as pbpk_router  # noqa: PLC0415
 
         app.include_router(pbpk_router(Path(settings.physiology_bundle)))
-        app.include_router(_ranges_router(settings))
+        ranges_api = _ranges_router(settings)
+        app.include_router(ranges_api)
         sim_engine = _clinician_engine(settings)
         if sim_engine is not None:
             from vp_api.clinician import router as clinician_router  # noqa: PLC0415
 
-            app.include_router(clinician_router(sim_engine))
+            # The saved report says which inputs sit outside their usual range, in the
+            # screen's own words, so it needs the same ranges the screen was given (F-205).
+            app.include_router(clinician_router(sim_engine, _ranges_built(settings)))
 
 
 def create_app(
@@ -252,6 +256,21 @@ def create_app(
         return me(principal)
 
     return app
+
+
+def _ranges_built(settings: Settings) -> "RangesResponse":
+    """The ranges the screens are given, built once and shared with the report."""
+    from vp_api.ranges import build_response  # noqa: PLC0415
+    from vp_evidence.drafts import load_bundle  # noqa: PLC0415
+    from vp_patient.reference_body import age_bins_covered  # noqa: PLC0415
+
+    assert settings.physiology_bundle is not None
+    physiology = load_bundle(Path(settings.physiology_bundle))
+    return build_response(
+        Path(settings.reference_bundle) if settings.reference_bundle else None,
+        age_bins_covered(r.key for r in physiology.records),
+        "Reference physiology bundle in this build",
+    )
 
 
 def _ranges_router(settings: Settings) -> "APIRouter":

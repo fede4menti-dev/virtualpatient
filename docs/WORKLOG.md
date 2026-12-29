@@ -115,6 +115,22 @@ The other 23 were checked and kept as they are; each has a test or a CI step beh
 * A run with two other medicines takes about a minute here (three Monte Carlo runs).
 * W-59, A-0042, REQ-097, H-026.
 
+### A saved report that stayed quiet about an impossible input (F-205)
+
+Feeding the doctor screen one impossible number at a time, thirteen of fourteen were
+refused before the button would run. The fourteenth, a serum creatinine of 3,000 µmol/L,
+runs on purpose: the accepted band is 1 to 5,000 µmol/L, and the box says it is outside
+the usual range. The report the run produces does not, and that file is the thing people
+save and print. It now carries the same sentence, built on the server from the same
+ranges, with no new number invented to do it. The wording lives twice, in the browser and
+on the server, so a test reads the screen's copy and compares; changing one word of the
+screen's makes it fail, which I checked.
+
+Two things I expected to find and did not: the grade is D, "must not inform any
+treatment", at an ordinary creatinine and at an impossible one alike, so there is no false
+confidence to fix; and the report already said the eGFR equation's source gives no
+validity range and the result is extrapolated.
+
 ## Mistakes I made (and fixed)
 | # | Mistake | Fix | Lesson |
 |---|---|---|---|

@@ -7,6 +7,7 @@ number the screen did not.
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
+from vp_api.ranges import RangesResponse, outside_notes
 from vp_reporting import Band, Citation, Range, Report
 from vp_reporting.display import number, quantity, span
 
@@ -32,7 +33,40 @@ def _q(v: float, unit: str) -> str:  # units-ok: display formatting, unit given 
     return quantity(v, unit)
 
 
-def to_report(req: "ClinicianRequest", res: "ClinicianResponse") -> Report:
+def _out_of_range(req: "ClinicianRequest", ranges: RangesResponse | None) -> list[str]:
+    """What the screen says beside a box, for the inputs the report prints (F-205).
+
+    A saved report is read away from the form that produced it, so an input far outside
+    the usual range has to say so on the page itself. The sentences come from the same
+    ranges the screen was given and are worded the same way.
+    """
+    if ranges is None:
+        return []
+    by_field = {f.field: f.ranges for f in ranges.fields}
+    qualifier = "women" if req.sex == "female" else "men"
+    notes: list[str] = []
+    for field, value, unit in (
+        ("age", float(req.age.to("year").magnitude), "years"),
+        ("serum_creatinine", float(req.creatinine.to("umol/L").magnitude), "umol/L"),
+        ("dose", float(req.dose.to("mg").magnitude), "mg"),
+    ):
+        notes.extend(
+            f"{_FIELD_NAMES[field]}: {note}"
+            for note in outside_notes(by_field.get(field, ()), value, unit, qualifier=qualifier)
+        )
+    return notes
+
+
+_FIELD_NAMES = {
+    "age": "Age",
+    "serum_creatinine": "Serum creatinine",
+    "dose": "Dose",
+}
+
+
+def to_report(
+    req: "ClinicianRequest", res: "ClinicianResponse", ranges: RangesResponse | None = None
+) -> Report:
     """Map request and response to a report; every value keeps its unit and range."""
     regimen = [
         ("Drug", res.drug),
@@ -66,7 +100,10 @@ def to_report(req: "ClinicianRequest", res: "ClinicianResponse") -> Report:
         f"{number(cc.observed_mean)} ± {_q(cc.observed_sd, 'L/h')} (mean ± SD) in "
         f"{cc.observed_source}.",
     ]
-    alerts = [f"Check this result: {w}" for w in (*k.flags, *(res.tdm.warnings if res.tdm else ()))]
+    alerts = [
+        f"Check this result: {w}"
+        for w in (*_out_of_range(req, ranges), *k.flags, *(res.tdm.warnings if res.tdm else ()))
+    ]
     extra: list[tuple[str, list[str]]] = [("Alerts", [*alerts, NO_SAFETY_CHECKS])]
     if res.tdm is not None:
         t = res.tdm

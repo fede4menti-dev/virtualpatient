@@ -19,6 +19,7 @@ The rules (ISMP list of error-prone abbreviations, symbols and dose designations
 """
 
 import re
+from math import isfinite
 
 DEFAULT_SIG = 3
 """Significant figures: the precision the engine's summaries carry."""
@@ -98,6 +99,20 @@ def _decimals(value: float, sig: int) -> int:  # units-ok: display formatting
         magnitude *= 10
         places += 1
     return places + sig - 1
+
+
+def exact(value: float) -> str:  # units-ok: display formatting, no unit involved
+    """A stated bound, printed as stated: thousands separated, nothing rounded away.
+
+    ``number`` rounds to significant figures, which is right for a measurement and wrong
+    for a bound: a reference interval's 104 is a number someone wrote down, and 5,000 is
+    the limit this app accepts, not five thousand-ish. The screen's ``formatExact`` does
+    the same, in ``apps/web/src/ui/format.ts``.
+    """
+    if not isfinite(value):
+        return "not available"
+    text = f"{value:,.20f}".rstrip("0").rstrip(".")
+    return text or "0"
 
 
 def unit(text: str) -> str:

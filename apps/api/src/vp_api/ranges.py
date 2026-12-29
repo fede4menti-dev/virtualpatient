@@ -22,6 +22,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict
 
 from vp_evidence.drafts import DraftBundle, load_bundle
+from vp_reporting import display
 
 RangeKind = Literal["reference", "validity", "plausible", "licensed"]
 
@@ -52,6 +53,19 @@ class RangesResponse(BaseModel):
 
     fields: tuple[FieldRanges, ...]
     note: str
+
+
+# The same four sentences the input boxes use, in ``apps/web/src/ui/Field.tsx``. They live
+# twice because a box is drawn in the browser and the saved report is built here, and a test
+# reads the screen's copy and compares, so the pair cannot drift (F-205).
+WORDING: dict[RangeKind, str] = {
+    "reference": (
+        "outside the usual range for a healthy adult, which is common and does not stop a run"
+    ),
+    "validity": "outside the range of patients this model was built from",
+    "plausible": "outside what is physically possible, so it looks like a typing mistake",
+    "licensed": "outside the licensed dose in the product information",
+}
 
 
 NOTE = (
@@ -401,3 +415,50 @@ def router(  # units-ok: age_bins are years, named in the response's ``unit``
         return response
 
     return r
+
+
+def _span(r: RangeOut) -> str:
+    """A range as the screen writes it: bounds exactly as stated, never rounded."""
+    unit_text = display.unit(r.unit)
+    tail = f" {unit_text}" if unit_text else ""
+    low, high = r.low, r.high
+    if low is not None and high is not None:
+        span_text = f"{display.exact(low)} to {display.exact(high)}{tail}"
+    elif low is not None:
+        span_text = f"{display.exact(low)}{tail} or more"
+    elif high is not None:
+        span_text = f"up to {display.exact(high)}{tail}"
+    else:
+        span_text = "not stated"
+    return f"{span_text} ({r.qualifier})" if r.qualifier else span_text
+
+
+def outside_notes(  # units-ok: a display value, in the ``unit`` argument beside it
+    ranges: Iterable[RangeOut],
+    value: float,
+    unit: str,
+    *,
+    qualifier: str | None = None,
+) -> list[str]:
+    """One sentence for each range ``value`` falls outside, worded as the screen words it.
+
+    The screen says this beside the box; the saved report said nothing, so a creatinine no
+    living person has was printed and filed with no sign that it was unusual (F-205). Only
+    ranges in the given unit are judged: a bound in another unit is not silently converted,
+    which SPEC §14 forbids. ``qualifier`` picks between ranges that carry one, such as the
+    reference interval for women, and ranges with another qualifier are left alone.
+    """
+    out: list[str] = []
+    for r in ranges:
+        if r.unit != unit or (r.low is None and r.high is None):
+            continue
+        if r.qualifier is not None and qualifier is not None and r.qualifier != qualifier:
+            continue
+        below = r.low is not None and value < r.low
+        above = r.high is not None and value > r.high
+        if not below and not above:
+            continue
+        unit_text = display.unit(unit)
+        said = f"{display.number(value)}{f' {unit_text}' if unit_text else ''}"
+        out.append(f"{said} is {WORDING[r.kind]} ({_span(r)}).")
+    return out
