@@ -485,7 +485,9 @@ def _derived_egfr(
     )
     return (
         Derivation(
-            quantity_name=got.quantity_name,
+            # Not the record key: a clinician reads what the number is, not what it is
+            # called in the knowledge base.
+            quantity_name="Kidney function this model is driven by",
             value=float(got.value.to("mL/min").magnitude),
             unit="mL/min",
             equation_id=got.equation_id,
@@ -525,7 +527,18 @@ def _grade(
             ),
         ),
     ]
-    reasons.extend(GradeReason(code=r.code, message=r.message) for r in egfr.ceiling.reasons)
+    # The eGFR equation's own ceiling can repeat a code this model already reported (both
+    # read draft records), and the same reason twice reads as two problems.
+    seen = {r.code for r in reasons}
+    for r in egfr.ceiling.reasons:
+        if r.code not in seen:
+            seen.add(r.code)
+            reasons.append(
+                GradeReason(
+                    code=r.code,
+                    message=f"{r.message} (in the equation that works the kidney function out)",
+                )
+            )
     worst = float(mc.worst_numerical_error.to("dimensionless").magnitude)
     noisy = 1e-3  # literal-ok: when solver error is worth naming beside a result
     if worst > noisy:

@@ -240,8 +240,13 @@ class ScaledParameter:
         return out
 
     def explain(self, covariates: PatientCovariates) -> str:
-        """The arithmetic in words, for the 'how was this worked out' view."""
-        parts = [f"{self.base.value:~P}"]
+        """The arithmetic in words, for the 'how was this worked out' view.
+
+        Four significant figures: a covariate this app worked out itself arrives with every
+        digit a float can hold, and "108.59293634436554 mL/min" in the middle of a sentence
+        reads as precision nobody measured.
+        """
+        parts = [f"{self.base.value:.4g~P}"]
         for fact, coefficient in self.categorical:
             if covariates.fact(fact):
                 parts.append(
@@ -251,7 +256,7 @@ class ScaledParameter:
         for covariate, reference, exponent in self.terms:
             got = covariates.value(covariate).to(reference.value.units)
             parts.append(
-                f"({got:~P} / {reference.value:~P})^"
+                f"({got:.4g~P} / {reference.value:.4g~P})^"
                 f"{exponent.value.to('dimensionless').magnitude:g}"
             )
         return " x ".join(parts)

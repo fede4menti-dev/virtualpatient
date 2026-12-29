@@ -187,6 +187,18 @@ The other 23 were checked and kept as they are; each has a test or a CI step beh
   two different faults shared a number for one commit. Renumbered the new one F-189, the next
   free number. Rule: read the last `### F-` heading in docs/FAULT_LIST.md and count the headings
   before adding one, rather than counting the ticks.
+- **M-52**: wrote the model code before the tests on the vancomycin work, which SPEC §14 asks
+  for the other way round. The tests did find a real fault afterwards (the exposure window
+  held only one dose where it should have held two), so nothing shipped wrong, but a test
+  written after the code is a test shaped by the code. Rule: for a new model, the first file
+  in the commit is the test file.
+- **M-53**: ran the whole Playwright suite with the demo API still running on port 8000 and
+  read 19 saved-patients failures as a regression I had caused. They were the mock-against-real
+  server clash of M-36, which I had already written down once: `savesPatients()` asked the real
+  /health, which answered honestly that saving is off, so the screens said that instead of the
+  unreachable wording the tests mock for. With the server stopped the same specs pass. Rule,
+  now a habit rather than a note: `pkill -9 -f "bin/vp-api-demo"` and
+  `pkill -f "exec vite --port 5173"` immediately before any full suite run, every time.
 
 ## How to check this work
 - CI: GitHub → Actions, branch `claude/phase0-foundations`.
@@ -595,6 +607,40 @@ Enter guard nor a Stop button existed on any of the three expert forms. A tick o
 list is a claim that a reader cannot check without re-testing, so a half-fix ticked is worse
 than one left open. From now on: before ticking, grep for the control the fault asks for on
 every screen the fault names, not only the one I was looking at.
+
+## Phase 7 progress (2026-12-28): the first published drug model
+
+A screen where the clinician types only a patient and a regimen, and every pharmacokinetic
+number comes from a published study instead of a box on the form. Simulate → "Published
+model".
+
+- **Vancomycin**, from Wei et al. (2022, Front Pharmacol 13:1005791, CC BY), read in full
+  through PubMed Central and extracted record by record with a table or equation locator on
+  each: `kb/drafts/poppk_vancomycin.json`, 18 records.
+- **Covariate scaling as printed**: CL = 7.98 L/h × (eGFR/115.2)^0.80 × (weight/70)^0.30, and
+  × e^0.13 when mannitol is given with it. The categorical term is new in `vp_drug.population`
+  (`PatientFact`), and the app refuses to run until the clinician answers yes or no: there is
+  no default, because a default would be a number nobody typed (SPEC rule 6).
+- **The eGFR the model was fitted to**, not the one the app reports elsewhere: a separate
+  equation function reproducing the paper's Equation 4 exactly as printed, including the two
+  places where its arithmetic differs from the CKD-EPI 2009 equation it cites (A-0046).
+- **Refusals instead of extrapolation**: age 18 to 89 years, weight 37.5 to 130 kg, eGFR 3.52
+  to 244.48 mL/min, all the study's own measured ranges; the oral, bolus and intraventricular
+  routes blocked with a reason each.
+- **Checked against the pharmacist's own sum**: AUC over a day = the day's dose / clearance,
+  262.8 against 263.0 mg·h/L. The regimen in that check (1 g every 12 hours) leaves this
+  population below the published target, which is the paper's own finding.
+- **What it will not pretend**: the central volume was fixed by the paper at 60.2 L from a
+  study this project has not read, and that is said on the screen, in the grade reasons and in
+  the assumption. Every result is grade D, single source, nothing verified by a second person.
+- **The drugs that are not here** are listed with the reason each was left out: aminoglycosides
+  and the carbapenems on licence (CC BY-NC), two other vancomycin models for publishing no
+  covariate ranges, digoxin, theophylline and lithium for having no usable source yet.
+- New hazards H-028 to H-031; new assumptions A-0045 and A-0046; REQ-101 moves from Partial to
+  Done.
+- Still to do here: a second person to check all 18 records against the paper, Jing et al. 2020
+  to be read for the fixed volume, and validation against measured levels in another
+  population before this model is worth more than grade D.
 
 ## Blocked / waiting for you
 - Make the GitHub repo private (Q9; only you can change visibility).

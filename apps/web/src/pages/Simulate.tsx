@@ -13,6 +13,7 @@ import { SensitivityChart } from "../components/SensitivityChart";
 import { runDemo, type DemoRequest, type DemoResponse } from "../sim/demoApi";
 import { InteractionSim } from "./Interaction";
 import { DoctorSim } from "./Doctor";
+import { PublishedModelSim } from "./PublishedModel";
 import { WholeBodySim } from "./WholeBody";
 
 /**
@@ -87,6 +88,7 @@ type Run =
 
 const TABS = [
   ["doctor", "Doctor screen"],
+  ["published", "Published model"],
   ["interaction", "Interactions (expert)"],
   ["whole", "Whole body (expert)"],
   ["simple", "Simple model"],
@@ -164,6 +166,8 @@ export function Simulate() {
       <div role="tabpanel" id={`panel-${mode}`} aria-labelledby={`tab-${mode}`}>
         {mode === "doctor" ? (
           <DoctorSim />
+        ) : mode === "published" ? (
+          <PublishedModelSim />
         ) : mode === "interaction" ? (
           <InteractionSim />
         ) : mode === "simple" ? (
