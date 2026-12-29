@@ -306,7 +306,7 @@ export function Patients() {
           typing, use{" "}
           <Link
             to="/simulate"
-            className="underline underline-offset-2 hover:no-underline"
+            className="vp-hit underline underline-offset-2 hover:no-underline"
           >
             Simulate
           </Link>
@@ -332,7 +332,8 @@ export function Patients() {
               <legend className="text-sm">Sex at birth</legend>
               <div className="flex gap-4">
                 {(["female", "male"] as const).map((s) => (
-                  <label key={s} className="flex items-center gap-2">
+                  // vp-hit: the label is the target, never under 24px high (F-204).
+                  <label key={s} className="vp-hit flex items-center gap-2">
                     <input
                       type="radio"
                       name="sex"
@@ -428,7 +429,7 @@ export function Patients() {
               </legend>
               <div className="flex gap-4">
                 {(["no", "yes"] as const).map((v) => (
-                  <label key={v} className="flex items-center gap-2">
+                  <label key={v} className="vp-hit flex items-center gap-2">
                     <input
                       type="radio"
                       name="acute"

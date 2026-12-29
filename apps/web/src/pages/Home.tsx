@@ -160,7 +160,7 @@ export function Home() {
                 <td className="py-2 pr-4">
                   <Link
                     to={n.path}
-                    className="font-semibold underline decoration-line-strong underline-offset-4"
+                    className="vp-hit font-semibold underline decoration-line-strong underline-offset-4"
                   >
                     {n.label}
                   </Link>

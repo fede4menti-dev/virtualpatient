@@ -199,6 +199,13 @@ The other 23 were checked and kept as they are; each has a test or a CI step beh
   unreachable wording the tests mock for. With the server stopped the same specs pass. Rule,
   now a habit rather than a note: `pkill -9 -f "bin/vp-api-demo"` and
   `pkill -f "exec vite --port 5173"` immediately before any full suite run, every time.
+- **M-57**: nearly wrote up a fault that was my own test. Six fast clicks on Simulate sent
+  six 1,000-patient runs, which I read as a missing guard against overlapping runs. The
+  clicks were `click({ force: true })`, and force ignores `disabled`: the button does
+  disable itself while a run is in flight, and it aborts the previous run besides. Clicking
+  the way a person can, without force, sends one request and the next five are refused.
+  Rule: never use `force` when the question is what a user can do. Force answers a
+  different question, and it answers it wrongly.
 - **M-56**: fixed one value where a class of values was wrong. A CI log said one draft's
   source kind was a word the database refuses; I corrected that word, pushed, and the next
   run failed on the column beside it for exactly the same reason (F-200). Both sides kept
@@ -841,6 +848,26 @@ catches the comma before the browser sees it, keeps what was in the box, and let
 digits be the fraction, with a note underneath saying a comma was read that way. Nine
 browser tests cover it on the doctor screen's real boxes, including `,5` as 0.5, `2,`
 standing as 2, and a comma left waiting not turning a later number into a fraction.
+
+## A measuring pass, and one fault that was mine (2026-12-29, later)
+
+**Not a fault, and worth recording as a mistake (M-57).** Six fast clicks on Simulate sent
+six 1,000-patient runs, and I was about to write that up. The clicks used
+`click({ force: true })`, and force ignores `disabled`. Clicked the way a person can, one
+request goes out and the next five are refused; the button also aborts any run still in
+flight. The app was right and the test was wrong.
+
+**F-204, eighteen targets under 24px.** Measured every focusable element on every screen
+rather than looking at them: eight links in Home's screen table at 54×18, both breadcrumb
+links, seven radios and boxes whose labels were 20px high, and the link to Simulate that
+F-202 had just added. Nothing looks wrong and all of them work with a mouse; on a phone an
+18px-high link takes two or three tries. One shared rule, `.vp-hit`, gives 24px of hit area
+without changing the text size, and goes on the label of a radio rather than the input,
+because the label is the target. A browser test now measures the lot on every screen and
+fails with the list; taking the rule away makes it report 28.
+
+Keyboard-only: 45 stops on the doctor screen, every one visible and every one with a focus
+ring, and the skip link is 145×36 once focused.
 
 ## Blocked / waiting for you
 - Make the GitHub repo private (Q9; only you can change visibility).

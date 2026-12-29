@@ -275,7 +275,10 @@ function TopBar({
               (expe..." told them less than nothing (docs/FAULT_LIST.md F-181). The nav rail
               and the title still say where they are, so nothing is lost. */}
           <li className="hidden sm:block">
-            <Link to="/" className="hover:text-ink">
+            {/* A breadcrumb link is small text, but its target is not allowed to be: 24px
+                of height is the floor (WCAG 2.2 AA 2.5.8, F-204). The text size is
+                unchanged; only what the pointer can hit grows. */}
+            <Link to="/" className="vp-hit hover:text-ink">
               Home
             </Link>
           </li>
@@ -288,7 +291,7 @@ function TopBar({
                 className="hidden sm:block"
               />
               {crumb ? (
-                <Link to={pathname} className="hover:text-ink">
+                <Link to={pathname} className="vp-hit hover:text-ink">
                   {page}
                 </Link>
               ) : (

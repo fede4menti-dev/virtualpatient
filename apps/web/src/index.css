@@ -756,6 +756,14 @@ button.vp-cell[aria-pressed="true"] {
 .vp-search {
   min-width: calc(var(--spacing) * 12);
 }
+/* A target no smaller than 24px high, which is the floor in WCAG 2.2 AA 2.5.8 and in the
+   UI brief (F-204). Small text keeps its size; only what a pointer must hit grows. Put it
+   on the label of a radio or a check box, not on the input: the label is the target. */
+.vp-hit {
+  display: inline-flex;
+  align-items: center;
+  min-height: calc(var(--spacing) * 6);
+}
 .vp-footer {
   display: flex;
   flex-wrap: wrap;

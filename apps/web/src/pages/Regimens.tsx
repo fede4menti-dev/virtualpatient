@@ -267,7 +267,8 @@ export function Regimens() {
   };
 
   const check = (k: keyof Mech, label: string) => (
-    <label className="flex items-center gap-2">
+    // vp-hit: the label is the target, and a target is never under 24px high (F-204).
+    <label className="vp-hit flex items-center gap-2">
       <input
         type="checkbox"
         checked={m[k]}

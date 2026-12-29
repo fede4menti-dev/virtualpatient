@@ -653,3 +653,52 @@ test("every select is the app's own box, not the platform control", async ({
   expect(new Set(boxes.map((b) => b.width)).size).toBe(1);
   expect(new Set(boxes.map((b) => b.height)).size).toBe(1);
 });
+
+test("every target a pointer must hit is at least 24px, on every screen", async ({
+  page,
+}) => {
+  // WCAG 2.2 AA 2.5.8 and the UI brief both put the floor at 24px. Breadcrumb links were
+  // 18 and 20px high (F-204), which a measuring pass found and no eye would.
+  const tooSmall: string[] = [];
+  for (const route of ROUTES) {
+    await page.goto(route);
+    const small = await page.evaluate(() => {
+      const out: {
+        route: string;
+        what: string;
+        name: string;
+        w: number;
+        h: number;
+      }[] = [];
+      const sel =
+        'a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"])';
+      for (const el of Array.from(document.querySelectorAll(sel))) {
+        const r = el.getBoundingClientRect();
+        if (r.width === 0 || r.height === 0) continue;
+        // A skip link is 1px until it is focused, which is the whole point of it.
+        if ((el.textContent ?? "").trim().startsWith("Skip to")) continue;
+        // What a finger actually hits: a wrapping label extends a radio's or a box's target.
+        const hit = (el.closest("label") ?? el) as HTMLElement;
+        const hr = hit.getBoundingClientRect();
+        const w = Math.max(r.width, hr.width);
+        const h = Math.max(r.height, hr.height);
+        if (Math.min(w, h) < 24) {
+          out.push({
+            route: location.pathname,
+            what: el.tagName.toLowerCase(),
+            name: (el.getAttribute("aria-label") ?? hit.textContent ?? "")
+              .trim()
+              .slice(0, 30),
+            w: Math.round(w),
+            h: Math.round(h),
+          });
+        }
+      }
+      return out;
+    });
+    tooSmall.push(
+      ...small.map((s) => `${s.route} ${s.what} "${s.name}" ${s.w}x${s.h}`),
+    );
+  }
+  expect(tooSmall, "targets under 24px").toEqual([]);
+});
