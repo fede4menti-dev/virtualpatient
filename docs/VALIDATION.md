@@ -325,6 +325,13 @@ than silently.
    body is not scaled to their weights (A-0023), and the per-kilogram doses were turned into
    absolute doses using each study's own reported weights, not the reference body's.
 
+**Where to see it.** The Validation screen reads `/api/v1/demo/validation`, which goes
+through the same `vp_validation.runner.compare` as the test that gates CI and reads the same
+stored baseline through `vp_validation.acceptance.baseline_gmfe`. The screen therefore cannot
+show a figure the build is not held to. It plots the three arms on log axes with the 2-fold
+lines drawn, names the matrix each study sampled, states the direction of the error, and
+carries the caveats above and the list of what was left out.
+
 **Next**, in the order that would add most: a bioavailability for midazolam so the four oral
 arms can join, which would take the set from 3 to 7; then the concentration-time profiles,
 which the Open Systems Pharmacology database holds digitised for all four studies, so fold

@@ -157,6 +157,24 @@ def _mount_demo(app: FastAPI, settings: Settings) -> None:
             # The saved report says which inputs sit outside their usual range, in the
             # screen's own words, so it needs the same ranges the screen was given (F-205).
             app.include_router(clinician_router(sim_engine, _ranges_built(settings)))
+            _mount_validation(app, settings, sim_engine)
+
+
+def _mount_validation(app: FastAPI, settings: Settings, engine: "ClinicianEngine") -> None:
+    """The Validation screen, only when the observed data it reports on are configured.
+
+    Without the bundle the screen is not offered at all, rather than offered empty: a
+    validation page with nothing behind it is the one thing it must never be.
+    """
+    if settings.observed_bundle is None:
+        return
+    from vp_api.validation_api import router as validation_router  # noqa: PLC0415
+
+    bundle = Path(settings.observed_bundle)
+    # The engine already holds the loaded drug model, so the ratio comes from there rather
+    # than from a second read of the same bundle.
+    ratio = engine.drugs["midazolam"].blood_plasma_ratio.to("dimensionless").magnitude
+    app.include_router(validation_router(engine, bundle, float(ratio)))
 
 
 def create_app(

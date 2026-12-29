@@ -38,6 +38,12 @@ async function mock(
   body: object | null = DRUGS,
   published: object | null = PUBLISHED,
 ) {
+  // 404 is what a server with no observed data really answers, and it is what this harness
+  // must answer too: left unrouted, the preview server's SPA fallback returns HTML with a
+  // 200, which the page reads as a comparison that failed to load.
+  await page.route("**/api/v1/demo/validation", (r) =>
+    r.fulfill({ status: 404, json: { detail: "Not Found" } }),
+  );
   await page.route("**/api/v1/demo/clinician/drugs", (r) =>
     body === null
       ? r.fulfill({ status: 502, body: "bad gateway" })
@@ -189,7 +195,7 @@ test("predicted against observed shows an empty state, not a chart with invented
   await page.goto("/validate");
   await expect(page.getByTestId("pred-obs")).toHaveCount(0);
   const empty = page.getByTestId("empty-state");
-  await expect(empty).toContainText("No observed data to compare with yet");
+  await expect(empty).toContainText("no observed data loaded");
   await empty.getByRole("link", { name: "Open the Doctor screen" }).click();
   await expect(page).toHaveURL(/\/simulate$/);
 });
@@ -274,3 +280,215 @@ test("one right edge for the tables, footnotes for the long reasons", async ({
   );
   await expect(page.getByTestId("pvo-axes")).toBeVisible();
 });
+
+/**
+ * A made-up comparison in the endpoint's shape. The numbers are invented, as everything in
+ * this harness is; what is being tested is that the page reports what it is given, including
+ * the parts a reader could be harmed by not seeing.
+ */
+const COMPARISON = {
+  drug: "drug_x",
+  measure: "AUC extrapolated to infinity",
+  reference_body:
+    "Female, 30 years, creatinine 70 umol/L. Predicted plasma clearance 30.0 L/h.",
+  arms: [
+    {
+      arm_id: "one_1990_iv",
+      study: "One 1990",
+      route: "iv_bolus",
+      dose_mg: 5,
+      n_subjects: 8,
+      matrix: "plasma",
+      observed: 200,
+      predicted: 170,
+      unit: "ug*h/L",
+      ratio: 0.85,
+      fold: 1.18,
+      within_two_fold: true,
+      converted: false,
+      note: "A made-up arm.",
+    },
+    {
+      arm_id: "two_1995_iv",
+      study: "Two 1995",
+      route: "iv_bolus",
+      dose_mg: 10,
+      n_subjects: 12,
+      matrix: "whole_blood",
+      observed: 400,
+      predicted: 150,
+      unit: "ug*h/L",
+      ratio: 0.375,
+      fold: 2.67,
+      within_two_fold: false,
+      converted: true,
+      note: "A made-up arm that misses.",
+    },
+  ],
+  gmfe: 1.7,
+  baseline_gmfe: 1.7,
+  fraction_within_two_fold: 0.5,
+  accepted: false,
+  bias: "low",
+  bands: { "1.25": 0.5, "1.5": 0.5, "2": 0.5 },
+  between_study_spread: 1.4,
+  acceptance: {
+    two_fold: 2,
+    fraction_within_two_fold: 0.9,
+    gmfe_regression_tolerance: 0.1,
+  },
+  caveats: [
+    "Two arms of one drug is not a validation set.",
+    "The bodies are not the subjects.",
+  ],
+  excluded: [
+    "Every oral arm, because bioavailability is not in the knowledge base.",
+  ],
+};
+
+async function withComparison(page: Page, body: object | null = COMPARISON) {
+  await mock(page);
+  await page.route("**/api/v1/demo/validation", (r) =>
+    body === null
+      ? r.fulfill({ status: 404, json: { detail: "Not Found" } })
+      : r.fulfill({ json: body }),
+  );
+}
+
+test("the comparison shows one row and one point per study arm", async ({
+  page,
+}) => {
+  // Covers: REQ-060
+  await withComparison(page);
+  await page.goto("/validate");
+  const rows = page.getByTestId("pvo-table").locator("tbody tr");
+  await expect(rows).toHaveCount(2);
+  await expect(rows.first()).toContainText("One 1990");
+  await expect(page.getByTestId("pvo-axes").locator("[data-arm]")).toHaveCount(
+    2,
+  );
+});
+
+test("an arm outside 2-fold is marked in the table and on the plot", async ({
+  page,
+}) => {
+  // Covers: REQ-060, REQ-002
+  // A miss that looks like a hit is the worst thing this page could do.
+  await withComparison(page);
+  await page.goto("/validate");
+  await expect(page.locator('[data-arm="two_1995_iv"]').first()).toContainText(
+    "outside",
+  );
+  await expect(
+    page.locator('[data-arm="one_1990_iv"]').first(),
+  ).not.toContainText("outside");
+});
+
+test("the direction of the error is reported, not only its size", async ({
+  page,
+}) => {
+  // Covers: REQ-003
+  // GMFE takes absolute values, so a run of predictions all low scores the same as a
+  // scattered one. For exposure those are not the same finding.
+  await withComparison(page);
+  await page.goto("/validate");
+  const metrics = page.getByTestId("pvo-metrics");
+  await expect(metrics).toContainText("Direction of the error");
+  await expect(metrics).toContainText("All low");
+});
+
+test("the GMFE is shown beside the baseline the build is held to", async ({
+  page,
+}) => {
+  // Covers: REQ-061
+  await withComparison(page);
+  await page.goto("/validate");
+  const metrics = page.getByTestId("pvo-metrics");
+  await expect(metrics).toContainText("1.7");
+  await expect(metrics).toContainText("stored baseline");
+});
+
+test("a study that did not measure plasma says so, and says it was converted", async ({
+  page,
+}) => {
+  // Covers: REQ-060
+  await withComparison(page);
+  await page.goto("/validate");
+  await expect(page.locator('[data-arm="two_1995_iv"]').first()).toContainText(
+    "Whole blood",
+  );
+  await expect(page.getByTestId("pvo-matrix")).toContainText("converted");
+});
+
+test("what the comparison is not, and what was left out, are both on the page", async ({
+  page,
+}) => {
+  // Covers: REQ-002
+  await withComparison(page);
+  await page.goto("/validate");
+  const caveats = page.getByTestId("pvo-caveats");
+  await expect(caveats).toContainText("What this comparison is not");
+  await caveats.getByRole("group").or(caveats).click();
+  await expect(caveats).toContainText("not a validation set");
+  const excluded = page.getByTestId("pvo-excluded");
+  await excluded.click();
+  await expect(excluded).toContainText("bioavailability");
+});
+
+test("no drug is ever shown as validated, however well it did", async ({
+  page,
+}) => {
+  // Covers: REQ-002
+  // Passing every arm must not become a claim of validation: the set is too small.
+  await withComparison(page, {
+    ...COMPARISON,
+    accepted: true,
+    fraction_within_two_fold: 1,
+  });
+  await page.goto("/validate");
+  await expect(page.getByTestId("validation-none")).toContainText(
+    "No drug model is validated yet",
+  );
+  await expect(page.getByTestId("validation-drugs")).not.toContainText(
+    "Validated",
+  );
+});
+
+test("a server with no observed data says so instead of showing an empty chart", async ({
+  page,
+}) => {
+  // Covers: REQ-060
+  await withComparison(page, null);
+  await page.goto("/validate");
+  await expect(page.getByTestId("pvo-compared")).toHaveCount(0);
+  await expect(page.getByTestId("pvo-axes")).toBeVisible();
+  await expect(page.getByText("no observed data loaded")).toBeVisible();
+});
+
+test("a comparison that fails to load is an alert, not a silent blank", async ({
+  page,
+}) => {
+  // Covers: REQ-060, REQ-002
+  await mock(page);
+  await page.route("**/api/v1/demo/validation", (r) =>
+    r.fulfill({ status: 500, body: "boom" }),
+  );
+  await page.goto("/validate");
+  const alert = page.getByRole("alert");
+  await expect(alert).toContainText("Could not load the comparison");
+  await expect(alert).toContainText("should be read as a validation result");
+});
+
+for (const scheme of ["light", "dark"] as const) {
+  test(`the comparison passes axe (${scheme})`, async ({ page }) => {
+    // Covers: REQ-080
+    await page.emulateMedia({ colorScheme: scheme });
+    await withComparison(page);
+    await page.goto("/validate");
+    await expect(page.getByTestId("pvo-compared")).toBeVisible();
+    const scan = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+      .analyze();
+    expect(scan.violations).toEqual([]);
+  });
+}

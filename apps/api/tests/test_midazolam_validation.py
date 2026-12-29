@@ -14,16 +14,21 @@ The headline numbers these produce are written up in docs/VALIDATION.md section 
 the stored baseline below is what CI compares against (Q10).
 """
 
-import json
 import math
 import pathlib
-from typing import Any
 
 import pytest
 
 from vp_evidence.drafts import load_bundle
 from vp_units import quantity
-from vp_validation.acceptance import FRACTION_WITHIN_2_FOLD, TWO_FOLD, RegressionCheck, passes
+from vp_validation.acceptance import (
+    BASELINES,
+    FRACTION_WITHIN_2_FOLD,
+    TWO_FOLD,
+    RegressionCheck,
+    baseline_gmfe,
+    passes,
+)
 from vp_validation.observed import (
     MIDAZOLAM_ARMS,
     Matrix,
@@ -38,7 +43,7 @@ from .test_clinician import CLIENT, URL, request
 
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 OBSERVED = ROOT / "kb" / "drafts" / "observed_midazolam_pk.json"
-BASELINE = pathlib.Path(__file__).parent / "midazolam_gmfe_baseline.json"
+BASELINE = BASELINES / "midazolam.json"
 
 
 def _blood_plasma_ratio() -> float:
@@ -102,9 +107,8 @@ def test_gmfe_has_not_regressed_against_the_stored_baseline(
 ) -> None:
     """Q10: CI fails if GMFE worsens by more than a tenth against the stored figure."""
     gmfe = 10 ** (sum(abs(math.log10(p / o)) for _, p, o in paired) / len(paired))
-    stored: dict[str, Any] = json.loads(BASELINE.read_text())
     check = RegressionCheck(
-        drug="midazolam", baseline_gmfe=float(stored["gmfe"]), current_gmfe=gmfe
+        drug="midazolam", baseline_gmfe=baseline_gmfe("midazolam"), current_gmfe=gmfe
     )
     assert not check.regressed, (
         f"GMFE went from {check.baseline_gmfe:.3f} to {check.current_gmfe:.3f}. If the model "

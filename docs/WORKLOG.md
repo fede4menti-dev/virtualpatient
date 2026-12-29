@@ -1100,3 +1100,32 @@ only the patience, and the measurements are in the test beside it.
 The alternative, thinning the contours until a software renderer keeps up, would have traded
 the still picture people actually read for a number in CI. Not worth it.
 
+## The Validation screen stopped being a placeholder (2026-12-29, later)
+
+It said "No study data have been digitised yet", which had been true that morning and was not
+true by the afternoon. A page that says nothing has been checked, when something has, is as
+wrong as one claiming a validation it has not done, so it now shows the comparison.
+
+Three things were worth the extra work:
+
+* The endpoint and the CI test go through one `compare` and read one baseline file. The
+  baseline moved out of `apps/api/tests/` and into the validation package, because production
+  code reading a test fixture is the wrong way round, and because two readers of one number
+  must not be able to read two files.
+* The page reports the *direction* of the error, not only its size. GMFE takes absolute
+  values, so three predictions all a third low score what three scattered either side score.
+  A test demonstrates that those two cases give the same GMFE, which is the argument for
+  reporting bias separately.
+* What was left out is on the page with a reason for each. Every oral arm is absent because
+  bioavailability for midazolam is not in the knowledge base, and an arm quietly missing is
+  how a validation set flatters itself.
+
+The banner still says no drug is validated, because none is. Three arms of one drug on one
+route meet Q10's 90% on a set too small for that number to mean what it means at scale.
+
+Two things the screenshots caught that the tests did not: the y-axis top label was clipped to
+",000" because the left margin was narrower than a four-digit number, and the reference-body
+sentence ran into the AUC formula above it. Both fixed. Worth saying that the axes component
+also had a sentence claiming every point sits below the line of agreement, which is true of
+these three and would have quietly become a lie with a fourth; it is now read off the points.
+

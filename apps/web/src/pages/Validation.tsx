@@ -1,21 +1,31 @@
-import { Ban, CircleDashed, FlaskConical } from "lucide-react";
+import { Ban, CircleDashed, Droplet, FlaskConical } from "lucide-react";
 import { Link } from "react-router";
 
 import { useModels, type ModelLoad, type ModelRow } from "../sim/models";
+import { useValidation, type ValidationResult } from "../sim/validationApi";
 import { EmptyState } from "../ui/EmptyState";
 import { TableScroller } from "../ui/TableScroller";
-import { FoldErrorAxes } from "../components/FoldErrorAxes";
+import { FoldErrorAxes, type FoldPoint } from "../components/FoldErrorAxes";
 import { Formula, Frac, Var } from "../ui/Formula";
-import { formatNumber } from "../ui/format";
+import { formatCount, formatNumber } from "../ui/format";
 import { routeName } from "../ui/routeNames";
 import { Loading, Skeleton } from "../ui/Skeleton";
 
 /**
  * Validation dashboard (SPEC §10, §11.3 item 9; brief §8.8). Shows the acceptance rules, every
  * drug model with its validation status, which routes are simulated or blocked, and the
- * predicted-against-observed comparison. No study data have been digitised yet and the server
- * has no validation results endpoint (UB-13), so the page says that plainly instead of showing
- * a chart: no drug is ever shown as validated without results behind it.
+ * predicted-against-observed comparison.
+ *
+ * The comparison is real as of 2026-12-29: three midazolam intravenous arms from three
+ * studies, served by /api/v1/demo/validation, which goes through the same
+ * vp_validation.runner.compare as the test that gates CI. The page therefore cannot show a
+ * figure the build is not held to.
+ *
+ * It is still not a validated drug. Three arms of one drug on one route meet Q10's 90%
+ * within 2-fold on a set too small for that number to mean what it means at scale, so the
+ * grade cap stays at D and this page says so above everything else. What the page must never
+ * do is show a drug as validated with nothing behind it, and it must equally never claim
+ * nothing has been compared once something has.
  */
 
 /**
@@ -109,19 +119,29 @@ function Rules() {
   );
 }
 
-function Status() {
+function Status({ compared = false }: { compared?: boolean }) {
+  // Both states say "not validated", because neither drug is. The difference is whether any
+  // measurement has been put beside the model at all, which a reader comparing two rows
+  // needs to see without reading the GMFE column to work it out.
   return (
     <span
       className="inline-flex items-center gap-1 whitespace-nowrap"
       data-testid="validation-status"
+      data-compared={compared}
     >
       <CircleDashed aria-hidden="true" className="size-4 shrink-0" />
-      Not validated
+      {compared ? "Not validated, partly compared" : "Not validated"}
     </span>
   );
 }
 
-function DrugTable({ drugs }: { drugs: ModelRow[] }) {
+function DrugTable({
+  drugs,
+  validation,
+}: {
+  drugs: ModelRow[];
+  validation: ValidationResult | null;
+}) {
   return (
     <section aria-labelledby="drugs-title" className="space-y-2">
       <h2 id="drugs-title" className="text-xl font-semibold">
@@ -175,11 +195,31 @@ function DrugTable({ drugs }: { drugs: ModelRow[] }) {
                   </th>
                   <td className="py-2 pr-4 text-ink-2">{d.engine}</td>
                   <td className="py-2 pr-4">
-                    <Status />
+                    <Status compared={validation?.drug === d.id} />
                   </td>
-                  <td className="py-2 pr-4">None yet</td>
-                  <td className="py-2 pr-4 text-ink-2">Not available</td>
-                  <td className="py-2 pr-2 text-ink-2">Not available</td>
+                  {validation && validation.drug === d.id ? (
+                    <>
+                      <td className="py-2 pr-4 tabular-nums">
+                        {formatCount(validation.arms.length)} into a vein
+                      </td>
+                      <td className="py-2 pr-4 tabular-nums">
+                        {formatNumber(validation.gmfe)}
+                      </td>
+                      <td className="py-2 pr-2 tabular-nums">
+                        {formatCount(
+                          validation.arms.filter((a) => a.within_two_fold)
+                            .length,
+                        )}{" "}
+                        of {formatCount(validation.arms.length)}
+                      </td>
+                    </>
+                  ) : (
+                    <>
+                      <td className="py-2 pr-4">None yet</td>
+                      <td className="py-2 pr-4 text-ink-2">Not available</td>
+                      <td className="py-2 pr-2 text-ink-2">Not available</td>
+                    </>
+                  )}
                 </tr>
               ))}
             </tbody>
@@ -322,8 +362,204 @@ function Coverage({ drugs }: { drugs: ModelRow[] }) {
   );
 }
 
+/** The real comparison: one row and one point per study arm, with what it is not. */
+function Compared({ result }: { result: ValidationResult }) {
+  const points: FoldPoint[] = result.arms.map((a) => ({
+    label: a.study,
+    observed: a.observed,
+    predicted: a.predicted,
+    outside: !a.within_two_fold,
+  }));
+  const unit = result.arms[0]?.unit ?? "";
+  return (
+    <div className="space-y-4" data-testid="pvo-compared">
+      <dl
+        className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
+        data-testid="pvo-metrics"
+      >
+        <Metric
+          term="Within 2-fold"
+          value={`${result.arms.filter((a) => a.within_two_fold).length} of ${formatCount(result.arms.length)}`}
+          note={`${pct(result.fraction_within_two_fold)}, against the ${pct(ACCEPTANCE.fractionWithinTwoFold)} required`}
+        />
+        <Metric
+          term="GMFE"
+          value={formatNumber(result.gmfe)}
+          note={`stored baseline ${formatNumber(result.baseline_gmfe)}; the build fails if it gets ${pct(ACCEPTANCE.gmfeRegressionTolerance)} worse`}
+        />
+        <Metric
+          term="Direction of the error"
+          value={
+            result.bias === "low"
+              ? "All low"
+              : result.bias === "high"
+                ? "All high"
+                : "Mixed"
+          }
+          note={
+            result.bias === "low"
+              ? "every prediction under its measurement, which GMFE on its own hides"
+              : result.bias === "high"
+                ? "every prediction over its measurement"
+                : "scattered either side"
+          }
+        />
+        <Metric
+          term="Spread between studies"
+          value={`${formatNumber(result.between_study_spread)}-fold`}
+          note="how much the measurements disagree with each other before the model is involved"
+        />
+      </dl>
+
+      <div className="grid items-start gap-6 lg:grid-cols-[20rem_minmax(0,1fr)]">
+        <FoldErrorAxes points={points} unit={unit} />
+        <TableScroller label="each study arm, measured against predicted">
+          <table className="vp-table w-full text-sm" data-testid="pvo-table">
+            <thead>
+              <tr className="border-b border-line-strong text-left">
+                <th scope="col" className="py-2 pr-4 pl-2">
+                  Study
+                </th>
+                <th scope="col" className="py-2 pr-4">
+                  Dose
+                </th>
+                <th scope="col" className="py-2 pr-4">
+                  People
+                </th>
+                <th scope="col" className="py-2 pr-4">
+                  Measured in
+                </th>
+                <th scope="col" className="py-2 pr-4 text-right">
+                  Observed
+                </th>
+                <th scope="col" className="py-2 pr-4 text-right">
+                  Predicted
+                </th>
+                <th scope="col" className="py-2 pr-2 text-right">
+                  Fold error
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {result.arms.map((a) => (
+                <tr
+                  key={a.arm_id}
+                  className="border-b border-line"
+                  data-arm={a.arm_id}
+                >
+                  <th
+                    scope="row"
+                    className="py-2 pr-4 pl-2 text-left font-semibold"
+                  >
+                    {a.study}
+                  </th>
+                  <td className="py-2 pr-4 tabular-nums">
+                    {formatNumber(a.dose_mg)} mg
+                  </td>
+                  <td className="py-2 pr-4 tabular-nums">
+                    {formatCount(a.n_subjects)}
+                  </td>
+                  <td className="py-2 pr-4">
+                    {a.matrix === "whole_blood" ? (
+                      <span className="inline-flex items-center gap-1">
+                        <Droplet
+                          aria-hidden="true"
+                          className="size-4 shrink-0"
+                        />
+                        Whole blood
+                      </span>
+                    ) : (
+                      "Plasma"
+                    )}
+                  </td>
+                  <td className="py-2 pr-4 text-right tabular-nums">
+                    {formatNumber(a.observed)}
+                  </td>
+                  <td className="py-2 pr-4 text-right tabular-nums">
+                    {formatNumber(a.predicted)}
+                  </td>
+                  <td className="py-2 pr-2 text-right tabular-nums">
+                    {formatNumber(a.fold)}
+                    {!a.within_two_fold && " (outside)"}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </TableScroller>
+      </div>
+
+      <p className="max-w-prose text-sm text-ink-2">
+        Exposure is {result.measure}, in {unit}. For a linear model this is
+        exactly dose divided by clearance, so these test the model's clearance
+        directly:
+        <Formula label="AUC equals dose divided by clearance">
+          <Var>AUC</Var> = <Frac over={<Var>dose</Var>} under={<Var>CL</Var>} />
+        </Formula>
+        {result.reference_body}
+      </p>
+
+      {result.arms.some((a) => a.converted) && (
+        <p className="max-w-prose text-sm text-ink-2" data-testid="pvo-matrix">
+          <strong>One study did not measure plasma.</strong> Midazolam sits at a
+          different concentration in whole blood than in plasma, so for that arm
+          the prediction was converted into whole blood before being compared.
+          Comparing the two as they stand would have been wrong by exactly that
+          ratio, and would have flattered the model.
+        </p>
+      )}
+
+      <details className="vp-fold" data-testid="pvo-caveats">
+        <summary>
+          What this comparison is not ({formatCount(result.caveats.length)}{" "}
+          points)
+        </summary>
+        <ul className="max-w-prose list-disc space-y-2 pl-6 pt-2 text-sm">
+          {result.caveats.map((c) => (
+            <li key={c}>{c}</li>
+          ))}
+        </ul>
+      </details>
+
+      <details className="vp-fold" data-testid="pvo-excluded">
+        <summary>
+          What was left out, and why ({formatCount(result.excluded.length)}{" "}
+          groups)
+        </summary>
+        <ul className="max-w-prose list-disc space-y-2 pl-6 pt-2 text-sm">
+          {result.excluded.map((e) => (
+            <li key={e}>{e}</li>
+          ))}
+        </ul>
+      </details>
+    </div>
+  );
+}
+
+/** One headline figure with the sentence that stops it being read on its own. */
+function Metric({
+  term,
+  value,
+  note,
+}: {
+  term: string;
+  value: string;
+  note: string;
+}) {
+  return (
+    <div className="space-y-1">
+      <dt className="text-sm text-ink-2">{term}</dt>
+      <dd className="space-y-1">
+        <span className="vp-metric-value block">{value}</span>
+        <span className="block text-sm text-ink-2">{note}</span>
+      </dd>
+    </div>
+  );
+}
+
 export function ValidationPage() {
   const load: Load = useModels();
+  const validation = useValidation();
 
   return (
     <section aria-labelledby="page-title" className="space-y-6">
@@ -343,9 +579,11 @@ export function ValidationPage() {
         data-urgency="Caution"
         data-testid="validation-none"
       >
-        <strong>No drug model is validated yet.</strong> No observed blood
-        levels have been compared with the models, so every result in the app is
-        capped at grade D.
+        <strong>No drug model is validated yet.</strong> Observed exposure has
+        now been compared with the model for midazolam given into a vein, and
+        every arm came out within 2-fold. Three arms of one drug on one route is
+        not a validated model, so every result in the app is still capped at
+        grade D.
       </p>
 
       <section
@@ -396,7 +634,10 @@ export function ValidationPage() {
       )}
       {load.kind === "ready" && (
         <>
-          <DrugTable drugs={load.drugs} />
+          <DrugTable
+            drugs={load.drugs}
+            validation={validation.kind === "ready" ? validation.result : null}
+          />
           <Coverage drugs={load.drugs} />
         </>
       )}
@@ -405,27 +646,48 @@ export function ValidationPage() {
         <h2 id="pvo-title" className="text-xl font-semibold">
           Predicted against observed
         </h2>
-        <div className="grid items-start gap-6 lg:grid-cols-[20rem_minmax(0,1fr)]">
-          <FoldErrorAxes />
-          <EmptyState
-            title="No observed data to compare with yet"
-            body={
-              <>
-                Each point will be one published study: the model's prediction
-                against what was measured, on log axes with the 2-fold lines
-                drawn. Study data must first be digitised from the papers, with
-                the exact table or figure recorded. The Doctor screen does
-                compare predicted clearance with one published study of healthy
-                adults; that is a cross-check of one number, not a validation.
-              </>
-            }
-            action={
-              <Link to="/simulate" className="vp-btn">
-                Open the Doctor screen
-              </Link>
-            }
-          />
-        </div>
+        {validation.kind === "loading" && (
+          <Loading label="Loading the comparison">
+            <div className="space-y-2">
+              <Skeleton className="h-6 w-48" />
+              <Skeleton className="h-64 w-full" />
+            </div>
+          </Loading>
+        )}
+        {validation.kind === "error" && (
+          <p
+            role="alert"
+            className="vp-notice vp-tone-danger"
+            data-urgency="Action needed"
+          >
+            Could not load the comparison: {validation.message}. Nothing on this
+            page should be read as a validation result until it loads.
+          </p>
+        )}
+        {validation.kind === "none" && (
+          <div className="grid items-start gap-6 lg:grid-cols-[20rem_minmax(0,1fr)]">
+            <FoldErrorAxes />
+            <EmptyState
+              title="This server has no observed data loaded"
+              body={
+                <>
+                  Each point would be one published study: the model's
+                  prediction against what was measured, on log axes with the
+                  2-fold lines drawn. This build has no observed-data bundle, so
+                  there is nothing to plot. The Doctor screen does compare
+                  predicted clearance with one published study of healthy
+                  adults; that is a cross-check of one number, not a validation.
+                </>
+              }
+              action={
+                <Link to="/simulate" className="vp-btn">
+                  Open the Doctor screen
+                </Link>
+              }
+            />
+          </div>
+        )}
+        {validation.kind === "ready" && <Compared result={validation.result} />}
       </section>
     </section>
   );
