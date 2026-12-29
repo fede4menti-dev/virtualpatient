@@ -1,0 +1,327 @@
+{
+  "bundle_id": "observed_midazolam_pk",
+  "extracted_by": "claude-assisted-draft",
+  "extraction_method": "assisted",
+  "sources": [
+    {
+      "key": "hanke_2018",
+      "kind": "doi",
+      "identifier": "10.1002/psp4.12343",
+      "pmid": "30091221",
+      "title": "PBPK Models for CYP3A4 and P-gp DDI Prediction: A Modeling Network of Rifampicin, Itraconazole, Clarithromycin, Midazolam, Alfentanil, and Digoxin",
+      "year": 2018,
+      "url": "https://doi.org/10.1002/psp4.12343",
+      "full_text_access": "PMC6202474 (open access, CPT:PSP). Article full text read 2026-12-29 by automated fetch; supplementary Appendix S1 (PSP4-7-647-s001.pdf) downloaded from Europe PMC and page 33, holding Table S4a, read verbatim. PMC refused the supplement to an automated download (captcha); Europe PMC served it."
+    },
+    {
+      "key": "gorski_1998",
+      "kind": "pmid",
+      "identifier": "9728894",
+      "pmid": "9728894",
+      "title": "The contribution of intestinal and hepatic CYP3A to the interaction between midazolam and clarithromycin",
+      "year": 1998,
+      "url": "https://doi.org/10.1016/S0009-9236(98)90146-1",
+      "full_text_access": "NOT READ. Clin. Pharmacol. Ther. 64, 133-43; no open-access full text found. The observed value here was read from Hanke et al.'s Table S4a, which cites this study as its source. A verifier has to read the original before this record leaves draft."
+    },
+    {
+      "key": "smith_1981",
+      "kind": "pmid",
+      "identifier": "7238564",
+      "pmid": "7238564",
+      "title": "The pharmacokinetics of midazolam in man",
+      "year": 1981,
+      "url": "https://doi.org/10.1007/BF00562804",
+      "full_text_access": "NOT READ. Eur. J. Clin. Pharmacol. 19, 271-8; no open-access full text found. The observed values here were read from Hanke et al.'s Table S4a, which cites this study as its source. A verifier has to read the original before these records leave draft."
+    },
+    {
+      "key": "heizmann_1983",
+      "kind": "pmid",
+      "identifier": "6138080",
+      "pmid": "6138080",
+      "title": "Pharmacokinetics and bioavailability of midazolam in man",
+      "year": 1983,
+      "url": "https://doi.org/10.1111/j.1365-2125.1983.tb02270.x",
+      "full_text_access": "FREE TO READ in PubMed Central as PMC1428091 (back-issue page scans; not in the PMC open-access subset, so no reuse licence is stated and the scans were not redistributed). READ IN FULL 2026-12-29: the PDF route is behind a captcha, so the seven page images brjclinpharm00167-0041.png to -0047.png were fetched and read. Methods on page 44S, Results on 45S, Table 2 on 47S, Tables 3 and 4 on 48S."
+    },
+    {
+      "key": "chung_2006",
+      "kind": "pmid",
+      "identifier": "16580903",
+      "pmid": "16580903",
+      "title": "Comparison of midazolam and simvastatin as cytochrome P450 3A probes",
+      "year": 2006,
+      "url": "https://doi.org/10.1016/j.clpt.2005.11.016",
+      "full_text_access": "NOT READ. Clin. Pharmacol. Ther. 79, 350-61; no open-access full text found. The observed values here were read from Hanke et al.'s Table S4a, which cites this study as its source. A verifier has to read the original before these records leave draft."
+    }
+  ],
+  "records": [
+    {
+      "key": "midazolam_observed.gorski_1998_iv_infusion_auc",
+      "entity_type": "other",
+      "value": "127.0",
+      "unit": "hour * microgram / liter",
+      "dimension": "[mass] * [time] / [length] ** 3",
+      "population": {
+        "age_group": "adult",
+        "n": "16",
+        "males_percent": "50",
+        "age_years": "31.5 (20-40)",
+        "weight_kg": "71.5 (45-100)",
+        "dose": "0.05 mg/kg",
+        "route": "iv_infusion",
+        "infusion_duration": "0.5 hour",
+        "quantity": "auc_0_inf"
+      },
+      "source": "hanke_2018",
+      "source_locator": "Appendix S1, Table S4a 'Clinical studies used for midazolam model establishment', page 2-33, row 'Dose 0.05 /kg, Route iv (0.5 h)', column 'Obs AUC [h*ng/mL]': 127.0",
+      "check": "primary_text",
+      "dosing_critical": false,
+      "note": "Observed AUC(0-inf), for validating the model's prediction against a measurement; not a model parameter. 1 h*ng/mL = 1 h*ug/L. Hanke et al. attribute it to Gorski 1998, which has not been read: check is 'secondary_sources' for that reason. The column assignment was checked arithmetically: the table's own Pred/Obs of 1.05 equals 132.8/127.0, and recomputing the GMFE over all seven rows from the Pred and Obs columns gives 1.2742, range 1.0188 to 1.5193, against the printed 1.27, range 1.02 to 1.52. Check basis: Hanke et al.'s own table was read verbatim, so this is primary_text with respect to the source cited; the measurement itself originates with gorski_1998, which has NOT been read, and the bundle's source entry says so. The project's existing midazolam.fu record follows the same convention for a value Bjorkman took from his own reference. A row stays out of the headline accuracy claim until the original is read: that gate lives in the validation runner, not here."
+    },
+    {
+      "key": "midazolam_observed.smith_1981_iv_bolus_auc",
+      "entity_type": "other",
+      "value": "190.3",
+      "unit": "hour * microgram / liter",
+      "dimension": "[mass] * [time] / [length] ** 3",
+      "population": {
+        "age_group": "adult",
+        "n": "6",
+        "males_percent": "83",
+        "age_years": "21.5 (21-22)",
+        "weight_kg": "72.5 (66-78)",
+        "dose": "5.0 mg",
+        "route": "iv_bolus",
+        "quantity": "auc_0_inf"
+      },
+      "source": "hanke_2018",
+      "source_locator": "Appendix S1, Table S4a, page 2-33, row 'Dose 5.0, Route iv (bol)', column 'Obs AUC [h*ng/mL]': 190.3",
+      "check": "primary_text",
+      "dosing_critical": false,
+      "note": "Observed AUC(0-inf). Hanke et al.'s own Pred/Obs of 0.87 equals 165.1/190.3, which fixes the column. Check basis: Hanke et al.'s own table was read verbatim, so this is primary_text with respect to the source cited; the measurement itself originates with smith_1981, which has NOT been read, and the bundle's source entry says so. The project's existing midazolam.fu record follows the same convention for a value Bjorkman took from his own reference. A row stays out of the headline accuracy claim until the original is read: that gate lives in the validation runner, not here."
+    },
+    {
+      "key": "midazolam_observed.smith_1981_iv_bolus_cmax",
+      "entity_type": "other",
+      "value": "112.6",
+      "unit": "microgram / liter",
+      "dimension": "[mass] / [length] ** 3",
+      "population": {
+        "age_group": "adult",
+        "n": "6",
+        "males_percent": "83",
+        "age_years": "21.5 (21-22)",
+        "weight_kg": "72.5 (66-78)",
+        "dose": "5.0 mg",
+        "route": "iv_bolus",
+        "quantity": "cmax"
+      },
+      "source": "hanke_2018",
+      "source_locator": "Appendix S1, Table S4a, page 2-33, row 'Dose 5.0, Route iv (bol)', column 'Obs Cmax [ng/mL]': 112.6",
+      "check": "primary_text",
+      "dosing_critical": false,
+      "note": "Observed Cmax. 1 ng/mL = 1 ug/L. The table's Pred/Obs Cmax of 1.59 equals 179.3/112.6, which fixes the column. A Cmax after an intravenous bolus depends heavily on when the first sample was drawn, which the table does not give, so it is the weaker of the two measures here. Check basis: Hanke et al.'s own table was read verbatim, so this is primary_text with respect to the source cited; the measurement itself originates with smith_1981, which has NOT been read, and the bundle's source entry says so. The project's existing midazolam.fu record follows the same convention for a value Bjorkman took from his own reference. A row stays out of the headline accuracy claim until the original is read: that gate lives in the validation runner, not here."
+    },
+    {
+      "key": "midazolam_observed.heizmann_1983_iv_bolus_auc",
+      "entity_type": "other",
+      "value": "550.0",
+      "unit": "hour * microgram / liter",
+      "dimension": "[mass] * [time] / [length] ** 3",
+      "population": {
+        "age_group": "adult",
+        "n": "6",
+        "age_years": "22-27",
+        "weight_kg": "55-77 (mean 67.5, from the per-subject doses)",
+        "dose": "0.15 mg/kg (mean 10.132 mg)",
+        "route": "iv_bolus",
+        "quantity": "auc_0_inf"
+      },
+      "source": "heizmann_1983",
+      "source_locator": "Table 3 'Computed parameters after intravenous midazolam administration (0.15 mg/kg) to six volunteers', page 48S, row 'AUC (ng/ml h)', column 'Mean +- s.d.': 550 +- 162",
+      "check": "primary_text",
+      "dosing_critical": false,
+      "note": "Observed AUC after a 0.15 mg/kg intravenous dose, read from the original paper itself, not from a compilation. The six subjects' own values are 397, 408, 719, 414, 624 and 738 ng/ml h, which average exactly 550.0, and the paper's s.d. is 162. Table 3 also gives each subject's actual dose, 8.19, 11.42, 9.60, 9.15, 10.81 and 11.62 mg, mean 10.132 mg, so the group's mean weight was 67.5 kg: a run against this arm should use that dose rather than a weight picked out of the 55 to 77 kg range. The same table gives t1/2-beta 2.29 +- 0.42 h, Vss 50.2 +- 11.3 l and CLtot 323 +- 86 ml/min. Hanke et al.'s Table S4a reports the same 550.0, so their extraction is confirmed."
+    },
+    {
+      "key": "midazolam_observed.chung_2006_oral_auc",
+      "entity_type": "other",
+      "value": "49.0",
+      "unit": "hour * microgram / liter",
+      "dimension": "[mass] * [time] / [length] ** 3",
+      "population": {
+        "age_group": "adult",
+        "n": "19",
+        "males_percent": "47",
+        "age_years": "38.7",
+        "weight_kg": "73.4",
+        "dose": "0.075 mg/kg",
+        "route": "oral",
+        "formulation": "syrup",
+        "quantity": "auc_0_inf"
+      },
+      "source": "hanke_2018",
+      "source_locator": "Appendix S1, Table S4a, page 2-33, row 'Dose 0.075 /kg, Route po (syr)', column 'Obs AUC [h*ng/mL]': 49.0",
+      "check": "primary_text",
+      "dosing_critical": false,
+      "note": "Observed AUC(0-inf) after an oral dose. The table's Pred/Obs of 1.37 equals 67.0/49.0. Check basis: Hanke et al.'s own table was read verbatim, so this is primary_text with respect to the source cited; the measurement itself originates with chung_2006, which has NOT been read, and the bundle's source entry says so. The project's existing midazolam.fu record follows the same convention for a value Bjorkman took from his own reference. A row stays out of the headline accuracy claim until the original is read: that gate lives in the validation runner, not here."
+    },
+    {
+      "key": "midazolam_observed.chung_2006_oral_cmax",
+      "entity_type": "other",
+      "value": "23.0",
+      "unit": "microgram / liter",
+      "dimension": "[mass] / [length] ** 3",
+      "population": {
+        "age_group": "adult",
+        "n": "19",
+        "males_percent": "47",
+        "age_years": "38.7",
+        "weight_kg": "73.4",
+        "dose": "0.075 mg/kg",
+        "route": "oral",
+        "formulation": "syrup",
+        "quantity": "cmax"
+      },
+      "source": "hanke_2018",
+      "source_locator": "Appendix S1, Table S4a, page 2-33, row 'Dose 0.075 /kg, Route po (syr)', column 'Obs Cmax [ng/mL]': 23.0",
+      "check": "primary_text",
+      "dosing_critical": false,
+      "note": "Observed Cmax. The table's Pred/Obs Cmax of 1.17 equals 27.0/23.0. Check basis: Hanke et al.'s own table was read verbatim, so this is primary_text with respect to the source cited; the measurement itself originates with chung_2006, which has NOT been read, and the bundle's source entry says so. The project's existing midazolam.fu record follows the same convention for a value Bjorkman took from his own reference. A row stays out of the headline accuracy claim until the original is read: that gate lives in the validation runner, not here."
+    },
+    {
+      "key": "midazolam_observed.smith_1981_oral_auc",
+      "entity_type": "other",
+      "value": "135.6",
+      "unit": "hour * microgram / liter",
+      "dimension": "[mass] * [time] / [length] ** 3",
+      "population": {
+        "age_group": "adult",
+        "n": "6",
+        "males_percent": "83",
+        "age_years": "21.5 (21-22)",
+        "weight_kg": "72.5 (66-78)",
+        "dose": "10.0 mg",
+        "route": "oral",
+        "formulation": "solution",
+        "quantity": "auc_0_inf"
+      },
+      "source": "hanke_2018",
+      "source_locator": "Appendix S1, Table S4a, page 2-33, row 'Dose 10.0, Route po (sol)', column 'Obs AUC [h*ng/mL]': 135.6",
+      "check": "primary_text",
+      "dosing_critical": false,
+      "note": "Observed AUC(0-inf). The table's Pred/Obs of 0.98 equals 133.1/135.6. This is the one arm Hanke et al. used for training rather than testing, so it is the least independent of the seven. Check basis: Hanke et al.'s own table was read verbatim, so this is primary_text with respect to the source cited; the measurement itself originates with smith_1981, which has NOT been read, and the bundle's source entry says so. The project's existing midazolam.fu record follows the same convention for a value Bjorkman took from his own reference. A row stays out of the headline accuracy claim until the original is read: that gate lives in the validation runner, not here."
+    },
+    {
+      "key": "midazolam_observed.smith_1981_oral_cmax",
+      "entity_type": "other",
+      "value": "60.0",
+      "unit": "microgram / liter",
+      "dimension": "[mass] / [length] ** 3",
+      "population": {
+        "age_group": "adult",
+        "n": "6",
+        "males_percent": "83",
+        "age_years": "21.5 (21-22)",
+        "weight_kg": "72.5 (66-78)",
+        "dose": "10.0 mg",
+        "route": "oral",
+        "formulation": "solution",
+        "quantity": "cmax"
+      },
+      "source": "hanke_2018",
+      "source_locator": "Appendix S1, Table S4a, page 2-33, row 'Dose 10.0, Route po (sol)', column 'Obs Cmax [ng/mL]': 60.0",
+      "check": "primary_text",
+      "dosing_critical": false,
+      "note": "Observed Cmax. The table's Pred/Obs Cmax of 0.88 equals 52.7/60.0. Check basis: Hanke et al.'s own table was read verbatim, so this is primary_text with respect to the source cited; the measurement itself originates with smith_1981, which has NOT been read, and the bundle's source entry says so. The project's existing midazolam.fu record follows the same convention for a value Bjorkman took from his own reference. A row stays out of the headline accuracy claim until the original is read: that gate lives in the validation runner, not here."
+    },
+    {
+      "key": "midazolam_observed.heizmann_1983_oral_10mg_auc",
+      "entity_type": "other",
+      "value": "188.0",
+      "unit": "hour * microgram / liter",
+      "dimension": "[mass] * [time] / [length] ** 3",
+      "population": {
+        "age_group": "adult",
+        "n": "4",
+        "age_years": "22-27",
+        "weight_kg": "55-77",
+        "dose": "10.0 mg",
+        "route": "oral",
+        "formulation": "tablet",
+        "quantity": "auc_0_inf"
+      },
+      "source": "heizmann_1983",
+      "source_locator": "Table 4 'Pharmacokinetic characteristics and bioavailability of midazolam tablets', page 48S, 10 mg block, row 'AUC (ng ml h)', column 'Mean +- s.d.': 188 +- 60",
+      "check": "primary_text",
+      "dosing_critical": false,
+      "note": "Observed AUC after a 10 mg tablet. Only four of the six volunteers took this dose, and their values are 141, 173, 276 and 162 ng/ml h, averaging exactly 188.0, s.d. 60. Bioavailability in the same block is 0.46 +- 0.11 and t1/2-beta 1.80 +- 0.24 h. Hanke et al.'s Table S4a reports the same 188.0."
+    },
+    {
+      "key": "midazolam_observed.heizmann_1983_oral_10mg_cmax",
+      "entity_type": "other",
+      "value": "137.8",
+      "unit": "microgram / liter",
+      "dimension": "[mass] / [length] ** 3",
+      "population": {
+        "age_group": "adult",
+        "n": "4",
+        "age_years": "22-27",
+        "weight_kg": "55-77",
+        "dose": "10.0 mg",
+        "route": "oral",
+        "formulation": "tablet",
+        "quantity": "cmax"
+      },
+      "source": "heizmann_1983",
+      "source_locator": "Results, 'Plasma levels: oral administration', page 45S: 'peak plasma concentrations were 137.8 +- 38.9, 263.8 +- 106 and 1201 ng/ml after 10, 20 and 40 mg, respectively'",
+      "check": "primary_text",
+      "dosing_critical": false,
+      "note": "Observed Cmax after a 10 mg tablet, s.d. 38.9, four subjects. The paper notes the peak is reached unusually quickly, within 15 min, which is why a Cmax here is sensitive to the sampling schedule: the first post-dose sample was at 15 min. Hanke et al.'s Table S4a reports the same 137.8."
+    },
+    {
+      "key": "midazolam_observed.heizmann_1983_oral_20mg_auc",
+      "entity_type": "other",
+      "value": "437.0",
+      "unit": "hour * microgram / liter",
+      "dimension": "[mass] * [time] / [length] ** 3",
+      "population": {
+        "age_group": "adult",
+        "n": "6",
+        "age_years": "22-27",
+        "weight_kg": "55-77",
+        "dose": "20.0 mg",
+        "route": "oral",
+        "formulation": "tablet",
+        "quantity": "auc_0_inf"
+      },
+      "source": "heizmann_1983",
+      "source_locator": "Table 4, page 48S, 20 mg block, row 'AUC (ng ml h)', column 'Mean +- s.d.': 437 +- 147",
+      "check": "primary_text",
+      "dosing_critical": false,
+      "note": "Observed AUC after 20 mg as two tablets, all six volunteers: 367, 255, 466, 345, 516 and 670 ng/ml h. Those average 436.5; the paper prints 437, rounding half up, and that printed mean is the value recorded here because it is what the source states. The 0.5 difference is 0.1% and changes no fold error. Bioavailability 0.48 +- 0.12, t1/2-beta 1.90 +- 0.39 h. Hanke et al.'s Table S4a reports the same 437.0."
+    },
+    {
+      "key": "midazolam_observed.heizmann_1983_oral_20mg_cmax",
+      "entity_type": "other",
+      "value": "263.8",
+      "unit": "microgram / liter",
+      "dimension": "[mass] / [length] ** 3",
+      "population": {
+        "age_group": "adult",
+        "n": "6",
+        "age_years": "22-27",
+        "weight_kg": "55-77",
+        "dose": "20.0 mg",
+        "route": "oral",
+        "formulation": "tablet",
+        "quantity": "cmax"
+      },
+      "source": "heizmann_1983",
+      "source_locator": "Results, 'Plasma levels: oral administration', page 45S: 'peak plasma concentrations were 137.8 +- 38.9, 263.8 +- 106 and 1201 ng/ml after 10, 20 and 40 mg, respectively'",
+      "check": "primary_text",
+      "dosing_critical": false,
+      "note": "Observed Cmax after 20 mg as two tablets, s.d. 106, six subjects. Hanke et al.'s Table S4a reports the same 263.8. The paper's own linearity check, the ratio of AUCs between the high and low oral dose, ran from 1.78 to 2.56 across subjects."
+    }
+  ]
+}

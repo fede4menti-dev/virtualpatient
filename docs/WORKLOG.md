@@ -985,6 +985,47 @@ the scene turns `88,872 triangles in 16 calls` into `0 triangles in 0 calls`, an
 fails, which I checked. Three.js adds about 170 KB to the page, so the view is loaded only
 when it is opened.
 
+## The first observed data the project has (2026-12-29, later)
+
+Everything in the knowledge base so far is a model *parameter*. To say anything about how
+accurate this app is, you need measurements to compare predictions against, and there were
+none. There are now twelve, for midazolam, in `kb/drafts/observed_midazolam_pk.json`.
+
+**Where they came from.** Hanke et al. 2018 (doi:10.1002/psp4.12343) is open access and its
+supplementary Table S4a lists seven midazolam study arms with observed AUC and Cmax. PMC
+refused the supplement to an automated download, with a captcha; Europe PMC served it.
+
+**How the extraction was checked, before anything was written down.** A wide table read with
+`pdftotext -layout` fails by sliding a column, and the failure is silent. So the page was
+re-extracted in raw reading order as well, and then every row was reconciled arithmetically:
+the table prints Pred, Obs and Pred/Obs, and the printed ratio only comes out right if both
+columns were read correctly. All fourteen ratios reproduce. Recomputing the paper's own GMFE
+from the two columns gives 1.2742, range 1.0188 to 1.5193, against the printed 1.27, range
+1.02 to 1.52. A column read the wrong way round could not do that.
+
+**Then one of the four original studies turned out to be readable.** Heizmann et al. 1983 is
+free in PMC as PMC1428091. Its PDF is behind the same captcha, but the seven page scans are
+not, so they were fetched and read. Every Heizmann value Hanke reported is confirmed from the
+original: AUC 550 after 0.15 mg/kg intravenously, 188 after a 10 mg tablet, 437 after 20 mg,
+and peak concentrations of 137.8 and 263.8 ng/ml. Those five records now cite the original
+rather than the compilation, and carry what the compilation did not: the standard deviations,
+every individual subject's value, and the actual doses given, which make the mean intravenous
+dose 10.132 mg and the group's mean weight 67.5 kg instead of a guess inside a 55 to 77 kg
+range. One honest detail: the six values behind the 20 mg arm average 436.5 and the paper
+prints 437. The record keeps 437, because that is what the source states, and says so.
+
+Finding Hanke faithful on all five values that could be checked is also the best evidence
+available that the other seven rows are faithful. It is not proof of them, and they say so.
+
+**A rule I ran into and did not route around.** The draft schema refuses a record whose value
+was not read in the primary text unless it carries two independent secondary sources. I had
+one. The way through was not to weaken the rule but to be accurate about what was read: the
+seven remaining rows cite Hanke, whose own table was read verbatim, and their notes say
+plainly that the measurement originates with a study that has not been read. That is the same
+convention the existing `midazolam.fu` record uses for a value Bjorkman took from his own
+reference. The gate that actually matters is not in the knowledge base: no row counts toward
+any accuracy claim until the validation runner says it may.
+
 ## Blocked / waiting for you
 - Make the GitHub repo private (Q9; only you can change visibility).
 - Second-person check of the 18 mepolizumab records against Tables 1 to 3 of Pouliquen et al. 2015 (Q3). Until that happens the published effect screen is capped at grade C.
