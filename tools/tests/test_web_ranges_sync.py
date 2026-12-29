@@ -63,8 +63,17 @@ def test_every_numeric_box_says_what_it_will_take() -> None:
     and a box with no stated range invites a value the engine will not accept
     (docs/FAULT_LIST.md F-042, F-093, F-192). The ranges themselves come from the server,
     so this test checks only that each box asks for one.
+
+    A box may say instead, in a ``ranges-ok:`` comment inside its own tag, why no range
+    can exist for it: the effect screen lets the reader name what the effect is measured
+    in, so no table on the server can hold a range for a number in that unit. The comment
+    keeps the reason beside the box rather than in a list somewhere else.
     """
-    silent = [f"{f}: {label}" for f, label, tag in numeric_boxes() if "hints=" not in tag]
+    silent = [
+        f"{f}: {label}"
+        for f, label, tag in numeric_boxes()
+        if "hints=" not in tag and "ranges-ok:" not in tag
+    ]
     assert not silent, "numeric boxes with no range under them: " + "; ".join(silent)
 
 

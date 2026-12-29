@@ -642,6 +642,43 @@ model".
   to be read for the fixed volume, and validation against measured levels in another
   population before this model is worth more than grade D.
 
+## Phase 5 progress (2026-12-29): the effect screen
+
+What the library already had, and still has: sigmoid Emax, an exact effect compartment and
+the four indirect response models, each checked against the closed form it comes from
+(`packages/pd`, A-0034). What it did not have was any way to use them: no endpoint, no
+screen, and no sourced drug PD model.
+
+Two of those three are now done.
+
+* `POST /api/v1/demo/pd` runs the pharmacokinetics through the same Monte Carlo the other
+  expert screens use, then puts every simulated patient's concentration curve through the
+  effect model and takes the percentiles of the EFFECT, not the effect of the percentiles.
+* The **Effect (expert)** tab on /simulate asks for the regimen, how the body handles the
+  drug, and the effect model: a direct sigmoid Emax, or one of the four indirect response
+  models, optionally driven by an effect compartment rather than the plasma.
+* The effect's unit is a label the reader writes, never a unit the registry parses (A-0047).
+  The registry holds only SI and exact definitional conversions on purpose, and its
+  fingerprint is in every reproducibility snapshot, so adding "mmHg" or "score points" to
+  satisfy a text box would change that fingerprint for every past run. The arithmetic runs
+  dimensionless and the label travels beside the numbers.
+* The band is said, beside the result, to be the pharmacokinetic spread only: the effect
+  model's own constants are one set of numbers the reader chose, so the band is "this effect
+  model over patients who differ in clearance and volume", not "the uncertainty in the
+  effect". Claiming otherwise would be the most tempting lie this screen could tell.
+* One shared compartmental builder now serves both the simple-model screen and this one
+  (`vp_api/pk_builder.py`), rather than two copies of the same regimen arithmetic.
+
+What is still missing is the third thing, and it is the one that matters: **no drug in the
+knowledge base has a sourced pharmacodynamic model**, so every result on this screen is
+grade D on the reader's own numbers, and says so in two places. Finding an open-access
+source with a drug's E0, Emax, EC50 and their published variability is the same research
+effort the vancomycin model took, and it is the next piece of Phase 5.
+
+Checks: 22 new endpoint tests (`apps/api/tests/test_pd_api.py`), 21 new browser tests
+(`apps/web/e2e/effect.spec.ts`), axe clean in light and dark, no sideways overflow at
+390 px.
+
 ## Blocked / waiting for you
 - Make the GitHub repo private (Q9; only you can change visibility).
 - Verifiers (Q3): until two qualified people check records, every result stays at grade C or below.

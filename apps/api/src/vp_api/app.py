@@ -116,6 +116,9 @@ def _mount_demo(app: FastAPI, settings: Settings) -> None:
     from vp_api.ddi_demo import router as ddi_router  # noqa: PLC0415
 
     app.include_router(ddi_router())
+    from vp_api.pd_demo import router as pd_router  # noqa: PLC0415
+
+    app.include_router(pd_router())
     from vp_api.ingest_api import router as ingest_router  # noqa: PLC0415
 
     app.include_router(ingest_router())

@@ -1772,3 +1772,13 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: the map was written for the three routes a drug used at the time and nothing held it to the engine's list.
 - **How it was fixed**: apps/web/src/ui/routeNames.ts now names all twenty-four SPEC routes plus intraventricular, in the reader's words rather than the registry's ("Into the spinal fluid", not "Intrathecal" alone), and tools/tests/test_web_route_names_sync.py fails if the engine knows a route the screens cannot name. The registry itself stays exactly SPEC 7.3's list: a model may block a route SPEC does not list, and that stays with the model.
 - **Fixed**: [x]
+
+### F-196 A curve that goes below zero is drawn under the chart, not on it
+- **Where**: Every band chart, found on the new Effect (expert) tab
+- **How to see it**: Effect (expert), with E0 = 0 and a negative Emax, so the whole effect curve is negative. The panel draws axes and a blank plot.
+- **What happens**: the chart maps a value to `top + height - (c / yTop) * height`, so a negative value lands below the plot floor and is clipped away. The reader sees an empty chart and no warning, which reads as "no effect" when the truth is "a large effect in the other direction".
+- **What should happen**: a chart whose data goes below zero shows it, with the axis labelled down to where the data reaches.
+- **Likely cause**: the component was written for concentrations, which are never negative, and an effect is the first thing it has been asked to draw that can be.
+- **How it was fixed**: BandChart takes `allowNegative`; the floor is then the lowest value drawn, rounded outwards, and the y ticks run from that floor. The default is still zero, so every concentration chart keeps the honest baseline. The Effect screen passes it, and also names the y axis "Effect" instead of "Concentration" (apps/web/src/components/BandChart.tsx, apps/web/src/pages/Effect.tsx).
+- **Fixed**: [x]
+

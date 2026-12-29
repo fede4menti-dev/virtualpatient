@@ -17,18 +17,10 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
 from vp_api import messages
+from vp_api.pk_builder import MAX_DOSES as _MAX_DOSES
+from vp_api.pk_builder import CompartmentalBuilder, RegimenInputs
 from vp_audit.sim_snapshot import SolverMethod, SolverSettings
 from vp_core import Grade, GradeReason
-from vp_pk import (
-    Bolus,
-    Compartment,
-    Depot,
-    DepotDose,
-    Elimination,
-    Exchange,
-    LinearPKModel,
-    Regimen,
-)
 from vp_pk.nca import AucMethod, auc
 from vp_uncertainty import LogNormal, PkOutput, SobolDesign, run_monte_carlo, sobol_indices
 from vp_uncertainty.monte_carlo import ModelBuilder
@@ -44,7 +36,8 @@ from vp_units.pydantic_types import (
 )
 
 MAX_SAMPLES = 2000  # literal-ok: request-size limit, not a clinical value
-MAX_DOSES = 200  # literal-ok: request-size limit
+# Re-exported: the ranges table and the screens read it from here (vp_api.pk_builder).
+MAX_DOSES = _MAX_DOSES
 OUTPUT_POINTS = 241  # literal-ok: plot resolution
 WINDOW_POINTS = 121  # literal-ok: evaluation resolution over the last dosing interval
 MIN_WINDOW_POINTS = 2  # literal-ok: need two points in the last dosing interval
@@ -152,50 +145,19 @@ class DemoResponse(BaseModel):
     sensitivity_note: str | None
 
 
-@dataclass(frozen=True)
-class _DemoBuilder:
-    """Picklable model builder: worker processes rebuild the request from its JSON.
-
-    A closure cannot cross a process boundary (pickle needs an importable name), so the
-    request travels as plain JSON text and is re-validated in the worker.
-    """
-
-    request_json: str
-
-    def __call__(self, p: Mapping[str, pint.Quantity]) -> tuple[LinearPKModel, Regimen]:
-        req = DemoRequest.model_validate_json(self.request_json)
-        comps = [Compartment(name="central", volume=p["volume"])]
-        exch: list[Exchange] = []
-        if req.peripheral_volume is not None and req.intercompartmental_flow is not None:
-            comps.append(Compartment(name="peripheral", volume=req.peripheral_volume))
-            exch.append(Exchange(a="central", b="peripheral", flow=req.intercompartmental_flow))
-        depots: list[Depot] = []
-        if req.route == "oral":
-            depots.append(Depot(name="gut", target="central", ka=p["ka"]))
-        model = LinearPKModel(
-            compartments=tuple(comps),
-            eliminations=(Elimination(compartment="central", clearance=p["clearance"]),),
-            exchanges=tuple(exch),
-            depots=tuple(depots),
-        )
-        doses: list[Bolus | DepotDose] = []
-        for i in range(req.number_of_doses):
-            t = req.interval * i
-            if req.route == "oral":
-                if req.bioavailability is None:
-                    raise ValueError("oral route needs bioavailability")
-                doses.append(
-                    DepotDose(
-                        time=t, amount=req.dose, depot="gut", bioavailability=req.bioavailability
-                    )
-                )
-            else:
-                doses.append(Bolus(time=t, amount=req.dose, compartment="central"))
-        return model, Regimen(doses=tuple(doses))
-
-
 def _build(req: DemoRequest) -> ModelBuilder:
-    return _DemoBuilder(request_json=req.model_dump_json())
+    """The shared compartmental builder, given only the fields it needs (vp_api.pk_builder)."""
+    return CompartmentalBuilder(
+        inputs_json=RegimenInputs(
+            route=req.route,
+            dose=req.dose,
+            interval=req.interval,
+            number_of_doses=req.number_of_doses,
+            bioavailability=req.bioavailability,
+            peripheral_volume=req.peripheral_volume,
+            intercompartmental_flow=req.intercompartmental_flow,
+        ).model_dump_json()
+    )
 
 
 @dataclass(frozen=True)

@@ -15,6 +15,7 @@ import { runDemo, type DemoRequest, type DemoResponse } from "../sim/demoApi";
 import { InteractionSim } from "./Interaction";
 import { DoctorSim } from "./Doctor";
 import { PublishedModelSim } from "./PublishedModel";
+import { EffectSim } from "./Effect";
 import { WholeBodySim } from "./WholeBody";
 
 /**
@@ -91,6 +92,7 @@ const TABS = [
   ["doctor", "Doctor screen"],
   ["published", "Published model"],
   ["interaction", "Interactions (expert)"],
+  ["effect", "Effect (expert)"],
   ["whole", "Whole body (expert)"],
   ["simple", "Simple model"],
 ] as const;
@@ -171,6 +173,8 @@ export function Simulate() {
           <PublishedModelSim />
         ) : mode === "interaction" ? (
           <InteractionSim />
+        ) : mode === "effect" ? (
+          <EffectSim />
         ) : mode === "simple" ? (
           <SimpleSim />
         ) : (

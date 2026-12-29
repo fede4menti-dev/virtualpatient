@@ -229,6 +229,10 @@ ACCEPTED: dict[str, tuple[float, float, str]] = {
     # per minute is a complete turnover, or a complete inactivation, every minute.
     "kinact_per_min": (0.0, 1.0, "1/min"),
     "kdeg_per_min": (0.0, 1.0, "1/min"),
+    # The steepness of a sigmoid Emax curve. One is the plain hyperbola; the steepest
+    # reported for a drug are single figures, so fifty is the arithmetic edge, not a
+    # measurement. Zero is refused by the library: a curve with no steepness is not a curve.
+    "hill": (0.0, 50.0, ""),
     # A random seed, which is not a measurement at all: the generator takes a whole number
     # from zero to 2^32 - 1, and anything else is refused by the library, not by this app.
     "seed": (0.0, 4294967295.0, ""),

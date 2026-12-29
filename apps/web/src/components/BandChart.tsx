@@ -42,6 +42,16 @@ export interface BandChartProps {
   /** Force the top of the concentration axis, so two charts can share one scale. */
   yTopAtLeast?: number;
   /**
+   * Let the axis go below zero when the data does. A concentration never does, so the
+   * default floor is zero and every concentration chart keeps the honest baseline a reader
+   * expects. An EFFECT can be negative (a fall in blood pressure written as a negative
+   * number), and a chart anchored at zero would clip the whole curve off the bottom and
+   * show a blank panel (docs/FAULT_LIST.md F-196). Pass true only where below zero is a
+   * real value and not a measurement error; the floor is then the lowest value drawn,
+   * rounded outwards, and the axis labels say where it starts.
+   */
+  allowNegative?: boolean;
+  /**
    * Extend the time axis to at least this time, so two charts can share one time axis. Past
    * the last simulated time the chart shows no readout rather than repeating its last value.
    */
@@ -143,7 +153,14 @@ export function BandChart(props: BandChartProps) {
         ),
       logTop / 10 ** MAX_DECADES,
     );
+    // The floor: zero for a concentration, and for an effect the lowest value drawn, so a
+    // curve that goes below zero is on the chart instead of under it.
+    const low = props.allowNegative
+      ? Math.min(...(outer ? outer.lo : p05), ...points.map((p) => p.c), 0)
+      : 0;
+    const yBottom = low < 0 ? -niceMax(-low) : 0;
     const yTop = log ? logTop : niceMax(top);
+    const yRange = yTop - yBottom || 1;
     const span = Math.log10(logTop) - Math.log10(logBottom);
     // On the log axis, zero and values below the bottom map below the plot and are clipped off.
     const y = log
@@ -151,7 +168,7 @@ export function BandChart(props: BandChartProps) {
           c > 0
             ? M.top + PH - ((Math.log10(c) - Math.log10(logBottom)) / span) * PH
             : M.top + 2 * PH
-      : (c: number) => M.top + PH - (c / yTop) * PH;
+      : (c: number) => M.top + PH - ((c - yBottom) / yRange) * PH;
     const line = p50
       .map(
         (c, i) =>
@@ -176,14 +193,15 @@ export function BandChart(props: BandChartProps) {
     // and the chart then looks blank rather than wrong (docs/FAULT_LIST.md F-099).
     const flattened =
       !log && p50.length > 0
-        ? p50.filter((c) => (c / yTop) * PH < 1).length / p50.length
+        ? p50.filter((c) => ((c - yBottom) / yRange) * PH < 1).length /
+          p50.length
         : 0;
     return {
       x,
       y,
       tMax,
       flattened,
-      yTicks: log ? decades(logBottom, logTop) : ticks(yTop),
+      yTicks: log ? decades(logBottom, logTop) : ticks(yTop, yBottom),
       logBottom,
       xTicks: endTick(
         ticks(niceMax(tMax)).filter((t) => t <= tMax),
@@ -202,6 +220,7 @@ export function BandChart(props: BandChartProps) {
     log,
     points,
     props.yTopAtLeast,
+    props.allowNegative,
     props.xMaxAtLeast,
     M,
     PW,
@@ -879,9 +898,12 @@ function decades(bottom: number, top: number): number[] {
   return out;
 }
 
-function ticks(top: number): number[] {
-  const step = top / 5;
-  return Array.from({ length: 6 }, (_, i) => +(i * step).toPrecision(12));
+function ticks(top: number, bottom = 0): number[] {
+  const step = (top - bottom) / 5;
+  return Array.from(
+    { length: 6 },
+    (_, i) => +(bottom + i * step).toPrecision(12),
+  );
 }
 
 /** Axis ticks: whole numbers with thousands separators (10,000 not 1.00e+4), small ones as
