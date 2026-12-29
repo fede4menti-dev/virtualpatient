@@ -467,7 +467,9 @@ test("a catalogue that failed to load is not reported as a spelling mistake", as
   await page.route("**/api/v1/demo/clinician/drugs", (r) =>
     r.fulfill({ status: 503 }),
   );
-  await page.route("**/api/v1/routes", (r) => r.fulfill({ json: [] }));
+  await page.route("**/api/v1/demo/clinician/routes", (r) =>
+    r.fulfill({ json: [] }),
+  );
   await page.goto("/regimens");
   const box = page.getByLabel("Find a drug with a model");
   await box.fill("mida");

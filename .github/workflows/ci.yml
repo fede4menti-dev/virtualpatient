@@ -51,6 +51,8 @@ jobs:
         run: uv run vp-tokens --check
       - name: "Design tokens: no literal colours, sizes, spacing or radii in web components"
         run: uv run vp-lint-web-tokens
+      - name: "Browser tests: every mocked URL is one the app actually calls"
+        run: uv run vp-lint-e2e-routes
       - name: "Assumptions: report text generated from MODEL_ASSUMPTIONS.md"
         run: uv run vp-assumptions --check
       - name: Tests

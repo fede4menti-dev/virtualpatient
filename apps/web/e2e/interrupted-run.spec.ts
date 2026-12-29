@@ -11,6 +11,23 @@ import { expect, test, type Page } from "@playwright/test";
 
 const SLOW = 4000;
 
+/**
+ * The drug list the interaction screen fills its example from.
+ *
+ * Without this the example leaves the victim medicine unset, the run is refused before any
+ * request goes out, and the test reads the refusal as the thing it was looking for. It
+ * passed for a while only because a real demo server happened to be running on port 8000
+ * (M-55, and M-36 and M-53 before it).
+ */
+const DRUGS = [
+  {
+    id: "drug_x",
+    name: "Drug X",
+    routes: ["iv_bolus", "oral"],
+    blocked_routes: {},
+  },
+];
+
 /** A server that answers slowly, so the tab can be left while the run is in flight. */
 async function slowServer(page: Page, path: string, body: object) {
   await page.route(path, async (route) => {
@@ -94,6 +111,7 @@ const CASES = [
     name: "Effect (expert)",
     tab: "effect",
     api: "**/api/v1/demo/pd",
+    urlPart: "/api/v1/demo/pd",
     body: fakeEffectRun(),
     fill: "Fill with example numbers",
     run: "Run",
@@ -101,7 +119,8 @@ const CASES = [
   {
     name: "Interactions (expert)",
     tab: "interaction",
-    api: "**/api/v1/demo/interaction",
+    api: "**/api/v1/demo/clinician/interaction",
+    urlPart: "/api/v1/demo/clinician/interaction",
     body: fakeInteractionRun(),
     fill: "Fill in made-up example",
     run: "Run interaction",
@@ -110,6 +129,7 @@ const CASES = [
     name: "Simple model",
     tab: "simple",
     api: "**/api/v1/demo/simulate",
+    urlPart: "/api/v1/demo/simulate",
     body: fakeSimpleRun(),
     fill: "Fill in made-up example",
     run: "Run simulation",
@@ -120,11 +140,21 @@ for (const c of CASES) {
   test(`${c.name}: leaving mid-run leaves a button that still works`, async ({
     page,
   }) => {
+    await page.route("**/api/v1/demo/clinician/drugs", (r) =>
+      r.fulfill({ json: DRUGS }),
+    );
     await slowServer(page, c.api, c.body);
     await page.goto(`/simulate?tab=${c.tab}`);
     await page.getByRole("button", { name: c.fill }).click();
+    const sent = page.waitForRequest((r) => r.url().includes(c.urlPart), {
+      timeout: 10_000,
+    });
     await page.getByRole("button", { name: c.run, exact: true }).click();
-    // Leave while it is still running.
+    // The whole test is about a run that is in flight, so hold here until one is. Without
+    // this the screen could refuse the form instead, and the test would go on to read the
+    // refusal as if it were the interruption (M-55).
+    await sent;
+
     await page.getByRole("tab", { name: "Doctor screen" }).click();
     await page.waitForTimeout(SLOW + 500);
     await page.getByRole("tab", { name: c.name }).click();
@@ -132,6 +162,12 @@ for (const c of CASES) {
     const button = page.getByRole("button", { name: c.run, exact: true });
     await expect(button).toBeVisible();
     await expect(button).toBeEnabled();
-    await expect(page.getByRole("alert")).toContainText("interrupted");
+    // Scoped to the sentence itself: a screen may show other alerts of its own, and the
+    // one that matters is the one saying the run did not finish.
+    const said = page.getByText(
+      /run was interrupted when you left this screen/,
+    );
+    await expect(said).toBeVisible();
+    await expect(said).toHaveAttribute("role", "alert");
   });
 }

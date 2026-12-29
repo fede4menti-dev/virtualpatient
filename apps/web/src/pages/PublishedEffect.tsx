@@ -13,6 +13,7 @@ import {
 } from "../sim/publishedPdApi";
 import { ASSUMPTIONS } from "../ui/assumptions";
 import { Num, type RangeHint } from "../ui/Field";
+import { TableScroller } from "../ui/TableScroller";
 import { FieldIssues, issuesSentence, useFieldIssues } from "../ui/fieldIssues";
 import { formatCount, formatNumber, unitsInText } from "../ui/format";
 import { routeName } from "../ui/routeNames";
@@ -430,30 +431,34 @@ function PublishedEffectForm() {
               Every number this used, and where it is printed (
               {formatCount(shown.parameters.length)})
             </summary>
-            <table className="vp-table">
-              <thead>
-                <tr>
-                  <th scope="col">Parameter</th>
-                  <th scope="col">Value</th>
-                  <th scope="col">Where it is printed</th>
-                  <th scope="col">Checked by a second person</th>
-                </tr>
-              </thead>
-              <tbody>
-                {shown.parameters.map((p) => (
-                  <tr key={p.key}>
-                    <td className="font-mono text-xs">{p.key}</td>
-                    <td className="vp-metric-value">
-                      {formatNumber(p.value)} {unitsInText(p.unit)}
-                    </td>
-                    <td className="text-sm">{unitsInText(p.source_locator)}</td>
-                    <td className="text-sm">
-                      {p.verified ? "yes" : "not yet"}
-                    </td>
+            <TableScroller label="where each number is printed and whether it is checked">
+              <table className="vp-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Parameter</th>
+                    <th scope="col">Value</th>
+                    <th scope="col">Where it is printed</th>
+                    <th scope="col">Checked by a second person</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {shown.parameters.map((p) => (
+                    <tr key={p.key}>
+                      <td className="pr-3 font-mono text-xs">{p.key}</td>
+                      <td className="vp-metric-value pr-3">
+                        {formatNumber(p.value)} {unitsInText(p.unit)}
+                      </td>
+                      <td className="text-sm">
+                        {unitsInText(p.source_locator)}
+                      </td>
+                      <td className="text-sm">
+                        {p.verified ? "yes" : "not yet"}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </TableScroller>
             <p className="pt-2 text-sm text-ink-2">
               Source: {shown.parameters[0]?.source ?? "not recorded"}
             </p>

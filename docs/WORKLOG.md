@@ -726,6 +726,58 @@ Checks: 13 model tests, 22 endpoint tests, 4 validation tests, 20 browser tests 
 screen, 1 on the validation page, 4 sync tests. Full gate green; 441 browser tests and 18
 Storybook baselines pass.
 
+## Mistake M-55 (2026-12-29): a test that passed because a server was up
+
+The Interactions case of `apps/web/e2e/interrupted-run.spec.ts` mocked
+`**/api/v1/demo/interaction`. The screen calls `/api/v1/demo/clinician/interaction`. The
+mock therefore caught nothing, the run went to the real demo server I had left running on
+port 8000, and the test passed on that server's genuine slowness. Run with no server, as CI
+runs it, the request failed at once, there was no run in flight to interrupt, and the test
+read the resulting error as the interruption it was looking for. The full suite caught it;
+I had read the earlier three-pass run as proof and moved on.
+
+This is the third time this trap has caught me (M-36, M-53), so the rule is now sharper
+than "stop the server first":
+
+1. Stop the demo API and the dev server before every suite run, including single-spec runs
+   while writing a test. A test written against a running server is a test of the server.
+2. A spec that mocks an endpoint asserts that the request went out, with
+   `page.waitForRequest`, before it asserts anything about what came back. A mock that
+   catches nothing is silent; a missing request is not.
+3. The URL goes in the spec copied from the `fetch(` line in `src/sim/*.ts`, not typed from
+   memory of what the route is called.
+4. Read the suite's own summary line, not the shell's exit code: the harness reported exit 0
+   for a run whose last line said `1 failed`.
+
+The same run also found a second thing worth keeping: the Interactions example cannot be
+filled without the drug list from the server, so the spec now mocks
+`/api/v1/demo/clinician/drugs` too.
+
+## Two guards added after the CI run (2026-12-29)
+
+The CI run that followed those commits found two things the local gate could not, and both
+now have a check that fails in the right place.
+
+**A draft the database refuses (F-200).** `kb/drafts/patient_equations.json` gave the
+levetiracetam label `"kind": "label"`. The source table takes `fda_label`. Every CI run
+with Postgres attached failed two tests on it, with a message naming a row UUID rather
+than the file, and locally the database tests are skipped so nothing said a word.
+The cause was two vocabularies that had never been compared: the draft model took
+`doi, pmid, guideline, book, label`, the database takes nine kinds including `fda_label`
+and not `label`, and the importer passes the kind through untouched. Correcting the draft
+alone would not have fixed it, because the model would then have refused the right word.
+The model's list is now the database's list word for word, and
+`packages/evidence/tests/test_draft_source_kinds.py` compares them in both directions,
+reading the database's out of the migration that creates the constraint.
+
+**A browser test that passed on a real server (F-201, M-55).** Described above. The new
+`vp-lint-e2e-routes` reads every API-shaped string in the browser tests and every API path
+the app has a literal for, resolving paths built from a base constant such as
+`${BASE}/${id}/runs`, and fails on a mock that matches none of them. It found a second one
+immediately: `regimen-builder.spec.ts` mocked `/api/v1/routes` for an app that calls
+`/api/v1/demo/clinician/routes`. Both guards were seen to fail on the real mistakes before
+being committed, and `tools/tests/test_lint_e2e_routes.py` checks the guard itself.
+
 ## Blocked / waiting for you
 - Make the GitHub repo private (Q9; only you can change visibility).
 - Second-person check of the 18 mepolizumab records against Tables 1 to 3 of Pouliquen et al. 2015 (Q3). Until that happens the published effect screen is capped at grade C.

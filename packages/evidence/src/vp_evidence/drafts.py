@@ -41,10 +41,30 @@ class DraftSource(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     key: str = Field(pattern=r"^[a-z][a-z0-9_]*$")
-    kind: Literal["doi", "pmid", "guideline", "book", "label"]
-    """How the source is identified. "label" is a medicines regulator's approved product
-    information, identified by its document id (for an FDA Structured Product Label, the
-    set id), which is public-domain text a value can be quoted from."""
+    kind: Literal[
+        "doi",
+        "pmid",
+        "fda_label",
+        "ema_epar",
+        "uk_smpc",
+        "guideline",
+        "dataset",
+        "book",
+        "test_fixture",
+    ]
+    """How the source is identified.
+
+    These are the database's own kinds, word for word: the source table's check constraint
+    in migration 0001 takes this list and nothing else, and the importer passes the kind
+    through untouched. When the two lists differed, a draft could load, validate and pass
+    every test that did not touch a database, then fail at import with a row dump instead
+    of a filename (docs/FAULT_LIST.md F-200). packages/evidence/tests/test_draft_source_kinds.py
+    fails if they drift apart again.
+
+    A regulator's approved product information is `fda_label`, `ema_epar` or `uk_smpc` by
+    the regulator that approved it, identified by its document id (for an FDA Structured
+    Product Label, the set id), which is public-domain text a value can be quoted from.
+    """
     identifier: str = Field(min_length=1)
     pmid: str | None = None
     title: str = Field(min_length=1)

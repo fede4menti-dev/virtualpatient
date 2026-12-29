@@ -1805,3 +1805,28 @@ them look like ideas rather than faults.
 - **What should happen**: a box that is refusing its value holds the run back, and the form names the box. The server's own check stays as the backstop: the screen must never be the only thing standing between a patient outside a model's population and an answer.
 - **How it was fixed**: the screen is wrapped in `FieldIssues`, and `onSubmit` turns a refused box into the run's own error message with `issuesSentence`, the same way the published model screen already named its boxes (F-191). Checked by "a patient outside the study's population is refused before anything is sent" in `apps/web/e2e/published-effect.spec.ts`, which fails if a POST goes out at all.
 - **Fixed**: [x]
+
+### F-199 On a phone the parameter table's locator column was clipped away, not scrollable
+- **Where**: Published effect, the "Every number this used, and where it is printed" table.
+- **How to see it**: open the screen at 390 px wide, run the example, open the table.
+- **What happens**: the table is 593 px wide in a 358 px box. The "Where it is printed" and "Checked by a second person" columns run off the right edge with no scrollbar and no sign that anything is missing, so on a phone the table shows a list of numbers with no sources. The whole reason that table exists is to say where each number is printed.
+- **What should happen**: the table scrolls sideways and says that it does, which is what `TableScroller` was written for after the same thing happened to the validation table (F-054).
+- **How it was fixed**: the table is wrapped in `TableScroller`, and the value, key and locator cells were given right padding so adjacent columns do not read as one run of text. Checked at 390 px by "on a phone the table scrolls sideways instead of clipping its last column" in `apps/web/e2e/published-effect.spec.ts`, and looked at in a real browser: 593 px of table in a 358 px box, hint shown, locator column fully readable once scrolled.
+- **Fixed**: [x]
+
+### F-200 A draft used a source kind the database refuses, and only a CI run with Postgres said so
+- **Where**: `kb/drafts/patient_equations.json`, the levetiracetam FDA label source. Not found by a tester: found by reading a CI log.
+- **How to see it**: run the knowledge-base import against a real database. Locally the database tests are skipped, so everything passes.
+- **What happens**: the source says `"kind": "label"`. The source table takes `fda_label`, not `label`, so every import fails with `CheckViolation: new row for relation "source" violates check constraint "source_kind_check"` and a row dump that names a UUID rather than the file. Two CI tests failed on it on every run that had Postgres attached, and the message points at the database rather than at the typo.
+- **What should happen**: a draft that the database will refuse is refused where it is written, naming the file, the source key and the kinds that are allowed.
+- **The real cause**: two vocabularies that had never been compared. `vp_evidence.drafts.DraftSource` took `doi, pmid, guideline, book, label`; the database takes `doi, pmid, fda_label, ema_epar, uk_smpc, guideline, dataset, book, test_fixture`. The importer passes the kind through untouched, so the only word they agreed on for a regulator's label was one the database would not accept. Correcting the draft alone would have been a plaster: the model would then have refused the right word.
+- **How it was fixed**: the draft model's list is now the database's list, word for word, and the draft says `fda_label`. `packages/evidence/tests/test_draft_source_kinds.py` compares the two lists in both directions, reading the database's out of the migration that creates the constraint, and separately checks every draft against them. Seen to fail on the old value.
+- **Fixed**: [x]
+
+### F-201 A browser test mocked a URL the app never calls, and passed on a real server instead
+- **Where**: `apps/web/e2e/interrupted-run.spec.ts`, the Interactions case; and `apps/web/e2e/regimen-builder.spec.ts`, which mocked `/api/v1/routes` for an app that calls `/api/v1/demo/clinician/routes`.
+- **How to see it**: stop the demo API, then run the spec. With the server up it passes; with it down it fails, which is the wrong way round for a test that mocks its server.
+- **What happens**: Playwright's `page.route` with a pattern nothing matches is silent. The request went to the real demo server I had left running on port 8000, and the test passed on that server's genuine slowness. With no server the request failed at once, so there was no run in flight to interrupt, and the test read the resulting error as the interruption it was looking for.
+- **What should happen**: a mocked URL that the app never requests is a typo, and nothing about it should be quiet.
+- **How it was fixed**: `vp-lint-e2e-routes` reads every API-shaped string in the browser tests and every API path the app has a literal for, resolving paths built from a base constant, and fails on a mock that matches none of them. It is in `tools/check_all.sh` and in CI. The two wrong URLs were corrected, the interrupted-run spec now waits for the request before it asserts anything, and `tools/tests/test_lint_e2e_routes.py` checks the guard itself. Seen to fail on the original typo.
+- **Fixed**: [x]

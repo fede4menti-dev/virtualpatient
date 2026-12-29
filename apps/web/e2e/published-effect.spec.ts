@@ -267,6 +267,35 @@ test("every number is listed with the table it is printed in", async ({
   await expect(row).toContainText("not yet");
 });
 
+test("on a phone the table scrolls sideways instead of clipping its last column", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await withServer(page);
+  await open(page);
+  await runExample(page);
+  await page
+    .getByText(/Every number this used, and where it is printed/)
+    .click();
+  // The locator column is the reason the table exists, so on a narrow screen it has to be
+  // reachable rather than clipped away (F-199, and F-054 before it). A real run has 17 rows
+  // with long locators; this mock has one, so the check is that the scroller is in place
+  // and the column is on screen, not that this particular table overflows.
+  const box = page.locator('[data-testid="parameters"] .overflow-x-auto');
+  await expect(box).toHaveCount(1);
+  await box.evaluate((el) => el.scrollTo({ left: el.scrollWidth }));
+  const cell = page
+    .locator('[data-testid="parameters"] tbody tr')
+    .first()
+    .locator("td")
+    .nth(2);
+  await expect(cell).toContainText("Table 3");
+  const seen = await cell.boundingBox();
+  expect(seen).not.toBeNull();
+  expect(seen?.x ?? -1).toBeGreaterThanOrEqual(0);
+  expect((seen?.x ?? 0) + (seen?.width ?? 0)).toBeLessThanOrEqual(391);
+});
+
 test("says why the grade is not higher", async ({ page }) => {
   await withServer(page);
   await open(page);
