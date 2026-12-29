@@ -1,5 +1,6 @@
 import { CircleCheck, CircleDashed, CircleMinus } from "lucide-react";
 import { useEffect, useState } from "react";
+import { Link } from "react-router";
 import { useBannerPatient } from "../shell/ShellContext";
 import { useRanges } from "../shell/useRanges";
 import { serverMessage } from "../sim/demoApi";
@@ -296,6 +297,21 @@ export function Patients() {
         <p className="text-sm text-ink-2" data-testid="not-built">
           Not in the builder yet: conditions, allergies, current medicines,
           pregnancy and lactation, lifestyle.
+        </p>
+        {/* People look for the file import here, because this is the screen about the
+            patient, and it lives on the doctor screen instead (F-202). Say where it is
+            rather than move it: the import fills in a run, not this preview. */}
+        <p className="text-sm text-ink-2" data-testid="where-import-is">
+          To read a lab report PDF, a FHIR R4 record or a CSV of labs instead of
+          typing, use{" "}
+          <Link
+            to="/simulate"
+            className="underline underline-offset-2 hover:no-underline"
+          >
+            Simulate
+          </Link>
+          , which fills the patient in from the file and shows where on the page
+          it found each value. This preview does not read files.
         </p>
       </nav>
 

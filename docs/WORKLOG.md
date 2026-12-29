@@ -814,6 +814,34 @@ immediately: `regimen-builder.spec.ts` mocked `/api/v1/routes` for an app that c
 `/api/v1/demo/clinician/routes`. Both guards were seen to fail on the real mistakes before
 being committed, and `tools/tests/test_lint_e2e_routes.py` checks the guard itself.
 
+## Another tester pass (2026-12-29)
+
+Drove the app as a person would rather than as a test would: walked every route, pressed
+what is there, and typed what a tired person types.
+
+**Clean**: all nine screens and the 404 page, with no console error, no failed request and
+no sideways overflow at 1280 px.
+
+**F-202, the file import is on the screen nobody looks on.** Someone who asks "where do I
+put my blood test PDF?" opens Patient builder, which takes measurements by hand and says
+nothing about reading a file; the home page even described that screen as "typed in or
+imported from a FHIR record". The only file input in the app is on the doctor screen.
+Patient builder now names what the reader accepts and links to it, and says plainly that
+the preview does not read files. The import itself stays where it is: it fills in a run,
+and the builder stores nothing, so moving it would make a file look saved.
+
+**F-203, a decimal comma became a ten-fold dose.** Typing `2,5` in Dose gave `25`, and the
+browser reported it valid with `valueAsNumber` 25, so nothing downstream could tell.
+`88,4` gave `884`. Most of the world writes a decimal comma. This is the worst kind of
+quiet mistake and it was in every numeric box in the app.
+
+The first fix made it worse, which is worth writing down: turning the comma into a point as
+it is typed gave `5`, because a number input cannot hold `2.` at all. The working version
+catches the comma before the browser sees it, keeps what was in the box, and lets the next
+digits be the fraction, with a note underneath saying a comma was read that way. Nine
+browser tests cover it on the doctor screen's real boxes, including `,5` as 0.5, `2,`
+standing as 2, and a comma left waiting not turning a later number into a fraction.
+
 ## Blocked / waiting for you
 - Make the GitHub repo private (Q9; only you can change visibility).
 - Second-person check of the 18 mepolizumab records against Tables 1 to 3 of Pouliquen et al. 2015 (Q3). Until that happens the published effect screen is capped at grade C.

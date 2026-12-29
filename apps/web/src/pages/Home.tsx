@@ -12,7 +12,9 @@ const STEPS = [
     n: 1,
     to: "/patients",
     title: "Describe the patient",
-    text: "Sex, age and kidney function, typed in or imported from a FHIR record.",
+    // Reading a file happens on the doctor screen, not here, so this says where by step
+    // number rather than promising an import this screen does not have (F-202).
+    text: "Sex, age and kidney function, typed in by hand. To read them from a lab report PDF, a FHIR record or a CSV instead, start at step 3.",
   },
   {
     n: 2,

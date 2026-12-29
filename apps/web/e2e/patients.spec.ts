@@ -511,3 +511,17 @@ test("a typed zero is refused in the box, not reported as empty", async ({
   await page.getByLabel(/^Serum creatinine/).fill("70");
   await expect(alert).toHaveCount(0);
 });
+
+test("the file import is findable from the screen people look on", async ({
+  page,
+}) => {
+  // F-202: the import lives on the doctor screen, and this is the screen about the patient.
+  await page.goto("/patients");
+  const where = page.getByTestId("where-import-is");
+  await expect(where).toContainText(/lab report PDF/i);
+  const link = where.getByRole("link", { name: "Simulate" });
+  await expect(link).toHaveAttribute("href", "/simulate");
+  await link.click();
+  await expect(page).toHaveURL(/\/simulate/);
+  await expect(page.locator("input[type=file]")).toHaveCount(1);
+});

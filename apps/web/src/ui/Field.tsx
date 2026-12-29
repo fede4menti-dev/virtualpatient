@@ -1,4 +1,4 @@
-import { useEffect, useId, type ReactNode } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 
 import { useRegisterIssue } from "./fieldIssues";
 
@@ -155,6 +155,29 @@ export function Num({
   positive = false,
 }: NumProps) {
   const id = useId();
+  // A comma typed into a number box is dropped by the browser without a word, so "2,5"
+  // becomes 25: a ten-fold dose, which the browser then reports as perfectly valid (F-203).
+  // Most of the world writes a decimal comma, so this reads it as a decimal point instead.
+  //
+  // It has to be done in two steps. A number input cannot hold "2." at all (setting it
+  // empties the box), so the comma cannot simply be turned into a point as it is typed.
+  // Instead the comma is caught before the browser sees it, what was in the box is kept,
+  // and when the next digits arrive they become the fraction: "2" then "," then "5" is
+  // read as 2.5, and ",5" with an empty box as 0.5. The box says a comma was read that
+  // way, so nothing changes quietly.
+  //
+  // `selectionStart` is null on a number input, so this assumes the caret is at the end,
+  // which is where typing leaves it. If someone had clicked into the middle, the number on
+  // screen is visibly odd and the note says why, rather than being wrong and silent.
+  const [awaitingFraction, setAwaitingFraction] = useState<string | null>(null);
+  const [readComma, setReadComma] = useState(false);
+  // A comma waiting for its fraction is only ever about the value it was typed into. If the
+  // box changes by any other route (cleared, filled from an import, a new patient loaded),
+  // the wait is over, so the next digit typed is a digit and not a fraction.
+  useEffect(() => {
+    if (awaitingFraction !== null && value !== awaitingFraction)
+      setAwaitingFraction(null);
+  }, [value, awaitingFraction]);
   const hintId = `${id}-hint`;
   const helpId = `${id}-help`;
   const problem = rangeProblem(value, hints);
@@ -236,7 +259,36 @@ export function Num({
         value={value}
         aria-describedby={described || undefined}
         aria-invalid={blocking ? true : undefined}
-        onChange={onChange}
+        onChange={(e) => {
+          const raw = e.target.value;
+          if (
+            awaitingFraction !== null &&
+            raw.startsWith(awaitingFraction) &&
+            raw.length > awaitingFraction.length
+          ) {
+            const fraction = raw.slice(awaitingFraction.length);
+            setAwaitingFraction(null);
+            onChange({
+              target: { value: `${awaitingFraction || "0"}.${fraction}` },
+            });
+            return;
+          }
+          setAwaitingFraction(null);
+          // The note belongs to the number it describes, so it stays while that number is
+          // still being edited and goes once there is no decimal point left to explain.
+          if (!raw.includes(".")) setReadComma(false);
+          onChange(e);
+        }}
+        onBlur={() => setAwaitingFraction(null)}
+        onBeforeInput={(e) => {
+          const typedChar = (e as unknown as { data: string | null }).data;
+          if (typedChar !== "," && typedChar !== "\u066B") return;
+          // The browser would drop it. Keep it instead, as a decimal point to come.
+          e.preventDefault();
+          if (value.includes(".")) return;
+          setAwaitingFraction(value);
+          setReadComma(true);
+        }}
         // A mouse wheel over a focused number input changes it in every browser. A dose must
         // never change because someone scrolled the page.
         onWheel={(e) => e.currentTarget.blur()}
@@ -255,6 +307,11 @@ export function Num({
           ))}
         </ul>
       )}
+      {readComma && !message ? (
+        <p className="vp-field-message" data-testid="field-comma">
+          A comma was read as a decimal point. Check the number before you run.
+        </p>
+      ) : null}
       {message ? (
         <p
           className={`vp-field-message ${blocking ? "vp-field-message-blocking" : ""}`}

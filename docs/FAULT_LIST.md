@@ -1830,3 +1830,21 @@ them look like ideas rather than faults.
 - **What should happen**: a mocked URL that the app never requests is a typo, and nothing about it should be quiet.
 - **How it was fixed**: `vp-lint-e2e-routes` reads every API-shaped string in the browser tests and every API path the app has a literal for, resolving paths built from a base constant, and fails on a mock that matches none of them. It is in `tools/check_all.sh` and in CI. The two wrong URLs were corrected, the interrupted-run spec now waits for the request before it asserts anything, and `tools/tests/test_lint_e2e_routes.py` checks the guard itself. Seen to fail on the original typo.
 - **Fixed**: [x]
+
+### F-202 The file import is on the screen nobody looks on
+- **Where**: `/patients` (Patient builder) and `/simulate` (doctor screen). Found by looking for the upload the way the person who asked for it would: opening the screen about the patient and reading what is there.
+- **How to see it**: ask "where do I put my blood test PDF?", then open Patient builder. It takes measurements by hand, says what is not built yet, and says nothing about reading a file. The home page's line about this screen even reads "typed in or imported from a FHIR record", which points at a screen that cannot import.
+- **What happens**: the only file input in the app is on the doctor screen, under Simulate. Someone who does not already know that types every value by hand, or concludes the import is not there.
+- **What should happen**: the screen about the patient says where the import is and links to it.
+- **Why not just move the import**: the import fills in a run (patient plus regimen plus what it could not read), and the builder is a preview that stores nothing. Moving it would make it look as though the file had been saved. A pointer is the honest fix.
+- **How it was fixed**: Patient builder now carries a line naming what the reader accepts (lab report PDF, FHIR R4, CSV labs), linking to Simulate, and saying plainly that this preview does not read files. A browser test follows the link and checks a file input is there when it arrives.
+- **Fixed**: [x]
+
+### F-203 A decimal comma became a ten-fold dose, and the browser called it valid
+- **Where**: every numeric box in the app (`Num` in `apps/web/src/ui/Field.tsx`). Found by typing what a tired person types: units in the box, spaces, and a decimal comma.
+- **How to see it**: on the doctor screen, type `2,5` in Dose. The box holds `25`.
+- **What happens**: `<input type="number">` drops a comma without a word. `2,5` becomes `25`, `88,4` becomes `884`, `0,125` becomes `0125`. The browser then reports `validity.valid` as true and `valueAsNumber` as 25, so nothing downstream has any way to know. Most of the world writes a decimal comma, including every country whose first language is not English, and a ten-fold dose read from a typed comma is exactly the quiet mistake this app exists to prevent.
+- **What should happen**: the number the person wrote is the number used, or they are told it was not.
+- **Why it took two tries**: a number input cannot hold `2.` at all (setting that value empties the box), so turning the comma into a point as it is typed does not work: the first attempt made `2,5` read as `5`, which is worse. The comma is now caught before the browser sees it, what was in the box is kept, and the next digits become the fraction. `,5` reads as 0.5, `2,` stands as 2, and `selectionStart` being null on a number input means the caret is assumed to be where typing leaves it, at the end.
+- **How it was fixed**: `Num` reads a decimal comma (and the Arabic decimal separator) as a decimal point, and says underneath that it did, so nothing changes quietly. The note stays while that number is still being edited and goes when the decimal point does. A comma waiting for its fraction is cleared when the box is left or changed by any other route, so it cannot turn a later number into a fraction. Nine browser tests cover it, on the doctor screen's real boxes.
+- **Fixed**: [x]
