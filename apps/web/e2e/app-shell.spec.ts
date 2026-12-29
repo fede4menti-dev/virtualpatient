@@ -333,3 +333,65 @@ test("the footer names the evidence and the code behind the result on screen", a
   await expect(page.getByTestId("kb-snapshot")).toHaveText("KB snapshot: none");
   await expect(page.getByTestId("model-version")).toHaveText("Model: none");
 });
+
+test("the first screen names the drug models this build can run", async ({
+  page,
+}) => {
+  // Covers: REQ-060
+  // Which drugs an app covers is the first thing a reader wants, and it used to be
+  // findable only by opening Simulate and reading two tabs (docs/FAULT_LIST.md F-194).
+  await page.route("**/api/v1/demo/clinician/drugs", (r) =>
+    r.fulfill({
+      json: [
+        {
+          id: "drug_x",
+          name: "Drug X",
+          routes: ["iv_bolus"],
+          blocked_routes: {},
+        },
+      ],
+    }),
+  );
+  await page.route("**/api/v1/demo/poppk/drugs", (r) =>
+    r.fulfill({
+      json: {
+        drugs: [
+          {
+            drug_id: "drug_y",
+            name: "Drug Y",
+            routes: ["iv_infusion"],
+            blocked_routes: {},
+            population_note: "n",
+            model_note: "n",
+            needs_mannitol_answer: false,
+            covariate_ranges: [],
+          },
+        ],
+        not_shipped: {},
+      },
+    }),
+  );
+  await page.goto("/");
+  const models = page.getByRole("heading", {
+    name: "Drug models in this build",
+  });
+  await expect(models).toBeVisible();
+  const list = page.locator("ul").filter({ hasText: "Drug X" });
+  await expect(list).toContainText("Drug Y");
+  await expect(list).toContainText("Intravenous bolus");
+  await expect(list).toContainText("Intravenous infusion");
+  // Grade D, said on the first screen and not only inside a result.
+  await expect(page.getByText(/Every model here is grade D/)).toBeVisible();
+});
+
+test("a server that cannot be asked about models says so without an alert", async ({
+  page,
+}) => {
+  await page.route("**/api/v1/demo/clinician/drugs", (r) => r.abort("failed"));
+  await page.route("**/api/v1/demo/poppk/drugs", (r) => r.abort("failed"));
+  await page.route("**/health", (r) => r.abort("failed"));
+  await page.goto("/");
+  await expect(
+    page.getByText(/could not be asked which models it has/),
+  ).toBeVisible();
+});

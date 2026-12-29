@@ -1,9 +1,7 @@
 import { Ban, CircleDashed, FlaskConical } from "lucide-react";
-import { useEffect, useState } from "react";
 import { Link } from "react-router";
 
-import { listDrugs, type DrugInfo } from "../sim/clinicianApi";
-import { popPkDrugs } from "../sim/poppkApi";
+import { useModels, type ModelLoad, type ModelRow } from "../sim/models";
 import { EmptyState } from "../ui/EmptyState";
 import { TableScroller } from "../ui/TableScroller";
 import { FoldErrorAxes } from "../components/FoldErrorAxes";
@@ -31,27 +29,7 @@ export const ACCEPTANCE = {
   reportedBands: [1.25, 1.5, 2],
 } as const;
 
-/**
- * One drug model the app can run, whichever engine runs it.
- *
- * The app has two: the whole-body physiology engine, whose drug values are typed in or read
- * from the knowledge base, and the published population models, whose parameters come from
- * one paper each. Both predict blood levels and neither is validated, so both belong in this
- * table: listing only one told the reader the app had one model when it had two
- * (docs/FAULT_LIST.md F-194).
- */
-interface ModelRow extends DrugInfo {
-  /** Where this model's numbers come from, in the reader's words. */
-  engine: string;
-}
-
-type Load =
-  | { kind: "loading" }
-  | { kind: "ready"; drugs: ModelRow[] }
-  | { kind: "error"; message: string };
-
-const WHOLE_BODY = "Whole-body physiology and knowledge-base drug values";
-const PUBLISHED = "Published population model";
+type Load = ModelLoad;
 
 const pct = (f: number) => `${formatNumber(f * 100)}%`;
 
@@ -323,37 +301,7 @@ function Coverage({ drugs }: { drugs: ModelRow[] }) {
 }
 
 export function ValidationPage() {
-  const [load, setLoad] = useState<Load>({ kind: "loading" });
-  useEffect(() => {
-    let live = true;
-    // Both engines, asked at once. A server that serves neither is an error; a server that
-    // serves one is not, because an older server has no published models to offer and the
-    // page should still report on what it does have (F-194).
-    void Promise.all([listDrugs(), popPkDrugs()]).then(([whole, published]) => {
-      if (!live) return;
-      const rows: ModelRow[] = [];
-      if (whole.ok)
-        rows.push(...whole.data.map((d) => ({ ...d, engine: WHOLE_BODY })));
-      if (published.ok)
-        rows.push(
-          ...published.data.drugs.map((d) => ({
-            id: d.drug_id,
-            name: d.name,
-            routes: d.routes,
-            blocked_routes: d.blocked_routes,
-            engine: PUBLISHED,
-          })),
-        );
-      setLoad(
-        whole.ok || published.ok
-          ? { kind: "ready", drugs: rows }
-          : { kind: "error", message: whole.message },
-      );
-    });
-    return () => {
-      live = false;
-    };
-  }, []);
+  const load: Load = useModels();
 
   return (
     <section aria-labelledby="page-title" className="space-y-6">

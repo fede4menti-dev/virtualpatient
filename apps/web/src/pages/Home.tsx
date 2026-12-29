@@ -2,6 +2,9 @@ import { Link } from "react-router";
 
 import { SavedPatients } from "../components/SavedPatients";
 import { NAV } from "../routes";
+import { useModels } from "../sim/models";
+import { routeName } from "../ui/routeNames";
+import { Loading, Skeleton } from "../ui/Skeleton";
 
 /** The steps of one run, in order (a real sequence, so they are numbered). */
 const STEPS = [
@@ -30,6 +33,67 @@ const STEPS = [
     text: "Change one thing and compare, or download a report with its sources.",
   },
 ];
+
+/**
+ * The drug models this build can run, named on the first screen.
+ *
+ * Which drugs a pharmacology app covers is the first thing anyone wants to know, and it
+ * used to be findable only by opening Simulate and reading two tabs. Both engines are
+ * asked, so the list is what the server actually has, not a list kept by hand.
+ */
+function Models() {
+  const load = useModels();
+  return (
+    <div className="max-w-4xl space-y-3">
+      <h2 className="text-xl font-semibold">Drug models in this build</h2>
+      {load.kind === "loading" && (
+        <Loading label="Loading the drug models">
+          <Skeleton className="h-16 w-full" />
+        </Loading>
+      )}
+      {load.kind === "error" && (
+        <p className="text-ink-2">
+          The server could not be asked which models it has ({load.message}).
+          Open Simulate to see what it offers.
+        </p>
+      )}
+      {load.kind === "ready" && load.drugs.length === 0 && (
+        <p className="text-ink-2">
+          This server has no drug model loaded, so nothing can be simulated on
+          it yet.
+        </p>
+      )}
+      {load.kind === "ready" && load.drugs.length > 0 && (
+        <>
+          <ul className="grid gap-px overflow-hidden rounded-md border border-line bg-line sm:grid-cols-2">
+            {load.drugs.map((d) => (
+              <li key={d.id} className="space-y-1 bg-surface p-4">
+                <span className="block font-semibold">{d.name}</span>
+                <span className="block text-sm text-ink-2">{d.engine}</span>
+                <span className="block text-sm">
+                  {d.routes.length > 0
+                    ? d.routes.map(routeName).join(", ")
+                    : "No route open yet"}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <p className="text-ink-2">
+            Every model here is grade D: the records behind it were extracted
+            with AI assistance and nobody has checked them against the papers,
+            and no prediction has been compared with a measured blood level.{" "}
+            <Link
+              to="/validate"
+              className="font-semibold underline decoration-line-strong underline-offset-4"
+            >
+              What validation would take
+            </Link>
+          </p>
+        </>
+      )}
+    </div>
+  );
+}
 
 export function Home() {
   return (
@@ -64,6 +128,8 @@ export function Home() {
           </li>
         ))}
       </ol>
+
+      <Models />
 
       <div className="max-w-4xl">
         <SavedPatients compact />
