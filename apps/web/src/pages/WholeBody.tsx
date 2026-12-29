@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent } from "react";
-import { useKept } from "../shell/keptState";
+import { INTERRUPTED, useInterruptedRun, useKept } from "../shell/keptState";
 import { useRanges } from "../shell/useRanges";
 import { FieldIssues, issuesSentence, useFieldIssues } from "../ui/fieldIssues";
 
@@ -157,6 +157,13 @@ function WholeBodyForm() {
   const [allKp, setAllKp] = useKept("whole.allKp", "");
   const [run, setRun] = useKept<Run>("whole.run", { kind: "idle" });
   const abort = useRef<AbortController | null>(null);
+  // A run left in flight when the reader switched tabs: no controller came back with
+  // it, so it is reported as interrupted rather than left spinning (F-197).
+  useInterruptedRun(
+    setRun,
+    abort,
+    (): Run => ({ kind: "error", message: INTERRUPTED }),
+  );
   // The inputs the shown result came from, so an edited field marks it out of date.
   const [ranWith, setRanWith] = useState<string | null>(null);
   const stamp = inputStamp([

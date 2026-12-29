@@ -33,7 +33,7 @@ import { inputStamp, StaleBanner } from "../ui/StaleResult";
 import { forSex } from "../sim/rangesApi";
 import { useRanges } from "../shell/useRanges";
 import { FieldIssues, issuesSentence, useFieldIssues } from "../ui/fieldIssues";
-import { useKept } from "../shell/keptState";
+import { INTERRUPTED, useInterruptedRun, useKept } from "../shell/keptState";
 import { Link, useLocation } from "react-router";
 import { MAX_DOSES, type DoctorPrefill } from "./RegimenBuilder";
 import {
@@ -132,22 +132,6 @@ function DoctorForm() {
   // The inputs the shown result was worked out from. Compared with the form on every render,
   // so an edited field marks the result stale instead of leaving it looking current.
   const [ranWith, setRanWith] = useKept<string | null>("doctor.ranWith", null);
-  // A run that was in flight when the screen went away has no controller to come back to, so
-  // it cannot be waited for: it is reported as interrupted rather than left spinning.
-  useEffect(() => {
-    setRun((r) =>
-      r.kind === "running" && abort.current === null
-        ? {
-            kind: "error",
-            message:
-              "The run was interrupted when you left this screen, so there is no result for these inputs. Press Simulate to run it again.",
-            prev: r.prev,
-          }
-        : r,
-    );
-    // Once, on mount: this is about what the screen came back to, not about later runs.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
   const stamp = inputStamp([
     sex,
     age,
@@ -240,6 +224,20 @@ function DoctorForm() {
     setCreat(p.creatinine_umol_l === null ? "" : String(p.creatinine_umol_l));
   };
   const abort = useRef<AbortController | null>(null);
+  // A run left in flight when the reader went elsewhere: no controller came back with it,
+  // so it is reported as interrupted rather than left spinning (shared with the expert
+  // tabs, F-197).
+  useInterruptedRun(
+    setRun,
+    abort,
+    (r): Run => ({
+      kind: "error",
+      message: INTERRUPTED,
+      // Keep whatever finished result was on screen: an interrupted run is a reason to
+      // say so, not a reason to throw away the last answer the reader had.
+      prev: r.kind === "running" ? r.prev : undefined,
+    }),
+  );
 
   useEffect(() => {
     void listDrugs().then((o) => setDrugs(o.ok ? o.data : o.message));
