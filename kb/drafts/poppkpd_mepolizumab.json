@@ -1,0 +1,316 @@
+{
+ "bundle_id": "poppkpd_mepolizumab",
+ "extracted_by": "claude-assisted-draft",
+ "extraction_method": "assisted",
+ "sources": [
+  {
+   "key": "pouliquen_2015",
+   "kind": "doi",
+   "identifier": "10.5414/CP202446",
+   "pmid": "26445140",
+   "title": "Characterization of the relationship between dose and blood eosinophil response following subcutaneous administration of mepolizumab",
+   "year": 2015,
+   "url": "https://doi.org/10.5414/CP202446",
+   "full_text_access": "PMC4647865, full text read 2026-12-29 through PubMed Central. The article states: 'This is an open-access article distributed under the terms of the Creative Commons Attribution License, which permits unrestricted use, distribution, and reproduction in any medium, provided the original work is properly cited.' with '(c) Dustri-Verlag Dr. K. Feistle 2015'. PubMed Central's own licence field reads CC BY 2.5 (https://creativecommons.org/licenses/by/2.5/), commercial use and derivatives both allowed."
+  }
+ ],
+ "records": [
+  {
+   "key": "mepolizumab.cl_iv",
+   "entity_type": "drug",
+   "value": "0.210",
+   "unit": "L/day",
+   "dimension": "[length] ** 3 / [time]",
+   "population": {
+    "description": "70 adults with mild asthma and raised blood eosinophils, 18-63 years, 42.0-160.0 kg, 94% White, given mepolizumab 12.5, 125 or 250 mg subcutaneously or 75 mg intravenously every 4 weeks for 3 doses (Table 1)"
+   },
+   "source": "pouliquen_2015",
+   "source_locator": "Table 2, 'Parameters (IV)' block, row 'CL (L/day)': 0.210 (0.189 - 0.232), BSV 23.3%",
+   "check": "primary_text",
+   "dosing_critical": true,
+   "ci_low": "0.189",
+   "ci_high": "0.232",
+   "ci_level": "0.95",
+   "note": "Plasma clearance from the intravenous arm. The subcutaneous arm reports CL/F 0.310 L/day, which is the same clearance divided by an unmeasured bioavailability; only the IV value is a clearance."
+  },
+  {
+   "key": "mepolizumab.cl_iv_bsv",
+   "entity_type": "drug",
+   "value": "23.3",
+   "unit": "percent",
+   "dimension": "[]",
+   "population": {
+    "description": "70 adults with mild asthma and raised blood eosinophils, 18-63 years, 42.0-160.0 kg, 94% White, given mepolizumab 12.5, 125 or 250 mg subcutaneously or 75 mg intravenously every 4 weeks for 3 doses (Table 1)"
+   },
+   "source": "pouliquen_2015",
+   "source_locator": "Table 2, 'Parameters (IV)' block, row 'CL (L/day)', BSV column: 23.3%",
+   "check": "primary_text",
+   "dosing_critical": true,
+   "note": "Between-subject variability on clearance, as a coefficient of variation. The paper's own footnote gives the conversion it used: %CV = 100 x SQRT(exp(ETA) - 1)."
+  },
+  {
+   "key": "mepolizumab.vc_iv",
+   "entity_type": "drug",
+   "value": "3.60",
+   "unit": "L",
+   "dimension": "[length] ** 3",
+   "population": {
+    "description": "70 adults with mild asthma and raised blood eosinophils, 18-63 years, 42.0-160.0 kg, 94% White, given mepolizumab 12.5, 125 or 250 mg subcutaneously or 75 mg intravenously every 4 weeks for 3 doses (Table 1)"
+   },
+   "source": "pouliquen_2015",
+   "source_locator": "Table 2, 'Parameters (IV)' block, row 'Vc (L)': 3.60 (3.19 - 4.05), BSV 17.2%",
+   "check": "primary_text",
+   "dosing_critical": true,
+   "ci_low": "3.19",
+   "ci_high": "4.05",
+   "ci_level": "0.95",
+   "note": "Central volume from the intravenous arm."
+  },
+  {
+   "key": "mepolizumab.vc_iv_bsv",
+   "entity_type": "drug",
+   "value": "17.2",
+   "unit": "percent",
+   "dimension": "[]",
+   "population": {
+    "description": "70 adults with mild asthma and raised blood eosinophils, 18-63 years, 42.0-160.0 kg, 94% White, given mepolizumab 12.5, 125 or 250 mg subcutaneously or 75 mg intravenously every 4 weeks for 3 doses (Table 1)"
+   },
+   "source": "pouliquen_2015",
+   "source_locator": "Table 2, 'Parameters (IV)' block, row 'Vc (L)', BSV column: 17.2%",
+   "check": "primary_text",
+   "dosing_critical": true,
+   "note": "Between-subject variability on the central volume, as a coefficient of variation."
+  },
+  {
+   "key": "mepolizumab.vp_iv",
+   "entity_type": "drug",
+   "value": "3.56",
+   "unit": "L",
+   "dimension": "[length] ** 3",
+   "population": {
+    "description": "70 adults with mild asthma and raised blood eosinophils, 18-63 years, 42.0-160.0 kg, 94% White, given mepolizumab 12.5, 125 or 250 mg subcutaneously or 75 mg intravenously every 4 weeks for 3 doses (Table 1)"
+   },
+   "source": "pouliquen_2015",
+   "source_locator": "Table 2, 'Parameters (IV)' block, row 'Vp (L)': 3.56, no confidence interval, BSV 'NA'",
+   "check": "primary_text",
+   "dosing_critical": true,
+   "note": "Peripheral volume. The table's footnote says plainly that 'Vp, Vp/F and WSB (95% CI) were calculated post-hoc' and that 'Vp and Vp/F estimates are derived from their composite parameters', so this is the authors' own derivation Vc x Kcp / Kpc = 3.60 x 0.280 / 0.283, not a fitted parameter: it has no interval, and no between-subject variability was estimated."
+  },
+  {
+   "key": "mepolizumab.kcp_iv",
+   "entity_type": "drug",
+   "value": "0.280",
+   "unit": "1/day",
+   "dimension": "1 / [time]",
+   "population": {
+    "description": "70 adults with mild asthma and raised blood eosinophils, 18-63 years, 42.0-160.0 kg, 94% White, given mepolizumab 12.5, 125 or 250 mg subcutaneously or 75 mg intravenously every 4 weeks for 3 doses (Table 1)"
+   },
+   "source": "pouliquen_2015",
+   "source_locator": "Table 2, 'Parameters (IV)' block, row 'Kcp (/day)': 0.280 (0.214 - 0.367), BSV 60.6%",
+   "check": "primary_text",
+   "dosing_critical": true,
+   "ci_low": "0.214",
+   "ci_high": "0.367",
+   "ci_level": "0.95",
+   "note": "Rate constant from the central to the peripheral compartment. The subcutaneous arm fixed this to the intravenous value rather than fitting it again."
+  },
+  {
+   "key": "mepolizumab.kpc_iv",
+   "entity_type": "drug",
+   "value": "0.283",
+   "unit": "1/day",
+   "dimension": "1 / [time]",
+   "population": {
+    "description": "70 adults with mild asthma and raised blood eosinophils, 18-63 years, 42.0-160.0 kg, 94% White, given mepolizumab 12.5, 125 or 250 mg subcutaneously or 75 mg intravenously every 4 weeks for 3 doses (Table 1)"
+   },
+   "source": "pouliquen_2015",
+   "source_locator": "Table 2, 'Parameters (IV)' block, row 'Kpc (/day)': 0.283 (0.233 - 0.344), BSV 'NA'",
+   "check": "primary_text",
+   "dosing_critical": true,
+   "ci_low": "0.233",
+   "ci_high": "0.344",
+   "ci_level": "0.95",
+   "note": "Rate constant from the peripheral to the central compartment. No between-subject variability was estimated on it."
+  },
+  {
+   "key": "mepolizumab.pd_baseline",
+   "entity_type": "drug",
+   "value": "0.710",
+   "unit": "1/nL",
+   "dimension": "1 / [length] ** 3",
+   "population": {
+    "description": "70 adults with mild asthma and raised blood eosinophils, 18-63 years, 42.0-160.0 kg, 94% White, given mepolizumab 12.5, 125 or 250 mg subcutaneously or 75 mg intravenously every 4 weeks for 3 doses (Table 1)"
+   },
+   "source": "pouliquen_2015",
+   "source_locator": "Table 3, row 'KRO (GI/L)': 0.710 (0.642 - 0.784), BSV 38.5%. The footnote defines 'KRO = blood eosinophils baseline'",
+   "check": "primary_text",
+   "dosing_critical": true,
+   "ci_low": "0.642",
+   "ci_high": "0.784",
+   "ci_level": "0.95",
+   "note": "The baseline blood eosinophil count the turnover model starts from, which the paper's own supplemental legend equates to Kin/Kout. GI/L is giga-cells per litre, that is 10^9 cells per litre, which is the same number as 1/nL and as the 'cells per microlitre' the text uses divided by 1000; this record keeps the paper's number and states the unit in a form the units registry can parse."
+  },
+  {
+   "key": "mepolizumab.pd_baseline_bsv",
+   "entity_type": "drug",
+   "value": "38.5",
+   "unit": "percent",
+   "dimension": "[]",
+   "population": {
+    "description": "70 adults with mild asthma and raised blood eosinophils, 18-63 years, 42.0-160.0 kg, 94% White, given mepolizumab 12.5, 125 or 250 mg subcutaneously or 75 mg intravenously every 4 weeks for 3 doses (Table 1)"
+   },
+   "source": "pouliquen_2015",
+   "source_locator": "Table 3, row 'KRO (GI/L)', BSV column: 38.5%",
+   "check": "primary_text",
+   "dosing_critical": true,
+   "note": "Between-subject variability on the baseline count, as a coefficient of variation. It is the only between-subject term the pharmacodynamic model estimated: Kout, IC50 and Imax are all reported 'NA'."
+  },
+  {
+   "key": "mepolizumab.pd_kout",
+   "entity_type": "drug",
+   "value": "0.414",
+   "unit": "1/day",
+   "dimension": "1 / [time]",
+   "population": {
+    "description": "70 adults with mild asthma and raised blood eosinophils, 18-63 years, 42.0-160.0 kg, 94% White, given mepolizumab 12.5, 125 or 250 mg subcutaneously or 75 mg intravenously every 4 weeks for 3 doses (Table 1)"
+   },
+   "source": "pouliquen_2015",
+   "source_locator": "Table 3, row 'KOUT (/day)': 0.414 (0.297 - 0.578), BSV 'NA'",
+   "check": "primary_text",
+   "dosing_critical": true,
+   "ci_low": "0.297",
+   "ci_high": "0.578",
+   "ci_level": "0.95",
+   "note": "First-order loss rate of blood eosinophils. With the baseline above, the production rate is Kin = baseline x Kout, the relation the paper's own supplemental legend states ('Baseline is equal to Kin/Kout')."
+  },
+  {
+   "key": "mepolizumab.pd_ic50",
+   "entity_type": "drug",
+   "value": "1261",
+   "unit": "ng/mL",
+   "dimension": "[mass] / [length] ** 3",
+   "population": {
+    "description": "70 adults with mild asthma and raised blood eosinophils, 18-63 years, 42.0-160.0 kg, 94% White, given mepolizumab 12.5, 125 or 250 mg subcutaneously or 75 mg intravenously every 4 weeks for 3 doses (Table 1)"
+   },
+   "source": "pouliquen_2015",
+   "source_locator": "Table 3, row 'IC_50 (ng/mL)': 1261 (878 - 1813), BSV 'NA'. The footnote defines it as 'concentration inducing 50% of the maximum inhibitory effect'",
+   "check": "primary_text",
+   "dosing_critical": true,
+   "ci_low": "878",
+   "ci_high": "1813",
+   "ci_level": "0.95",
+   "note": "Plasma mepolizumab concentration at half the maximum inhibition of eosinophil production."
+  },
+  {
+   "key": "mepolizumab.pd_imax",
+   "entity_type": "drug",
+   "value": "0.928",
+   "unit": "dimensionless",
+   "dimension": "[]",
+   "population": {
+    "description": "70 adults with mild asthma and raised blood eosinophils, 18-63 years, 42.0-160.0 kg, 94% White, given mepolizumab 12.5, 125 or 250 mg subcutaneously or 75 mg intravenously every 4 weeks for 3 doses (Table 1)"
+   },
+   "source": "pouliquen_2015",
+   "source_locator": "Table 3, row 'IMAX': 0.928 (0.875 - 0.959), BSV 'NA'. The footnote defines 'IMAX = maximum inhibitory effect'",
+   "check": "primary_text",
+   "dosing_critical": true,
+   "ci_low": "0.875",
+   "ci_high": "0.959",
+   "ci_level": "0.95",
+   "note": "The largest fraction of eosinophil production the drug can switch off. Below 1, so the model never drives the count to zero."
+  },
+  {
+   "key": "mepolizumab.pd_hill",
+   "entity_type": "drug",
+   "value": "1",
+   "unit": "dimensionless",
+   "dimension": "[]",
+   "population": {
+    "description": "70 adults with mild asthma and raised blood eosinophils, 18-63 years, 42.0-160.0 kg, 94% White, given mepolizumab 12.5, 125 or 250 mg subcutaneously or 75 mg intravenously every 4 weeks for 3 doses (Table 1)"
+   },
+   "source": "pouliquen_2015",
+   "source_locator": "Methods, 'Pharmacokinetics/pharmacodynamics': 'Blood eosinophil count vs. plasma mepolizumab concentrations data were modeled using an indirect response population PKPD model, with Hill slope fixed to unity'",
+   "check": "primary_text",
+   "dosing_critical": true,
+   "note": "Fixed by the authors, not estimated, so it carries no interval. The supplemental legend names it 'r ... the Hill slope of the inhibitory curve'."
+  },
+  {
+   "key": "mepolizumab.pd_residual_cv",
+   "entity_type": "drug",
+   "value": "49.9",
+   "unit": "percent",
+   "dimension": "[]",
+   "population": {
+    "description": "70 adults with mild asthma and raised blood eosinophils, 18-63 years, 42.0-160.0 kg, 94% White, given mepolizumab 12.5, 125 or 250 mg subcutaneously or 75 mg intravenously every 4 weeks for 3 doses (Table 1)"
+   },
+   "source": "pouliquen_2015",
+   "source_locator": "Table 3, row 'RESIDUAL', WSB column: 49.9% (43.8 - 55.5)",
+   "check": "primary_text",
+   "dosing_critical": false,
+   "ci_low": "43.8",
+   "ci_high": "55.5",
+   "ci_level": "0.95",
+   "note": "Within-subject variability of the eosinophil measurements, as a coefficient of variation; the footnote says it was calculated post-hoc from the residual error estimate 0.471."
+  },
+  {
+   "key": "mepolizumab.population_age_low",
+   "entity_type": "drug",
+   "value": "18",
+   "unit": "years",
+   "dimension": "[time]",
+   "population": {
+    "description": "70 adults with mild asthma and raised blood eosinophils, 18-63 years, 42.0-160.0 kg, 94% White, given mepolizumab 12.5, 125 or 250 mg subcutaneously or 75 mg intravenously every 4 weeks for 3 doses (Table 1)"
+   },
+   "source": "pouliquen_2015",
+   "source_locator": "Table 1, row 'Age in years, mean (range)', Total column: 42.3 (18 - 63)",
+   "check": "primary_text",
+   "dosing_critical": false,
+   "note": "Youngest patient in the fitted population. Everyone was an adult, so the model says nothing about children."
+  },
+  {
+   "key": "mepolizumab.population_age_high",
+   "entity_type": "drug",
+   "value": "63",
+   "unit": "years",
+   "dimension": "[time]",
+   "population": {
+    "description": "70 adults with mild asthma and raised blood eosinophils, 18-63 years, 42.0-160.0 kg, 94% White, given mepolizumab 12.5, 125 or 250 mg subcutaneously or 75 mg intravenously every 4 weeks for 3 doses (Table 1)"
+   },
+   "source": "pouliquen_2015",
+   "source_locator": "Table 1, row 'Age in years, mean (range)', Total column: 42.3 (18 - 63)",
+   "check": "primary_text",
+   "dosing_critical": false,
+   "note": "Oldest patient in the fitted population."
+  },
+  {
+   "key": "mepolizumab.population_weight_low",
+   "entity_type": "drug",
+   "value": "42.0",
+   "unit": "kg",
+   "dimension": "[mass]",
+   "population": {
+    "description": "70 adults with mild asthma and raised blood eosinophils, 18-63 years, 42.0-160.0 kg, 94% White, given mepolizumab 12.5, 125 or 250 mg subcutaneously or 75 mg intravenously every 4 weeks for 3 doses (Table 1)"
+   },
+   "source": "pouliquen_2015",
+   "source_locator": "Table 1, row 'Weight in kg, Mean (range)', Total column: 75.52 (42.0 - 160.0)",
+   "check": "primary_text",
+   "dosing_critical": false,
+   "note": "Lightest patient in the fitted population."
+  },
+  {
+   "key": "mepolizumab.population_weight_high",
+   "entity_type": "drug",
+   "value": "160.0",
+   "unit": "kg",
+   "dimension": "[mass]",
+   "population": {
+    "description": "70 adults with mild asthma and raised blood eosinophils, 18-63 years, 42.0-160.0 kg, 94% White, given mepolizumab 12.5, 125 or 250 mg subcutaneously or 75 mg intravenously every 4 weeks for 3 doses (Table 1)"
+   },
+   "source": "pouliquen_2015",
+   "source_locator": "Table 1, row 'Weight in kg, Mean (range)', Total column: 75.52 (42.0 - 160.0)",
+   "check": "primary_text",
+   "dosing_critical": false,
+   "note": "Heaviest patient in the fitted population."
+  }
+ ]
+}

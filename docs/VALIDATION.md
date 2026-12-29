@@ -1,9 +1,9 @@
 # Validation
 
-Three layers, per SPEC §10. Only layer 1 exists yet.
+Three layers, per SPEC §10. Layer 1 is in place. Layer 2 has its first datum, below.
 
 1. **Numerical verification:** does the code solve the equations it claims to? Checked against exact mathematics (closed forms, matrix exponential). No clinical data involved.
-2. **Clinical validation:** do predictions match observed patient data (GMFE, fold errors, Guest limits)? Starts in Phase 1 with the probe drugs.
+2. **Clinical validation:** do predictions match observed patient data (GMFE, fold errors, Guest limits)? One comparison exists so far (§2.4); the probe drugs are still to come.
 3. **Credibility assessment:** ASME V&V 40 / FDA credibility framework. Phase 1 onward.
 
 Nothing in layer 1 tunes a clinical number. Where a test changed, the reason is recorded below; a test was never loosened just to make it pass.
@@ -129,7 +129,7 @@ The linear trapezoid systematically overestimates AUC on sparse designs. This su
 
 ## 2. Clinical validation
 
-Started 2026-12-11 with one consistency check (2.1). No drug is validated yet. Acceptance criteria (Q10, decided 2026-12-10):
+Started 2026-12-11 with one consistency check (2.1). The first prediction checked against a published result is in 2.4, added 2026-12-29. No drug is validated yet: one comparison is not a validation set. Acceptance criteria (Q10, decided 2026-12-10):
 
 ```
 fold_error_i = predicted_i / observed_i
@@ -216,6 +216,42 @@ earlier ones, in real patients), which needs digitised individual data.
 
 Not yet done: comparison with clinical DDI studies (ketoconazole, itraconazole, rifampicin with
 midazolam; SPEC §10), which needs sourced perpetrator models.
+
+### 2.4 Mepolizumab on blood eosinophils: the first prediction checked against a published result
+
+One comparison, so there is no GMFE to report yet and no acceptance run to pass. It is
+recorded here in full because a single datum is easy to overstate.
+
+| Model | Prediction | Published observation | Fold error | Within 2-fold? |
+|---|---|---|---|---|
+| Mepolizumab, blood eosinophil count, 75 mg IV every 4 weeks x 3 | 0.204 of baseline remaining at week 12 | 0.14 | 1.46 | yes |
+
+**Where the observation comes from.** Pouliquen et al. 2015 (doi:10.5414/CP202446,
+PMC4647865), Results, "Blood eosinophil dose response analysis": "the proportions of
+baseline blood eosinophils remaining at week 12 were comparable in the 75 mg IV, 125 mg SC,
+and 250 mg SC groups (0.14, 0.14, and 0.12, respectively)".
+
+**What this is not.** It is not a prediction checked against a raw measurement. Those
+proportions come from a second analysis in the same paper, a non-linear Imax dose-response
+model fitted to the log10 change from baseline at week 12 (their Figure 5), while this app
+runs the paper's indirect-response time-course model. So the check says that two models of
+the same study's data agree to within half a fold, which is worth having and is not the
+same thing as accuracy in a new patient. The 125 mg and 250 mg proportions are for doses
+given under the skin, which this app refuses to run (the paper's subcutaneous parameters
+carry a bioavailability it did not measure), so they are not checked.
+
+**Direction.** The time-course model leaves more eosinophils at week 12 than the week-12
+analysis does. `apps/api/tests/test_published_pd_validation.py` pins the direction as well
+as the size, so a change that turns an over-prediction into an under-prediction has to be
+read by a person rather than passing quietly.
+
+**Also checked, as orderings rather than numbers:** more drug leaves fewer eosinophils at
+week 12, and 12.5 mg stands clearly apart from the higher doses, which is the separation
+the study itself reports.
+
+**What would make this real validation:** a measured eosinophil series from patients this
+model has never seen, with its own GMFE and fraction within 2-fold against the acceptance
+criteria in `vp_validation.acceptance` (Q10: at least 90% within 2-fold).
 
 ## 3. Credibility assessment
 

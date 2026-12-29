@@ -20,6 +20,13 @@ class Dimension(StrEnum):
     VOLUME = "[length] ** 3"
     MASS_CONCENTRATION = "[mass] / [length] ** 3"
     MOLAR_CONCENTRATION = "[substance] / [length] ** 3"
+    NUMBER_CONCENTRATION = "1 / [length] ** 3"
+    """e.g. a blood cell count in 10^9 cells per litre, which pint reads as 1/nL.
+
+    Cells are counted, not weighed, so a count has no mass or substance in it: the
+    dimension is one over a volume. Writing such a count as a mass concentration would make
+    it convertible to mg/L, which is how a cell count and a drug level end up compared.
+    """
     VOLUMETRIC_FLOW = "[length] ** 3 / [time]"
     MASS_CONCENTRATION_TIME = "[mass] * [time] / [length] ** 3"
     """e.g. an area under the concentration-time curve in mg*h/L."""

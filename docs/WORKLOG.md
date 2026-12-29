@@ -679,8 +679,57 @@ Checks: 22 new endpoint tests (`apps/api/tests/test_pd_api.py`), 21 new browser 
 (`apps/web/e2e/effect.spec.ts`), axe clean in light and dark, no sideways overflow at
 390 px.
 
+## Phase 5 continued (2026-12-29): the first sourced effect model, and the first layer-2 check
+
+The effect screen above runs on numbers the reader types in, which is why every answer there
+is grade D. The gap it named -- no drug in the knowledge base has a sourced pharmacodynamic
+model -- is now closed for one drug.
+
+**The model.** Mepolizumab on blood eosinophil count, from Pouliquen et al. 2015
+(doi:10.5414/CP202446, PMID 26445140, PMC4647865, CC BY 2.5). Two-compartment PK with an
+indirect response model I on the eosinophil count: the drug inhibits production, not loss.
+Eighteen records in `kb/drafts/poppkpd_mepolizumab.json`, each with the table and row it is
+printed in. The literature search covered five candidate papers; three others reached a ship
+verdict and I blocked all three, with the reason for each in `vp_drug.pd_specs.BLOCKED`
+alongside five more. Warfarin was blocked because its paper writes "Dose" without saying
+whether that is the racemic dose or the S-enantiomer half of it, and the two differ by a
+factor of two in every concentration the model predicts. Depemokimab was blocked because
+every parameter sits in supplementary tables I could not read.
+
+**The screen.** Simulate > Published effect. It asks for a patient and a schedule and
+nothing else: there is no parameter box, because there is no parameter the reader should be
+typing. It lists all 17 numbers with the table each comes from and whether a second person
+has checked it (none has yet, which is why the grade is C and not higher), refuses a patient
+outside 18 to 63 years or 42 to 160 kg before anything is sent, and names the eight drugs
+that are NOT modelled with the reason each was left out, so a reader who expects one can see
+why it is missing.
+
+**The first layer-2 check.** Everything in this project up to now has been layer 1: does the
+code solve the equations it says it solves. `apps/api/tests/test_published_pd_validation.py`
+asks a different question. At 75 mg into a vein every 4 weeks the model leaves 0.204 of the
+starting eosinophil count at week 12; the paper's own week-12 analysis reports 0.14. That is
+a fold error of 1.46, inside the 2-fold criterion (Q10). The Validation page now says so, and
+says in the same breath that one comparison of one effect in one study is not a validation
+set, that no GMFE is reported from it, and that nothing in it is a measured blood level.
+`tools/tests/test_web_layer2_sync.py` fails if the page's figures drift from the test's.
+
+Mistake noted: **M-54**. I drew the per-patient baseline with a hand-rolled
+`rng.lognormal(mean=-0.5*sigma**2, ...)`, which makes the published value the *mean* of the
+draws. NONMEM's `theta*exp(eta)` and the paper's `%CV = 100*sqrt(exp(omega^2)-1)` footnote
+both make it the *median*, and the project's own `LogNormal.from_uniform` already had that
+right. The simulated baseline came out 0.633 instead of 0.710, an 11% error in every
+prediction, and I caught it only by checking the p50 at t=0 against the paper. Rule: never
+hand-roll a distribution the project already has; if a published parameter is a typical
+value, it is a median.
+
+Checks: 13 model tests, 22 endpoint tests, 4 validation tests, 20 browser tests on the new
+screen, 1 on the validation page, 4 sync tests. Full gate green; 441 browser tests and 18
+Storybook baselines pass.
+
 ## Blocked / waiting for you
 - Make the GitHub repo private (Q9; only you can change visibility).
+- Second-person check of the 18 mepolizumab records against Tables 1 to 3 of Pouliquen et al. 2015 (Q3). Until that happens the published effect screen is capped at grade C.
+- Someone who can read the supplemental equation image `intjclinpharmacol-53-1015-E1.jpg` of PMC4647865, which would close assumption A-0048.
 - Verifiers (Q3): until two qualified people check records, every result stays at grade C or below.
 - Expert review: Q7 quality scale (pharmacologist), Q10 thresholds against regulatory practice, risk register (Clinical Safety Officer), REGULATORY.md (regulatory specialist).
 - Primary texts I could not read here: Guest et al. 2011 (DDI acceptance limits), EMA PBPK reporting guideline PDF. A PDF from your library login would unblock both.

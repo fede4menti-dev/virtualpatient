@@ -28,6 +28,8 @@ class Settings(BaseModel):
     behind login. Without it, demo mode serves the draft bundles read-only."""
     poppk_bundle: str | None = None
     """Path to the population-PK draft bundle served by /api/v1/demo/poppk (demo only)."""
+    published_pd_bundle: str | None = None
+    """Path to the published PK/PD draft bundle served by /api/v1/demo/published-pd (demo only)."""
     reference_bundle: str | None = None
     """Path to the reference-interval bundle served by /api/v1/demo/ranges (demo only)."""
     evidence_bundles: tuple[str, ...] = ()
@@ -53,5 +55,6 @@ class Settings(BaseModel):
             physiology_bundle=os.environ.get("VP_PHYSIOLOGY_BUNDLE") or None,
             drug_bundle=os.environ.get("VP_DRUG_BUNDLE") or None,
             poppk_bundle=os.environ.get("VP_POPPK_BUNDLE") or None,
+            published_pd_bundle=os.environ.get("VP_PUBLISHED_PD_BUNDLE") or None,
             reference_bundle=os.environ.get("VP_REFERENCE_BUNDLE") or None,
         )

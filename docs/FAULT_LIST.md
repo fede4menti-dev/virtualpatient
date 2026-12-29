@@ -2,7 +2,8 @@
 Eight testers drove the real app in a real browser on 2026-12-23 (desktop, laptop and
 phone sizes, light and dark), pressing every control and typing what a tired person types.
 Every fault they found is below, worst first, each with a box that is ticked when the fix
-is in and a test holds it there. Their ideas for the product are at the end.
+is in and a test holds it there. Their ideas for the product are at the end, followed by the
+faults found after that session.
 Severity: **critical** could make a clinician read a wrong number as a right one; **major**
 wastes time or hides meaning; **minor** is polish.
 
@@ -1711,6 +1712,12 @@ wastes time or hides meaning; **minor** is polish.
 - (Shell, navigation and safety notices) Give the collapsed rail a correct and obvious 'you are here' state (accent bar plus filled icon on the active item only), keep the tooltips, and add a 'pinned patient' chip so a clinician working in the rail still sees who the numbers are about.
 - (Shell, navigation and safety notices) A global status/alert area in the shell: a toast region for 'Run finished', 'Report saved', 'Connection lost', and a count of unresolved critical alerts in the patient banner that stays visible across routes rather than per page.
 
+## Found after the tester session (F-189 onward)
+These were found by later sweeps and by the browser tests themselves, not by the eight
+testers. They are kept in the same form so the fix and the test that holds it are recorded
+the same way. Until this header was added they ran on from the ideas list above, which made
+them look like ideas rather than faults.
+
 ### F-189 Section jump links on the patient builder are smaller than a touch target and too close together
 - **Where**: Patient Builder
 - **How to see it**: /patients, with any saved patient loaded. axe-core, rules target-size and target-offset, 80 violations.
@@ -1782,3 +1789,19 @@ wastes time or hides meaning; **minor** is polish.
 - **How it was fixed**: BandChart takes `allowNegative`; the floor is then the lowest value drawn, rounded outwards, and the y ticks run from that floor. The default is still zero, so every concentration chart keeps the honest baseline. The Effect screen passes it, and also names the y axis "Effect" instead of "Concentration" (apps/web/src/components/BandChart.tsx, apps/web/src/pages/Effect.tsx).
 - **Fixed**: [x]
 
+
+### F-197 Leaving an expert tab mid-run leaves the Run button dead for good
+- **Where**: Simple model, Interactions (expert), Whole body (expert), Effect (expert). The doctor screen already recovered from this; the four expert tabs did not.
+- **How to see it**: start a run on any expert tab, switch to another tab before it finishes, wait, then come back.
+- **What happens**: the panel is unmounted when the tab changes, so the request resolves into a component that no longer exists and nothing ever clears the kept `{kind: "running"}`. The tab comes back showing "Running..." with the button disabled, and stays that way until the whole page is reloaded. The reader has no way to tell that nothing is running, and the form they filled in is unusable.
+- **What should happen**: a run that was in flight when the reader left is reported as interrupted, in a sentence, with the button usable again. The controller that could have cancelled it went with the component, so the run genuinely cannot be waited for; saying so is honest, leaving a spinner is not.
+- **How it was fixed**: `useInterruptedRun` in `apps/web/src/shell/keptState.ts`, which the doctor screen's own recovery was folded into so there is one copy. Checked end to end for three tabs in `apps/web/e2e/interrupted-run.spec.ts`, and for every screen that keeps a run by `tools/tests/test_web_no_stuck_run.py`, which reads the source so a sixth screen cannot forget it.
+- **Fixed**: [x]
+
+### F-198 The published effect screen ran with a box that was refusing its value
+- **Where**: Published effect, when it was first written. Found by its own browser test before the screen shipped, not by a reader.
+- **How to see it**: fill in the example, change the age to 9, press Run.
+- **What happens**: the age box says 9 years is outside the range the model was fitted to, and the form submits anyway. The server then refuses it, so no wrong number reaches the screen, but the reader is told twice and the second telling arrives after a wait, as if the refusal were the server's doing rather than something the screen already knew.
+- **What should happen**: a box that is refusing its value holds the run back, and the form names the box. The server's own check stays as the backstop: the screen must never be the only thing standing between a patient outside a model's population and an answer.
+- **How it was fixed**: the screen is wrapped in `FieldIssues`, and `onSubmit` turns a refused box into the run's own error message with `issuesSentence`, the same way the published model screen already named its boxes (F-191). Checked by "a patient outside the study's population is refused before anything is sent" in `apps/web/e2e/published-effect.spec.ts`, which fails if a POST goes out at all.
+- **Fixed**: [x]

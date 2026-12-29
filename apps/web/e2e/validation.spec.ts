@@ -117,6 +117,27 @@ test("says no drug model is validated, and never shows one as validated", async 
   );
 });
 
+test("the one published comparison is stated, and is not sold as a validation", async ({
+  page,
+}) => {
+  await mock(page);
+  await page.goto("/validate");
+  const one = page.getByTestId("one-comparison");
+  // The numbers, so a changed model cannot quietly leave an old figure on the page.
+  await expect(one).toContainText("Mepolizumab");
+  await expect(one).toContainText("0.204");
+  await expect(one).toContainText("0.14");
+  await expect(one).toContainText("1.46");
+  // And the limits of it, which matter more than the numbers.
+  await expect(one).toContainText("not a validation set");
+  await expect(one).toContainText("no drug is marked validated");
+  await expect(one).toContainText("nothing here is a measured blood level");
+  // The page-level caution must still come first and still say what it said.
+  await expect(page.getByTestId("validation-none")).toContainText(
+    "No drug model is validated yet",
+  );
+});
+
 test("acceptance rules are shown with their numbers and formulas", async ({
   page,
 }) => {

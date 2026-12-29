@@ -2,7 +2,7 @@ import { useRef, useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router";
 import { useCrumb } from "../shell/ShellContext";
 import { runDeadline, runTimeoutMessage, runTimeoutMs } from "../sim/runLimit";
-import { useKept } from "../shell/keptState";
+import { INTERRUPTED, useInterruptedRun, useKept } from "../shell/keptState";
 import { useRanges } from "../shell/useRanges";
 import { alsoInMicrogramsPerLitre } from "../ui/format";
 import { inputStamp, StaleBanner } from "../ui/StaleResult";
@@ -16,6 +16,7 @@ import { InteractionSim } from "./Interaction";
 import { DoctorSim } from "./Doctor";
 import { PublishedModelSim } from "./PublishedModel";
 import { EffectSim } from "./Effect";
+import { PublishedEffect } from "./PublishedEffect";
 import { WholeBodySim } from "./WholeBody";
 
 /**
@@ -92,6 +93,7 @@ const TABS = [
   ["doctor", "Doctor screen"],
   ["published", "Published model"],
   ["interaction", "Interactions (expert)"],
+  ["published-effect", "Published effect"],
   ["effect", "Effect (expert)"],
   ["whole", "Whole body (expert)"],
   ["simple", "Simple model"],
@@ -173,6 +175,8 @@ export function Simulate() {
           <PublishedModelSim />
         ) : mode === "interaction" ? (
           <InteractionSim />
+        ) : mode === "published-effect" ? (
+          <PublishedEffect />
         ) : mode === "effect" ? (
           <EffectSim />
         ) : mode === "simple" ? (
@@ -197,6 +201,13 @@ function SimpleSim() {
   const ranges = useRanges();
   const [run, setRun] = useKept<Run>("simple.run", { kind: "idle" });
   const abort = useRef<AbortController | null>(null);
+  // A run left in flight when the reader switched tabs: no controller came back with
+  // it, so it is reported as interrupted rather than left spinning (F-197).
+  useInterruptedRun(
+    setRun,
+    abort,
+    (): Run => ({ kind: "error", message: INTERRUPTED }),
+  );
   // The inputs the shown result came from, so an edited field marks it out of date.
   const [ranWith, setRanWith] = useState<string | null>(null);
   const stamp = inputStamp([

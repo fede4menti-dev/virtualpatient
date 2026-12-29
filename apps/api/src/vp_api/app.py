@@ -139,6 +139,10 @@ def _mount_demo(app: FastAPI, settings: Settings) -> None:
         from vp_api.poppk import router as poppk_router  # noqa: PLC0415
 
         app.include_router(poppk_router(Path(settings.poppk_bundle), Path(settings.draft_bundle)))
+    if settings.published_pd_bundle is not None:
+        from vp_api.published_pd import router as published_pd_router  # noqa: PLC0415
+
+        app.include_router(published_pd_router(Path(settings.published_pd_bundle)))
     if settings.physiology_bundle is not None:
         from vp_api.pbpk_demo import router as pbpk_router  # noqa: PLC0415
 

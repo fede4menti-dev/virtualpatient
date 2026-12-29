@@ -29,6 +29,25 @@ export const ACCEPTANCE = {
   reportedBands: [1.25, 1.5, 2],
 } as const;
 
+/**
+ * The one prediction in this app that has been put beside a published measurement.
+ *
+ * It is not a validation set: one comparison, of an effect rather than a blood level, read
+ * off a separate analysis in the same paper. It is on this page because leaving it off
+ * would make the page say nothing had been compared, which stopped being true
+ * (apps/api/tests/test_published_pd_validation.py, docs/VALIDATION.md section 2.4).
+ * tools/tests/test_web_layer2_sync.py fails if these numbers drift from the test's.
+ */
+export const ONE_COMPARISON = {
+  model: "Mepolizumab, blood eosinophil count",
+  what: "proportion of the starting count still there at week 12, 75 mg into a vein every 4 weeks",
+  predicted: 0.204,
+  observed: 0.14,
+  fold: 1.46,
+  criterion: 2,
+  source: "Pouliquen et al. 2015, its own week-12 dose-response analysis",
+} as const;
+
 type Load = ModelLoad;
 
 const pct = (f: number) => `${formatNumber(f * 100)}%`;
@@ -325,6 +344,33 @@ export function ValidationPage() {
         levels have been compared with the models, so every result in the app is
         capped at grade D.
       </p>
+
+      <section
+        aria-labelledby="one-comparison-title"
+        className="space-y-2"
+        data-testid="one-comparison"
+      >
+        <h2 id="one-comparison-title" className="text-xl font-semibold">
+          The one comparison there is
+        </h2>
+        <p className="max-w-prose">
+          One prediction has been put beside a published measurement:{" "}
+          {ONE_COMPARISON.model}, {ONE_COMPARISON.what}. The model gives{" "}
+          {formatNumber(ONE_COMPARISON.predicted)} and the paper reports{" "}
+          {formatNumber(ONE_COMPARISON.observed)}, a fold error of{" "}
+          {formatNumber(ONE_COMPARISON.fold)}, inside the{" "}
+          {formatNumber(ONE_COMPARISON.criterion)}-fold criterion set out below.
+          The observation comes from {ONE_COMPARISON.source}, not from the
+          time-course model that was fitted, so the two are related but not the
+          same analysis.
+        </p>
+        <p className="max-w-prose text-ink-2">
+          One comparison of one effect in one study is not a validation set. No
+          geometric mean fold error is reported from it, no drug is marked
+          validated by it, and nothing here is a measured blood level. It is
+          recorded so this page does not claim that nothing has been checked.
+        </p>
+      </section>
 
       <Rules />
 
