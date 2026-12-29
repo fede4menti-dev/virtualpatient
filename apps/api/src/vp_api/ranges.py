@@ -172,6 +172,66 @@ ACCEPTED: dict[str, tuple[float, float, str]] = {
     # A concentration in the body cannot be negative, and a molar concentration of a drug
     # cannot approach that of water (about 55 mol/L).
     "concentration_umol_l": (0.0, 1000000.0, "umol/L"),
+    # The simple model's own parameters, typed in by the reader. No source states these:
+    # each is what the body or the arithmetic allows, so the box says what it will take
+    # instead of refusing the value after a run (F-192).
+    # Plasma clearance cannot exceed the blood the heart moves past the clearing organs.
+    # Cardiac output at rest is about 5 L/min, so 300 L/h is the ceiling a measurement
+    # could reach, and a clearance of zero is a drug that is never cleared.
+    "clearance_l_h": (0.0, 300.0, "L/h"),
+    # An apparent volume of distribution is not a real volume and can be very large for a
+    # drug that leaves the plasma almost entirely: amiodarone's is in the thousands of
+    # litres. A hundred thousand litres is past anything reported in man.
+    "volume_l": (0.0, 100000.0, "L"),
+    # A first-order absorption rate. Zero is a drug that never leaves the gut; 60 per hour
+    # is absorption complete in about a minute, faster than any oral drug measured.
+    "ka_per_h": (0.0, 60.0, "1/h"),
+    # A coefficient of variation is a positive share of the median and has no arithmetic
+    # ceiling, but above 500 per cent a lognormal spread covers four orders of magnitude
+    # and the median has stopped describing anything.
+    "cv_percent": (0.0, 500.0, "%"),
+    # A fraction of the dose that reaches the blood is a fraction: nothing can arrive twice.
+    "bioavailability_percent": (0.0, 100.0, "%"),
+    # A plasma concentration in mass units, for a target window the reader types in. Total
+    # protein in plasma is about 70 g/L, so a drug at 100 g/L is not a concentration in
+    # blood; a negative one is a typing mistake.
+    "concentration_mg_l": (0.0, 100000.0, "mg/L"),
+    # The same concentration where a screen asks for it in micrograms per litre, which is
+    # how most laboratories report a drug level: the same ceiling, a thousand times over.
+    "concentration_mcg_l": (0.0, 100000000.0, "mcg/L"),
+    # A measured glomerular filtration rate, absolute and not normalised to 1.73 m2. The
+    # kidneys cannot filter faster than the plasma reaching them: renal plasma flow is
+    # about 600 mL/min and the filtration fraction cannot exceed one, so 300 mL/min is
+    # already past hyperfiltration.
+    "gfr_ml_min": (0.0, 300.0, "mL/min"),
+    # Blood:plasma ratio. One means the drug sits in plasma and red cells alike; the
+    # highest values reported in man are around ten, for drugs that concentrate in red
+    # cells. A hundred is arithmetic, not measurement.
+    "blood_plasma_ratio": (0.0, 100.0, ""),
+    # A fraction of the dose or of the filtered load, typed as a percentage. Nothing can be
+    # more than all of it, and nothing can be less than none of it.
+    "fraction_percent": (0.0, 100.0, "%"),
+    # A tissue:plasma partition coefficient. Zero is a drug the tissue excludes entirely;
+    # the highest reported in man are in the hundreds, for drugs that load into fat.
+    "kp_ratio": (0.0, 10000.0, ""),
+    # The maximum inactivation rate of a mechanism-based inhibitor. Same arithmetic as an
+    # enzyme's turnover: positive, and a complete inactivation every minute is already
+    # faster than anything measured.
+    "kinact_per_h": (0.0, 60.0, "1/h"),
+    # Induction, as a fold above the uninduced baseline. One is no induction at all; the
+    # strongest inducers reported in man are tens of fold, so a thousand is the arithmetic
+    # edge and not a measurement.
+    "emax_fold": (0.0, 1000.0, ""),
+    # The empirical scaling factor in the net-effect induction model. One leaves the
+    # in-vitro Emax as published; a factor of a hundred is no longer a scaling.
+    "induction_scaling_d": (0.0, 100.0, ""),
+    # The same two rates where a screen asks for them per minute instead of per hour: one
+    # per minute is a complete turnover, or a complete inactivation, every minute.
+    "kinact_per_min": (0.0, 1.0, "1/min"),
+    "kdeg_per_min": (0.0, 1.0, "1/min"),
+    # A random seed, which is not a measurement at all: the generator takes a whole number
+    # from zero to 2^32 - 1, and anything else is refused by the library, not by this app.
+    "seed": (0.0, 4294967295.0, ""),
 }
 
 

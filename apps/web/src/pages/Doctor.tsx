@@ -721,6 +721,7 @@ function DoctorForm() {
               <Num
                 label={`Level ${i + 1}: time after first dose`}
                 unit="hours"
+                hints={ranges.horizon}
                 value={l.t}
                 onChange={(e) =>
                   setLevels((o) =>
@@ -733,6 +734,7 @@ function DoctorForm() {
               <Num
                 label={`Level ${i + 1}: plasma concentration`}
                 unit="mcg/L"
+                hints={ranges.concentration_mcg_l}
                 value={l.c}
                 onChange={(e) =>
                   setLevels((o) =>
@@ -765,12 +767,14 @@ function DoctorForm() {
                 unit="%"
                 value={assayCv}
                 onChange={(e) => setAssayCv(e.target.value)}
+                hints={ranges.cv_percent}
               />
               <Num
                 label="Assay SD at low levels (from your lab)"
                 unit="mcg/L"
                 value={assaySd}
                 onChange={(e) => setAssaySd(e.target.value)}
+                hints={ranges.concentration_mg_l}
               />
               <p className="w-full text-sm text-ink-2">
                 No default is used: the assay error decides how much the

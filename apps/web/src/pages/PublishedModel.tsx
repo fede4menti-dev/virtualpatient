@@ -606,12 +606,14 @@ function PublishedModelForm(p: FormProps) {
               value={v.samples}
               help="How many patients are simulated from the published between-patient variability. The spec asks for at least 1,000."
               onChange={p.set("samples")}
+              hints={ranges.samples}
             />
             <Num
               label="Random seed"
               integer
               value={v.seed}
               onChange={p.set("seed")}
+              hints={ranges.seed}
             />
           </div>
         </details>

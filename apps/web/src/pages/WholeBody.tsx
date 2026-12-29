@@ -264,6 +264,7 @@ function WholeBodyForm() {
               help="Absolute, not normalised to 1.73 m². The doctor screen reports eGFR in mL/min/1.73 m², which is a different number for the same kidney."
               value={v.gfr}
               onChange={set("gfr")}
+              hints={ranges.gfr_ml_min}
             />
           </fieldset>
           <fieldset className="space-y-2">
@@ -273,36 +274,42 @@ function WholeBodyForm() {
               unit="%"
               value={v.fu}
               onChange={set("fu")}
+              hints={ranges.fu_percent}
             />
             <Num
               label="Blood:plasma ratio"
               unit=""
               value={v.bp}
               onChange={set("bp")}
+              hints={ranges.blood_plasma_ratio}
             />
             <Num
               label="Hepatic intrinsic clearance, median"
               unit="L/h"
               value={v.clint}
               onChange={set("clint")}
+              hints={ranges.clearance_l_h}
             />
             <Num
               label="Hepatic intrinsic clearance, variability (CV)"
               unit="%"
               value={v.clintCv}
               onChange={set("clintCv")}
+              hints={ranges.cv_percent}
             />
             <Num
               label="Renal secretion clearance"
               unit="L/h"
               value={v.sec}
               onChange={set("sec")}
+              hints={ranges.clearance_l_h}
             />
             <Num
               label="Fraction reabsorbed in the kidney"
               unit="%"
               value={v.reab}
               onChange={set("reab")}
+              hints={ranges.fraction_percent}
             />
           </fieldset>
           <fieldset className="space-y-2">
@@ -334,28 +341,38 @@ function WholeBodyForm() {
                   unit="1/h"
                   value={v.ka}
                   onChange={set("ka")}
+                  hints={ranges.ka_per_h}
                 />
                 <Num
                   label="Absorption rate, variability (CV)"
                   unit="%"
                   value={v.kaCv}
                   onChange={set("kaCv")}
+                  hints={ranges.cv_percent}
                 />
                 <Num
                   label="Fraction absorbed (Fa)"
                   unit="%"
                   value={v.fa}
                   onChange={set("fa")}
+                  hints={ranges.fraction_percent}
                 />
                 <Num
                   label="Fraction escaping gut wall (Fg)"
                   unit="%"
                   value={v.fg}
                   onChange={set("fg")}
+                  hints={ranges.fraction_percent}
                 />
               </>
             )}
-            <Num label="Dose" unit="mg" value={v.dose} onChange={set("dose")} />
+            <Num
+              label="Dose"
+              unit="mg"
+              value={v.dose}
+              onChange={set("dose")}
+              hints={ranges.dose}
+            />
             <Num
               label="Number of doses"
               unit=""
@@ -377,6 +394,7 @@ function WholeBodyForm() {
                 value={v.interval}
                 onChange={set("interval")}
                 positive
+                hints={ranges.dose_interval}
               />
             )}
             <Num
@@ -406,6 +424,7 @@ function WholeBodyForm() {
               value={allKp}
               onChange={(e) => setAllKp(e.target.value)}
               required={false}
+              hints={ranges.kp_ratio}
             />
             {/* An empty box used to write "" into all eleven tissues, wiping them with no undo
                 (docs/FAULT_LIST.md F-061). The button is now off until there is a number, and
@@ -450,6 +469,7 @@ function WholeBodyForm() {
                 unit=""
                 value={v.kp[t]}
                 onChange={setKp(t)}
+                hints={ranges.kp_ratio}
               />
             ))}
           </div>
@@ -464,6 +484,7 @@ function WholeBodyForm() {
             value={v.lower}
             onChange={set("lower")}
             required={false}
+            hints={ranges.concentration_mg_l}
           />
           <Num
             label="Target upper"
@@ -472,6 +493,7 @@ function WholeBodyForm() {
             value={v.upper}
             onChange={set("upper")}
             required={false}
+            hints={ranges.concentration_mg_l}
           />
           <Num
             label="Simulated patients"
@@ -496,6 +518,7 @@ function WholeBodyForm() {
               value={v.seed}
               onChange={set("seed")}
               step="1"
+              hints={ranges.seed}
             />
             <p className="text-ink-2">
               The same seed and the same inputs give the same numbers again.

@@ -41,3 +41,33 @@ def test_every_range_a_screen_asks_for_is_served() -> None:
 def test_the_screens_ask_for_something() -> None:
     # Guards the guard: a regex that matched nothing would make the test above vacuous.
     assert len(asked_for()) >= 10
+
+
+def numeric_boxes() -> list[tuple[str, str, str]]:
+    """Every ``<Num>`` a screen renders, as (file, label, the whole tag)."""
+    out: list[tuple[str, str, str]] = []
+    for p in sorted(WEB.rglob("*.tsx")):
+        text = p.read_text()
+        for m in re.finditer(r"<Num\b(.*?)/>", text, re.S):
+            tag = m.group(1)
+            label = re.search(r'label=(?:"([^"]*)"|\{`([^`]*)`\})', tag)
+            name = (label.group(1) or label.group(2)) if label else "?"
+            out.append((p.name, name, tag))
+    return out
+
+
+def test_every_numeric_box_says_what_it_will_take() -> None:
+    """A box the reader types a number into shows its range under it.
+
+    Not a style rule: a limit the reader only meets by being refused costs them a run,
+    and a box with no stated range invites a value the engine will not accept
+    (docs/FAULT_LIST.md F-042, F-093, F-192). The ranges themselves come from the server,
+    so this test checks only that each box asks for one.
+    """
+    silent = [f"{f}: {label}" for f, label, tag in numeric_boxes() if "hints=" not in tag]
+    assert not silent, "numeric boxes with no range under them: " + "; ".join(silent)
+
+
+def test_there_are_numeric_boxes_to_check() -> None:
+    # Guards the guard, as above: an unmatched regex would pass vacuously.
+    assert len(numeric_boxes()) >= 40

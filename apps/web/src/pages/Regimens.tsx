@@ -361,6 +361,7 @@ export function Regimens() {
                     unit="µmol/L"
                     value={v.ki}
                     onChange={set("ki")}
+                    hints={ranges.concentration_umol_l}
                   />
                 )}
                 {m.tdi && (
@@ -370,24 +371,28 @@ export function Regimens() {
                       unit="1/min"
                       value={v.kinact}
                       onChange={set("kinact")}
+                      hints={ranges.kinact_per_min}
                     />
                     <Num
                       label="KI"
                       unit="µmol/L"
                       value={v.kiTdi}
                       onChange={set("kiTdi")}
+                      hints={ranges.concentration_umol_l}
                     />
                     <Num
                       label="kdeg (liver)"
                       unit="1/min"
                       value={v.kdegLiver}
                       onChange={set("kdegLiver")}
+                      hints={ranges.kdeg_per_min}
                     />
                     <Num
                       label="kdeg (gut)"
                       unit="1/min"
                       value={v.kdegGut}
                       onChange={set("kdegGut")}
+                      hints={ranges.kdeg_per_min}
                     />
                   </>
                 )}
@@ -398,18 +403,21 @@ export function Regimens() {
                       unit="none"
                       value={v.emax}
                       onChange={set("emax")}
+                      hints={ranges.emax_fold}
                     />
                     <Num
                       label="EC50"
                       unit="µmol/L"
                       value={v.ec50}
                       onChange={set("ec50")}
+                      hints={ranges.concentration_umol_l}
                     />
                     <Num
                       label="d (scaling factor)"
                       unit="none"
                       value={v.d}
                       onChange={set("d")}
+                      hints={ranges.induction_scaling_d}
                     />
                   </>
                 )}

@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router";
 import { useCrumb } from "../shell/ShellContext";
 import { runDeadline, runTimeoutMessage, runTimeoutMs } from "../sim/runLimit";
 import { useKept } from "../shell/keptState";
+import { useRanges } from "../shell/useRanges";
 import { alsoInMicrogramsPerLitre } from "../ui/format";
 import { inputStamp, StaleBanner } from "../ui/StaleResult";
 import { ErrorBoundary } from "../ui/ErrorBoundary";
@@ -187,6 +188,9 @@ function SimpleSim() {
     "iv_bolus",
   );
   const [v, setV] = useKept<Values>("simple.values", EMPTY);
+  // What each box will take, from the server, so the limit is read before a run and not
+  // after one (F-192). The same table the engine checks against, never a second copy.
+  const ranges = useRanges();
   const [run, setRun] = useKept<Run>("simple.run", { kind: "idle" });
   const abort = useRef<AbortController | null>(null);
   // The inputs the shown result came from, so an edited field marks it out of date.
@@ -286,12 +290,19 @@ function SimpleSim() {
         <div className="grid gap-4 md:grid-cols-3">
           <fieldset className="space-y-2">
             <legend className="font-semibold">Regimen</legend>
-            <Num label="Dose" unit="mg" value={v.dose} onChange={set("dose")} />
+            <Num
+              label="Dose"
+              unit="mg"
+              value={v.dose}
+              onChange={set("dose")}
+              hints={ranges.dose}
+            />
             <Num
               label="Dosing interval"
               unit="h"
               value={v.interval}
               onChange={set("interval")}
+              hints={ranges.dose_interval}
             />
             <Num
               label="Number of doses"
@@ -299,12 +310,14 @@ function SimpleSim() {
               value={v.doses}
               onChange={set("doses")}
               step="1"
+              hints={ranges.number_of_doses}
             />
             <Num
               label="Simulate up to"
               unit="h"
               value={v.horizon}
               onChange={set("horizon")}
+              hints={ranges.horizon}
             />
           </fieldset>
           <fieldset className="space-y-2">
@@ -316,24 +329,28 @@ function SimpleSim() {
               unit="L/h"
               value={v.clMedian}
               onChange={set("clMedian")}
+              hints={ranges.clearance_l_h}
             />
             <Num
               label="Clearance, variability (CV)"
               unit="%"
               value={v.clCv}
               onChange={set("clCv")}
+              hints={ranges.cv_percent}
             />
             <Num
               label="Volume, median"
               unit="L"
               value={v.vMedian}
               onChange={set("vMedian")}
+              hints={ranges.volume_l}
             />
             <Num
               label="Volume, variability (CV)"
               unit="%"
               value={v.vCv}
               onChange={set("vCv")}
+              hints={ranges.cv_percent}
             />
             {route === "oral" && (
               <>
@@ -342,18 +359,21 @@ function SimpleSim() {
                   unit="1/h"
                   value={v.kaMedian}
                   onChange={set("kaMedian")}
+                  hints={ranges.ka_per_h}
                 />
                 <Num
                   label="Absorption rate, variability (CV)"
                   unit="%"
                   value={v.kaCv}
                   onChange={set("kaCv")}
+                  hints={ranges.cv_percent}
                 />
                 <Num
                   label="Bioavailability"
                   unit="%"
                   value={v.f}
                   onChange={set("f")}
+                  hints={ranges.bioavailability_percent}
                 />
               </>
             )}
@@ -366,6 +386,7 @@ function SimpleSim() {
               help={alsoInMicrogramsPerLitre(v.lower)}
               value={v.lower}
               onChange={set("lower")}
+              hints={ranges.concentration_mg_l}
             />
             <Num
               label="Target upper"
@@ -373,6 +394,7 @@ function SimpleSim() {
               help={alsoInMicrogramsPerLitre(v.upper)}
               value={v.upper}
               onChange={set("upper")}
+              hints={ranges.concentration_mg_l}
             />
             <Num
               label="Simulated patients"
@@ -380,6 +402,7 @@ function SimpleSim() {
               value={v.samples}
               onChange={set("samples")}
               step="1"
+              hints={ranges.samples}
               help="The doctor screen always runs 1,000, as the specification asks. This expert screen starts lower so a run finishes sooner; raise it to 1,000 to match."
             />
             {/* A reproducibility control, not a clinical input: it sat in the
@@ -393,6 +416,7 @@ function SimpleSim() {
                 value={v.seed}
                 onChange={set("seed")}
                 step="1"
+                hints={ranges.seed}
               />
               <p className="text-ink-2">
                 The same seed and the same inputs give the same numbers again.

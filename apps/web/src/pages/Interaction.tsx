@@ -892,18 +892,21 @@ function MedicineFields({
           unit="L/h"
           value={m.cl}
           onChange={set("cl")}
+          hints={ranges.clearance_l_h}
         />
         <Num
           label="Apparent volume V/F"
           unit="L"
           value={m.v}
           onChange={set("v")}
+          hints={ranges.volume_l}
         />
         <Num
           label="Absorption rate ka"
           unit="1/h"
           value={m.ka}
           onChange={set("ka")}
+          hints={ranges.ka_per_h}
         />
         <Num
           label="Unbound fraction in plasma fu"
@@ -949,6 +952,7 @@ function MedicineFields({
                   unit="mg/L"
                   value={f.ki}
                   onChange={setConst(e.id, "ki")}
+                  hints={ranges.concentration_umol_l}
                 />
               )}
               {f.mechs.includes("tdi") && (
@@ -958,12 +962,14 @@ function MedicineFields({
                     unit="1/h"
                     value={f.kinact}
                     onChange={setConst(e.id, "kinact")}
+                    hints={ranges.kinact_per_h}
                   />
                   <Num
                     label="KI (unbound)"
                     unit="mg/L"
                     value={f.kiInact}
                     onChange={setConst(e.id, "kiInact")}
+                    hints={ranges.concentration_umol_l}
                   />
                 </>
               )}
@@ -974,12 +980,14 @@ function MedicineFields({
                     unit=""
                     value={f.emax}
                     onChange={setConst(e.id, "emax")}
+                    hints={ranges.emax_fold}
                   />
                   <Num
                     label="EC50 (unbound)"
                     unit="mg/L"
                     value={f.ec50}
                     onChange={setConst(e.id, "ec50")}
+                    hints={ranges.concentration_umol_l}
                   />
                 </>
               )}
