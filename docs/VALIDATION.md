@@ -332,6 +332,24 @@ show a figure the build is not held to. It plots the three arms on log axes with
 lines drawn, names the matrix each study sampled, states the direction of the error, and
 carries the caveats above and the list of what was left out.
 
+**A wrong turn, written down so it is not taken.** The obvious way to unblock the oral arms
+is to lift midazolam's absorption parameters out of Hanke's model, which this project already
+cites. Its Table S4b gives a specific intestinal permeability of 2.00E-06 dm/min with "n.a."
+in the literature column: the value was *fitted*, and fitted inside PK-Sim's intestinal model,
+where gut-wall loss emerges from CYP3A4 expression in the mucosa rather than from a
+bioavailability term. It means nothing outside that structure, and carrying it into a
+different one would be borrowing the appearance of a source for a number that is really a
+free parameter. Same objection to the paediatric gut-wall clearances in Brussee et al. 2018,
+which are both fitted and about children, and to the porcine figures in Stevens et al. 2024.
+
+What would work is an observed bioavailability. Heizmann 1983 reports F = 0.46 +/- 0.11 at
+10 mg and 0.48 +/- 0.12 at 20 mg, read from the original pages. Used to predict *other*
+studies' oral arms it is a fair test; used on Heizmann's own oral arms it would be circular,
+so those stay out. The open design question is the spread, not the average: bioavailability
+is the most variable thing about this drug, because CYP3A4 varies several-fold between
+people, and a point estimate run through a Monte Carlo would hand back a confident answer
+that the data do not support.
+
 **Next**, in the order that would add most: a bioavailability for midazolam so the four oral
 arms can join, which would take the set from 3 to 7; then the concentration-time profiles,
 which the Open Systems Pharmacology database holds digitised for all four studies, so fold
