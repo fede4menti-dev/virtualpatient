@@ -714,11 +714,19 @@ async function targetsUnder24(page: Page): Promise<string[]> {
       // under Essential, and 2.5.7 is met because the handle also works with the arrow
       // keys, which the test below checks rather than assumes.
       if ((el.getAttribute("aria-label") ?? "").startsWith("Resize ")) continue;
-      // What a finger actually hits: a wrapping label extends a radio's or a box's target.
+      // What a finger actually hits: a wrapping label extends a radio's or a box's
+      // target, and so does an overlay the control owns, which is how a table's sort
+      // button covers its header cell without changing a single measurement.
       const hit = (el.closest("label") ?? el) as HTMLElement;
       const hr = hit.getBoundingClientRect();
-      const w = Math.max(r.width, hr.width);
-      const h = Math.max(r.height, hr.height);
+      let w = Math.max(r.width, hr.width);
+      let h = Math.max(r.height, hr.height);
+      for (const child of Array.from(el.querySelectorAll("*"))) {
+        if (getComputedStyle(child).position !== "absolute") continue;
+        const cr = child.getBoundingClientRect();
+        w = Math.max(w, cr.width);
+        h = Math.max(h, cr.height);
+      }
       if (Math.min(w, h) < 24) {
         const name = (el.getAttribute("aria-label") ?? hit.textContent ?? "")
           .trim()
@@ -786,6 +794,26 @@ test("and on the screens whose targets only exist once their data arrives", asyn
     tooSmall.push(...(await targetsUnder24(page)));
   }
   expect(tooSmall, "targets under 24px once the data is there").toEqual([]);
+});
+
+test("a click anywhere in a column header sorts it, not only on the words", async ({
+  page,
+}) => {
+  // The sort target is an overlay covering the header cell, so that it clears 24px
+  // without changing the column widths (F-204). This checks the overlay really takes the
+  // click: the corner of the cell is well outside the text.
+  await mockRecords(page);
+  await page.goto("/evidence");
+  const header = page.getByRole("columnheader", { name: /Parameter/ }).first();
+  await expect(header).toHaveAttribute("aria-sort", "none");
+  const box = (await header.boundingBox()) ?? {
+    x: 0,
+    y: 0,
+    width: 0,
+    height: 0,
+  };
+  await page.mouse.click(box.x + 4, box.y + 3);
+  await expect(header).toHaveAttribute("aria-sort", "ascending");
 });
 
 test("a column resize handle is narrow, so it works with the keyboard instead", async ({

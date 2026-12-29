@@ -199,7 +199,9 @@ The other 23 were checked and kept as they are; each has a test or a CI step beh
   unreachable wording the tests mock for. With the server stopped the same specs pass. Rule,
   now a habit rather than a note: `pkill -9 -f "bin/vp-api-demo"` and
   `pkill -f "exec vite --port 5173"` immediately before any full suite run, every time.
-- **M-59**: trusted a local visual run to speak for CI. The sort-button fix passed the
+- **M-59** (the write-up below was my first diagnosis, and it was wrong; both halves are
+  kept because the second only makes sense after the first): trusted a local visual run to
+  speak for CI. The sort-button fix passed the
   Storybook baselines here every way I ran it, including a clean rebuild and a frozen
   install with CI's own command, and still failed in CI, where the columns moved and a
   patient name was truncated. The cause: this container forces Playwright onto the
@@ -209,6 +211,19 @@ The other 23 were checked and kept as they are; each has a test or a CI step beh
   nothing about the column depends on how the surplus is shared. The lesson is that a
   visual baseline passing here is evidence, not proof, and that layout which leans on a
   table's leftover width is the kind that will differ.
+
+  That fix did not work: CI failed again with the same 21051 pixels, so `w-full` was never
+  the cause. What the two CI runs did establish, with the run on the commit before them,
+  is that moving the cell's vertical padding onto the button is what moves CI's columns,
+  for a reason I could not reproduce here and so cannot state. The answer was to stop
+  trying to change the button's box at all. The target grows instead: an absolutely
+  positioned overlay inside the button covers the header cell, out of flow, so it cannot
+  change any measurement in any browser. A click on the corner of the cell now sorts it,
+  which a test checks, and the whole cell being clickable is better to use as well. The
+  measuring test counts an overlay a control owns as part of its target, which is what a
+  finger meets. Second lesson, the useful one: when a fix cannot be reproduced locally,
+  prefer the change that cannot have the effect by construction over the one that merely
+  does not have it here.
 - **M-58**: wrote a database test that could only pass where there is no password. The new
   migration test took its URL from `str(engine.url)`, and SQLAlchemy masks the password as
   `***` when it renders a URL, so CI failed with "password authentication failed for user

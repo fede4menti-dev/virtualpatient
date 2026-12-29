@@ -275,23 +275,23 @@ export function DataTable<T>({
                             ? "none"
                             : undefined
                     }
-                    className={`relative top-0 z-[2] border-b border-line bg-surface-2 px-3 font-semibold whitespace-nowrap ${c.sortValue ? "py-0" : "py-2"} ${c.align === "right" ? "text-right" : "text-left"} sticky ${sticky(i)} ${pinned && i === 0 ? "z-[3]" : ""}`}
+                    className={`relative top-0 z-[2] border-b border-line bg-surface-2 px-3 py-2 font-semibold whitespace-nowrap ${c.align === "right" ? "text-right" : "text-left"} sticky ${sticky(i)} ${pinned && i === 0 ? "z-[3]" : ""}`}
                   >
                     {c.sortValue ? (
                       <button
                         type="button"
-                        // min-h-6: a sort control is 24px high at least (F-204). The header
-                        // cell's own padding does not count: the button is the target.
-                        // The cell's own vertical padding moves onto the button, so the
-                        // target is the full height of the header rather than the 20px of
-                        // its text (F-204). The cell is exactly as tall as it was, and the
-                        // button is left to its text width: `w-full` made the button's
-                        // width depend on the cell's, and a fixed table hands out its spare
-                        // width differently between Chromium builds, so the columns moved
-                        // in CI while every local run, frozen install included, passed.
-                        className={`inline-flex items-center py-2 gap-1 ${c.align === "right" ? "flex-row-reverse" : ""}`}
+                        className={`inline-flex items-center gap-1 ${c.align === "right" ? "flex-row-reverse" : ""}`}
                         onClick={() => cycleSort(c.id)}
                       >
+                        {/* The text of a header is about 20px high, under the 24px floor
+                            in WCAG 2.2 AA 2.5.8 (F-204). Growing the button moved the
+                            columns, and differently in different Chromium builds, so the
+                            target grows instead: this covers the header cell, and a click
+                            on it lands on the button that holds it. It is positioned
+                            against the cell, which is `relative`, and it is out of flow,
+                            so it cannot change any measurement. The resize handle comes
+                            after it and so stays on top. */}
+                        <span className="absolute inset-0" aria-hidden="true" />
                         {c.header}
                         <SortIcon
                           aria-hidden="true"
