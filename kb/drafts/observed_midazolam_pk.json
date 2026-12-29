@@ -79,13 +79,17 @@
         "dose": "0.05 mg/kg",
         "route": "iv_infusion",
         "infusion_duration": "0.5 hour",
-        "quantity": "auc_0_inf"
+        "quantity": "auc_0_inf",
+        "matrix": "whole_blood",
+        "average_type": "arithmetic_mean",
+        "dose_mg": "3.575",
+        "dose_mg_basis": "0.05 mg/kg at the study's mean weight of 71.5 kg"
       },
       "source": "hanke_2018",
       "source_locator": "Appendix S1, Table S4a 'Clinical studies used for midazolam model establishment', page 2-33, row 'Dose 0.05 /kg, Route iv (0.5 h)', column 'Obs AUC [h*ng/mL]': 127.0",
       "check": "primary_text",
       "dosing_critical": false,
-      "note": "Observed AUC(0-inf), for validating the model's prediction against a measurement; not a model parameter. 1 h*ng/mL = 1 h*ug/L. Hanke et al. attribute it to Gorski 1998, which has not been read: check is 'secondary_sources' for that reason. The column assignment was checked arithmetically: the table's own Pred/Obs of 1.05 equals 132.8/127.0, and recomputing the GMFE over all seven rows from the Pred and Obs columns gives 1.2742, range 1.0188 to 1.5193, against the printed 1.27, range 1.02 to 1.52. Check basis: Hanke et al.'s own table was read verbatim, so this is primary_text with respect to the source cited; the measurement itself originates with gorski_1998, which has NOT been read, and the bundle's source entry says so. The project's existing midazolam.fu record follows the same convention for a value Bjorkman took from his own reference. A row stays out of the headline accuracy claim until the original is read: that gate lives in the validation runner, not here. INDEPENDENTLY CONFIRMED: the Open Systems Pharmacology community observed-data database, digitised from the same original study, gives the same value at row ID 174, 'Gorski 1998', grouping 'iv Control (Perpetrator Placebo)': AUC Avg 127 ug*h/L, arith. mean, arith. SD 61, AUC Type AUC_inf. It also states what this value is and how it scatters (arithmetic mean, SD 61); Hanke's table gives neither, so that database cannot be a copy of it. The two agree exactly."
+      "note": "Observed AUC(0-inf), for validating the model's prediction against a measurement; not a model parameter. 1 h*ng/mL = 1 h*ug/L. Hanke et al. attribute it to Gorski 1998, which has not been read: check is 'secondary_sources' for that reason. The column assignment was checked arithmetically: the table's own Pred/Obs of 1.05 equals 132.8/127.0, and recomputing the GMFE over all seven rows from the Pred and Obs columns gives 1.2742, range 1.0188 to 1.5193, against the printed 1.27, range 1.02 to 1.52. Check basis: Hanke et al.'s own table was read verbatim, so this is primary_text with respect to the source cited; the measurement itself originates with gorski_1998, which has NOT been read, and the bundle's source entry says so. The project's existing midazolam.fu record follows the same convention for a value Bjorkman took from his own reference. A row stays out of the headline accuracy claim until the original is read: that gate lives in the validation runner, not here. INDEPENDENTLY CONFIRMED: the Open Systems Pharmacology community observed-data database, digitised from the same original study, gives the same value at row ID 174, 'Gorski 1998', grouping 'iv Control (Perpetrator Placebo)': AUC Avg 127 ug*h/L, arith. mean, arith. SD 61, AUC Type AUC_inf. It also states what this value is and how it scatters (arithmetic mean, SD 61); Hanke's table gives neither, so that database cannot be a copy of it. The two agree exactly. MATRIX WARNING: this is a WHOLE BLOOD concentration, not plasma. The Open Systems Pharmacology database records the compartment of every Gorski 1998 midazolam profile as 'Whole Blood', while Smith, Heizmann and Chung are all 'Plasma'. Hanke's Table S4a prints all four in one AUC column without saying so. Midazolam's blood-to-plasma ratio is 0.80 in this knowledge base (midazolam.blood_plasma_ratio, Bjorkman 2005) and Heizmann measured 0.53, so comparing this number with a plasma prediction unconverted is wrong by a quarter to nearly a factor of two. Any run against this arm must either predict whole blood or convert, and say which."
     },
     {
       "key": "midazolam_observed.smith_1981_iv_bolus_auc",
@@ -101,7 +105,11 @@
         "weight_kg": "72.5 (66-78)",
         "dose": "5.0 mg",
         "route": "iv_bolus",
-        "quantity": "auc_0_inf"
+        "quantity": "auc_0_inf",
+        "matrix": "plasma",
+        "average_type": "arithmetic_mean",
+        "dose_mg": "5.0",
+        "dose_mg_basis": "stated by the study"
       },
       "source": "hanke_2018",
       "source_locator": "Appendix S1, Table S4a, page 2-33, row 'Dose 5.0, Route iv (bol)', column 'Obs AUC [h*ng/mL]': 190.3",
@@ -123,7 +131,11 @@
         "weight_kg": "72.5 (66-78)",
         "dose": "5.0 mg",
         "route": "iv_bolus",
-        "quantity": "cmax"
+        "quantity": "cmax",
+        "matrix": "plasma",
+        "average_type": "arithmetic_mean",
+        "dose_mg": "5.0",
+        "dose_mg_basis": "stated by the study"
       },
       "source": "hanke_2018",
       "source_locator": "Appendix S1, Table S4a, page 2-33, row 'Dose 5.0, Route iv (bol)', column 'Obs Cmax [ng/mL]': 112.6",
@@ -144,7 +156,11 @@
         "weight_kg": "55-77 (mean 67.5, from the per-subject doses)",
         "dose": "0.15 mg/kg (mean 10.132 mg)",
         "route": "iv_bolus",
-        "quantity": "auc_0_inf"
+        "quantity": "auc_0_inf",
+        "matrix": "plasma",
+        "average_type": "arithmetic_mean",
+        "dose_mg": "10.132",
+        "dose_mg_basis": "mean of the six per-subject doses printed in the paper's Table 3"
       },
       "source": "heizmann_1983",
       "source_locator": "Table 3 'Computed parameters after intravenous midazolam administration (0.15 mg/kg) to six volunteers', page 48S, row 'AUC (ng/ml h)', column 'Mean +- s.d.': 550 +- 162",
@@ -167,7 +183,11 @@
         "dose": "0.075 mg/kg",
         "route": "oral",
         "formulation": "syrup",
-        "quantity": "auc_0_inf"
+        "quantity": "auc_0_inf",
+        "matrix": "plasma",
+        "average_type": "geometric_mean",
+        "dose_mg": "5.505",
+        "dose_mg_basis": "0.075 mg/kg at the study's mean weight of 73.4 kg"
       },
       "source": "hanke_2018",
       "source_locator": "Appendix S1, Table S4a, page 2-33, row 'Dose 0.075 /kg, Route po (syr)', column 'Obs AUC [h*ng/mL]': 49.0",
@@ -190,7 +210,11 @@
         "dose": "0.075 mg/kg",
         "route": "oral",
         "formulation": "syrup",
-        "quantity": "cmax"
+        "quantity": "cmax",
+        "matrix": "plasma",
+        "average_type": "geometric_mean",
+        "dose_mg": "5.505",
+        "dose_mg_basis": "0.075 mg/kg at the study's mean weight of 73.4 kg"
       },
       "source": "hanke_2018",
       "source_locator": "Appendix S1, Table S4a, page 2-33, row 'Dose 0.075 /kg, Route po (syr)', column 'Obs Cmax [ng/mL]': 23.0",
@@ -213,7 +237,11 @@
         "dose": "10.0 mg",
         "route": "oral",
         "formulation": "solution",
-        "quantity": "auc_0_inf"
+        "quantity": "auc_0_inf",
+        "matrix": "plasma",
+        "average_type": "arithmetic_mean",
+        "dose_mg": "10.0",
+        "dose_mg_basis": "stated by the study"
       },
       "source": "hanke_2018",
       "source_locator": "Appendix S1, Table S4a, page 2-33, row 'Dose 10.0, Route po (sol)', column 'Obs AUC [h*ng/mL]': 135.6",
@@ -236,7 +264,11 @@
         "dose": "10.0 mg",
         "route": "oral",
         "formulation": "solution",
-        "quantity": "cmax"
+        "quantity": "cmax",
+        "matrix": "plasma",
+        "average_type": "arithmetic_mean",
+        "dose_mg": "10.0",
+        "dose_mg_basis": "stated by the study"
       },
       "source": "hanke_2018",
       "source_locator": "Appendix S1, Table S4a, page 2-33, row 'Dose 10.0, Route po (sol)', column 'Obs Cmax [ng/mL]': 60.0",
@@ -258,7 +290,11 @@
         "dose": "10.0 mg",
         "route": "oral",
         "formulation": "tablet",
-        "quantity": "auc_0_inf"
+        "quantity": "auc_0_inf",
+        "matrix": "plasma",
+        "average_type": "arithmetic_mean",
+        "dose_mg": "10.0",
+        "dose_mg_basis": "stated by the study"
       },
       "source": "heizmann_1983",
       "source_locator": "Table 4 'Pharmacokinetic characteristics and bioavailability of midazolam tablets', page 48S, 10 mg block, row 'AUC (ng ml h)', column 'Mean +- s.d.': 188 +- 60",
@@ -280,7 +316,11 @@
         "dose": "10.0 mg",
         "route": "oral",
         "formulation": "tablet",
-        "quantity": "cmax"
+        "quantity": "cmax",
+        "matrix": "plasma",
+        "average_type": "arithmetic_mean",
+        "dose_mg": "10.0",
+        "dose_mg_basis": "stated by the study"
       },
       "source": "heizmann_1983",
       "source_locator": "Results, 'Plasma levels: oral administration', page 45S: 'peak plasma concentrations were 137.8 +- 38.9, 263.8 +- 106 and 1201 ng/ml after 10, 20 and 40 mg, respectively'",
@@ -302,7 +342,11 @@
         "dose": "20.0 mg",
         "route": "oral",
         "formulation": "tablet",
-        "quantity": "auc_0_inf"
+        "quantity": "auc_0_inf",
+        "matrix": "plasma",
+        "average_type": "arithmetic_mean",
+        "dose_mg": "20.0",
+        "dose_mg_basis": "stated by the study"
       },
       "source": "heizmann_1983",
       "source_locator": "Table 4, page 48S, 20 mg block, row 'AUC (ng ml h)', column 'Mean +- s.d.': 437 +- 147",
@@ -324,7 +368,11 @@
         "dose": "20.0 mg",
         "route": "oral",
         "formulation": "tablet",
-        "quantity": "cmax"
+        "quantity": "cmax",
+        "matrix": "plasma",
+        "average_type": "arithmetic_mean",
+        "dose_mg": "20.0",
+        "dose_mg_basis": "stated by the study"
       },
       "source": "heizmann_1983",
       "source_locator": "Results, 'Plasma levels: oral administration', page 45S: 'peak plasma concentrations were 137.8 +- 38.9, 263.8 +- 106 and 1201 ng/ml after 10, 20 and 40 mg, respectively'",

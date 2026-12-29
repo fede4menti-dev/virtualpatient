@@ -99,6 +99,8 @@ export const ASSUMPTIONS: Record<string, string> = {
     "Effect screen: the effect's unit is a LABEL the reader writes (mmHg, ng/mL, points on a score), never a unit the registry parses, and the pharmacodynamic arithmetic runs dimensionless so no unit is invented for it. An effect compartment starts empty (Ce = 0 at the first time), which is the drug-naive patient the screen describes and not a patient already on the medicine. kin is read as \"the reader's effect unit per hour\", so the baseline kin/kout comes out in that same label. The percentile band is the pharmacokinetic spread only (clearance, volume, and ka by mouth): the pharmacodynamic constants are one set of numbers the reader chose, so the band is this effect model over patients who differ in how they handle the drug, NOT the uncertainty in the effect model, and the screen says so beside the result",
   "A-0048":
     "In the mepolizumab model (Pouliquen et al. 2015) the drug term inhibits the PRODUCTION of blood eosinophils (Kin), making it model I of Dayneka, Garg and Jusko, rather than their loss (Kout). The paper's governing equation is published only as an image in its supplemental material, which could not be read as text, so the placement is read off the paper's own definitions rather than quoted from its equation",
+  "A-0049":
+    "The terminal slope window is the one with the highest *adjusted* r-squared among all windows of 3 or more samples ending at the last measurable point",
 };
 
 /** The assumption in words, or the bare code if it is not on record. */

@@ -253,6 +253,83 @@ the study itself reports.
 model has never seen, with its own GMFE and fraction within 2-fold against the acceptance
 criteria in `vp_validation.acceptance` (Q10: at least 90% within 2-fold).
 
+### 2.5 Midazolam intravenous AUC against four studies: the first real validation (2026-12-29)
+
+Section 2.1 listed what would make the midazolam check a validation rather than a sanity test.
+Three of its four objections are now answered, so this is that validation, with the fourth
+objection still standing and stated below.
+
+**What is compared.** For a linear system the area under the curve extrapolated to infinity is
+exactly dose over clearance, whatever the compartment structure:
+
+```
+AUC(0-inf) = Dose / CL
+```
+
+so an intravenous AUC tests the model's clearance directly, with no numerical integration in
+between and nothing fitted to these data. The observed values are in
+`kb/drafts/observed_midazolam_pk.json`; the arms, with what each one sampled, are in
+`vp_validation/observed.py`; the check runs in `apps/api/tests/test_midazolam_validation.py`.
+
+**One correction before any number.** Gorski 1998 measured midazolam in *whole blood*; Smith,
+Heizmann and Chung measured plasma. Hanke's Table S4a prints all four in one AUC column
+without saying so. Midazolam's blood-to-plasma ratio is 0.80 in this knowledge base, so
+comparing that arm raw would flatter it by a quarter. The prediction is converted to blood for
+that arm, and a test fails if anyone removes the conversion.
+
+**Result, reference woman aged 30, predicted plasma clearance 31.7 L/h (median of 1,000 runs):**
+
+| Arm | Dose | Matrix | Observed AUC | Predicted | Pred/Obs | Implied observed CL |
+|---|---|---|---|---|---|---|
+| Gorski 1998, 0.05 mg/kg over 30 min | 3.58 mg | whole blood | 127.0 ug·h/L | 90.3 | 0.71 | 22.5 L/h |
+| Smith 1981, 5 mg bolus | 5.00 mg | plasma | 190.3 ug·h/L | 157.9 | 0.83 | 26.3 L/h |
+| Heizmann 1983, 0.15 mg/kg bolus | 10.13 mg | plasma | 550.0 ug·h/L | 320.0 | 0.58 | 18.4 L/h |
+
+* **3 of 3 within 2-fold**, against the 90% Q10 requires. Worst fold 1.72.
+* **GMFE 1.428**, stored as the baseline CI compares against. For scale, Hanke et al.'s
+  purpose-built midazolam model reports GMFE 1.27 across seven arms, four of which it was
+  fitted to; nothing here is fitted to anything.
+
+**The finding that matters is not the GMFE.** Every prediction is low: 0.71, 0.83, 0.58. That
+is a bias, not scatter, and GMFE hides it by taking absolute values. Three predictions all 30%
+low score exactly the same as three scattered either side, and they are not the same thing.
+
+The bias points straight at the clearance. Each arm implies its own observed clearance, and
+those come out at 18.4, 22.5 and 26.3 L/h, against Kvitne 2023's 31 L/h which section 2.1
+matched to within 2%. The model's 31.7 L/h sits at the very top of that range. It is not wrong
+so much as it is one end of a 1.7-fold disagreement between a 1983 study and a 2023 one, and
+the model has quietly adopted the recent end.
+
+**Why that direction is the one to care about.** Under-predicting exposure to a sedative is
+the less safe way to be wrong: a dose the model says is fine may not be. Nothing in the app
+turns this into a dose, and the grade stays D, but it belongs at the top of this section
+rather than in a footnote.
+
+**How much of the error is even the model's.** The three studies disagree with each other by
+1.43-fold on clearance before the model is involved at all. Part of what is being measured
+here is forty years of assay and design differences. A test asserts that the between-study
+spread stays comparable to the worst fold error, so that this stops being true loudly rather
+than silently.
+
+**What this still is not.**
+
+1. **Three arms, one drug, one route.** Q10's 90% is met, but 3 of 3 and 10 of 10 are not the
+   same evidence. The oral arms are deliberately absent: predicting them needs a
+   bioavailability the engine does not yet produce for midazolam, and inventing one to fill
+   the table would be worse than leaving it empty.
+2. **Objection 2 of section 2.1 still stands.** Björkman's intrinsic clearance values were
+   most likely back-calculated from adult in vivo clearance, so some of this agreement may be
+   circular. Reading his refs [18], [38] and [44] is still owed.
+3. **The reference body is not these people.** It is a 30-year-old woman; Heizmann's subjects
+   were six men and women aged 22 to 27, Smith's were five men and a woman aged 21 to 22. The
+   body is not scaled to their weights (A-0023), and the per-kilogram doses were turned into
+   absolute doses using each study's own reported weights, not the reference body's.
+
+**Next**, in the order that would add most: a bioavailability for midazolam so the four oral
+arms can join, which would take the set from 3 to 7; then the concentration-time profiles,
+which the Open Systems Pharmacology database holds digitised for all four studies, so fold
+errors can be computed per time point instead of per summary; then a second drug.
+
 ## 3. Credibility assessment
 
 Not started (Phase 1). Framework: ASME V&V 40-2018 as used by the FDA credibility guidance (see 4.4).

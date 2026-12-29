@@ -1,0 +1,12 @@
+{
+  "drug": "midazolam",
+  "measure": "auc_inf",
+  "route_group": "intravenous",
+  "gmfe": 1.428,
+  "n_arms": 3,
+  "recorded": "2026-12-29",
+  "reference_body": "female, 30 years, creatinine 70 umol/L",
+  "how": "AUC(0-inf) = dose / plasma clearance, exact for a linear system; the whole-blood arm is converted with the blood:plasma ratio in the KB",
+  "arms": ["gorski_1998_iv", "smith_1981_iv_auc", "heizmann_1983_iv"],
+  "note": "Raise this only with a reason written into docs/VALIDATION.md. It is the figure CI compares against, so moving it to make a build pass would quietly lower the bar the app is held to."
+}
