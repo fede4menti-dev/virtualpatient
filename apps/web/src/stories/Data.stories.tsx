@@ -259,7 +259,27 @@ function TableDemo({ rows }: { rows: Row[] }) {
 export const Table: StoryObj = { render: () => <TableDemo rows={ROWS} /> };
 export const TableEmpty: StoryObj = { render: () => <TableDemo rows={[]} /> };
 
+/**
+ * The flat diagram, not the reconstructed scan.
+ *
+ * A reviewed screenshot has to mean the same thing on every machine, and a WebGL canvas does
+ * not: the same scene comes out differently from a graphics card and from a software
+ * rasteriser, which is what CI has. The 3D view has its own story below and its own tests in
+ * e2e/body-3d.spec.ts, which assert what was drawn rather than compare pictures.
+ */
 export const Body: StoryObj = {
+  render: () => (
+    <div className="max-w-5xl">
+      <BodyMap
+        data={fakeResult() as unknown as ClinicianResponse}
+        initialView="diagram"
+      />
+    </div>
+  ),
+};
+
+/** The reconstructed scan, excluded from the screenshot run for the reason above. */
+export const BodyScan: StoryObj = {
   render: () => (
     <div className="max-w-5xl">
       <BodyMap data={fakeResult() as unknown as ClinicianResponse} />

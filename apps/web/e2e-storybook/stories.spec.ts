@@ -7,6 +7,9 @@ import { expect, test, type Page } from "@playwright/test";
 
 type Entry = { id: string; type: string; title: string; name: string };
 
+/** Stories that draw with WebGL, so no stored picture of them can be a constant. */
+const WEBGL_STORIES = ["data-charts-tables-and-maps--body-scan"];
+
 async function storyIds(page: Page): Promise<string[]> {
   const res = await page.request.get("/index.json");
   const json = (await res.json()) as { entries: Record<string, Entry> };
@@ -85,6 +88,11 @@ for (const theme of ["light", "dark"]) {
     test.setTimeout(240_000);
     for (const id of await storyIds(page)) {
       await show(page, id, `theme:${theme}`);
+      // A WebGL canvas cannot have a reviewed baseline: the same scene comes out differently
+      // from a graphics card and from the software rasteriser CI runs on, so a stored picture
+      // would fail for the machine rather than for the change. Those stories are covered by
+      // e2e/body-3d.spec.ts, which asserts what was drawn instead of what it looks like.
+      if (WEBGL_STORIES.includes(id)) continue;
       // Soft, so one run reports every story that changed, not just the first.
       await expect
         .soft(page.locator("#storybook-root"))

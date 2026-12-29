@@ -174,7 +174,18 @@ function ShapeEl({
   );
 }
 
-export function BodyMap({ data }: { data: ClinicianResponse }) {
+export function BodyMap({
+  data,
+  initialView = "scan",
+}: {
+  data: ClinicianResponse;
+  /**
+   * Which view to open on. The reconstructed scan is the default because it is the one
+   * people read; the flat diagram is here for a caller that wants a picture with no WebGL in
+   * it, such as a screenshot whose baseline has to mean the same thing on every machine.
+   */
+  initialView?: "scan" | "diagram";
+}) {
   const { tissues, times } = data;
   const n = times.length;
   const ids = { title: useId(), time: useId(), legend: useId() };
@@ -212,7 +223,7 @@ export function BodyMap({ data }: { data: ClinicianResponse }) {
   );
   const [playing, setPlaying] = useState(false);
   const [selected, setSelected] = useState("liver");
-  const [view, setView] = useState<"scan" | "diagram">("scan");
+  const [view, setView] = useState<"scan" | "diagram">(initialView);
   const [turn, setTurn] = useState(0);
   const [webgl, setWebgl] = useState(true);
   const token = useTokenColors(TOKEN_NAMES);

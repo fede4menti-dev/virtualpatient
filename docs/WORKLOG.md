@@ -1129,3 +1129,28 @@ sentence ran into the AUC formula above it. Both fixed. Worth saying that the ax
 also had a sentence claiming every point sits below the line of agreement, which is true of
 these three and would have quietly become a lie with a fourth; it is now read off the points.
 
+## Mistake M-61: I left CI red for five commits and fixed the wrong thing first
+
+When the 3D body became the body map's default view, its Storybook story started rendering a
+WebGL canvas instead of the SVG its reviewed screenshot was taken from. That failed the
+visual-regression job, and it kept failing for five commits while I was not looking at the
+Storybook job at all.
+
+Worse, when I did look at a CI failure I looked at the browser job, found the play-through-time
+timeout, fixed that, and reported it as the CI fix. It was *a* real failure, and it was not
+the one that had been red since 90edb01. I checked one job's log and spoke as though I had
+checked the run.
+
+Two fixes, not one:
+
+* The `Body` story now opens on the flat diagram, through a real `initialView` prop, so its
+  baseline is a deterministic SVG again and means the same thing on every machine.
+* A new `BodyScan` story shows the 3D view and is named in `WEBGL_STORIES`, which the
+  screenshot loop skips. A stored picture of a software-rasterised scene fails for the
+  machine rather than for the change, which is M-59 by another route. That view is covered by
+  e2e/body-3d.spec.ts, which asserts what was drawn instead of what it looked like.
+
+**Rule for me:** after a push, read `gh run view <id> --json jobs` and look at *every* job's
+conclusion before saying anything about CI. One green job is not a green run, and a failure I
+can explain is not automatically the failure in front of me.
+
