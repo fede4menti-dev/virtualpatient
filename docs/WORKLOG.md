@@ -199,6 +199,16 @@ The other 23 were checked and kept as they are; each has a test or a CI step beh
   unreachable wording the tests mock for. With the server stopped the same specs pass. Rule,
   now a habit rather than a note: `pkill -9 -f "bin/vp-api-demo"` and
   `pkill -f "exec vite --port 5173"` immediately before any full suite run, every time.
+- **M-59**: trusted a local visual run to speak for CI. The sort-button fix passed the
+  Storybook baselines here every way I ran it, including a clean rebuild and a frozen
+  install with CI's own command, and still failed in CI, where the columns moved and a
+  patient name was truncated. The cause: this container forces Playwright onto the
+  Chromium it already has (Chrome for Testing 158), while CI installs the one Playwright
+  1.63 ships, and the two hand out a fixed table's spare width differently. The fix was to
+  stop depending on that: the sort button keeps its own text width instead of `w-full`, so
+  nothing about the column depends on how the surplus is shared. The lesson is that a
+  visual baseline passing here is evidence, not proof, and that layout which leans on a
+  table's leftover width is the kind that will differ.
 - **M-58**: wrote a database test that could only pass where there is no password. The new
   migration test took its URL from `str(engine.url)`, and SQLAlchemy masks the password as
   `***` when it renders a URL, so CI failed with "password authentication failed for user

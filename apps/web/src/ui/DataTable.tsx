@@ -284,9 +284,12 @@ export function DataTable<T>({
                         // cell's own padding does not count: the button is the target.
                         // The cell's own vertical padding moves onto the button, so the
                         // target is the full height of the header rather than the 20px of
-                        // its text (F-204). The cell is exactly as tall as it was, and no
-                        // horizontal measurement changes, so no column moves.
-                        className={`inline-flex w-full items-center py-2 gap-1 ${c.align === "right" ? "flex-row-reverse" : ""}`}
+                        // its text (F-204). The cell is exactly as tall as it was, and the
+                        // button is left to its text width: `w-full` made the button's
+                        // width depend on the cell's, and a fixed table hands out its spare
+                        // width differently between Chromium builds, so the columns moved
+                        // in CI while every local run, frozen install included, passed.
+                        className={`inline-flex items-center py-2 gap-1 ${c.align === "right" ? "flex-row-reverse" : ""}`}
                         onClick={() => cycleSort(c.id)}
                       >
                         {c.header}
