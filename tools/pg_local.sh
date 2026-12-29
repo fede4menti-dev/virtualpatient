@@ -10,7 +10,9 @@
 #   tools/pg_local.sh stop         # when you are finished
 #
 # The cluster holds nothing worth keeping: it is made fresh, used by tests that create
-# their own databases, and thrown away. Nothing real, and no patient data, goes in it.
+# their own databases, and thrown away. Nothing real, and no patient data, goes in it. Its
+# password is in this file on purpose: it guards a throwaway server on this machine only,
+# and it is here so a wrong password fails here the way it would in CI.
 set -euo pipefail
 
 PORT="${VP_PG_PORT:-5433}"
@@ -53,13 +55,20 @@ if ! run "$BIN/pg_ctl -D $DATA status" >/dev/null 2>&1; then
     rm -rf "${DATA:?}"
     mkdir -p "$DATA"
     [ -n "$AS" ] && chown "$AS:$AS" "$DATA"
-    run "$BIN/initdb -D $DATA -U vptest --auth=trust" >/dev/null
+    # A password, and scram over TCP, because CI's server has one. With trust auth a URL
+    # whose password is wrong connects anyway, so a test that mangles the password passes
+    # here and fails there, which is how M-58 happened.
+    printf 'vppassword' > "$DATA.pw"
+    [ -n "$AS" ] && chown "$AS:$AS" "$DATA.pw"
+    run "$BIN/initdb -D $DATA -U vptest --auth-local=trust --auth-host=scram-sha-256 --pwfile=$DATA.pw" >/dev/null
+    rm -f "$DATA.pw"
   fi
   run "$BIN/pg_ctl -D $DATA -o '-p $PORT -k /tmp' -l $DATA/log start" >/dev/null
   sleep 2
 fi
 
-URL="postgresql+psycopg://vptest@/postgres?host=/tmp&port=$PORT"
+# Over TCP, so the password is really checked, as it is in CI.
+URL="postgresql+psycopg://vptest:vppassword@127.0.0.1:$PORT/postgres"
 export VP_TEST_ADMIN_URL="$URL"
 export VP_REQUIRE_DB=1
 echo "VP_TEST_ADMIN_URL=$URL"

@@ -272,9 +272,12 @@ function Coverage({ drugs }: { drugs: ModelRow[] }) {
                             Blocked
                             {/* The visible marker leads the accessible name, so the two agree
                               (WCAG 2.5.3 label in name). */}
+                            {/* A footnote marker is small text in a dense table, and its
+                              target was 17x20. vp-hit gives it 24px of height, and the
+                              horizontal padding gives it 24px of width (F-204). */}
                             <a
                               href={`#coverage-note-${noteFor(d.name, r, blocked)}`}
-                              className="font-normal text-accent"
+                              className="vp-hit justify-center px-1 font-normal text-accent"
                             >
                               [{noteFor(d.name, r, blocked)}]
                               <span className="sr-only">

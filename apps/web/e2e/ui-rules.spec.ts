@@ -654,6 +654,84 @@ test("every select is the app's own box, not the platform control", async ({
   expect(new Set(boxes.map((b) => b.height)).size).toBe(1);
 });
 
+/** One made-up evidence record, so Evidence renders its table and its column headers. */
+async function mockRecords(page: Page): Promise<void> {
+  await page.route("**/api/v1/evidence/record-types", (r) =>
+    r.fulfill({
+      json: { types: [{ entity_type: "reference_interval", count: 1 }] },
+    }),
+  );
+  await page.route("**/api/v1/evidence/records**", (r) =>
+    r.fulfill({
+      json: {
+        items: [
+          {
+            id: "draft:x:albumin_serum.reference_adult_high",
+            store: "draft",
+            name: "reference_adult_high",
+            entity_type: "reference_interval",
+            entity_ref: "albumin_serum",
+            value_kind: "point",
+            value: "51.4",
+            unit: "g/L",
+            dimension: "[mass] / [length] ** 3",
+            ci_low: null,
+            ci_high: null,
+            ci_level: null,
+            population: { age_group: "adult under 70 years" },
+            status: "unverified",
+            dosing_critical: false,
+            source: {
+              kind: "doi",
+              identifier: "10.0/made-up",
+              title: "A made-up source",
+              year: 2026,
+              url: null,
+            },
+            source_locator: "Table 1",
+          },
+        ],
+        total: 1,
+        truncated: false,
+      },
+    }),
+  );
+}
+
+/** Everything a pointer must hit that is under 24px, on the page as it stands. */
+async function targetsUnder24(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const out: string[] = [];
+    const sel =
+      'a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"])';
+    for (const el of Array.from(document.querySelectorAll(sel))) {
+      const r = el.getBoundingClientRect();
+      if (r.width === 0 || r.height === 0) continue;
+      // A skip link is 1px until it is focused, which is the whole point of it.
+      if ((el.textContent ?? "").trim().startsWith("Skip to")) continue;
+      // A column resize handle is 8px because it sits on the line between two headers; a
+      // 24px one would cover the sort button beside it. WCAG 2.2 AA 2.5.8 allows that
+      // under Essential, and 2.5.7 is met because the handle also works with the arrow
+      // keys, which the test below checks rather than assumes.
+      if ((el.getAttribute("aria-label") ?? "").startsWith("Resize ")) continue;
+      // What a finger actually hits: a wrapping label extends a radio's or a box's target.
+      const hit = (el.closest("label") ?? el) as HTMLElement;
+      const hr = hit.getBoundingClientRect();
+      const w = Math.max(r.width, hr.width);
+      const h = Math.max(r.height, hr.height);
+      if (Math.min(w, h) < 24) {
+        const name = (el.getAttribute("aria-label") ?? hit.textContent ?? "")
+          .trim()
+          .slice(0, 30);
+        out.push(
+          `${location.pathname} ${el.tagName.toLowerCase()} "${name}" ${Math.round(w)}x${Math.round(h)}`,
+        );
+      }
+    }
+    return out;
+  });
+}
+
 test("every target a pointer must hit is at least 24px, on every screen", async ({
   page,
 }) => {
@@ -662,43 +740,68 @@ test("every target a pointer must hit is at least 24px, on every screen", async 
   const tooSmall: string[] = [];
   for (const route of ROUTES) {
     await page.goto(route);
-    const small = await page.evaluate(() => {
-      const out: {
-        route: string;
-        what: string;
-        name: string;
-        w: number;
-        h: number;
-      }[] = [];
-      const sel =
-        'a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"])';
-      for (const el of Array.from(document.querySelectorAll(sel))) {
-        const r = el.getBoundingClientRect();
-        if (r.width === 0 || r.height === 0) continue;
-        // A skip link is 1px until it is focused, which is the whole point of it.
-        if ((el.textContent ?? "").trim().startsWith("Skip to")) continue;
-        // What a finger actually hits: a wrapping label extends a radio's or a box's target.
-        const hit = (el.closest("label") ?? el) as HTMLElement;
-        const hr = hit.getBoundingClientRect();
-        const w = Math.max(r.width, hr.width);
-        const h = Math.max(r.height, hr.height);
-        if (Math.min(w, h) < 24) {
-          out.push({
-            route: location.pathname,
-            what: el.tagName.toLowerCase(),
-            name: (el.getAttribute("aria-label") ?? hit.textContent ?? "")
-              .trim()
-              .slice(0, 30),
-            w: Math.round(w),
-            h: Math.round(h),
-          });
-        }
-      }
-      return out;
-    });
-    tooSmall.push(
-      ...small.map((s) => `${s.route} ${s.what} "${s.name}" ${s.w}x${s.h}`),
-    );
+    tooSmall.push(...(await targetsUnder24(page)));
   }
   expect(tooSmall, "targets under 24px").toEqual([]);
+});
+
+test("and on the screens whose targets only exist once their data arrives", async ({
+  page,
+}) => {
+  // The test above runs with no API, so it measures empty screens. Evidence's column
+  // headers and Validation's footnote markers only exist once rows do, and both were
+  // under 24px while that test passed. These two are measured with their data in place.
+  await mockRecords(page);
+  await page.route("**/api/v1/demo/clinician/drugs", (r) =>
+    r.fulfill({
+      json: [
+        {
+          id: "midazolam",
+          name: "Midazolam",
+          routes: ["iv_bolus"],
+          blocked_routes: { oral: "Made-up reason, for the test." },
+        },
+      ],
+    }),
+  );
+  await page.route("**/api/v1/demo/poppk/drugs", (r) =>
+    r.fulfill({
+      json: {
+        drugs: [
+          {
+            drug_id: "vancomycin",
+            name: "Vancomycin",
+            routes: ["iv_infusion"],
+            blocked_routes: { oral: "Made-up reason, for the test." },
+          },
+        ],
+      },
+    }),
+  );
+
+  const tooSmall: string[] = [];
+  for (const route of ["/evidence", "/validate"]) {
+    await page.goto(route);
+    await expect(page.locator("table").first()).toBeVisible();
+    tooSmall.push(...(await targetsUnder24(page)));
+  }
+  expect(tooSmall, "targets under 24px once the data is there").toEqual([]);
+});
+
+test("a column resize handle is narrow, so it works with the keyboard instead", async ({
+  page,
+}) => {
+  // The measuring tests exempt these handles on WCAG 2.2 AA 2.5.8's Essential ground. The
+  // exemption only holds while 2.5.7 is met, so this checks the arrow keys really resize.
+  await mockRecords(page);
+  await page.goto("/evidence");
+  await expect(page.locator("table").first()).toBeVisible();
+  const handle = page.getByRole("separator", { name: /^Resize / }).first();
+  const before = Number(await handle.getAttribute("aria-valuenow"));
+  await handle.focus();
+  await page.keyboard.press("ArrowRight");
+  const after = Number(await handle.getAttribute("aria-valuenow"));
+  expect(after).toBeGreaterThan(before);
+  await page.keyboard.press("ArrowLeft");
+  expect(Number(await handle.getAttribute("aria-valuenow"))).toBe(before);
 });

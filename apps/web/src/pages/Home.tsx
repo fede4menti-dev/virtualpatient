@@ -86,7 +86,7 @@ function Models() {
             and no prediction has been compared with a measured blood level.{" "}
             <Link
               to="/validate"
-              className="font-semibold underline decoration-line-strong underline-offset-4"
+              className="vp-hit font-semibold underline decoration-line-strong underline-offset-4"
             >
               What validation would take
             </Link>

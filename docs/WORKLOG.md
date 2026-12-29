@@ -199,6 +199,16 @@ The other 23 were checked and kept as they are; each has a test or a CI step beh
   unreachable wording the tests mock for. With the server stopped the same specs pass. Rule,
   now a habit rather than a note: `pkill -9 -f "bin/vp-api-demo"` and
   `pkill -f "exec vite --port 5173"` immediately before any full suite run, every time.
+- **M-58**: wrote a database test that could only pass where there is no password. The new
+  migration test took its URL from `str(engine.url)`, and SQLAlchemy masks the password as
+  `***` when it renders a URL, so CI failed with "password authentication failed for user
+  postgres" on a URL my test had built. Worse, my first attempt to reproduce it locally
+  "passed" both with and without the fix, and I nearly concluded the diagnosis was wrong:
+  the local cluster was started with `--auth=trust`, which ignores passwords entirely, so
+  it could not tell a right password from `***`. Two rules. Take the URL from the fixture,
+  never from `str(url)`. And a local server that stands in for CI has to check passwords:
+  `tools/pg_local.sh` now uses scram over TCP with a password, and with that the old code
+  fails two tests and the fix passes three.
 - **M-57**: nearly wrote up a fault that was my own test. Six fast clicks on Simulate sent
   six 1,000-patient runs, which I read as a missing guard against overlapping runs. The
   clicks were `click({ force: true })`, and force ignores `disabled`: the button does
@@ -227,7 +237,9 @@ The other 23 were checked and kept as they are; each has a test or a CI step beh
       tools/pg_local.sh stop
 
   On your Mac it needs `brew install postgresql@16` once. The cluster holds nothing: the
-  tests make their own databases in it and it is thrown away. No real data goes in it.
+  tests make their own databases in it and it is thrown away. No real data goes in it. It
+  asks for a password over TCP, as CI's server does, so a test that mangles its own URL
+  fails here instead of two pushes later (M-58).
 
 ## Phase 1 progress (2026-12-10)
 - Whole-body perfusion-limited PBPK engine (liver and kidney elimination, IV and first-order oral), exact checks against the well-stirred liver, renal clearance, F = Fa·Fg·Fh and partition equilibrium.
@@ -865,6 +877,21 @@ F-202 had just added. Nothing looks wrong and all of them work with a mouse; on 
 without changing the text size, and goes on the label of a radio rather than the input,
 because the label is the target. A browser test now measures the lot on every screen and
 fails with the list; taking the rule away makes it report 28.
+
+Then eleven more, found by running the same measurement against the app with its real
+server up: the first test runs with no API, so it had only ever measured empty screens.
+Evidence's seven column-header sort buttons were 20px high and Validation's four footnote
+markers were 17x20, the worst of them, and the test passed throughout. A second test mocks
+one record and one drug so both screens render their tables and measures them populated.
+The sort buttons needed care rather than a minimum height: giving them one moved the
+columns, growing the ID column by about 50px and truncating a patient name that used to
+fit. The visual baseline caught it, which is what a visual baseline is for. Moving the
+header cell's own vertical padding onto the button gives the same target without touching
+a single horizontal measurement, and both baselines are unchanged pixel for pixel.
+
+A column resize handle stays at 8px on purpose, because a 24px one would cover the sort
+button beside it; WCAG 2.2 AA 2.5.8 allows that under Essential, and a third test presses
+the arrow keys and checks the width really changes, so the exemption is earned.
 
 Keyboard-only: 45 stops on the doctor screen, every one visible and every one with a focus
 ring, and the skip link is 145×36 once focused.

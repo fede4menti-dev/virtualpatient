@@ -275,12 +275,18 @@ export function DataTable<T>({
                             ? "none"
                             : undefined
                     }
-                    className={`relative top-0 z-[2] border-b border-line bg-surface-2 px-3 py-2 font-semibold whitespace-nowrap ${c.align === "right" ? "text-right" : "text-left"} sticky ${sticky(i)} ${pinned && i === 0 ? "z-[3]" : ""}`}
+                    className={`relative top-0 z-[2] border-b border-line bg-surface-2 px-3 font-semibold whitespace-nowrap ${c.sortValue ? "py-0" : "py-2"} ${c.align === "right" ? "text-right" : "text-left"} sticky ${sticky(i)} ${pinned && i === 0 ? "z-[3]" : ""}`}
                   >
                     {c.sortValue ? (
                       <button
                         type="button"
-                        className={`inline-flex items-center gap-1 ${c.align === "right" ? "flex-row-reverse" : ""}`}
+                        // min-h-6: a sort control is 24px high at least (F-204). The header
+                        // cell's own padding does not count: the button is the target.
+                        // The cell's own vertical padding moves onto the button, so the
+                        // target is the full height of the header rather than the 20px of
+                        // its text (F-204). The cell is exactly as tall as it was, and no
+                        // horizontal measurement changes, so no column moves.
+                        className={`inline-flex w-full items-center py-2 gap-1 ${c.align === "right" ? "flex-row-reverse" : ""}`}
                         onClick={() => cycleSort(c.id)}
                       >
                         {c.header}

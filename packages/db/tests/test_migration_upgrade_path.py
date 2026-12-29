@@ -46,6 +46,12 @@ def _hash(s: str) -> str:
 
 
 def _upgrade(url: str, revision: str) -> None:
+    """Run the migrations to a revision.
+
+    The URL must be the one the fixture gives, not `str(engine.url)`: SQLAlchemy masks the
+    password as `***` when it renders a URL, so a test built that way connects only where
+    there is no password to mask. It passed on a local trust-auth server and failed in CI.
+    """
     command.upgrade(_config(url), revision)
 
 
@@ -81,12 +87,14 @@ def test_the_old_word_list_is_what_it_was(part_migrated: Engine) -> None:
         )
 
 
-def test_the_upgrade_keeps_the_rows_and_takes_the_new_word(part_migrated: Engine) -> None:
+def test_the_upgrade_keeps_the_rows_and_takes_the_new_word(
+    part_migrated: Engine, db_url: str
+) -> None:
     with part_migrated.begin() as c:
         before = c.execute(text("select count(*) from evidence.parameter_record")).scalar()
     assert before == 1
 
-    _upgrade(str(part_migrated.url), "head")
+    _upgrade(db_url, "head")
 
     with part_migrated.begin() as c:
         after = c.execute(text("select count(*) from evidence.parameter_record")).scalar()
@@ -100,8 +108,10 @@ def test_the_upgrade_keeps_the_rows_and_takes_the_new_word(part_migrated: Engine
         )
 
 
-def test_the_upgrade_does_not_open_the_column_to_anything(part_migrated: Engine) -> None:
-    _upgrade(str(part_migrated.url), "head")
+def test_the_upgrade_does_not_open_the_column_to_anything(
+    part_migrated: Engine, db_url: str
+) -> None:
+    _upgrade(db_url, "head")
     sid = _one_source(part_migrated)
     with pytest.raises(IntegrityError), part_migrated.begin() as c:
         c.execute(text(_RECORD), {"n": "junk", "t": "nonsense", "s": sid, "h": _hash("junk")})
