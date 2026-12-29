@@ -14,13 +14,84 @@ const DRUGS = [
   },
 ];
 
-async function mock(page: Page, body: object | null = DRUGS) {
+/** The same in the published-model catalogue's shape: a second engine, a second drug. */
+const PUBLISHED = {
+  drugs: [
+    {
+      drug_id: "drug_y",
+      name: "Drug Y",
+      routes: ["iv_infusion"],
+      blocked_routes: {
+        oral: "Almost none of it is absorbed from the gut.",
+      },
+      population_note: "560 adults in one hospital.",
+      model_note: "One compartment, volume fixed from an earlier study.",
+      needs_mannitol_answer: true,
+      covariate_ranges: [],
+    },
+  ],
+  not_shipped: {},
+};
+
+async function mock(
+  page: Page,
+  body: object | null = DRUGS,
+  published: object | null = PUBLISHED,
+) {
   await page.route("**/api/v1/demo/clinician/drugs", (r) =>
     body === null
       ? r.fulfill({ status: 502, body: "bad gateway" })
       : r.fulfill({ json: body }),
   );
+  await page.route("**/api/v1/demo/poppk/drugs", (r) =>
+    published === null
+      ? r.fulfill({ status: 404, json: { detail: "Not Found" } })
+      : r.fulfill({ json: published }),
+  );
 }
+
+test("every model the app can run is listed, whichever engine runs it", async ({
+  page,
+}) => {
+  // Covers: REQ-060
+  // The page listed only the whole-body engine's drugs, so a reader was told the app had
+  // one model when it had two (docs/FAULT_LIST.md F-194).
+  await mock(page);
+  await page.goto("/validate");
+  const rows = page.getByTestId("validation-drugs").locator("tbody tr");
+  await expect(rows).toHaveCount(2);
+  await expect(page.locator('[data-drug="drug_x"]')).toContainText(
+    "Whole-body physiology",
+  );
+  await expect(page.locator('[data-drug="drug_y"]')).toContainText(
+    "Published population model",
+  );
+  // Neither is validated, and the page must not imply either is.
+  await expect(page.getByTestId("validation-drugs")).not.toContainText(
+    "Validated",
+  );
+});
+
+test("a published model's routes appear in the coverage matrix with its reasons", async ({
+  page,
+}) => {
+  // Covers: REQ-060
+  await mock(page);
+  await page.goto("/validate");
+  await expect(page.getByTestId("validation-coverage")).toContainText("Drug Y");
+  await expect(page.getByText(/Almost none of it is absorbed/)).toBeVisible();
+});
+
+test("a server without the published-model endpoint still lists what it has", async ({
+  page,
+}) => {
+  // Covers: REQ-060
+  await mock(page, DRUGS, null);
+  await page.goto("/validate");
+  const rows = page.getByTestId("validation-drugs").locator("tbody tr");
+  await expect(rows).toHaveCount(1);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});
 
 test("says no drug model is validated, and never shows one as validated", async ({
   page,
@@ -65,7 +136,8 @@ test("acceptance rules are shown with their numbers and formulas", async ({
 test("coverage shows simulated routes as untested and blocked routes with the reason", async ({
   page,
 }) => {
-  await mock(page);
+  // One engine only, so each route appears in exactly one row and the cell can be named.
+  await mock(page, DRUGS, null);
   await page.goto("/validate");
   const cov = page.getByTestId("validation-coverage");
   await expect(cov.getByRole("columnheader")).toHaveText([
@@ -104,7 +176,9 @@ test("predicted against observed shows an empty state, not a chart with invented
 test("a drug list that fails to load is an alert with the reason; the rules still show", async ({
   page,
 }) => {
-  await mock(page, null);
+  // Both engines unreachable. One of the two answering is not a failure: the page reports
+  // on the models it could read (F-194), which the test above this one covers.
+  await mock(page, null, null);
   await page.goto("/validate");
   await expect(page.getByRole("alert")).toContainText(
     "Could not load the drug models",

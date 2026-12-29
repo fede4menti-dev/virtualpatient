@@ -1754,3 +1754,21 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: the search matched `name` and `entity_ref` separately and nothing held the two joined by the dot, so "vancomycin.cl_typical" matched neither half.
 - **How it was fixed**: the joined key added to the draft catalogue's haystack and to the database catalogue's SQL (`entity_ref || '.' || name ILIKE`), with a test over both in packages/evidence/tests/test_catalog.py. Each parameter name in the published-model table is now also a link to the library filtered by that key, so the copying is not needed at all.
 - **Fixed**: [x]
+
+### F-194 The validation page lists one drug model when the app can run two
+- **Where**: Validation
+- **How to see it**: /validate -> "Drug models".
+- **What happens**: One row, Midazolam. Vancomycin, which the Published model tab runs and which is no more validated than midazolam, is absent from the table and from the coverage matrix, so the page the reader goes to for "what can this app do and how well" under-reports the app by half.
+- **What should happen**: every model the app can run is listed, whichever engine runs it, each saying where its numbers come from.
+- **Likely cause**: the page read the whole-body engine's drug endpoint only, which is the only one that existed when it was written.
+- **How it was fixed**: the page now asks both engines at once and merges them into one table with a new "Model" column ("Whole-body physiology and knowledge-base drug values", "Published population model"); the coverage matrix picks up the published model's routes and its blocked ones with their reasons. One engine answering is not an error, so an older server still reports on what it has. Three browser tests in apps/web/e2e/validation.spec.ts.
+- **Fixed**: [x]
+
+### F-195 A blocked route appears as a lowercase id beside properly named columns
+- **Where**: Validation coverage matrix, and any screen that prints a route
+- **How to see it**: /validate -> "Coverage by route". Read the column headings.
+- **What happens**: "intraventricular" sits beside "Intravenous bolus" and "By mouth". The screens' name map held three routes out of the twenty-four the engine knows, so anything else fell back to the raw id with the underscores taken out.
+- **What should happen**: every route a screen can print has a plain name.
+- **Likely cause**: the map was written for the three routes a drug used at the time and nothing held it to the engine's list.
+- **How it was fixed**: apps/web/src/ui/routeNames.ts now names all twenty-four SPEC routes plus intraventricular, in the reader's words rather than the registry's ("Into the spinal fluid", not "Intrathecal" alone), and tools/tests/test_web_route_names_sync.py fails if the engine knows a route the screens cannot name. The registry itself stays exactly SPEC 7.3's list: a model may block a route SPEC does not list, and that stays with the model.
+- **Fixed**: [x]

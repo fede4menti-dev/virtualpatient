@@ -7,6 +7,12 @@ population and per route (SPEC §7.3, §10), and lives with each drug model.
 
 A drug still has to list a route itself (``SmallMoleculeModel.routes``) before it can be used:
 ``engine_supported`` here only means the maths exists.
+
+This list is SPEC §7.3's, exactly, and is not extended here: a drug model may block a route
+that SPEC does not list (vancomycin blocks intraventricular, which its own paper mentions),
+and that stays with the model. The screens' name map in apps/web/src/ui/routeNames.ts
+therefore covers this list and those extras, and a test holds it to at least this list
+(F-195).
 """
 
 from dataclasses import dataclass
