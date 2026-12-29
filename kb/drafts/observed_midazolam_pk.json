@@ -16,8 +16,8 @@
     {
       "key": "gorski_1998",
       "kind": "pmid",
-      "identifier": "9728894",
-      "pmid": "9728894",
+      "identifier": "9728893",
+      "pmid": "9728893",
       "title": "The contribution of intestinal and hepatic CYP3A to the interaction between midazolam and clarithromycin",
       "year": 1998,
       "url": "https://doi.org/10.1016/S0009-9236(98)90146-1",
@@ -26,8 +26,8 @@
     {
       "key": "smith_1981",
       "kind": "pmid",
-      "identifier": "7238564",
-      "pmid": "7238564",
+      "identifier": "6116606",
+      "pmid": "6116606",
       "title": "The pharmacokinetics of midazolam in man",
       "year": 1981,
       "url": "https://doi.org/10.1007/BF00562804",
@@ -52,6 +52,15 @@
       "year": 2006,
       "url": "https://doi.org/10.1016/j.clpt.2005.11.016",
       "full_text_access": "NOT READ. Clin. Pharmacol. Ther. 79, 350-61; no open-access full text found. The observed values here were read from Hanke et al.'s Table S4a, which cites this study as its source. A verifier has to read the original before these records leave draft."
+    },
+    {
+      "key": "osp_obs_db",
+      "kind": "dataset",
+      "identifier": "https://github.com/Open-Systems-Pharmacology/Database-for-observed-data",
+      "title": "Open Systems Pharmacology community database of observed pharmacokinetic data (ObsDataPK_OSP.xlsx)",
+      "year": 2026,
+      "url": "https://raw.githubusercontent.com/Open-Systems-Pharmacology/Database-for-observed-data/master/ObsDataPK_OSP.xlsx",
+      "full_text_access": "Public GitHub repository, no sign-in; the workbook was downloaded (4,783,404 bytes) and the 'PK-Parameter' sheet read directly 2026-12-29. The repository states no licence, so it is treated as free to read and not redistributed; only the numbers, which are facts, are recorded here. Its README says the data 'have carefully been transferred and digitized from the referenced original sources'. It is used here ONLY as an independent check on values taken from Hanke et al., never as their origin."
     }
   ],
   "records": [
@@ -76,7 +85,7 @@
       "source_locator": "Appendix S1, Table S4a 'Clinical studies used for midazolam model establishment', page 2-33, row 'Dose 0.05 /kg, Route iv (0.5 h)', column 'Obs AUC [h*ng/mL]': 127.0",
       "check": "primary_text",
       "dosing_critical": false,
-      "note": "Observed AUC(0-inf), for validating the model's prediction against a measurement; not a model parameter. 1 h*ng/mL = 1 h*ug/L. Hanke et al. attribute it to Gorski 1998, which has not been read: check is 'secondary_sources' for that reason. The column assignment was checked arithmetically: the table's own Pred/Obs of 1.05 equals 132.8/127.0, and recomputing the GMFE over all seven rows from the Pred and Obs columns gives 1.2742, range 1.0188 to 1.5193, against the printed 1.27, range 1.02 to 1.52. Check basis: Hanke et al.'s own table was read verbatim, so this is primary_text with respect to the source cited; the measurement itself originates with gorski_1998, which has NOT been read, and the bundle's source entry says so. The project's existing midazolam.fu record follows the same convention for a value Bjorkman took from his own reference. A row stays out of the headline accuracy claim until the original is read: that gate lives in the validation runner, not here."
+      "note": "Observed AUC(0-inf), for validating the model's prediction against a measurement; not a model parameter. 1 h*ng/mL = 1 h*ug/L. Hanke et al. attribute it to Gorski 1998, which has not been read: check is 'secondary_sources' for that reason. The column assignment was checked arithmetically: the table's own Pred/Obs of 1.05 equals 132.8/127.0, and recomputing the GMFE over all seven rows from the Pred and Obs columns gives 1.2742, range 1.0188 to 1.5193, against the printed 1.27, range 1.02 to 1.52. Check basis: Hanke et al.'s own table was read verbatim, so this is primary_text with respect to the source cited; the measurement itself originates with gorski_1998, which has NOT been read, and the bundle's source entry says so. The project's existing midazolam.fu record follows the same convention for a value Bjorkman took from his own reference. A row stays out of the headline accuracy claim until the original is read: that gate lives in the validation runner, not here. INDEPENDENTLY CONFIRMED: the Open Systems Pharmacology community observed-data database, digitised from the same original study, gives the same value at row ID 174, 'Gorski 1998', grouping 'iv Control (Perpetrator Placebo)': AUC Avg 127 ug*h/L, arith. mean, arith. SD 61, AUC Type AUC_inf. It also states what this value is and how it scatters (arithmetic mean, SD 61); Hanke's table gives neither, so that database cannot be a copy of it. The two agree exactly."
     },
     {
       "key": "midazolam_observed.smith_1981_iv_bolus_auc",
@@ -98,7 +107,7 @@
       "source_locator": "Appendix S1, Table S4a, page 2-33, row 'Dose 5.0, Route iv (bol)', column 'Obs AUC [h*ng/mL]': 190.3",
       "check": "primary_text",
       "dosing_critical": false,
-      "note": "Observed AUC(0-inf). Hanke et al.'s own Pred/Obs of 0.87 equals 165.1/190.3, which fixes the column. Check basis: Hanke et al.'s own table was read verbatim, so this is primary_text with respect to the source cited; the measurement itself originates with smith_1981, which has NOT been read, and the bundle's source entry says so. The project's existing midazolam.fu record follows the same convention for a value Bjorkman took from his own reference. A row stays out of the headline accuracy claim until the original is read: that gate lives in the validation runner, not here."
+      "note": "Observed AUC(0-inf). Hanke et al.'s own Pred/Obs of 0.87 equals 165.1/190.3, which fixes the column. Check basis: Hanke et al.'s own table was read verbatim, so this is primary_text with respect to the source cited; the measurement itself originates with smith_1981, which has NOT been read, and the bundle's source entry says so. The project's existing midazolam.fu record follows the same convention for a value Bjorkman took from his own reference. A row stays out of the headline accuracy claim until the original is read: that gate lives in the validation runner, not here. INDEPENDENTLY CONFIRMED: the Open Systems Pharmacology community observed-data database, digitised from the same original study, gives the same value at row ID 415, 'Smith 1981', grouping 'iv 5 mg': AUC Avg 190.3 ug*h/L, arith. mean, arith. SD 49.2, AUC Type AUC_inf. It also states what this value is and how it scatters (arithmetic mean, SD 49.2); Hanke's table gives neither, so that database cannot be a copy of it. The two agree exactly."
     },
     {
       "key": "midazolam_observed.smith_1981_iv_bolus_cmax",
@@ -120,7 +129,7 @@
       "source_locator": "Appendix S1, Table S4a, page 2-33, row 'Dose 5.0, Route iv (bol)', column 'Obs Cmax [ng/mL]': 112.6",
       "check": "primary_text",
       "dosing_critical": false,
-      "note": "Observed Cmax. 1 ng/mL = 1 ug/L. The table's Pred/Obs Cmax of 1.59 equals 179.3/112.6, which fixes the column. A Cmax after an intravenous bolus depends heavily on when the first sample was drawn, which the table does not give, so it is the weaker of the two measures here. Check basis: Hanke et al.'s own table was read verbatim, so this is primary_text with respect to the source cited; the measurement itself originates with smith_1981, which has NOT been read, and the bundle's source entry says so. The project's existing midazolam.fu record follows the same convention for a value Bjorkman took from his own reference. A row stays out of the headline accuracy claim until the original is read: that gate lives in the validation runner, not here."
+      "note": "Observed Cmax. 1 ng/mL = 1 ug/L. The table's Pred/Obs Cmax of 1.59 equals 179.3/112.6, which fixes the column. A Cmax after an intravenous bolus depends heavily on when the first sample was drawn, which the table does not give, so it is the weaker of the two measures here. Check basis: Hanke et al.'s own table was read verbatim, so this is primary_text with respect to the source cited; the measurement itself originates with smith_1981, which has NOT been read, and the bundle's source entry says so. The project's existing midazolam.fu record follows the same convention for a value Bjorkman took from his own reference. A row stays out of the headline accuracy claim until the original is read: that gate lives in the validation runner, not here. INDEPENDENTLY CONFIRMED: the Open Systems Pharmacology community observed-data database, digitised from the same original study, gives the same value at row ID 415: Cmax Avg 112.6 ug/L, arith. mean, arith. SD 16.1. It also states what this value is and how it scatters (arithmetic mean, SD 16.1); Hanke's table gives neither, so that database cannot be a copy of it. The two agree exactly."
     },
     {
       "key": "midazolam_observed.heizmann_1983_iv_bolus_auc",
@@ -164,7 +173,7 @@
       "source_locator": "Appendix S1, Table S4a, page 2-33, row 'Dose 0.075 /kg, Route po (syr)', column 'Obs AUC [h*ng/mL]': 49.0",
       "check": "primary_text",
       "dosing_critical": false,
-      "note": "Observed AUC(0-inf) after an oral dose. The table's Pred/Obs of 1.37 equals 67.0/49.0. Check basis: Hanke et al.'s own table was read verbatim, so this is primary_text with respect to the source cited; the measurement itself originates with chung_2006, which has NOT been read, and the bundle's source entry says so. The project's existing midazolam.fu record follows the same convention for a value Bjorkman took from his own reference. A row stays out of the headline accuracy claim until the original is read: that gate lives in the validation runner, not here."
+      "note": "Observed AUC(0-inf) after an oral dose. The table's Pred/Obs of 1.37 equals 67.0/49.0. Check basis: Hanke et al.'s own table was read verbatim, so this is primary_text with respect to the source cited; the measurement itself originates with chung_2006, which has NOT been read, and the bundle's source entry says so. The project's existing midazolam.fu record follows the same convention for a value Bjorkman took from his own reference. A row stays out of the headline accuracy claim until the original is read: that gate lives in the validation runner, not here. INDEPENDENTLY CONFIRMED: the Open Systems Pharmacology community observed-data database, digitised from the same original study, gives the same value at row ID 112, 'Chung 2006', grouping 'Control (Perpetrator Placebo)': AUC Avg 49 ng*h/mL, geom. mean, range 22-103, AUC Type AUC_inf. It also states what this value is and how it scatters (GEOMETRIC mean, range 22 to 103, which Hanke's table does not say); Hanke's table gives neither, so that database cannot be a copy of it. The two agree exactly."
     },
     {
       "key": "midazolam_observed.chung_2006_oral_cmax",
@@ -187,7 +196,7 @@
       "source_locator": "Appendix S1, Table S4a, page 2-33, row 'Dose 0.075 /kg, Route po (syr)', column 'Obs Cmax [ng/mL]': 23.0",
       "check": "primary_text",
       "dosing_critical": false,
-      "note": "Observed Cmax. The table's Pred/Obs Cmax of 1.17 equals 27.0/23.0. Check basis: Hanke et al.'s own table was read verbatim, so this is primary_text with respect to the source cited; the measurement itself originates with chung_2006, which has NOT been read, and the bundle's source entry says so. The project's existing midazolam.fu record follows the same convention for a value Bjorkman took from his own reference. A row stays out of the headline accuracy claim until the original is read: that gate lives in the validation runner, not here."
+      "note": "Observed Cmax. The table's Pred/Obs Cmax of 1.17 equals 27.0/23.0. Check basis: Hanke et al.'s own table was read verbatim, so this is primary_text with respect to the source cited; the measurement itself originates with chung_2006, which has NOT been read, and the bundle's source entry says so. The project's existing midazolam.fu record follows the same convention for a value Bjorkman took from his own reference. A row stays out of the headline accuracy claim until the original is read: that gate lives in the validation runner, not here. INDEPENDENTLY CONFIRMED: the Open Systems Pharmacology community observed-data database, digitised from the same original study, gives the same value at row ID 112: Cmax Avg 23 ng/mL, geom. mean, range 9-41. It also states what this value is and how it scatters (GEOMETRIC mean, range 9 to 41, which Hanke's table does not say); Hanke's table gives neither, so that database cannot be a copy of it. The two agree exactly."
     },
     {
       "key": "midazolam_observed.smith_1981_oral_auc",
@@ -210,7 +219,7 @@
       "source_locator": "Appendix S1, Table S4a, page 2-33, row 'Dose 10.0, Route po (sol)', column 'Obs AUC [h*ng/mL]': 135.6",
       "check": "primary_text",
       "dosing_critical": false,
-      "note": "Observed AUC(0-inf). The table's Pred/Obs of 0.98 equals 133.1/135.6. This is the one arm Hanke et al. used for training rather than testing, so it is the least independent of the seven. Check basis: Hanke et al.'s own table was read verbatim, so this is primary_text with respect to the source cited; the measurement itself originates with smith_1981, which has NOT been read, and the bundle's source entry says so. The project's existing midazolam.fu record follows the same convention for a value Bjorkman took from his own reference. A row stays out of the headline accuracy claim until the original is read: that gate lives in the validation runner, not here."
+      "note": "Observed AUC(0-inf). The table's Pred/Obs of 0.98 equals 133.1/135.6. This is the one arm Hanke et al. used for training rather than testing, so it is the least independent of the seven. Check basis: Hanke et al.'s own table was read verbatim, so this is primary_text with respect to the source cited; the measurement itself originates with smith_1981, which has NOT been read, and the bundle's source entry says so. The project's existing midazolam.fu record follows the same convention for a value Bjorkman took from his own reference. A row stays out of the headline accuracy claim until the original is read: that gate lives in the validation runner, not here. INDEPENDENTLY CONFIRMED: the Open Systems Pharmacology community observed-data database, digitised from the same original study, gives the same value at row ID 416, 'Smith 1981', grouping 'oral solution 10 mg': AUC Avg 135.6 ug*h/L, arith. mean, arith. SD 55, AUC Type AUC_inf. It also states what this value is and how it scatters (arithmetic mean, SD 55); Hanke's table gives neither, so that database cannot be a copy of it. The two agree exactly."
     },
     {
       "key": "midazolam_observed.smith_1981_oral_cmax",
@@ -233,7 +242,7 @@
       "source_locator": "Appendix S1, Table S4a, page 2-33, row 'Dose 10.0, Route po (sol)', column 'Obs Cmax [ng/mL]': 60.0",
       "check": "primary_text",
       "dosing_critical": false,
-      "note": "Observed Cmax. The table's Pred/Obs Cmax of 0.88 equals 52.7/60.0. Check basis: Hanke et al.'s own table was read verbatim, so this is primary_text with respect to the source cited; the measurement itself originates with smith_1981, which has NOT been read, and the bundle's source entry says so. The project's existing midazolam.fu record follows the same convention for a value Bjorkman took from his own reference. A row stays out of the headline accuracy claim until the original is read: that gate lives in the validation runner, not here."
+      "note": "Observed Cmax. The table's Pred/Obs Cmax of 0.88 equals 52.7/60.0. Check basis: Hanke et al.'s own table was read verbatim, so this is primary_text with respect to the source cited; the measurement itself originates with smith_1981, which has NOT been read, and the bundle's source entry says so. The project's existing midazolam.fu record follows the same convention for a value Bjorkman took from his own reference. A row stays out of the headline accuracy claim until the original is read: that gate lives in the validation runner, not here. INDEPENDENTLY CONFIRMED: the Open Systems Pharmacology community observed-data database, digitised from the same original study, gives the same value at row ID 416: Cmax Avg 60 ug/L, arith. mean, arith. SD 13.8. It also states what this value is and how it scatters (arithmetic mean, SD 13.8); Hanke's table gives neither, so that database cannot be a copy of it. The two agree exactly."
     },
     {
       "key": "midazolam_observed.heizmann_1983_oral_10mg_auc",

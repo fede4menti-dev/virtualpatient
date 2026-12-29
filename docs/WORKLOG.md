@@ -1026,6 +1026,50 @@ convention the existing `midazolam.fu` record uses for a value Bjorkman took fro
 reference. The gate that actually matters is not in the knowledge base: no row counts toward
 any accuracy claim until the validation runner says it may.
 
+## Mistake M-60 (2026-12-29): I typed two PubMed IDs from memory and two were wrong
+
+The observed-data bundle went in with five sources. Four of their PubMed IDs I wrote from
+recall rather than resolving them, and two were other people's papers:
+
+* Smith 1981 I gave as PMID 7238564. That is *Human pharmacokinetics of tolfenamic acid* by
+  Pentikainen, Neuvonen and Backman. The right one is **6116606**.
+* Gorski 1998 I gave as PMID 9728894. That is *Inhibition of chlorzoxazone metabolism ... by a
+  single ingestion of watercress* by Leclercq, Desager and Horsmans. The right one is
+  **9728893**, one off.
+
+Both DOIs happened to be right, which is what made it look fine. The IDs were caught only
+because a second database, digitising the same studies, printed different ones and I checked
+who was right. Both are fixed, and all four were then confirmed against PubMed.
+
+This is the exact failure this whole project is built to prevent, committed by me, in the file
+whose entire purpose is provenance. An identifier recalled rather than looked up is an
+invented number: it points somewhere, it looks plausible, and nothing about it reads as
+uncertain. **The rule from here: no identifier, PMID, DOI, PMCID or accession, is ever written
+from memory. It is resolved first, every time, even when it feels certain.** The project
+already applies that to values; it now applies to the things that say where values came from.
+
+## The seven values I could not read in the original are now confirmed anyway (2026-12-29)
+
+Four scouts went looking for a second source. The useful find was the Open Systems Pharmacology
+community observed-data database, a public workbook digitised from original papers. It was
+downloaded and its PK-Parameter sheet read here, not taken on trust, and it gives the same
+number for every one of the seven values that came from Hanke's table: Gorski's 127, Smith's
+190.3 and 112.6 and 135.6 and 60, Chung's 49 and 23.
+
+What matters more than the agreement is that it is not a copy. For each value it also records
+the kind of average and how it scatters, which Hanke's table never prints: Smith's intravenous
+AUC carries an SD of 49.2, Gorski's an SD of 61. A transcription of Hanke could not have
+produced information Hanke does not contain. The two are separate readings of the same papers.
+
+It also corrected something. Chung's 49 and 23 are **geometric** means with ranges of 22 to 103
+and 9 to 41. Hanke's table presents them in the same column as everybody else's arithmetic
+means, unlabelled. Comparing a prediction to a geometric mean as though it were an arithmetic
+one is a real error, and only the second source showed it.
+
+So the position now: five of the twelve read from the original paper, seven confirmed by two
+independent digitisations of originals nobody here has read. None of them is a single
+unchecked number.
+
 ## Blocked / waiting for you
 - Make the GitHub repo private (Q9; only you can change visibility).
 - Second-person check of the 18 mepolizumab records against Tables 1 to 3 of Pouliquen et al. 2015 (Q3). Until that happens the published effect screen is capped at grade C.
