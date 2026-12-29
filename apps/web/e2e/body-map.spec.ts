@@ -128,8 +128,14 @@ test("the shade can compare organs now or over the whole run", async ({
 test("play steps through time to the end", async ({ page }) => {
   const map = await result(page);
   await map.getByRole("button", { name: "Play" }).click();
+  // Twenty-four steps at PLAY_STEP_MS is under three seconds, and ten was ample while this
+  // was an SVG. The 3D view redraws the whole scene on each step, which a machine with no
+  // graphics card rasterises in software: measured at 5.5s locally against 3.3s flat, and
+  // slower still on a CI runner, where ten seconds got eighteen hours in and failed. The
+  // assertion is unchanged, only the patience. Lowering the triangle count to suit a software
+  // renderer would cost the still picture that people actually read, so it was left alone.
   await expect(map.getByTestId("body-map-time")).toHaveText("24 h", {
-    timeout: 10_000,
+    timeout: 60_000,
   });
   await expect(
     map.getByRole("button", { name: "Play from the start" }),

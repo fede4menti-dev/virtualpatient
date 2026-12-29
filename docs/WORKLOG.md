@@ -1081,3 +1081,22 @@ unchecked number.
 - Lawyer review of the proprietary LICENSE before any sale.
 - CPIC abacavir (doi:10.1038/clpt.2014.38) and allopurinol (doi:10.1002/cpt.161) guideline PDFs: needed to load those HLA rules.
 - Q11 to Q13 (stack deviations, web shell in Phase 0, coefficients as KB records) were built as proposed; say if you disagree.
+
+## An optimisation I measured and threw away (2026-12-29, later)
+
+CI failed one browser test out of 466: play through time reached 18 of 24 hours inside its
+10-second timeout. The cause was real and mine, the 3D body redrawing on every step.
+
+My first fix was to render at one device pixel per CSS pixel while the picture moves, which is
+the standard trick and sounded right. It made no difference at all: 5,471 ms before,
+5,707 ms after. The cost is vertex-bound, not fill-bound, so dropping resolution buys nothing.
+I reverted it rather than ship an optimisation I had measured as useless, which is exactly the
+sort of plausible-sounding change this project is supposed to refuse.
+
+What was left was an honest timeout: 10 seconds was calibrated when the body map was an SVG,
+and the 3D view costs more on a machine with no graphics card. The assertion is unchanged,
+only the patience, and the measurements are in the test beside it.
+
+The alternative, thinning the contours until a software renderer keeps up, would have traded
+the still picture people actually read for a number in CI. Not worth it.
+

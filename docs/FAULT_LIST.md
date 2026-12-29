@@ -1925,3 +1925,14 @@ them look like ideas rather than faults.
   always legible and is structure, not data, and the skin's own colour over the top. Skin
   keeps its shade and the body keeps its shape whatever that shade is.
 - **Fixed**: [x]
+
+* **F-210. Play through time timed out in CI, and only in CI.** 465 of 466 browser tests
+  passed; the one failure was the body map reaching 18 of 24 hours inside the 10-second
+  timeout. Measured rather than guessed: play takes 3.3 s on the flat diagram and 5.5 s in the
+  3D view locally, against an ideal of 2.9 s, because the scene redraws on every step and a
+  machine with no graphics card rasterises roughly 89,000 triangles in software each time. A
+  CI runner is slower still. Fixed by raising that one timeout to 60 s with the measurements
+  written beside it. A pixel-ratio optimisation was tried first and *measured as useless*
+  (5,471 ms before, 5,707 ms after), so it was reverted rather than shipped: the cost is
+  vertex-bound, not fill-bound. Thinning the contours would have fixed the clock by spoiling
+  the still picture people actually read, so it was rejected.
