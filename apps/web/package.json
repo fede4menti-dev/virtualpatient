@@ -25,7 +25,8 @@
     "lucide-react": "1.91.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "react-router": "7.18.7"
+    "react-router": "7.18.7",
+    "three": "^0.183.2"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
@@ -35,6 +36,7 @@
     "@tailwindcss/vite": "4.3.5",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
+    "@types/three": "^0.183.1",
     "@vitejs/plugin-react": "6.3.1",
     "storybook": "11.0.5",
     "tailwindcss": "4.3.5",

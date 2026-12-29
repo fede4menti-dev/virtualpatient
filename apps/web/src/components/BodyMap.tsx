@@ -1,8 +1,48 @@
-import { type KeyboardEvent, useEffect, useId, useMemo, useState } from "react";
+import {
+  type KeyboardEvent,
+  Suspense,
+  lazy,
+  useEffect,
+  useId,
+  useMemo,
+  useState,
+} from "react";
 
 import { type ClinicianResponse, showUnit } from "../sim/clinicianApi";
 import { BandChart } from "./BandChart";
+import { CONTOUR_TISSUE, DISTRIBUTED_TISSUES } from "./body3d/geometry";
+import { useTokenColors } from "./body3d/useTokenColors";
 import { formatNumber, formatSpan } from "../ui/format";
+
+/**
+ * The 3D view loads only when it is opened. It brings a WebGL renderer with it, which is far
+ * larger than the rest of this page, and a reader who stays on the flat diagram should not
+ * pay for it.
+ */
+const BodyModel3D = lazy(() => import("./body3d/BodyModel3D"));
+
+/** The colours the 3D view needs, resolved from the page's own tokens. */
+const TOKEN_NAMES = [
+  "--vp-seq-1",
+  "--vp-seq-2",
+  "--vp-seq-3",
+  "--vp-seq-4",
+  "--vp-seq-5",
+  "--vp-organ-line",
+  "--vp-accent",
+  "--vp-ink-2",
+] as const;
+
+/** Where the body faces, in degrees about its own vertical axis. */
+const FACINGS = [
+  { deg: 0, label: "Front" },
+  { deg: 90, label: "Left side" },
+  { deg: 180, label: "Back" },
+  { deg: 270, label: "Right side" },
+] as const;
+
+/** 0 to 359, whichever way the body has been dragged. */
+const wrap = (deg: number) => ((deg % 360) + 360) % 360;
 
 /**
  * Body map (SPEC §11.3 item 5): each organ shaded by its median level at the chosen time, on a
@@ -172,6 +212,10 @@ export function BodyMap({ data }: { data: ClinicianResponse }) {
   );
   const [playing, setPlaying] = useState(false);
   const [selected, setSelected] = useState("liver");
+  const [view, setView] = useState<"scan" | "diagram">("scan");
+  const [turn, setTurn] = useState(0);
+  const [webgl, setWebgl] = useState(true);
+  const token = useTokenColors(TOKEN_NAMES);
 
   useEffect(() => {
     if (!playing) return;
@@ -195,6 +239,15 @@ export function BodyMap({ data }: { data: ClinicianResponse }) {
       ? `var(--color-seq-${binOf(l.band.p50[ti]!, edges)})`
       : "var(--vp-body)";
   };
+  const bin = (t: string) => {
+    const l = at(t);
+    return l ? binOf(l.band.p50[ti]!, edges) : null;
+  };
+  /** The same shade as the flat map, resolved to a colour WebGL can use. */
+  const paint = (t: string) => {
+    const b = bin(t);
+    return b === null ? "" : (token[`--vp-seq-${b}`] ?? "");
+  };
   const describe = (t: string) => {
     const l = at(t);
     if (!l) return `${NAMES[t] ?? t}: not simulated`;
@@ -206,6 +259,15 @@ export function BodyMap({ data }: { data: ClinicianResponse }) {
       setSelected(t);
     }
   };
+  // The 3D view is the default, and the flat diagram is one click away. Where the browser
+  // has no WebGL the button is disabled and the diagram is all there is.
+  // The tokens are read from the page after the first paint, and WebGL needs a colour rather
+  // than a custom property, so the view waits for them instead of falling back to a colour
+  // that is not in the design system.
+  const inked =
+    token["--vp-organ-line"] !== undefined &&
+    token["--vp-accent"] !== undefined;
+  const show3d = view === "scan" && webgl;
   const early = tissues.early[ti] === true;
   const ref = data.route === "iv_infusion" ? "A-0035" : "A-0028";
   const chosen = at(selected);
@@ -294,71 +356,158 @@ export function BodyMap({ data }: { data: ClinicianResponse }) {
         </label>
       </fieldset>
 
-      <div className="grid gap-6 md:grid-cols-[minmax(0,15rem)_1fr]">
-        <figure className="mx-auto w-full max-w-60">
-          <svg
-            viewBox="0 0 200 420"
-            role="group"
-            aria-label="Schematic body, organs shaded by level"
-            className="h-auto w-full"
-          >
-            <g aria-hidden="true">
-              {SILHOUETTE.map((s, i) => (
-                <ShapeEl
-                  key={`o${i}`}
-                  s={s}
-                  fill="none"
-                  stroke="var(--vp-organ-line)"
-                  // Thin: the skin's own level is drawn as the body's outline, and at nine
-                  // pixels that outline was the loudest thing in the panel (F-087).
-                  strokeWidth={5}
-                />
-              ))}
-              {SILHOUETTE.map((s, i) => (
-                <ShapeEl
-                  key={`s${i}`}
-                  s={s}
-                  fill="none"
-                  stroke={fill("skin")}
-                  strokeWidth={selected === "skin" ? 4 : 3}
-                />
-              ))}
-              {SILHOUETTE.map((s, i) => (
-                <ShapeEl key={`f${i}`} s={s} fill="var(--vp-body)" />
-              ))}
-            </g>
-            {ORGANS.filter((o) => at(o.tissue)).map((o) => (
-              <g
-                key={o.tissue}
-                role="button"
-                tabIndex={0}
-                aria-pressed={selected === o.tissue}
-                aria-label={describe(o.tissue)}
-                onClick={() => setSelected(o.tissue)}
-                onKeyDown={choose(o.tissue)}
-                className="vp-organ cursor-pointer"
-                data-tissue={o.tissue}
-              >
-                <title>{describe(o.tissue)}</title>
-                {o.shapes.map((s, i) => (
-                  <ShapeEl
-                    key={i}
-                    s={s}
-                    fill={fill(o.tissue)}
-                    stroke={
-                      selected === o.tissue
-                        ? "var(--vp-accent)"
-                        : "var(--vp-organ-line)"
+      <div
+        className={`grid gap-6 ${
+          show3d
+            ? "md:grid-cols-[minmax(0,22rem)_1fr]"
+            : "md:grid-cols-[minmax(0,15rem)_1fr]"
+        }`}
+      >
+        <figure
+          className={`mx-auto w-full space-y-3 ${show3d ? "max-w-88" : "max-w-60"}`}
+        >
+          {show3d ? (
+            <div className="relative aspect-1/2 w-full">
+              <Suspense fallback={<ScanSkeleton />}>
+                {!inked ? (
+                  <ScanSkeleton />
+                ) : (
+                  <BodyModel3D
+                    organs={ORGANS.filter((o) => at(o.tissue)).map((o) => ({
+                      tissue: o.tissue,
+                      label: describe(o.tissue),
+                      color: paint(o.tissue),
+                    }))}
+                    selected={selected}
+                    onSelect={setSelected}
+                    contourColor={
+                      paint(CONTOUR_TISSUE) || token["--vp-organ-line"]!
                     }
-                    strokeWidth={selected === o.tissue ? 3 : 1.25}
-                    paintOrder="stroke"
+                    accentColor={token["--vp-accent"]!}
+                    lineColor={token["--vp-organ-line"]!}
+                    turn={turn}
+                    onTurn={setTurn}
+                    onUnavailable={() => setWebgl(false)}
+                  />
+                )}
+              </Suspense>
+            </div>
+          ) : (
+            <svg
+              viewBox="0 0 200 420"
+              role="group"
+              aria-label="Schematic body, organs shaded by level"
+              className="h-auto w-full"
+            >
+              <g aria-hidden="true">
+                {SILHOUETTE.map((s, i) => (
+                  <ShapeEl
+                    key={`o${i}`}
+                    s={s}
+                    fill="none"
+                    stroke="var(--vp-organ-line)"
+                    // Thin: the skin's own level is drawn as the body's outline, and at nine
+                    // pixels that outline was the loudest thing in the panel (F-087).
+                    strokeWidth={5}
                   />
                 ))}
+                {SILHOUETTE.map((s, i) => (
+                  <ShapeEl
+                    key={`s${i}`}
+                    s={s}
+                    fill="none"
+                    stroke={fill("skin")}
+                    strokeWidth={selected === "skin" ? 4 : 3}
+                  />
+                ))}
+                {SILHOUETTE.map((s, i) => (
+                  <ShapeEl key={`f${i}`} s={s} fill="var(--vp-body)" />
+                ))}
               </g>
-            ))}
-          </svg>
+              {ORGANS.filter((o) => at(o.tissue)).map((o) => (
+                <g
+                  key={o.tissue}
+                  role="button"
+                  tabIndex={0}
+                  aria-pressed={selected === o.tissue}
+                  aria-label={describe(o.tissue)}
+                  onClick={() => setSelected(o.tissue)}
+                  onKeyDown={choose(o.tissue)}
+                  className="vp-organ cursor-pointer"
+                  data-tissue={o.tissue}
+                >
+                  <title>{describe(o.tissue)}</title>
+                  {o.shapes.map((s, i) => (
+                    <ShapeEl
+                      key={i}
+                      s={s}
+                      fill={fill(o.tissue)}
+                      stroke={
+                        selected === o.tissue
+                          ? "var(--vp-accent)"
+                          : "var(--vp-organ-line)"
+                      }
+                      strokeWidth={selected === o.tissue ? 3 : 1.25}
+                      paintOrder="stroke"
+                    />
+                  ))}
+                </g>
+              ))}
+            </svg>
+          )}
+
+          {show3d && (
+            <fieldset
+              className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2"
+              data-testid="body-facing"
+            >
+              <legend className="sr-only">Turn the body</legend>
+              {FACINGS.map((f) => (
+                <label
+                  key={f.deg}
+                  className="vp-hit flex items-center gap-2 px-1"
+                >
+                  <input
+                    type="radio"
+                    name={`${ids.legend}-facing`}
+                    checked={Math.round(wrap(turn)) === f.deg}
+                    onChange={() => setTurn(f.deg)}
+                  />
+                  {f.label}
+                </label>
+              ))}
+            </fieldset>
+          )}
+
+          <div className="flex justify-center">
+            <button
+              type="button"
+              className="vp-btn vp-btn-ghost vp-btn-sm"
+              onClick={() => setView(view === "scan" ? "diagram" : "scan")}
+              disabled={!webgl}
+              data-testid="body-view"
+            >
+              {show3d ? "Show the flat diagram" : "Show the body in 3D"}
+            </button>
+          </div>
+          {!webgl && (
+            <p className="text-center text-sm text-ink-2">
+              This browser has no 3D graphics, so the flat diagram is shown.
+            </p>
+          )}
+
+          {show3d && DISTRIBUTED_TISSUES.includes(selected) && (
+            <p className="text-sm text-ink-2" data-testid="body-3d-standin">
+              {NAMES[selected] ?? selected} is spread through the body, so the
+              shape drawn for it is a stand-in and not where it is. The level
+              beside it is for the whole tissue.
+            </p>
+          )}
+
           <figcaption className="sr-only">
-            Schematic, not to scale. The list beside it gives every value.
+            {show3d
+              ? "Contours of the reference individual, not the patient, with the organ volumes shaded by level. The list beside it gives every value."
+              : "Schematic, not to scale. The list beside it gives every value."}
           </figcaption>
         </figure>
 
@@ -436,6 +585,18 @@ export function BodyMap({ data }: { data: ClinicianResponse }) {
         />
       )}
     </section>
+  );
+}
+
+/** The panel the 3D view will fill, at its real size, so nothing jumps when it arrives. */
+function ScanSkeleton() {
+  return (
+    <div
+      className="flex h-full w-full items-center justify-center rounded-md bg-surface-2"
+      data-testid="body-3d-loading"
+    >
+      <p className="text-sm text-ink-2">Loading the 3D body…</p>
+    </div>
   );
 }
 

@@ -1880,3 +1880,48 @@ them look like ideas rather than faults.
   out of `Field.tsx` and compares; changing one word of the screen's wording makes it fail,
   which was checked. Twelve tests cover it, two of them end to end against the real report.
 - **Fixed**: [x]
+
+### F-206 Every contour line was half a pixel wide, so the body was invisible
+- **Found by**: building the 3D body and looking at it. WebGL ignores `linewidth` on a plain
+  line and draws one device pixel whatever the material asks for. At a device pixel ratio of
+  2 that is half a CSS pixel, so the body's wireframe all but vanished and the organs floated
+  in empty space with nothing around them.
+- **How it was fixed**: `LineSegments2` with `LineMaterial`, which builds each segment as a
+  screen-space quad and so is genuinely as wide as it is asked to be. The material has to be
+  told the canvas size for that, which the resize handler now does. One consequence worth
+  knowing: the renderer counts the whole wireframe as triangles, not lines, which is why the
+  scene-is-not-empty test reads triangles.
+- **Fixed**: [x]
+
+### F-207 A stack of horizontal cross-sections is not a body, seen from the front
+- **Found by**: looking at the first render. A horizontal cross-section seen head-on projects
+  to a flat dash, so the whole figure was a ladder of horizontal stripes with no outline at
+  all. The idea only works at an angle, and the front is the view the panel opens on.
+- **How it was fixed**: a second family of cuts, vertical ones front to back, from the same
+  marching-squares code with the axes permuted. The two families trade places as the body
+  turns: head-on the vertical cuts carry the outline and the horizontal ones give the depth,
+  and at a quarter turn the reverse. Neither alone is enough and both together cost one
+  geometry.
+- **Fixed**: [x]
+
+### F-208 `EdgesGeometry` outlined the tessellation, so every organ looked like a barrel
+- **Found by**: looking at the organs. An ellipsoid has no sharp edges, so what
+  `EdgesGeometry` found at a 24-degree threshold was the sphere's own latitude rings, and
+  each organ came out banded like a barrel.
+- **How it was fixed**: a back-face hull instead, a slightly larger copy of the solid seen
+  from the inside, which has no such artefact and gives a clean outline from every angle. It
+  has to be scaled about the organ's own centre, not the scene origin, or every organ lifts
+  off its position; the geometry is already translated to where the organ sits, so the
+  outline's position compensates.
+- **Fixed**: [x]
+
+### F-209 The body disappeared whenever skin held the lowest level, which is most of the time
+- **Found by**: reading the first good render. The flat body map draws skin as the body's
+  outline, and the 3D view inherited that: the whole wireframe took the skin's shade. Skin is
+  usually the least exposed tissue, so it usually gets the palest step of the ramp, and the
+  body it was drawing went nearly white on a white page. The structure of the picture was
+  carrying a value, and the value kept winning.
+- **How it was fixed**: two passes of the same wireframe. A neutral one underneath that is
+  always legible and is structure, not data, and the skin's own colour over the top. Skin
+  keeps its shade and the body keeps its shape whatever that shade is.
+- **Fixed**: [x]

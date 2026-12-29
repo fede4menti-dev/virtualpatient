@@ -18,6 +18,20 @@ async function result(page: Page) {
   return map;
 }
 
+/**
+ * The same result, switched to the flat diagram.
+ *
+ * The panel opens on the 3D body, so a test about the schematic SVG has to ask for it. The
+ * tests that are about the list, the time slider or the legend need no such switch, and are
+ * left alone on purpose: those are the parts that must be the same in both views.
+ */
+async function flat(page: Page) {
+  const map = await result(page);
+  await map.getByTestId("body-view").click();
+  await expect(map.getByTestId("body-3d")).toHaveCount(0);
+  return map;
+}
+
 test("opens at the first time after the dose's first hour, with every organ listed", async ({
   page,
 }) => {
@@ -53,7 +67,7 @@ test("the first hour after a dose is marked as not representative", async ({
 test("choosing an organ on the body or in the list draws its curve", async ({
   page,
 }) => {
-  const map = await result(page);
+  const map = await flat(page);
   // Paired organs are two shapes: click one of them (the group's centre is the gap between).
   await map.locator('[data-tissue="adipose"] ellipse').first().click();
   await expect(map.getByTestId("organ-adipose")).toHaveAttribute(
@@ -81,7 +95,7 @@ test("choosing an organ on the body or in the list draws its curve", async ({
 test("shade follows the level and the legend names every step", async ({
   page,
 }) => {
-  const map = await result(page);
+  const map = await flat(page);
   const legend = map.getByTestId("body-map-legend").getByRole("listitem");
   await expect(legend).toHaveCount(5);
   await expect(legend.first()).toContainText("below");
@@ -100,7 +114,7 @@ test("shade follows the level and the legend names every step", async ({
 test("the shade can compare organs now or over the whole run", async ({
   page,
 }) => {
-  const map = await result(page);
+  const map = await flat(page);
   const fat = map.locator('[data-tissue="adipose"] ellipse').first();
   await map.getByLabel("Time after the first dose").fill("24");
   // At 24 h fat is still the highest organ, so "organs at this time" puts it in the top step...
@@ -149,7 +163,7 @@ for (const scheme of ["light", "dark"] as const) {
     page,
   }) => {
     await page.emulateMedia({ colorScheme: scheme });
-    const map = await result(page);
+    const map = await flat(page);
     const lum = await page.evaluate(() => {
       const ctx = document
         .createElement("canvas")

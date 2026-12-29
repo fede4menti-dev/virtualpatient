@@ -937,6 +937,54 @@ the arrow keys and checks the width really changes, so the exemption is earned.
 Keyboard-only: 45 stops on the doctor screen, every one visible and every one with a focus
 ring, and the skip link is 145×36 once focused.
 
+## The body in 3D (2026-12-29, later)
+
+You asked for a 3D human body in the UI, minimalistic and clinical, and said plainly not to
+make it AI slop. So the first decision was what the body should be a picture *of*.
+
+**What it is.** A reconstructed scan volume: a wireframe of horizontal cross-sections with
+the organ volumes inside it. That is the visual language of a CT or MRI reconstruction, which
+is how clinicians already see a body, and it is derived rather than decorated. It also avoids
+the two things it could have been. A shaded mannequin would have been a lie: it would imply
+the model knows this patient's build, and it does not. The PBPK reference individual is one
+30-year-old European male, 176 cm and 73 kg (Hanke et al. 2018, doi:10.1002/psp4.12343), and
+the body on the screen is him, not the patient in the form. A glowing blue hologram would
+have been the other thing, and it is on every stock medical dashboard there is.
+
+**Three choices that are not taste.** The camera is orthographic, because a perspective
+camera makes the near leg bigger than the far one and two organs of the same size must look
+the same size wherever they sit. Nothing is lit, because a shaded surface implies a lamp in
+the room, and a gradient across an organ would read as a gradient of concentration, which the
+model does not predict: each tissue is one well-stirred compartment. And the scene draws only
+when something changes, with no idle loop, so the panel costs nothing while it is being read.
+
+**What it never does.** It does not carry a value on its own. Every median and every 90%
+range is still in the list beside it, all eleven tissues, in both views; a test counts them.
+The flat diagram is one click away and is what a browser without WebGL gets, with the button
+disabled and a line saying why. Turning works from four radio buttons, so the arrow keys turn
+the body without a pointer, and dragging is the addition rather than the only way in.
+
+**One honesty fix that changed the picture.** Four of the eleven tissues, muscle, fat and
+bone, are spread through the body and have no one place. The first version drew a permanent
+blob for each, which states a location the model does not have, and they cluttered the figure
+badly. They are now drawn only while the reader has picked them, with a line saying the shape
+is a stand-in and not where it is. The seven organs that are where they are drawn carry no
+such warning.
+
+Four faults found and fixed while building it, F-206 to F-209, all of them from looking at
+renders rather than from a test: hairline contours, a stripe ladder instead of a body, organs
+banded like barrels, and a body that vanished whenever skin held the lowest level.
+
+**On the one test I had to throw away.** I wrote a check that the canvas was not blank by
+reading its pixels, and it reported zero, because WebGL clears its drawing buffer once the
+frame is composited. I replaced it with a comparison of two screenshots across a turn, which
+passed. Then I emptied the scene to see it fail, and it passed again: it was measuring
+nothing. What it reads now is what the renderer reports it submitted, exposed on the panel as
+`data-drawn`, which is also worth having in devtools when the picture looks wrong. Emptying
+the scene turns `88,872 triangles in 16 calls` into `0 triangles in 0 calls`, and the test
+fails, which I checked. Three.js adds about 170 KB to the page, so the view is loaded only
+when it is opened.
+
 ## Blocked / waiting for you
 - Make the GitHub repo private (Q9; only you can change visibility).
 - Second-person check of the 18 mepolizumab records against Tables 1 to 3 of Pouliquen et al. 2015 (Q3). Until that happens the published effect screen is capped at grade C.
