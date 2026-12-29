@@ -80,16 +80,24 @@ class DraftRecord(BaseModel):
     key: str = Field(pattern=r"^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$")
     """'<entity_ref>.<name>', unique in the bundle; also seeds the record id."""
     entity_type: Literal[
+        "drug",
+        "enzyme",
+        "transporter",
+        "tissue",
+        "organ",
+        "population",
         "equation_coefficient",
         "plausibility_range",
         "reference_interval",
         "threshold",
-        "enzyme",
-        "organ",
-        "tissue",
-        "population",
-        "drug",
+        "other",
     ]
+    """What the record is about.
+
+    The parameter_record table's check constraint takes this list and nothing else, and
+    the importer passes the value through untouched; migration 0007 brought the two into
+    line after they disagreed in both directions (F-200).
+    """
     value: str
     unit: str
     dimension: Dimension

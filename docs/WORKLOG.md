@@ -199,10 +199,28 @@ The other 23 were checked and kept as they are; each has a test or a CI step beh
   unreachable wording the tests mock for. With the server stopped the same specs pass. Rule,
   now a habit rather than a note: `pkill -9 -f "bin/vp-api-demo"` and
   `pkill -f "exec vite --port 5173"` immediately before any full suite run, every time.
+- **M-56**: fixed one value where a class of values was wrong. A CI log said one draft's
+  source kind was a word the database refuses; I corrected that word, pushed, and the next
+  run failed on the column beside it for exactly the same reason (F-200). Both sides kept
+  their own copy of each word list and nobody had compared any of them, so the one typo was
+  a symptom and the class was "every shared vocabulary". Rule: when a mismatch between two
+  copies of the same list turns up, do not fix the instance. Name the class, write the
+  check that walks all of it, and let the check find the rest. Here that was
+  `test_draft_vocabularies.py`, which found the second one in a second and would have found
+  it before the first push.
 
 ## How to check this work
 - CI: GitHub → Actions, branch `claude/phase0-foundations`.
-- Locally: `tools/check_all.sh` (DB tests need `VP_TEST_ADMIN_URL`, see `conftest.py`).
+- Locally: `tools/check_all.sh`. It ends with `GATE OK:` when everything passed, and says
+  so when the database tests were skipped.
+- The 88 database-backed tests skip unless a PostgreSQL 16 is reachable, and CI does not
+  skip them, which is how F-200 got through twice. One command starts a throwaway one:
+
+      source tools/pg_local.sh && uv run pytest -q
+      tools/pg_local.sh stop
+
+  On your Mac it needs `brew install postgresql@16` once. The cluster holds nothing: the
+  tests make their own databases in it and it is thrown away. No real data goes in it.
 
 ## Phase 1 progress (2026-12-10)
 - Whole-body perfusion-limited PBPK engine (liver and kidney elimination, IV and first-order oral), exact checks against the well-stirred liver, renal clearance, F = Fa·Fg·Fh and partition equilibrium.
@@ -758,17 +776,35 @@ filled without the drug list from the server, so the spec now mocks
 The CI run that followed those commits found two things the local gate could not, and both
 now have a check that fails in the right place.
 
-**A draft the database refuses (F-200).** `kb/drafts/patient_equations.json` gave the
-levetiracetam label `"kind": "label"`. The source table takes `fda_label`. Every CI run
-with Postgres attached failed two tests on it, with a message naming a row UUID rather
-than the file, and locally the database tests are skipped so nothing said a word.
-The cause was two vocabularies that had never been compared: the draft model took
-`doi, pmid, guideline, book, label`, the database takes nine kinds including `fda_label`
-and not `label`, and the importer passes the kind through untouched. Correcting the draft
-alone would not have fixed it, because the model would then have refused the right word.
-The model's list is now the database's list word for word, and
-`packages/evidence/tests/test_draft_source_kinds.py` compares them in both directions,
-reading the database's out of the migration that creates the constraint.
+**Draft vocabularies that had drifted from the database's (F-200).** Two columns, one
+fault, and the first fix was a plaster that the next CI run exposed.
+
+`kb/drafts/patient_equations.json` gave the levetiracetam label `"kind": "label"`; the
+source table takes `fda_label`. I corrected the draft, pushed, and CI failed again one
+column over: every record in `kb/drafts/reference_intervals.json` has
+`entity_type: "reference_interval"`, which `parameter_record` did not take, so the whole
+reference-interval knowledge base had been unimportable since the day it landed.
+
+The shape of it was the same both times: each side kept its own copy of a word list and
+nobody had compared them. `source.kind` was five words on the model against nine in the
+database; `entity_type` had `reference_interval` on the model and not in the table, and
+`transporter` and `other` in the table and not on the model. The importer passes both
+through untouched, and locally the database tests are skipped, so a draft that no
+database would accept passed every check here.
+
+**What I should have done the first time**, and the mistake to not repeat: when a
+mismatch like this turns up, do not fix the one value. Ask what class it belongs to and
+check the whole class at once. Fixing `source.kind` alone cost a second CI run and a
+second hour to find out what one test would have said straight away.
+
+Migration `0007_entity_types` adds `reference_interval` to the table, and the model gains
+`transporter` and `other`, so both lists now match word for word; nothing is removed, so
+no stored row becomes invalid. `packages/evidence/tests/test_draft_vocabularies.py` walks
+every list the two sides share, compares each in both directions, and reads the database's
+out of the migrations: the upgrade half only (a `DOWNGRADE` holds the list being undone)
+and anchored on the table, because `kind` is a column on three tables and one of them
+takes only `clinician`. Both real mismatches were put back one at a time and seen to fail
+it.
 
 **A browser test that passed on a real server (F-201, M-55).** Described above. The new
 `vp-lint-e2e-routes` reads every API-shaped string in the browser tests and every API path
