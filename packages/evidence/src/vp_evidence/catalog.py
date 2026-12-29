@@ -129,6 +129,10 @@ def _matches_text(entry: CatalogEntry, needle: str) -> bool:
         [
             entry.name,
             entry.entity_ref,
+            # The key as every screen prints it. Without this, a reader who copies
+            # "vancomycin.cl_typical" off a result and pastes it here is told there is no
+            # such record, because the two halves only ever matched apart (F-193).
+            f"{entry.entity_ref}.{entry.name}",
             entry.entity_type,
             entry.source.title,
             entry.source.identifier,
@@ -333,7 +337,10 @@ class DatabaseCatalog:
                 key = f"w{i}"
                 clauses.append(
                     f"(name ILIKE :{key} OR entity_ref ILIKE :{key} OR src_title ILIKE :{key}"
-                    f" OR src_identifier ILIKE :{key})"
+                    f" OR src_identifier ILIKE :{key}"
+                    # The key as the screens print it, so a pasted "entity.name" finds its
+                    # one record instead of none (F-193).
+                    f" OR entity_ref || '.' || name ILIKE :{key})"
                 )
                 params[key] = f"%{word}%"
         where = " AND ".join(clauses)

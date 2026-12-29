@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Link } from "react-router";
 
 import { BandChart } from "../components/BandChart";
 import { useRanges } from "../shell/useRanges";
@@ -193,7 +194,15 @@ function ValueTable({ values }: { values: SourcedValue[] }) {
         {values.map((v) => (
           <tr key={v.key}>
             <th scope="row" className="font-normal">
-              {v.key}
+              {/* The key as the knowledge base holds it, linked to the record itself: a
+                  reader who wants to check a number should not have to copy the key into
+                  another screen's search box by hand. */}
+              <Link
+                to={`/evidence?q=${encodeURIComponent(v.key)}`}
+                className="font-mono text-xs underline decoration-line-strong underline-offset-4"
+              >
+                {v.key}
+              </Link>
             </th>
             <td className="tabular-nums">{formatQuantity(v.value, v.unit)}</td>
             <td>

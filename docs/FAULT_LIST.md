@@ -1745,3 +1745,12 @@ wastes time or hides meaning; **minor** is polish.
 - **Likely cause**: the ranges work was done screen by screen and stopped at the clinician-facing ones; no check held the rest.
 - **How it was fixed**: seventeen rows added to `ACCEPTED` in apps/api/src/vp_api/ranges.py, each a bound the body or the arithmetic sets with its reasoning in a comment beside it (clearance against cardiac output, an apparent volume against the largest reported in man, a fraction against one, a fold-induction against the strongest reported, a seed against what the generator takes), and every `<Num>` on every screen wired to the matching field. A test in tools/tests/test_web_ranges_sync.py now fails if any numeric box on any screen has no range under it, so this cannot come back one box at a time.
 - **Fixed**: [x]
+
+### F-193 A parameter key copied off a result finds nothing in the evidence library
+- **Where**: Evidence library search, from any results screen
+- **How to see it**: /simulate -> Published model -> run -> open "Every number this model used", copy `vancomycin.cl_typical`, paste it into /evidence -> Search.
+- **What happens**: "No records match." The record exists and is one click away by other means, but the search reports nothing, so a reader checking a number against its source is told the number has no record.
+- **What should happen**: the pasted key finds its one record. A key is the most exact thing a reader can search for and should be the easiest.
+- **Likely cause**: the search matched `name` and `entity_ref` separately and nothing held the two joined by the dot, so "vancomycin.cl_typical" matched neither half.
+- **How it was fixed**: the joined key added to the draft catalogue's haystack and to the database catalogue's SQL (`entity_ref || '.' || name ILIKE`), with a test over both in packages/evidence/tests/test_catalog.py. Each parameter name in the published-model table is now also a link to the library filtered by that key, so the copying is not needed at all.
+- **Fixed**: [x]

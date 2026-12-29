@@ -340,6 +340,21 @@ test("every parameter the run used can be read with its source", async ({
   await expect(page.getByRole("cell", { name: "7.98 L/h" })).toBeVisible();
 });
 
+test("a parameter's name is a link to its record in the evidence library", async ({
+  page,
+}) => {
+  // Covers: REQ-023
+  // Reading the key and typing it into another screen by hand is the kind of errand that
+  // ends in nobody checking the number (docs/FAULT_LIST.md F-193).
+  await runExample(page);
+  await page.getByText(/Every number this model used/).click();
+  const link = page.getByRole("link", { name: "vancomycin.cl_typical" });
+  await expect(link).toHaveAttribute(
+    "href",
+    "/evidence?q=vancomycin.cl_typical",
+  );
+});
+
 test("the request carries what was typed, in the units the server asks for", async ({
   page,
 }) => {

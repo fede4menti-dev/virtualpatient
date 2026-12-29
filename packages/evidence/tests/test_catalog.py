@@ -74,6 +74,23 @@ def test_draft_search_text_status_and_type() -> None:
     assert all(e.entity_type == "threshold" for e in thresholds.items)
 
 
+def test_a_parameter_key_pasted_whole_finds_its_record() -> None:
+    """The screens print a parameter as ``entity.name``; the search must take it back.
+
+    Every results screen names a parameter the way the knowledge base does, dot and all
+    ("vancomycin.cl_typical"). A reader who copies that line and pastes it into the
+    evidence search is asking for exactly one record, and used to get none, because the
+    entity and the name were matched separately and nothing held the two joined
+    (docs/FAULT_LIST.md F-193).
+    """
+    cat = DraftCatalog(BUNDLES)
+    one = cat.search(CatalogQuery(text="cyp2d6_star10.activity_value"))
+    assert [e.id for e in one.items] == ["draft:pgx_cyp2d6:cyp2d6_star10.activity_value"]
+    # The two halves still work on their own, and so does a key inside a longer query.
+    assert cat.search(CatalogQuery(text="activity_value")).total >= 1
+    assert cat.search(CatalogQuery(text="cyp2d6_star10")).total >= 1
+
+
 def test_draft_paging() -> None:
     cat = DraftCatalog(BUNDLES)
     first = cat.search(CatalogQuery(limit=5))
@@ -139,6 +156,19 @@ def test_db_search_filters(engine: Engine) -> None:
         assert cat.search(c, CatalogQuery(entity_type="enzyme")).total == 1
         verified = cat.search(c, CatalogQuery(status=RecordStatus.VERIFIED))
         assert [e.entity_ref for e in verified.items] == ["midazolam"]
+
+
+def test_db_search_takes_a_parameter_key_pasted_whole(engine: Engine) -> None:
+    # Covers: REQ-023
+    # The same fault as the draft catalogue's: the screens print "entity.name" and a reader
+    # pastes it back (docs/FAULT_LIST.md F-193).
+    cat = DatabaseCatalog(include_fixtures=True)
+    with engine.begin() as c:
+        src = seed_source(c)
+        add_record(c, src, name="fu_plasma", entity_ref="midazolam", entity_type="drug")
+        add_record(c, src, name="abundance", entity_ref="cyp3a4", entity_type="enzyme")
+        hits = cat.search(c, CatalogQuery(text="midazolam.fu_plasma"))
+        assert [e.name for e in hits.items] == ["fu_plasma"]
 
 
 def test_db_verify_by_second_person(engine: Engine) -> None:
