@@ -332,6 +332,48 @@ show a figure the build is not held to. It plots the three arms on log axes with
 lines drawn, names the matrix each study sampled, states the direction of the error, and
 carries the caveats above and the list of what was left out.
 
+### 2.6 The oral route finds the same clearance bias from a different direction (2026-12-31)
+
+Before adding any absorption parameter, it is worth asking what the model already commits to
+about an oral dose. More than it looks, and the answer is a check on section 2.5 that uses no
+new data at all.
+
+Oral bioavailability factorises, and the last term is already in the engine:
+
+```
+F = f_abs  x  F_gut  x  F_hep
+F_hep = Q_H / (Q_H + fu_b . CL_int)
+```
+
+`F_hep` is the well-stirred model the intravenous route already uses
+(`vp_pk.clearance.hepatic_availability`), so it is fixed the moment clearance is. For the
+reference woman, with Q_H = 97.34 L/h from the physiology bundle:
+
+| Clearance | plasma CL | F_hep | gut term needed to give the observed F = 0.46 |
+|---|---|---|---|
+| model p05 | 18.0 L/h | 0.769 | 0.598 |
+| model p50 | 31.7 L/h | 0.593 | 0.775 |
+| model p95 | 47.5 L/h | 0.390 | **1.179, which is impossible** |
+
+Heizmann 1983 measured F = 0.46 +/- 0.11 at 10 mg and 0.48 +/- 0.12 at 20 mg. For the model
+to reproduce that at its own median clearance, the gut would have to let through 0.775 of the
+dose; at the top of its own range it would have to let through more than all of it.
+
+**An availability above 1 is not a large error, it is a contradiction.** Part of the model's
+clearance range is ruled out by an oral measurement, and nothing about the intravenous arms
+could have shown that: they only ever see the product, never the split. The direction is the
+same one section 2.5 found, which is the point. Two independent lines, one conclusion: the
+clearance is high.
+
+**The trap this sets.** The easy move is to pick whatever gut term makes oral predictions land
+on the observed values. That would work, and it would be worthless: the clearance error would
+be buried inside the gut term, both routes would look right, and the model would be wrong in
+a way no fold error could ever find again. Compensating errors are how a validated-looking
+model goes bad quietly.
+
+So the gut term is taken from a source and left alone, and the oral prediction comes out
+wherever it comes out. If it comes out low, that is the finding, not a defect to be tuned away.
+
 **A wrong turn, written down so it is not taken.** The obvious way to unblock the oral arms
 is to lift midazolam's absorption parameters out of Hanke's model, which this project already
 cites. Its Table S4b gives a specific intestinal permeability of 2.00E-06 dm/min with "n.a."
