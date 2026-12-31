@@ -355,8 +355,14 @@ def _cite(record_key: str) -> str:
 
 
 _CAVEATS = [
-    "Three arms, one drug, one route. Q10's 90% within 2-fold is met, but 3 of 3 and 10 of 10 "
-    "are not the same weight of evidence.",
+    "Six arms, one drug, two routes. The intravenous group meets Q10's 90% within 2-fold and "
+    "the oral group does not, and either way 3 of 3 and 10 of 10 are not the same weight of "
+    "evidence.",
+    "The oral route fails on a mechanism this model cannot represent: it is linear, so it "
+    "predicts one bioavailability at every dose, while Heizmann measured bioavailability "
+    "rising from 31% to 72% across 10, 20 and 40 mg. Nothing was fitted to close that gap, "
+    "because doing so would have spoiled the low-dose predictions and buried the clearance "
+    "bias below. See docs/VALIDATION.md section 2.7.",
     "Every prediction is low, which a GMFE on its own hides because it takes absolute values. "
     "The model's clearance sits at the top of the range these studies imply, so it predicts "
     "less exposure than they measured. For a sedative that is the less safe direction to err.",
@@ -369,11 +375,15 @@ _CAVEATS = [
 ]
 
 _EXCLUDED = [
-    "Every oral arm: predicting one needs a bioavailability this engine does not yet produce "
-    "for midazolam, and inventing one to fill the table would be worse than an empty row.",
-    "Chung 2006, both arms: oral, and reported as geometric means where the others are arithmetic.",
-    "Every Cmax arm: Cmax depends on the compartment structure, so dose over clearance does not "
-    "give it, and a whole-curve comparison is what that needs.",
+    "Chung 2006, both arms: reported as GEOMETRIC means where every other arm is arithmetic. "
+    "For a log-normal exposure the geometric mean is the smaller of the two, so mixing them "
+    "would bias the measured side downward and flatter a model that already predicts low. "
+    "The arms stay in the knowledge base; it is comparing them that is wrong (F-211).",
+    "Every Cmax arm, by either route: Cmax depends on the compartment structure, so dose over "
+    "clearance does not give it, and a whole-curve comparison is what that needs. After an "
+    "oral dose there is a second reason: the peak depends on the absorption rate, which was "
+    "fitted in a different absorption model from the one here, and a test measures exactly "
+    "how much the peak moves when that rate changes.",
 ]
 
 

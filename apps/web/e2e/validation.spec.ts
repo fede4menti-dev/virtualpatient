@@ -437,7 +437,7 @@ const COMPARISON = {
     "The bodies are not the subjects.",
   ],
   excluded: [
-    "Every oral arm, because bioavailability is not in the knowledge base.",
+    "A made-up arm reported as a geometric mean, which the others are not.",
   ],
 };
 
@@ -553,7 +553,7 @@ test("what the comparison is not, and what was left out, are both on the page", 
   await expect(caveats).toContainText("not a validation set");
   const excluded = page.getByTestId("pvo-excluded");
   await excluded.click();
-  await expect(excluded).toContainText("bioavailability");
+  await expect(excluded).toContainText("geometric mean");
 });
 
 test("no drug is ever shown as validated, however well it did", async ({
