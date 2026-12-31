@@ -1,0 +1,95 @@
+# Publish the hosted review demo to Google Cloud Run. Called by ci.yml after every check
+# passes, so a red build never reaches the demo (REQ-094).
+#
+# Authentication is Workload Identity Federation: GitHub presents a short-lived OIDC token and
+# Google exchanges it for a token on the deploy account, which is bound to THIS repository
+# only. There is no key stored anywhere, so there is no key to leak.
+#
+# Cost guards, deliberate rather than default:
+#   --min-instances 0    nothing runs, and nothing is billed, while the demo is idle
+#   --max-instances 2    a burst of traffic cannot run up a bill
+#   --cpu 4              the simulation forks four workers; four are four times faster than one
+#   --cpu-boost          extra CPU while the container starts, at no charge: the image carries
+#                        SciPy and NumPy, and with min-instances 0 the first visitor after an
+#                        idle spell pays that start-up themselves
+#   --execution-environment gen2   gen1 does not support fork
+#
+# Set up once with deploy/cloudrun/setup.sh; it prints the five variables this reads.
+name: Deploy to Cloud Run
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+  id-token: write        # required to mint the OIDC token Google exchanges
+
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check this repository has been pointed at a project
+        id: configured
+        env:
+          PROVIDER: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          PROJECT: ${{ vars.GCP_PROJECT }}
+        run: |
+          if [ -z "$PROVIDER" ] || [ -z "$PROJECT" ]; then
+            echo "Cloud Run is not set up yet: run deploy/cloudrun/setup.sh. Skipping."
+            echo "ready=no" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=yes" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.configured.outputs.ready == 'yes'
+
+      - uses: google-github-actions/auth@v2
+        if: steps.configured.outputs.ready == 'yes'
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_ACCOUNT }}
+
+      - uses: google-github-actions/setup-gcloud@v2
+        if: steps.configured.outputs.ready == 'yes'
+
+      - name: Build the image
+        if: steps.configured.outputs.ready == 'yes'
+        env:
+          REGION: ${{ vars.GCP_REGION }}
+          PROJECT: ${{ vars.GCP_PROJECT }}
+        run: |
+          IMAGE="${REGION}-docker.pkg.dev/${PROJECT}/virtualpatient/demo:${GITHUB_SHA}"
+          echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
+          gcloud builds submit --quiet \
+            --region "$REGION" \
+            --config deploy/cloudrun/cloudbuild.yaml \
+            --substitutions "_COMMIT=${GITHUB_SHA},_IMAGE=${IMAGE}" \
+            .
+
+      - name: Put it live
+        if: steps.configured.outputs.ready == 'yes'
+        env:
+          REGION: ${{ vars.GCP_REGION }}
+          SERVICE: ${{ vars.GCP_SERVICE }}
+        run: |
+          gcloud run deploy "$SERVICE" \
+            --image "$IMAGE" \
+            --region "$REGION" \
+            --platform managed \
+            --allow-unauthenticated \
+            --execution-environment gen2 \
+            --cpu 4 --memory 2Gi --cpu-boost \
+            --min-instances 0 --max-instances 2 \
+            --concurrency 10 --timeout 300 \
+            --quiet
+          URL="$(gcloud run services describe "$SERVICE" --region "$REGION" \
+                 --format='value(status.url)')"
+          {
+            echo "### Demo republished"
+            echo ""
+            echo "$URL"
+            echo ""
+            echo "Research use only, made-up data, grade D. Never enter real patient details."
+          } >> "$GITHUB_STEP_SUMMARY"

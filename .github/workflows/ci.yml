@@ -9,10 +9,13 @@ permissions:
   contents: read
 
 jobs:
+  # Static checks and the fast half of the suite. The API tests are a separate job (see
+  # api-tests below) because they outgrew a single runner: 1,276 tests took 29:13 against a
+  # 30-minute limit, and the job was killed seconds after the last test passed.
   python:
     runs-on: ubuntu-24.04
     # Hard stop: a solver hang (VALIDATION.md N-8) must fail CI, not run for 6 hours.
-    timeout-minutes: 30
+    timeout-minutes: 20
     services:
       postgres:
         image: postgres:16
@@ -55,8 +58,44 @@ jobs:
         run: uv run vp-lint-e2e-routes
       - name: "Assumptions: report text generated from MODEL_ASSUMPTIONS.md"
         run: uv run vp-assumptions --check
-      - name: Tests
-        run: uv run pytest -q
+      - name: "Tests: engine, units, evidence, tools (the API tests run in api-tests)"
+        run: uv run pytest packages tools -q
+
+  # The API tests, split across four runners. Each simulation already forks four worker
+  # processes and a runner has four cores, so the machine is saturated before pytest sees a
+  # second test: measured, four workers beat one by 4x, and two pytest processes on one runner
+  # bought only 17%. More runners is the only lever that costs nothing, and parallel jobs are
+  # free on a public repository. vp-shard decides the split, balancing by each file's measured
+  # duration (counting files does not work: one file can hold a single 100-second test, and a
+  # round-robin split gave shards of 56, 228, 367 and 546 seconds). tools/tests/test_shard.py
+  # holds the property that matters: no test file is ever dropped.
+  api-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: ci-only-throwaway
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      VP_TEST_ADMIN_URL: postgresql+psycopg://postgres:ci-only-throwaway@localhost:5432/postgres
+      VP_REQUIRE_DB: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - name: Install Python 3.12 and dependencies (locked)
+        run: uv sync --locked
+      - name: "API tests, shard ${{ matrix.shard }} of 4"
+        run: uv run pytest $(uv run vp-shard --of 4 --index ${{ matrix.shard }}) -q
 
   web:
     runs-on: ubuntu-24.04
@@ -89,10 +128,25 @@ jobs:
           path: apps/web/test-results/
           retention-days: 7
 
-  # Auto-publish the private review demo (W-60): only after every check above passed, only for a
-  # push to the working branch. The Space must be private or the publish step refuses.
+  # Publish the hosted review demo (W-60): only after every check above passed, only for a
+  # push to the working branch.
+  #
+  # Cloud Run is where the demo lives now (M-63). It skips cleanly until
+  # deploy/cloudrun/setup.sh has been run and the GCP_* variables are set, so this is safe to
+  # merge before the Google project exists.
   publish-demo:
-    needs: [python, web]
+    needs: [python, api-tests, web]
     if: github.event_name == 'push' && github.ref == 'refs/heads/claude/phase0-foundations'
+    uses: ./.github/workflows/deploy-cloudrun.yml
+    secrets: inherit
+
+  # The old Hugging Face Space. Kept running until the Cloud Run URL is confirmed, so the link
+  # already in use does not go stale in the gap, but allowed to fail: the subscription that
+  # paid for a private Docker-SDK Space has been cancelled, and when HF refuses the push that
+  # is expected news, not a broken build. Delete this job once Cloud Run is confirmed.
+  publish-space-legacy:
+    needs: [python, api-tests, web]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/claude/phase0-foundations'
+    continue-on-error: true
     uses: ./.github/workflows/deploy-space.yml
     secrets: inherit

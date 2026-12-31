@@ -14,6 +14,7 @@ vp-lint-web-tokens = "vp_tools.lint_web_tokens:main"
 vp-lint-e2e-routes = "vp_tools.lint_e2e_routes:main"
 vp-tokens = "vp_tools.design_tokens:main"
 vp-assumptions = "vp_tools.assumptions:main"
+vp-shard = "vp_tools.shard:main"
 
 [build-system]
 requires = ["uv_build>=0.11,<0.12"]

@@ -72,9 +72,11 @@ the tests. Do not edit by hand; CI checks that it is current.
 | REQ-105 Every refusal the server sends a screen is a sentence in the screen's own units and labels: no Python repr, library name, type tag or documentation URL, and no fraction quoted for a field the screen labels in percent | Done | 1 | `apps/api/tests/test_pd_api.py`<br>`apps/api/tests/test_plain_messages.py`<br>`apps/api/tests/test_poppk_api.py`<br>`apps/web/e2e/effect.spec.ts`<br>`apps/web/e2e/published-model.spec.ts` |
 | REQ-106 Anything a person reads: a printed report and an on-screen result spell every assumption, domain flag and grade reason out in words, with the project's own code in brackets at most; no machine code leads a sentence, and no internal ticket number or repository path appears | Done | 1 | `tools/tests/test_assumptions.py` |
 | REQ-107 No screen can be left with a control that does nothing: a run that was in flight when the reader went elsewhere is reported as interrupted, with the button usable again, rather than left disabled until the page is reloaded | Done | 1 | `apps/web/e2e/interrupted-run.spec.ts`<br>`tools/tests/test_lint_e2e_routes.py`<br>`tools/tests/test_web_no_stuck_run.py` |
+| REQ-108 Every test the project has written runs on every push: the suite is split across runners to stay inside its time limit, and no test file can be left out of the split | Done | 1 | `tools/tests/test_shard.py` |
+| REQ-109 The hosted demo redeploys only from code that passed every check, is reachable at a stable link, and cannot run up a bill: it scales to zero when idle and is capped when busy | Done | 1 | `tools/tests/test_deploy.py` |
 
 ## Summary
 
-Done: 34, Partial: 27, Planned: 5, Process: 1. Total: 67.
+Done: 36, Partial: 27, Planned: 5, Process: 1. Total: 69.
 
 Requirements with no test yet (4): REQ-030, REQ-043, REQ-046, REQ-092.

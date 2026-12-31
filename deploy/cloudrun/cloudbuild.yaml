@@ -1,0 +1,14 @@
+# Build the demo image. Kept as a config rather than a bare `--tag` build so the commit can be
+# stamped into the image: the Why? trace on every result names the code version it came from
+# (vp_api.clinician), and "unknown" there would make a result unreproducible.
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args:
+      - build
+      - --file=deploy/cloudrun/Dockerfile
+      - --build-arg=VP_CODE_COMMIT=${_COMMIT}
+      - --tag=${_IMAGE}
+      - .
+images: ["${_IMAGE}"]
+options:
+  logging: CLOUD_LOGGING_ONLY
