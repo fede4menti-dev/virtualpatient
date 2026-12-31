@@ -257,11 +257,24 @@ ACCEPTED: dict[str, tuple[float, float, str]] = {
 # beside their boxes instead of letting the reader find them by being refused (F-063). Each
 # number is imported from the module that enforces it: there is one definition, not two.
 def _request_limits() -> dict[str, tuple[float, float, str]]:
+    from vp_api.clinician import SAMPLES  # noqa: PLC0415
     from vp_api.demo import MAX_DOSES, MAX_SAMPLES  # noqa: PLC0415  (avoids an import cycle)
-    from vp_api.pbpk_demo import MAX_HORIZON_H, MIN_SAMPLES  # noqa: PLC0415
+    from vp_api.pbpk_demo import (  # noqa: PLC0415
+        MAX_HORIZON_H,
+        MIN_SAMPLES,
+        max_simulated_hours,
+    )
 
     return {
         "number_of_doses": (1, float(MAX_DOSES), "doses"),
+        # The window a whole course covers, first dose to the end of the observation tail.
+        # Shorter than the one-year typo guard, because every hour is simulated a thousand
+        # times over and a longer course would still be running when the server gives up:
+        # served so a reader sees the limit before filling in 200 doses and being refused
+        # (docs/FAULT_LIST.md F-222). It is the limit for the doctor screen's own patient
+        # count: an expert screen that simulates fewer patients may cover a longer window,
+        # and is refused by the same arithmetic rather than by this figure.
+        "simulated_window": (1, float(max_simulated_hours(SAMPLES)), "h"),
         # The interval itself has no clinical limit here, only arithmetic: it must be
         # positive, and the whole course has to fit inside the longest window this app
         # simulates. Served so the box can say so (F-093).

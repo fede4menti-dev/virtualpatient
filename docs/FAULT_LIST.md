@@ -2034,3 +2034,24 @@ them look like ideas rather than faults.
   place a route is named. Fixed by calling `vp_routes.route(id).name` on the server and a single
   shared `routeName` in the web app, which the doctor screen used to define privately. A test
   now asserts every route on a timeline is a name the registry itself gives.
+
+* **F-221. The regimen builder went on refusing oral after the oral route had opened.** It
+  kept its own list of simulable routes, `new Set(["iv_bolus", "iv_infusion"])`, and said
+  "Choose an intravenous route: only these are modelled", which stopped being true the day
+  oral midazolam was modelled. The builder already checked the drug's own route list a few
+  lines earlier, so this was a second, staler gate on top of a correct one. It now refuses
+  only a route the drug itself has no model for, and names the ones it does have. Third
+  instance of the same pattern in a week: a route list written down anywhere but the registry
+  goes stale without anything failing.
+
+* **F-222. A course the app accepts but cannot answer.** 200 doses six-hourly is inside every
+  bound there was: 1,218 simulated hours against a one-year window limit. Measured on this
+  container it takes about nine minutes, so the hosted demo's request times out after five and
+  the reader is left with a spinner and nothing to read. The window a run may cover is now
+  bounded by the measured cost per simulated hour per patient and the time one request is
+  allowed, which comes to 232 hours at the doctor screen's 1,000 patients and 3,875 at the 60
+  of an engine check, and a longer course is refused with the hours it asked for, the limit,
+  and what to change. Bounding the window alone, which is what I wrote first, refused a
+  600-hour settling check costing under a second; the cost is the window times the patients. The limit is also served to the form, so the box that makes a course long
+  states it before the run rather than after it. The real fix is cheaper arithmetic, not a
+  tighter bound: see the worklog.

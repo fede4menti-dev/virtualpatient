@@ -530,3 +530,46 @@ test("a dose that is typed but unusable is refused in words", async ({
   await expect(run).toBeEnabled();
   await expect(page.getByTestId("doctor-blocked")).toHaveCount(0);
 });
+
+// A course that is longer than the app can simulate in the time the server allows is refused
+// with its own numbers, but only after the reader has filled the form in and waited. The limit
+// is stated beside the box that makes a course long, from the server that enforces it (F-222).
+
+test("the window a whole course must fit inside is stated before the run", async ({
+  page,
+}) => {
+  // Covers: REQ-102
+  const band = (field: string, low: number, high: number, unit: string) => ({
+    field,
+    ranges: [
+      {
+        kind: "plausible",
+        label: "Accepted here",
+        low,
+        high,
+        unit,
+        qualifier: null,
+        source: "VirtualPatient input check, not a clinical range",
+        source_locator: "set by this app, not by a source",
+      },
+    ],
+  });
+  await page.route("**/api/v1/demo/ranges", (route) =>
+    route.fulfill({
+      json: {
+        note: "test",
+        fields: [
+          band("dose_interval", 0, 8760, "h"),
+          band("simulated_window", 1, 232, "h"),
+        ],
+      },
+    }),
+  );
+  await open(page);
+  await page.getByLabel("Number of doses").fill("3");
+  const field = page
+    .getByLabel("Time between doses")
+    .locator('xpath=ancestor::*[contains(@class,"vp-field")][1]');
+  await expect(field).toContainText("232");
+  await expect(field).toContainText("8,760");
+});

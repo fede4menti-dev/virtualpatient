@@ -65,6 +65,37 @@ MIN_SAMPLES = 50  # literal-ok: request-size limit, not a clinical value
 # slipped keystroke (1000000000 h is 114,000 years) is refused instead of returning an empty
 # chart presented as a result (docs/FAULT_LIST.md F-067).
 MAX_HORIZON_H = 8760  # literal-ok: request-size limit (one year), not a clinical value
+# How long the simulation itself takes. Measured on the reference container (4 worker
+# processes, 1,000 samples, midazolam by mouth, 2026-12-31):
+#
+#     doses   window      time    seconds per simulated hour
+#         1     24 h     6.89 s            0.287
+#         4     42 h    14.93 s            0.355
+#        12     90 h    37.14 s            0.413
+#        24    162 h    69.10 s            0.427
+#        48    306 h   130.92 s            0.428
+#
+# Once the fixed set-up is paid for the per-hour cost settles at 0.43 s an hour for those
+# 1,000 samples. What is being solved is one system of equations per sampled patient over the
+# whole window, so the cost goes with the product of the two:
+#
+#     time ~= SECONDS_PER_HOUR_SAMPLE x window x samples
+#
+# Bounding the window alone would have refused a 600-hour settling check that runs 60 patients
+# and costs under a second, which is how this constant found its final shape.
+SAMPLES_MEASURED_AT = 1000  # literal-ok: the sample count the rate above was measured at
+SECONDS_PER_HOUR_SAMPLE = 0.43 / SAMPLES_MEASURED_AT  # literal-ok: measured rate, not clinical
+# What one run is allowed to spend. deploy/cloudrun sets the request timeout to 300 seconds;
+# a third of it leaves room for the queue, a CPU shared with another request, and building the
+# JSON, so a run that fits here still answers rather than timing out.
+SIMULATION_BUDGET_S = 100  # literal-ok: request-size limit, not a clinical value
+# The most work one run may ask for, in hours of simulation times patients simulated. From the
+# two above rather than from taste. MAX_HORIZON_H catches a slipped keystroke; this catches a
+# request that is typed correctly, is inside every other bound, and still cannot be answered:
+# 200 doses six-hourly at 1,000 patients is 1,218 hours, about nine minutes of work, and the
+# hosted demo gives up after five (docs/FAULT_LIST.md F-222).
+MAX_HOUR_SAMPLES = int(SIMULATION_BUDGET_S / SECONDS_PER_HOUR_SAMPLE)
+HOURS_PER_DAY = 24  # literal-ok: unit conversion, for saying the limit in days too
 CI_LEVEL = 0.95  # literal-ok: confidence level of the reported interval
 P_LOW, P_MID, P_HIGH = 5, 50, 95  # literal-ok: percentile levels shown (SPEC §9)
 EARLY_START_H = 1e-4  # literal-ok: numerical resolution after each dose (h), not clinical
@@ -363,6 +394,15 @@ def interval_h(req: PbpkRequest) -> float:  # units-ok: hours, named in the func
     return 0.0
 
 
+def max_simulated_hours(samples: int) -> int:
+    """The longest window a run of ``samples`` patients can cover inside the time budget.
+
+    One figure or the other has to give: the work is the window times the patients, so the
+    answer for the doctor screen's 1,000 patients is not the answer for a 60-patient check.
+    """
+    return int(MAX_HOUR_SAMPLES / samples)
+
+
 def _grid(req: PbpkRequest) -> tuple[np.ndarray, float, float]:
     end = float(req.horizon.to("h").magnitude)
     tau = interval_h(req)
@@ -374,6 +414,18 @@ def _grid(req: PbpkRequest) -> tuple[np.ndarray, float, float]:
             422,
             f"the longest window this app simulates is {MAX_HORIZON_H} hours (one year); "
             f"you asked for {end:,.0f}",
+        )
+    work = end * req.samples
+    if work > MAX_HOUR_SAMPLES:
+        most = max_simulated_hours(req.samples)
+        days = most / HOURS_PER_DAY
+        raise HTTPException(
+            422,
+            f"this course covers {end:,.0f} hours, and the longest the app can simulate in the "
+            f"time it is given is {most:,} hours ({days:.0f} days) for the "
+            f"{req.samples:,} patients it is asked to simulate. Every hour of the course is "
+            f"solved once per patient, so a longer course would still be running when the "
+            f"server gives up. Ask for fewer doses, or a shorter interval between them.",
         )
     doses = tau * np.arange(req.number_of_doses)
     step = end / (OUTPUT_POINTS - 1)

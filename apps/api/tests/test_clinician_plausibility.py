@@ -12,6 +12,15 @@ from typing import Any
 
 import pytest
 
+from vp_api.clinician import OBSERVATION_HOURS, SAMPLES
+from vp_api.pbpk_demo import (
+    MAX_HORIZON_H,
+    MAX_HOUR_SAMPLES,
+    SECONDS_PER_HOUR_SAMPLE,
+    SIMULATION_BUDGET_S,
+    max_simulated_hours,
+)
+
 from .test_clinician import CLIENT, URL, q, request
 
 
@@ -119,3 +128,44 @@ def test_the_printed_formula_uses_the_same_typography_as_the_units_beside_it() -
     assert "1.73 m²" in formula
     assert " x " not in formula
     assert "m2" not in formula
+
+
+# --- A course too long to answer -------------------------------------------------------------
+#
+# 200 doses six-hourly is inside every bound the app had: 1,218 simulated hours against a
+# one-year window limit. The run takes about nine minutes, so the hosted demo's request times
+# out after five and the reader is left with a spinner and nothing to read (F-222).
+
+
+def test_a_course_longer_than_the_app_can_answer_is_refused_in_words() -> None:
+    r = post(number_of_doses=200, interval=q(6, "h"))
+    assert r.status_code == 422, r.text
+    said = r.json()["detail"]
+    assert "1,218" in said, said
+    assert f"{max_simulated_hours(SAMPLES):,}" in said, said
+    # It says what to change, not only that it will not do it.
+    assert "fewer doses" in said or "shorter" in said, said
+
+
+def test_the_longest_course_it_accepts_is_answered() -> None:
+    # Right up to the limit the app answers rather than refusing early. Six-hourly doses that
+    # fill the window, with the 24 h observation tail the engine adds after the last one.
+    most = max_simulated_hours(SAMPLES)
+    doses = (most - OBSERVATION_HOURS) // 6 + 1
+    r = post(number_of_doses=doses, interval=q(6, "h"))
+    assert r.status_code == 200, r.text
+    assert max(r.json()["times"]) <= most
+
+
+def test_the_limit_is_what_the_measured_rate_and_the_budget_give() -> None:
+    # The cap is arithmetic, not a number someone liked: the measured cost per hour of
+    # simulation per patient, and the time the server is allowed to spend. If either changes
+    # the cap follows.
+    assert int(SIMULATION_BUDGET_S / SECONDS_PER_HOUR_SAMPLE) == MAX_HOUR_SAMPLES
+    # For the doctor screen's patient count it is tighter than the typed-keystroke guard,
+    # which is the whole point.
+    assert max_simulated_hours(SAMPLES) < MAX_HORIZON_H
+    # Fewer patients buy a longer window, because the work is the product of the two. A cap on
+    # the window alone refused a 600-hour settling check that runs 60 patients in under a
+    # second (apps/api/tests/test_pbpk_demo.py).
+    assert max_simulated_hours(SAMPLES // 10) > max_simulated_hours(SAMPLES)

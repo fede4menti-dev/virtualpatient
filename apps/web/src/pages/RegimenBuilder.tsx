@@ -8,6 +8,8 @@ import { ContextPanelContent, useUnsavedWork } from "../shell/ShellContext";
 import {
   listDrugs,
   listRoutes,
+  registryRouteName,
+  type ClinicianRequest,
   type DrugInfo,
   type RouteListing,
 } from "../sim/clinicianApi";
@@ -42,7 +44,7 @@ export interface RegimenLine {
 /** What the doctor screen accepts from the builder (it re-checks everything itself). */
 export interface DoctorPrefill {
   drug: string;
-  route: "iv_bolus" | "iv_infusion";
+  route: ClinicianRequest["route"];
   dose: string;
   doses: string;
   interval: string;
@@ -57,10 +59,15 @@ export interface DoctorPrefill {
   durationMinutes: string;
 }
 
+/** "a", "a and b", "a, b and c": the one place this screen writes a list into a sentence. */
+function listed(names: readonly string[]): string {
+  if (names.length === 0) return "no route";
+  if (names.length === 1) return names[0]!;
+  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]!}`;
+}
+
 /** Hours to minutes, for the one handover that crosses the two screens' units. */
 const MINUTES_PER_HOUR = 60;
-
-const SIMULABLE = new Set(["iv_bolus", "iv_infusion"]);
 
 /** Micrograms in a milligram: the one conversion the dose box offers. */
 const MCG_PER_MG = 1000;
@@ -265,6 +272,7 @@ export function preCheck(
 export function handoffProblem(
   lines: RegimenLine[],
   drugs: DrugInfo[],
+  allRoutes: readonly RouteListing[] = [],
 ): string | null {
   if (lines.length === 0) return "Add a medicine first.";
   if (lines.length > 1)
@@ -272,8 +280,14 @@ export function handoffProblem(
   const l = lines[0]!;
   if (!drugs.some((d) => d.id === l.drugId))
     return `${tallMan(l.name)} has no drug model.`;
-  if (!SIMULABLE.has(l.route))
-    return "Choose an intravenous route: only these are modelled.";
+  // What can be handed over is what the drug itself has values for, never a list kept here:
+  // this screen held its own and went on refusing oral for as long as the list said so,
+  // after the oral route had opened (F-221).
+  const model = drugs.find((d) => d.id === l.drugId);
+  if (model && !model.routes.includes(l.route))
+    return `${tallMan(l.name)} has no model for this route. It can be simulated by ${listed(
+      model.routes.map((r) => registryRouteName(r, allRoutes)),
+    )}.`;
   if (!(num(l.dose) > 0)) return "Enter the dose.";
   if (l.unit !== "mg")
     return "The doctor screen takes doses in mg. Switch the unit to mg (the value is converted).";
@@ -411,7 +425,7 @@ export function RegimenBuilder() {
   });
   const shownLines = lines.filter((l) => doseTimes(l));
   const checks = preCheck(lines, byRoute, drugs);
-  const problem = handoffProblem(lines, drugs);
+  const problem = handoffProblem(lines, drugs, routes);
 
   const toSimulate = () => {
     const l = lines[0]!;

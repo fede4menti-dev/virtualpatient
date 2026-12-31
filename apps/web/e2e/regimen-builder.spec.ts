@@ -142,6 +142,24 @@ test("a complete single IV regimen goes to the doctor screen, patient still to e
   await expect(page.getByLabel("Age (years)")).toHaveValue("");
 });
 
+test("a complete oral regimen goes to the doctor screen too", async ({
+  page,
+}) => {
+  // The builder held its own list of simulable routes and refused oral with "Choose an
+  // intravenous route: only these are modelled", which stopped being true the day the oral
+  // route opened (F-221). What a drug can be simulated on is the drug's own route list.
+  await open(page);
+  await addMidazolam(page);
+  await page.getByLabel("Dose, Midazolam", { exact: true }).fill("10");
+  await page.getByLabel("Route, Midazolam").selectOption("oral");
+  await page.getByLabel("Number of doses, Midazolam").fill("1");
+  await expect(page.getByTestId("handoff-problem")).toHaveCount(0);
+  await page.getByRole("button", { name: "Simulate this regimen" }).click();
+  await expect(page).toHaveURL(/\/simulate$/);
+  await expect(page.getByLabel("Dose (mg)")).toHaveValue("10");
+  await expect(page.getByTestId("route-oral").getByRole("radio")).toBeChecked();
+});
+
 for (const scheme of ["light", "dark"] as const) {
   test(`builder with two medicines passes axe (${scheme})`, async ({
     page,

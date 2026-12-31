@@ -23,7 +23,7 @@ import {
   type ClinicianRequest,
   type ClinicianResponse,
   type DrugInfo,
-  routeName,
+  registryRouteName,
   type RouteListing,
   type Exclusion,
   type Metric,
@@ -581,7 +581,7 @@ function DoctorForm() {
                       checked={route === r}
                       onChange={() => setRoute(r as ClinicianRequest["route"])}
                     />
-                    {routeName(r, allRoutes)}
+                    {registryRouteName(r, allRoutes)}
                   </label>
                 ))}
                 {Object.entries(chosen.blocked_routes).map(([r, why]) => (
@@ -658,7 +658,14 @@ function DoctorForm() {
               <Num
                 label="Time between doses"
                 unit="hours"
-                hints={ranges.dose_interval}
+                hints={[
+                  // Two bands, because two things bound the gap between doses: the gap
+                  // itself, and the window the whole course has to fit inside. Both come
+                  // from the server that enforces them, so the reader sees the course limit
+                  // before filling in 200 doses and being refused (F-222).
+                  ...(ranges.dose_interval ?? []),
+                  ...(ranges.simulated_window ?? []),
+                ]}
                 value={interval}
                 onChange={(e) => setInterval(e.target.value)}
               />

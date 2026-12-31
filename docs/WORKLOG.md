@@ -142,6 +142,7 @@ validity range and the result is extrapolated.
 | M-62 | Claimed the model contradicted an observed bioavailability, by crossing the model's p95 clearance with the literature's highest F | Rewrote VALIDATION.md 2.6 and its tests; the real result is agreement to 6% on the median | A constraint made from two distributions' tails is worth far less than it looks; check a value's spread before building on it |
 | M-63 | Let the test suite grow until CI killed it: 1,276 tests took 29:13 against a 30-minute limit, and the job was cancelled seconds after the last test passed, which also skipped the demo publish, so two good commits never reached the hosted demo | Measured the suite (the four forked workers earn their keep: 4.61 s against 18.42 s for one; a second pytest on the same runner bought only 17%), then split the API tests across four runners with `vp-shard`. Counting files was not enough: round-robin gave 56, 228, 367 and 546 s, because one file can hold a single 100-second test, so the split balances by each file's measured duration and the four shards now take 242, 215, 224 and 226 s. Guarded by tests that no file can be dropped and that the table is what does the balancing | A green run that finishes at 29:13 of 30 is already failing; watch the margin, not just the colour |
 | M-64 | Pushed a CI change whose workflow file GitHub could not parse, because `continue-on-error` is not allowed on a job that calls a reusable workflow; the run failed with no jobs and no logs | Moved the tolerance inside the called workflow, granted the OIDC token the called workflow needs, and wrote a test over the key list that fails on the exact mistake | YAML parsing locally proves nothing about whether GitHub accepts a workflow; test the schema it actually enforces |
+| M-65 | Bounded the cost of a run by the length of the window alone, when the work is the window times the patients simulated; it refused a 600-hour settling check that runs 60 patients in under a second | Bounded hour-patients instead, and served the window limit per patient count | Defensible arithmetic applied to the wrong quantity is still wrong, and only an existing test said so: when a limit is added, check it against the cheapest thing it could refuse, not only the most expensive |
 | M-5 | Put the test PostgreSQL data dir in the scratchpad; its permissions were reset mid-run and the server crashed | Moved to /var/lib/postgresql/vptest | Keep long-running services out of directories the harness manages |
 | M-6 | Committed c0a98fb while ruff still reported an (auto-fixable) import-order error, so CI fails on that commit | Fixed in the next commit | Gate every commit on the full check script (now `tools/check_all.sh`), not on reading output by eye |
 | M-7 | The placeholder gate scanned line by line, so a `PendingDecision(` or `UNSOURCED_PLACEHOLDER(` call split over two lines was invisible to CI, which would defeat SPEC rule 1 | Gate now scans whole files; regression test added for multi-line calls | When writing a guard, test it against the formatter's real output, not only one-liners |
@@ -1137,6 +1138,52 @@ While there, one route had two names depending on the screen: "IV bolus" on the 
 "Intravenous bolus" on the doctor screen, from three separate tables (F-220). The registry is
 now the only place a route is named, on the server and in the web app, held by a test that
 every route a timeline shows is a name the registry gives.
+
+## A course the app accepts but cannot answer (2026-12-31)
+
+Driving the oral route by hand with awkward numbers, 200 doses six-hourly simply hung: no
+refusal, no result. Nothing was wrong with the request. The window limit was one year and the
+course came to 1,218 hours, so every bound passed and the engine set about nine minutes of
+work for a server that is given five.
+
+Measured on this container, 4 workers and 1,000 samples:
+
+| doses | window | time | seconds per simulated hour |
+| --- | --- | --- | --- |
+| 1 | 24 h | 6.89 s | 0.287 |
+| 4 | 42 h | 14.93 s | 0.355 |
+| 12 | 90 h | 37.14 s | 0.413 |
+| 24 | 162 h | 69.10 s | 0.427 |
+| 48 | 306 h | 130.92 s | 0.428 |
+
+So, once the fixed set-up is paid for, time = 0.43 s x window for those 1,000 patients. My
+first cap was on the window alone, and the gate caught it: a 600-hour settling check that runs
+60 patients and costs under a second was refused. What is solved is one system of equations
+per sampled patient over the whole window, so the cost goes with the product:
+
+    time         = SECONDS_PER_HOUR_SAMPLE x window x samples
+    budget       = SIMULATION_BUDGET_S = 100 s  (a third of the 300 s request timeout)
+    work allowed = budget / SECONDS_PER_HOUR_SAMPLE = 100 / 0.00043 = 232,558 hour-patients
+
+    window allowed = work allowed / samples
+                   = 232 hours (9.7 days) at the doctor screen's 1,000 patients
+                   = 3,875 hours at the 60 of an engine check
+
+The mistake is worth keeping in view: the first version was defensible arithmetic applied to
+the wrong quantity, and nothing but an existing test would have told me.
+
+A tighter bound is not the right answer, though, only the honest one for tonight. For a
+regimen at a fixed interval in a linear model the course does not need integrating dose by
+dose: the concentration after n doses is the superposition of n shifted single-dose curves,
+
+    C(t) = sum over i of C1(t - t_i)
+
+so a 50-day course costs one 24-hour solve plus arithmetic. Whether the model is linear
+enough for that is a question about CL_int: if intrinsic clearance does not depend on
+concentration, which is the assumption the engine already makes, superposition is exact and
+the two must agree to solver tolerance. That is worth doing, and it has to be done with a
+test that compares it against direct integration on a course short enough to integrate, not
+on the strength of the argument above.
 
 ## Blocked / waiting for you
 - Make the GitHub repo private (Q9; only you can change visibility).

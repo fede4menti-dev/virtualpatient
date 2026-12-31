@@ -8,7 +8,7 @@ import { DoseTimeline, type TimelineLine } from "../components/DoseTimeline";
 import {
   listDrugs,
   listRoutes,
-  routeName,
+  registryRouteName,
   type ClinicianRequest,
   type DrugInfo,
   type RouteListing,
@@ -569,7 +569,7 @@ function InteractionForm() {
                       checked={route === r}
                       onChange={() => setRoute(r as ClinicianRequest["route"])}
                     />
-                    {routeName(r, allRoutes)}
+                    {registryRouteName(r, allRoutes)}
                   </label>
                 ))}
                 {Object.entries(chosen.blocked_routes).map(([r, why]) => (
@@ -578,7 +578,7 @@ function InteractionForm() {
                     className="text-sm text-ink-2"
                     data-testid={`int-blocked-${r}`}
                   >
-                    {routeName(r, allRoutes)}: {why}
+                    {registryRouteName(r, allRoutes)}: {why}
                   </p>
                 ))}
               </div>
@@ -876,7 +876,7 @@ function planned(
       dose: formatQuantity(Number(victim.dose), "mg"),
       // The registry's own name, as everywhere else (F-220). Before a route is chosen there
       // is nothing to name, and the line is not drawn at all.
-      route: routeName(route ?? "", allRoutes),
+      route: registryRouteName(route ?? "", allRoutes),
       times: doseTimes(
         Number(victim.start),
         vn,
@@ -899,7 +899,7 @@ function planned(
       role: "other",
       dose: formatQuantity(Number(m.dose), "mg"),
       // Every other medicine is modelled as oral population pharmacokinetics.
-      route: routeName("oral", allRoutes),
+      route: registryRouteName("oral", allRoutes),
       times: doseTimes(Number(m.start), n, n > 1 ? Number(m.interval) : 0),
       infusion_hours: null,
     });

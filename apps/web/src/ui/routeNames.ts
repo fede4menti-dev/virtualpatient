@@ -8,6 +8,13 @@
  * "intraventricular" did beside "Intravenous bolus" and "By mouth"
  * (docs/FAULT_LIST.md F-195). tools/tests/test_web_route_names_sync.py fails if the
  * registry knows a route this map does not.
+ *
+ * Which list a screen uses follows who is reading it. Here: tables and reports that are
+ * skimmed (Reports, Validation, Home, Saved patients, Published effect). The registry's own
+ * names, through `registryRouteName` in src/sim/clinicianApi.ts: anywhere the reader is
+ * choosing a route or reading back what the engine was asked to do, so the name beside a
+ * result matches the control that produced it (the doctor screen, the interactions screen,
+ * the regimen builder). Within one screen it is always one of the two, never both.
  */
 const ROUTE_NAME: Record<string, string> = {
   iv_bolus: "Intravenous bolus",

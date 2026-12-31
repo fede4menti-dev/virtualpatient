@@ -206,15 +206,25 @@ export interface RouteListing {
 }
 
 /**
- * A route's name, always the registry's own.
+ * A route's name as the engine's own registry gives it: "Intravenous infusion (constant
+ * rate)", "Oral".
  *
- * Every screen that shows a route reads it from here, so the name on one screen cannot drift
- * from the name on another: the dose timeline once said "IV bolus" and "by mouth" where the
- * doctor screen said "Intravenous bolus" and "Oral" (F-220). The fallback is the raw id, which
- * is ugly on purpose: a route the registry does not know should look wrong rather than get a
- * plausible name invented for it.
+ * Use this wherever the reader is choosing or reading back what the engine was asked to do,
+ * so the name beside a result matches the name on the control that produced it. The dose
+ * timeline once said "IV bolus" and "by mouth" where the radio above it said "Intravenous
+ * bolus" and "Oral", from three separate tables (F-220).
+ *
+ * The other list, `src/ui/routeNames.ts`, names a route for someone skimming a table or a
+ * report ("By mouth", "Under the tongue"). That split is deliberate: see the comment there.
+ * The two are not interchangeable, which is why neither is called plain `routeName`.
+ *
+ * The fallback is the raw id, which is ugly on purpose: a route the registry does not know
+ * should look wrong rather than get a plausible name invented for it.
  */
-export function routeName(id: string, all: readonly RouteListing[]): string {
+export function registryRouteName(
+  id: string,
+  all: readonly RouteListing[],
+): string {
   return all.find((r) => r.id === id)?.name ?? id;
 }
 
