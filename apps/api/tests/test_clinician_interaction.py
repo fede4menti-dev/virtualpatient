@@ -420,3 +420,121 @@ def test_falling_tail_is_log_linear() -> None:
 def test_flat_tail_above_noise_is_unknown() -> None:
     _, total = exposure_with_tail(T, np.array([4.0, 2.0, 1.0, 1.0]), NOISE)
     assert np.isinf(total)
+
+
+# --- The victim's route changes which bound is the worst case -----------------------------
+#
+# For an intravenous dose the AUC ratio is the clearance ratio, so the well-stirred CL(CL_int)
+# / CL(CL_int . f) is the right screening bound. For an oral dose it is not: an oral dose
+# passes the liver before it reaches the circulation, and for a linear well-stirred model
+#
+#     AUC_oral = F_gut . f_abs . Dose / (fu_b . CL_int)
+#
+# which depends on intrinsic clearance alone, not on liver blood flow. So the oral bound is
+# 1 / f, and it is always the larger of the two: the clearance ratio is held down by flow,
+# which first pass cancels. Quoting the clearance ratio on an oral result gave a "worst case"
+# that the model's own answer walked straight past (F-216).
+
+ORAL_VICTIM = victim(route="oral", dose=q(5, "mg"))
+STRONG = perpetrator(ki=q(0.005, "mg/L"))
+"""A reversible inhibitor alone, so every mechanism pushes one way and the bound must hold."""
+
+
+def _static_and_dynamic(route: str) -> tuple[dict[str, Any], dict[str, Any]]:
+    body = request(STRONG, victim=victim(route=route, dose=q(5, "mg")), victim_start=q(96, "h"))
+    r = CLIENT.post(URL, json=body)
+    assert r.status_code == 200, r.text
+    got = r.json()
+    return got["static_check"], got["auc_ratio"]
+
+
+@pytest.fixture(scope="module")
+def by_route() -> dict[str, tuple[dict[str, Any], dict[str, Any]]]:
+    return {route: _static_and_dynamic(route) for route in ("iv_bolus", "oral")}
+
+
+def test_the_oral_bound_is_not_the_clearance_ratio(by_route: dict[str, Any]) -> None:
+    """The two routes must not be handed the same number; oral is the larger bound."""
+    iv_static, _ = by_route["iv_bolus"]
+    oral_static, _ = by_route["oral"]
+    assert oral_static["ratio_at_peak"] > iv_static["ratio_at_peak"], (
+        "the oral victim was given the intravenous bound"
+    )
+
+
+def test_the_oral_bound_is_one_over_the_enzyme_activity(by_route: dict[str, Any]) -> None:
+    """Recomputed from what the screen itself shows, so the formula is the stated one."""
+    static, _ = by_route["oral"]
+    a = static["activity_at_peak"]["CYP3A"]
+    fm = 0.9  # the one enzyme in `enzyme()`
+    f = fm * a + (1 - fm)
+    assert static["ratio_at_peak"] == pytest.approx(1 / f, rel=1e-9)
+
+
+@pytest.mark.parametrize("route", ["iv_bolus", "oral"])
+def test_the_dynamic_answer_stays_under_the_bound_it_is_shown_beside(
+    by_route: dict[str, Any], route: str
+) -> None:
+    """The note promises this for a one-direction interaction. It must be true on both routes."""
+    static, dynamic = by_route[route]
+    assert static["same_direction"] is True
+    assert dynamic["p95"] <= static["ratio_at_peak"], (
+        f"{route}: every simulated patient should sit under the screening worst case"
+    )
+
+
+def test_the_formula_shown_is_the_one_used(by_route: dict[str, Any]) -> None:
+    iv_static, _ = by_route["iv_bolus"]
+    oral_static, _ = by_route["oral"]
+    assert "CL(CL_int)" in iv_static["formula"]
+    assert "AUC" in oral_static["formula"]
+    assert "1 / (sum of fm x a + 1 - sum of fm)" in oral_static["formula"]
+
+
+def test_an_oral_victim_is_told_the_gut_wall_is_not_in_the_model(by_route: dict[str, Any]) -> None:
+    """The remaining under-prediction is named, not left for the reader to discover."""
+    oral_static, _ = by_route["oral"]
+    assert "gut" in oral_static["note"].casefold()
+    iv_static, _ = by_route["iv_bolus"]
+    assert "gut" not in iv_static["note"].casefold(), "the gut caveat is only about an oral dose"
+
+
+@pytest.mark.parametrize(
+    ("route", "expected"),
+    [("iv_bolus", ("A-0028",)), ("oral", ("A-0050", "A-0051", "A-0053"))],
+)
+def test_the_assumptions_listed_follow_the_victims_route(
+    route: str, expected: tuple[str, ...]
+) -> None:
+    """A result built on the oral absorption values must say so, as the doctor screen does."""
+    body = request(STRONG, victim=victim(route=route, dose=q(5, "mg")), victim_start=q(96, "h"))
+    r = CLIENT.post(URL, json=body)
+    assert r.status_code == 200, r.text
+    listed = r.json()["assumptions"]
+    assert set(expected) <= set(listed), f"{route}: missing {sorted(set(expected) - set(listed))}"
+    if route == "iv_bolus":
+        assert "A-0053" not in listed, "the gut caveat does not belong on an intravenous dose"
+
+
+@pytest.mark.parametrize("route", ["iv_bolus", "oral"])
+def test_an_oral_victim_is_warned_where_a_reader_will_see_it(route: str) -> None:
+    """Small grey print under a formula is the wrong place for "this may be too low"."""
+    body = request(STRONG, victim=victim(route=route, dose=q(5, "mg")), victim_start=q(96, "h"))
+    r = CLIENT.post(URL, json=body)
+    assert r.status_code == 200, r.text
+    warned = [w for w in r.json()["warnings"] if "gut wall" in w]
+    if route == "oral":
+        assert warned, "an oral victim gets no warning that the answer can be too low"
+        assert "larger" in warned[0], "the warning must say which way the error runs"
+    else:
+        assert not warned, "the gut wall has nothing to do with a dose given into the blood"
+
+
+def test_an_oral_victim_of_an_inducer_only_is_not_warned_about_under_prediction() -> None:
+    """Induction of a gut enzyme pushes an oral dose the other way, so the caveat is wrong."""
+    inducer = perpetrator(emax=q(5, "dimensionless"), ec50=q(0.05, "mg/L"))
+    body = request(inducer, victim=victim(route="oral", dose=q(5, "mg")), victim_start=q(96, "h"))
+    r = CLIENT.post(URL, json=body)
+    assert r.status_code == 200, r.text
+    assert r.json()["auc_ratio"]["p50"] < 1, "an inducer should lower exposure"
+    assert not [w for w in r.json()["warnings"] if "larger" in w]

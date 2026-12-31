@@ -1240,6 +1240,11 @@ def _interaction_response(
             "A-0042",
             *drug.mapping_assumptions,
             "A-0027",
+            # The victim is simulated on its route like any other result, so the route's own
+            # assumptions belong here too. A-0053 is only about an oral dose: the gut wall is
+            # held fixed, so a gut-wall inhibitor's effect on an oral dose is under-predicted.
+            *ROUTE_ASSUMPTIONS[req.victim.route],
+            *(("A-0053",) if req.victim.route == "oral" else ()),
         ],
         grade=Grade.D,
         grade_reasons=reasons,

@@ -1986,3 +1986,32 @@ them look like ideas rather than faults.
   would have been refused at run time even once the file parsed. Both are now held by
   `tools/tests/test_deploy.py`, which checks the key list and the granted token rather than
   trusting that the file looks right.
+
+* **F-216. On an oral dose the interactions screen showed a "worst case" that its own answer
+  walked straight past.** The static cross-check computed a clearance ratio,
+  `CL(CL_int) / CL(CL_int . f)`, which is the AUC ratio for a dose given into the blood. For a
+  dose given by mouth it is not: an oral dose passes the liver before reaching the circulation,
+  and for a linear well-stirred model `AUC_oral = F_gut . f_abs . Dose / (fu_b . CL_int)`, which
+  depends on intrinsic clearance alone and not on liver blood flow. The oral bound is therefore
+  `1 / f`, and it is always the larger of the two, because the clearance ratio is held down by a
+  flow that first pass cancels out. Measured with a reversible CYP3A inhibitor: the screen
+  offered 4.96 while its own simulation returned 5.83, so the sentence beside it, "the dynamic
+  answer should lie between 1 and this value", was false on screen. The code had the right
+  instinct and the wrong conclusion: its note already said "for an IV victim the ratio uses the
+  well-stirred liver, not the oral AUC formula of ICH M12", written while the oral route was
+  blocked and left behind when it was opened. Fixed by choosing the formula from the victim's
+  route, with the bound now holding on all three routes (oral 7.65 against 8.40).
+
+* **F-217. An oral interaction is still under-predicted, and now says so.** Inhibiting an enzyme
+  that sits in the gut wall, as CYP3A4 does, lets more of each oral dose through the gut. The
+  gut availability on record is one measured number with no inhibited counterpart, and ICH M12's
+  gut term needs a gut concentration this model does not compute, so the fraction stays fixed
+  (A-0053). Holding it fixed invents nothing but is not conservative, so the result now carries
+  a warning, in the warnings list where a reader will see it rather than in small print under a
+  formula, saying which way the error runs. Raised for inhibition only: induction of a gut
+  enzyme pushes an oral dose the other way, so the same sentence would be false.
+
+* **F-218. An interaction result listed no route assumptions at all.** The doctor screen cites
+  the route's own assumptions on every result; the interactions screen, which simulates the same
+  victim on the same route, cited none of them, so an oral interaction never mentioned the
+  absorption values it was built on. Fixed by listing the route's assumptions there too.

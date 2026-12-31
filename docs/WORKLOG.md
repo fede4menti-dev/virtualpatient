@@ -1107,6 +1107,25 @@ which is both why the AUC validation stands and why Cmax and Tmax after an oral 
 claimed as validated. That test has a guard test of its own, because an assertion that
 something did not move is vacuous if the fixture never moved it (F-212).
 
+## The interactions screen, on the oral route (2026-12-31)
+
+Opening the oral route left the interactions screen quoting the wrong bound. Its static
+cross-check is a clearance ratio, right for a dose into the blood, too small for one by mouth,
+because an oral dose passes the liver first and its AUC turns out to depend on intrinsic
+clearance alone:
+
+    AUC_oral = F_gut . f_abs . Dose / (fu_b . CL_int)      so      AUCR_oral = 1 / f
+    AUCR_iv  = CL(CL_int) / CL(CL_int . f)                 with    f = sum(fm . a) + 1 - sum(fm)
+
+The screen showed 4.96 beside its own answer of 5.83, under a sentence promising the answer
+would sit below it (F-216). The bound now follows the route and holds everywhere: oral 7.65
+against 8.40, intravenous 4.78 against 5.31.
+
+What is still missing is named rather than fixed: the gut wall is held fixed, so inhibiting an
+enzyme that also sits there is under-predicted (A-0053, F-217). The warning says which way the
+error runs and appears in the warnings list, not in small print. It is raised for inhibition
+only, because induction pushes an oral dose the other way.
+
 ## Blocked / waiting for you
 - Make the GitHub repo private (Q9; only you can change visibility).
 - Second-person check of the 18 mepolizumab records against Tables 1 to 3 of Pouliquen et al. 2015 (Q3). Until that happens the published effect screen is capped at grade C.

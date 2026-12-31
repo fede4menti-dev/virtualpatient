@@ -469,13 +469,31 @@ def _simulate(
     return without, with_
 
 
+GUT_WALL_UNDERPREDICTION = (
+    "The victim's dose is by mouth and an enzyme is being inhibited. If that enzyme also sits "
+    "in the gut wall, as CYP3A4 does, the real interaction is larger than this: inhibiting it "
+    "lets more of each oral dose through the gut, and this model holds that fraction fixed "
+    "(A-0053)."
+)
+
+
 def _warnings(
     grid_h: np.ndarray,
     activities: Sequence[EnzymeActivity],
     factor: np.ndarray,
     start: float,
+    oral_inhibited: bool,
 ) -> list[str]:
+    """``oral_inhibited``: the victim is dosed by mouth and at least one enzyme is inhibited.
+
+    Which enzymes sit in the gut wall is not on record, and the enzyme name here is typed by
+    the reader, so the warning says "if that enzyme also sits in the gut wall" rather than
+    claiming to know. It is raised for inhibition only: induction of a gut enzyme pushes an
+    oral dose the other way, so the same words would be false.
+    """
     out: list[str] = []
+    if oral_inhibited:
+        out.append(GUT_WALL_UNDERPREDICTION)
     if start > 0:
         i0 = int(np.flatnonzero(grid_h <= start)[-1])
         j = int(np.flatnonzero(grid_h <= max(start - 1, 0))[-1])
@@ -612,7 +630,18 @@ def run_interaction(setup: InteractionSetup) -> InteractionRun:
         static=static,
         static_alone=static_alone,
         peaks=peaks,
-        warnings=_warnings(grid_h, acts[0], factors[0], start)
+        warnings=_warnings(
+            grid_h,
+            acts[0],
+            factors[0],
+            start,
+            oral_inhibited=setup.pbpk_req.route == "oral"
+            and any(
+                p.ki is not None or p.kinact is not None
+                for acting in plan.acting
+                for _, p in acting
+            ),
+        )
         + (
             []
             if captured >= AUC_CAPTURE
@@ -651,6 +680,46 @@ def static_activity(
     return a.to("dimensionless")
 
 
+_STATIC_MECHANISMS = (
+    "Per enzyme, a = A x B x C with every medicine at its highest unbound level at once: "
+    "A = 1 / (1 + sum of [I]u / Ki), B = kdeg / (kdeg + sum of kinact x [I]u / (KI + [I]u)), "
+    "C = 1 + sum of Emax x [I]u / (EC50 + [I]u). "
+)
+
+_IV_RATIO = (
+    "Ratio = CL(CL_int) / CL(CL_int x (sum of fm x a + 1 - sum of fm)), well-stirred liver, "
+    "median CL_int: for a dose given into the blood the AUC ratio is the clearance ratio."
+)
+
+_ORAL_RATIO = (
+    "Ratio = 1 / (sum of fm x a + 1 - sum of fm): for a dose given by mouth the AUC is "
+    "F_gut x f_abs x Dose / (fu_b x CL_int), which depends on intrinsic clearance alone and "
+    "not on liver blood flow, so the ratio is not the clearance ratio. It is the larger of "
+    "the two, because the clearance ratio is held down by a blood flow that first pass "
+    "cancels out."
+)
+
+_STATIC_NOTE = (
+    "Static model with each medicine held at its highest unbound concentration, all at the "
+    "same time, and the enzymes at steady state: the screening worst case (ICH M12 notes the "
+    "static model can overpredict). When every mechanism pushes the same way, the dynamic "
+    "answer should lie between 1 (no interaction) and this value. With an inhibitor and an "
+    "inducer together, it can fall outside. "
+)
+
+_IV_STATIC_NOTE = (
+    "This is the clearance ratio, which is the AUC ratio for a dose given into the blood."
+)
+
+_ORAL_STATIC_NOTE = (
+    "This is the hepatic term of the oral AUC ratio. The gut wall is not in it: an inhibitor "
+    "of an enzyme that also sits in the gut wall raises the fraction of an oral dose that "
+    "escapes the gut, and this model holds that fraction fixed, so a real oral interaction "
+    "with such a medicine can be larger than the figure shown here. Judge an oral dose on "
+    "that footing (A-0053)."
+)
+
+
 def _static_check(
     setup: InteractionSetup,
     plan: _Plan,
@@ -671,23 +740,11 @@ def _static_check(
     used = [p for acting in plan.acting for j, p in acting if j in include]
     inhibits = any(p.ki is not None or p.kinact is not None for p in used)
     induces = any(p.emax is not None for p in used)
+    oral = setup.pbpk_req.route == "oral"
     return StaticCheck(
         activity_at_peak=activity,
-        ratio_at_peak=float(cl0 / cl1),
+        ratio_at_peak=float(1.0 / f.magnitude if oral else cl0 / cl1),
         same_direction=not (inhibits and induces),
-        formula=(
-            "Per enzyme, a = A x B x C with every medicine at its highest unbound level at "
-            "once: A = 1 / (1 + sum of [I]u / Ki), B = kdeg / (kdeg + sum of kinact x [I]u / "
-            "(KI + [I]u)), C = 1 + sum of Emax x [I]u / (EC50 + [I]u). Ratio = CL(CL_int) / "
-            "CL(CL_int x (sum of fm x a + 1 - sum of fm)), well-stirred liver, median CL_int"
-        ),
-        note=(
-            "Static model with each medicine held at its highest unbound concentration, all "
-            "at the same time, and the enzymes at steady state: the screening worst case (ICH "
-            "M12 notes the static model can overpredict). When every mechanism pushes the "
-            "same way, the dynamic answer should lie between 1 (no interaction) and this "
-            "value. With an inhibitor and an inducer together, it can fall outside. For an "
-            "IV victim the ratio uses the well-stirred liver, not the oral AUC formula of "
-            "ICH M12."
-        ),
+        formula=_STATIC_MECHANISMS + (_ORAL_RATIO if oral else _IV_RATIO),
+        note=_STATIC_NOTE + (_ORAL_STATIC_NOTE if oral else _IV_STATIC_NOTE),
     )

@@ -107,6 +107,8 @@ export const ASSUMPTIONS: Record<string, string> = {
     "Gut-wall metabolism is applied to the absorbed dose on its way in, and not to drug arriving from the systemic circulation",
   "A-0052":
     "A Bayesian TDM fit on an oral dose varies clearance only; absorption is held at its population median",
+  "A-0053":
+    "The fraction of an oral dose that escapes the gut wall is held fixed, so inhibition or induction of an enzyme in the gut wall changes nothing",
 };
 
 /** The assumption in words, or the bare code if it is not on record. */
