@@ -23,6 +23,7 @@ import {
   type ClinicianRequest,
   type ClinicianResponse,
   type DrugInfo,
+  routeName,
   type RouteListing,
   type Exclusion,
   type Metric,
@@ -92,18 +93,6 @@ type Run =
 const fmt = (x: number) => formatNumber(x);
 /** Plasma clearance is reported in litres per hour throughout the engine. */
 const CLEARANCE_UNIT = "L/h";
-
-/**
- * What to call a route on screen.
- *
- * The server's own route registry is the source: it mirrors the 24 routes of SPEC 7.3, so a
- * name here cannot drift from the one the Validation screen's coverage matrix shows. The
- * fallback is the raw id, which is ugly on purpose: a route the registry does not know
- * should look wrong rather than get a plausible name invented for it.
- */
-function routeName(id: string, all: RouteListing[]): string {
-  return all.find((r) => r.id === id)?.name ?? id;
-}
 
 function DoctorForm() {
   const issues = useFieldIssues();

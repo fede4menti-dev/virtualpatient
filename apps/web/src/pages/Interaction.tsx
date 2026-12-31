@@ -5,7 +5,14 @@ import { FieldIssues, issuesSentence, useFieldIssues } from "../ui/fieldIssues";
 
 import { BandChart } from "../components/BandChart";
 import { DoseTimeline, type TimelineLine } from "../components/DoseTimeline";
-import { listDrugs, type DrugInfo } from "../sim/clinicianApi";
+import {
+  listDrugs,
+  listRoutes,
+  routeName,
+  type ClinicianRequest,
+  type DrugInfo,
+  type RouteListing,
+} from "../sim/clinicianApi";
 import {
   MAX_ENZYMES,
   MAX_OTHER,
@@ -190,8 +197,14 @@ const doseTimes = (start: number, n: number, tau: number) =>
 function InteractionForm() {
   const issues = useFieldIssues();
   const [drugs, setDrugs] = useState<DrugInfo[] | string | null>(null);
+  const [allRoutes, setAllRoutes] = useState<RouteListing[]>([]);
   const ranges = useRanges();
   const [drug, setDrug] = useState("");
+  // The victim is simulated on a route like any other result. This screen used to send
+  // iv_bolus whatever the drug offered, so an oral interaction could not be asked for at all
+  // even once the server answered them (F-219).
+  const [route, setRoute] = useState<ClinicianRequest["route"] | null>(null);
+  const [duration, setDuration] = useState("");
   // Kept across tab switches: see src/shell/keptState.ts.
   const [sex, setSex] = useKept<"female" | "male" | null>(
     "interaction.sex",
@@ -219,6 +232,11 @@ function InteractionForm() {
   const [ranWith, setRanWith] = useState<string | null>(null);
   const stamp = inputStamp([
     sex,
+    drug,
+    // Changing the route changes the answer, so a result from the old one is out of date
+    // (the same reason every other field is stamped).
+    route ?? "",
+    duration,
     JSON.stringify(victim),
     JSON.stringify(enzymes),
     JSON.stringify(medicines),
@@ -227,6 +245,7 @@ function InteractionForm() {
 
   useEffect(() => {
     void listDrugs().then((o) => setDrugs(o.ok ? o.data : o.message));
+    void listRoutes().then((o) => setAllRoutes(o.ok ? o.data : []));
   }, []);
 
   const edited = () => setIsExample(false);
@@ -266,13 +285,23 @@ function InteractionForm() {
     setEnzymes(ex.enzymes);
     setMedicines(ex.medicines);
     setSex("female");
-    if (Array.isArray(drugs) && drugs[0]) setDrug(drugs[0].id);
+    if (Array.isArray(drugs) && drugs[0]) {
+      setDrug(drugs[0].id);
+      // An example that cannot be run is not an example: give it the drug's first route.
+      setRoute(
+        (drugs[0].routes[0] ?? null) as ClinicianRequest["route"] | null,
+      );
+    }
     setIsExample(true);
   };
 
   const build = (): InteractionRequest | string => {
     if (sex === null) return "Choose the patient's sex.";
     if (!drug) return "Choose the victim medicine.";
+    if (route === null)
+      return "Choose the route the victim medicine is given by.";
+    if (route === "iv_infusion" && blank(duration))
+      return "Enter how long each victim infusion runs.";
     const need: [keyof Victim, string][] = [
       ["age", "age"],
       ["creat", "serum creatinine"],
@@ -359,7 +388,10 @@ function InteractionForm() {
         exclusions: [],
         confirmed_none: true,
         drug,
-        route: "iv_bolus",
+        route,
+        ...(route === "iv_infusion"
+          ? { infusion_duration: q(duration, "min") }
+          : {}),
         dose: q(victim.dose, "mg"),
         number_of_doses: Number(victim.doses),
         ...(many ? { interval: q(victim.interval, "h") } : {}),
@@ -395,7 +427,10 @@ function InteractionForm() {
     );
   };
 
-  const plan = planned(drugs, drug, victim, medicines);
+  const chosen = Array.isArray(drugs)
+    ? drugs.find((d) => d.id === drug)
+    : undefined;
+  const plan = planned(drugs, drug, victim, medicines, route, allRoutes);
   const runs = medicines.length > 1 ? medicines.length + 2 : 2;
 
   return (
@@ -492,12 +527,15 @@ function InteractionForm() {
             )}
             {Array.isArray(drugs) && (
               <label className="block">
-                <span className="block text-sm">
-                  Victim drug (intravenous bolus)
-                </span>
+                <span className="block text-sm">Victim drug</span>
                 <select
                   value={drug}
-                  onChange={(e) => setDrug(e.target.value)}
+                  onChange={(e) => {
+                    setDrug(e.target.value);
+                    // The new drug may not offer the route that was chosen, and a route it
+                    // has no values for is refused by the server, so the reader picks again.
+                    setRoute(null);
+                  }}
                   className="mt-1 w-full vp-input"
                   data-testid="int-drug"
                 >
@@ -509,6 +547,56 @@ function InteractionForm() {
                   ))}
                 </select>
               </label>
+            )}
+            {chosen && (
+              <div
+                className="space-y-1"
+                role="radiogroup"
+                aria-label="Victim route"
+              >
+                <span className="block text-sm">Given by</span>
+                {chosen.routes.map((r) => (
+                  <label
+                    key={r}
+                    className="flex min-h-7 items-center gap-2"
+                    data-testid={`int-route-${r}`}
+                  >
+                    <input
+                      type="radio"
+                      name="int-route"
+                      className="h-4 w-4"
+                      value={r}
+                      checked={route === r}
+                      onChange={() => setRoute(r as ClinicianRequest["route"])}
+                    />
+                    {routeName(r, allRoutes)}
+                  </label>
+                ))}
+                {Object.entries(chosen.blocked_routes).map(([r, why]) => (
+                  <p
+                    key={r}
+                    className="text-sm text-ink-2"
+                    data-testid={`int-blocked-${r}`}
+                  >
+                    {routeName(r, allRoutes)}: {why}
+                  </p>
+                ))}
+              </div>
+            )}
+            {route === "iv_infusion" && (
+              <Num
+                // Word for word the doctor screen's own field, including its range hint: the
+                // same quantity under two names on two screens is the fault F-220 records.
+                label="Infusion duration (each dose)"
+                unit="minutes"
+                positive
+                hints={ranges.infusion_minutes}
+                value={duration}
+                onChange={(e) => {
+                  setDuration(e.target.value);
+                  edited();
+                }}
+              />
             )}
             <Num
               label="Dose"
@@ -762,6 +850,8 @@ function planned(
   drug: string,
   victim: Victim,
   medicines: MedicineForm[],
+  route: ClinicianRequest["route"] | null,
+  allRoutes: readonly RouteListing[],
 ): TimelineLine[] {
   const ok = (...xs: string[]) =>
     xs.every((x) => !blank(x) && Number.isFinite(Number(x)) && Number(x) >= 0);
@@ -784,7 +874,9 @@ function planned(
       // neither of which follows this project's own number rules
       // (docs/FAULT_LIST.md F-150).
       dose: formatQuantity(Number(victim.dose), "mg"),
-      route: "IV bolus",
+      // The registry's own name, as everywhere else (F-220). Before a route is chosen there
+      // is nothing to name, and the line is not drawn at all.
+      route: routeName(route ?? "", allRoutes),
       times: doseTimes(
         Number(victim.start),
         vn,
@@ -806,7 +898,8 @@ function planned(
       name: m.name.trim(),
       role: "other",
       dose: formatQuantity(Number(m.dose), "mg"),
-      route: "by mouth",
+      // Every other medicine is modelled as oral population pharmacokinetics.
+      route: routeName("oral", allRoutes),
       times: doseTimes(Number(m.start), n, n > 1 ? Number(m.interval) : 0),
       infusion_hours: null,
     });

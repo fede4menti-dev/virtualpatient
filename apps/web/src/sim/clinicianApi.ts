@@ -205,6 +205,19 @@ export interface RouteListing {
   assumptions: string[];
 }
 
+/**
+ * A route's name, always the registry's own.
+ *
+ * Every screen that shows a route reads it from here, so the name on one screen cannot drift
+ * from the name on another: the dose timeline once said "IV bolus" and "by mouth" where the
+ * doctor screen said "Intravenous bolus" and "Oral" (F-220). The fallback is the raw id, which
+ * is ugly on purpose: a route the registry does not know should look wrong rather than get a
+ * plausible name invented for it.
+ */
+export function routeName(id: string, all: readonly RouteListing[]): string {
+  return all.find((r) => r.id === id)?.name ?? id;
+}
+
 export async function listRoutes(): Promise<Outcome<RouteListing[]>> {
   try {
     const r = await fetch("/api/v1/demo/clinician/routes");

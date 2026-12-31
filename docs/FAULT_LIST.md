@@ -2015,3 +2015,22 @@ them look like ideas rather than faults.
   the route's own assumptions on every result; the interactions screen, which simulates the same
   victim on the same route, cited none of them, so an oral interaction never mentioned the
   absorption values it was built on. Fixed by listing the route's assumptions there too.
+
+* **F-219. The interactions screen could not ask for an oral interaction at all.** It sent
+  `route: "iv_bolus"` whatever the drug offered, and its label said "Victim drug (intravenous
+  bolus)", so the oral AUC bound, the gut-wall warning and the oral absorption values were
+  unreachable from the screen even once the server answered them. Its own test fixture had
+  drifted to `routes: ["iv_bolus"]`, a fourth private copy of the drug list, so a screen that
+  offered one route looked correct in its tests. Fixed with a route radio group built from the
+  drug's own routes, the shared fixture in place of the copy, and an infusion duration field;
+  the example fill now picks a route so it is still runnable. The same fault had already been
+  found and fixed on the doctor screen: a hard-coded route list is a pattern worth grepping for
+  whenever a route opens.
+
+* **F-220. One route had two names depending on which screen you were on.** The dose timeline
+  said "IV bolus", "IV infusion" and "by mouth"; the doctor screen said "Intravenous bolus",
+  "Intravenous infusion (constant rate)" and "Oral". Three tables in all: one in the server's
+  `clinician.py`, one in the web timeline, and the registry that is supposed to be the only
+  place a route is named. Fixed by calling `vp_routes.route(id).name` on the server and a single
+  shared `routeName` in the web app, which the doctor screen used to define privately. A test
+  now asserts every route on a timeline is a name the registry itself gives.

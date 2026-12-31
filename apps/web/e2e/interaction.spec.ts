@@ -1,16 +1,11 @@
 // Covers: REQ-003, REQ-004, REQ-042, REQ-097, REQ-080, REQ-082
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { DRUGS, ROUTES } from "./fixtures/doctor";
 
-/** Made-up responses in the API's shape. Arbitrary numbers, not real results. */
-const DRUGS = [
-  {
-    id: "midazolam",
-    name: "Midazolam",
-    routes: ["iv_bolus"],
-    blocked_routes: {},
-  },
-];
+// The drug list and the route registry come from the one shared fixture. This file kept its
+// own copy, which had drifted to a single route, so a screen that offered only intravenous
+// bolus looked correct here (F-219).
 
 function fakeResult(sameDirection = true) {
   const times = Array.from({ length: 41 }, (_, i) => i * 6);
@@ -123,6 +118,9 @@ function fakeResult(sameDirection = true) {
 async function open(page: Page, result: object, seen?: object[]) {
   await page.route("**/api/v1/demo/clinician/drugs", (route) =>
     route.fulfill({ json: DRUGS }),
+  );
+  await page.route("**/api/v1/demo/clinician/routes", (route) =>
+    route.fulfill({ json: ROUTES }),
   );
   await page.route("**/api/v1/demo/clinician/interaction", async (route) => {
     seen?.push(route.request().postDataJSON() as object);
@@ -264,11 +262,13 @@ test("the timeline shows every planned dose, then every simulated dose", async (
   const planned = page.getByTestId("planned-timeline");
   await expect(planned.getByTestId("timeline-row")).toHaveCount(3);
   await expect(
-    planned.getByRole("img", { name: /^Midazolam: 2 mg IV bolus, at 96 h$/ }),
+    planned.getByRole("img", {
+      name: /^Midazolam: 2 mg Intravenous bolus, at 96 h$/,
+    }),
   ).toBeVisible();
   await expect(
     planned.getByRole("img", {
-      name: /^Made-up second inhibitor: 100 mg by mouth, at 24, 36, 48, 60, 72 and 84 h$/,
+      name: /^Made-up second inhibitor: 100 mg Oral, at 24, 36, 48, 60, 72 and 84 h$/,
     }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Run interaction" }).click();
@@ -361,6 +361,9 @@ test("a refusal from the server is shown as it is", async ({ page }) => {
   await page.route("**/api/v1/demo/clinician/drugs", (route) =>
     route.fulfill({ json: DRUGS }),
   );
+  await page.route("**/api/v1/demo/clinician/routes", (route) =>
+    route.fulfill({ json: ROUTES }),
+  );
   await page.route("**/api/v1/demo/clinician/interaction", (route) =>
     route.fulfill({
       status: 422,
@@ -401,6 +404,9 @@ test("Enter in a field does not start the run, and a run can be stopped", async 
   let sent = 0;
   await page.route("**/api/v1/demo/clinician/drugs", (route) =>
     route.fulfill({ json: DRUGS }),
+  );
+  await page.route("**/api/v1/demo/clinician/routes", (route) =>
+    route.fulfill({ json: ROUTES }),
   );
   await page.route("**/api/v1/demo/clinician/interaction", async (route) => {
     sent += 1;
@@ -544,4 +550,69 @@ test("the run button says which box it is waiting on, and will not fire meanwhil
   await page.getByLabel("Number of doses").first().fill("6");
   await expect(page.getByTestId("interaction-blocked")).toHaveCount(0);
   await expect(run).toBeEnabled();
+});
+
+// --- The victim's route ---------------------------------------------------------------------
+//
+// This screen sent iv_bolus whatever the drug offered, so an oral interaction could not be
+// asked for at all even once the server answered them (F-219), and the dose timeline named
+// routes with its own words rather than the registry's (F-220).
+
+test("the routes offered are the ones the drug has", async ({ page }) => {
+  const midazolam = DRUGS[0];
+  if (!midazolam) throw new Error("the shared drug fixture is empty");
+  await open(page, fakeResult());
+  await page.getByTestId("int-drug").selectOption("midazolam");
+  for (const r of midazolam.routes)
+    await expect(page.getByTestId(`int-route-${r}`)).toBeVisible();
+  await expect(page.getByTestId("int-route-oral")).toContainText("Oral");
+  await expect(page.getByTestId("int-route-iv_bolus")).toContainText(
+    "Intravenous bolus",
+  );
+  for (const [r, why] of Object.entries(midazolam.blocked_routes))
+    await expect(page.getByTestId(`int-blocked-${r}`)).toContainText(why);
+});
+
+test("the route chosen is the route sent", async ({ page }) => {
+  const seen: object[] = [];
+  await open(page, fakeResult(), seen);
+  await page.getByTestId("interaction-example").click();
+  await page.getByTestId("int-route-oral").getByRole("radio").check();
+  await page.getByRole("button", { name: "Run interaction" }).click();
+  await expect(page.getByTestId("interaction-results")).toBeVisible();
+  expect((seen[0] as { victim: { route: string } }).victim.route).toBe("oral");
+});
+
+test("an infusion asks how long it runs, and sends it", async ({ page }) => {
+  const seen: object[] = [];
+  await open(page, fakeResult(), seen);
+  await page.getByTestId("interaction-example").click();
+  await page.getByTestId("int-route-iv_infusion").getByRole("radio").check();
+  const minutes = page.getByLabel("Infusion duration (each dose)");
+  await expect(minutes).toBeVisible();
+  // Left empty it is a required field, so the browser stops the submit and nothing is sent:
+  // an infusion cannot be simulated without knowing how long it runs. build() keeps its own
+  // guard for the same case, as the last line of defence if the field stops being required.
+  await page.getByRole("button", { name: "Run interaction" }).click();
+  await expect(page.getByTestId("interaction-results")).toHaveCount(0);
+  expect(seen).toHaveLength(0);
+  await minutes.fill("30");
+  await page.getByRole("button", { name: "Run interaction" }).click();
+  await expect(page.getByTestId("interaction-results")).toBeVisible();
+  const body = seen[0] as {
+    victim: { route: string; infusion_duration: { value: number } };
+  };
+  expect(body.victim.route).toBe("iv_infusion");
+  expect(body.victim.infusion_duration.value).toBe(30);
+});
+
+test("changing the route marks the shown result out of date", async ({
+  page,
+}) => {
+  await open(page, fakeResult());
+  await page.getByTestId("interaction-example").click();
+  await page.getByRole("button", { name: "Run interaction" }).click();
+  await expect(page.getByTestId("interaction-results")).toBeVisible();
+  await page.getByTestId("int-route-oral").getByRole("radio").check();
+  await expect(page.getByTestId("stale-result")).toBeVisible();
 });

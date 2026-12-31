@@ -30,6 +30,7 @@ from fastapi.testclient import TestClient
 from vp_api.app import create_app
 from vp_api.interaction import exposure_with_tail
 from vp_api.settings import Settings
+from vp_routes import ROUTES
 
 DRAFTS = Path(__file__).resolve().parents[3] / "kb" / "drafts"
 URL = "/api/v1/demo/clinician/interaction"
@@ -538,3 +539,44 @@ def test_an_oral_victim_of_an_inducer_only_is_not_warned_about_under_prediction(
     assert r.status_code == 200, r.text
     assert r.json()["auc_ratio"]["p50"] < 1, "an inducer should lower exposure"
     assert not [w for w in r.json()["warnings"] if "larger" in w]
+
+
+# --- One set of route names across the whole app ------------------------------------------
+#
+# The timeline named routes with its own words ("IV bolus", "by mouth") while the doctor screen
+# used the registry's ("Intravenous bolus", "Oral"), so the same route read differently on two
+# screens of one app (F-220). The registry is the only place a route is named.
+
+
+@pytest.mark.parametrize(
+    ("route", "shown"),
+    [
+        ("iv_bolus", "Intravenous bolus"),
+        ("iv_infusion", "Intravenous infusion (constant rate)"),
+        ("oral", "Oral"),
+    ],
+)
+def test_the_timeline_names_a_route_the_way_the_registry_does(route: str, shown: str) -> None:
+    v = victim(route=route, dose=q(5, "mg"))
+    if route == "iv_infusion":
+        v["infusion_duration"] = q(30, "min")
+    r = CLIENT.post(URL, json=request(STRONG, victim=v, victim_start=q(96, "h")))
+    assert r.status_code == 200, r.text
+    lines = r.json()["schedule"]
+    assert [x["route"] for x in lines if x["role"] == "victim"] == [shown]
+
+
+def test_the_other_medicines_are_named_from_the_registry_too() -> None:
+    """They are modelled as oral population pharmacokinetics, so they read as the registry's."""
+    r = CLIENT.post(URL, json=request(STRONG))
+    assert r.status_code == 200, r.text
+    others = [x["route"] for x in r.json()["schedule"] if x["role"] == "other"]
+    assert others == ["Oral"], others
+
+
+def test_no_route_is_named_by_hand_anywhere_in_the_answer() -> None:
+    """The old words must not survive anywhere a reader can see them."""
+    r = CLIENT.post(URL, json=request(STRONG, victim=ORAL_VICTIM, victim_start=q(96, "h")))
+    assert r.status_code == 200, r.text
+    for line in r.json()["schedule"]:
+        assert line["route"] in {x.name for x in ROUTES}

@@ -73,6 +73,7 @@ from vp_pk.nca import AucMethod, auc
 from vp_pk.pbpk import VENOUS, Physiology, physiology_from_reference
 from vp_reporting import display, render_report
 from vp_routes import ROUTES, availability
+from vp_routes import route as route_info
 from vp_units import Dimension, check_quantity, quantity, quantity_array
 from vp_units.pydantic_types import Mass, MolarConcentration, Time
 from vp_validation.acceptance import route_group_status
@@ -1153,7 +1154,10 @@ def _schedule(req: InteractionRequest, drug: DrugModel) -> list[DoseLine]:
         name=drug.name,
         role="victim",
         dose=_amount(v.dose),
-        route={"iv_bolus": "IV bolus", "iv_infusion": "IV infusion", "oral": "by mouth"}[v.route],
+        # The registry is the only place a route is named. A table here gave the same
+        # route two names in one app: "IV bolus" on this timeline, "Intravenous bolus"
+        # on the doctor screen (F-220).
+        route=route_info(v.route).name,
         times=[start + tau * k for k in range(v.number_of_doses)],
         infusion_hours=infusion,
     )
@@ -1162,7 +1166,8 @@ def _schedule(req: InteractionRequest, drug: DrugModel) -> list[DoseLine]:
             name=m.name,
             role="other",
             dose=_amount(m.dose),
-            route="by mouth",
+            # Every other medicine is modelled as oral population pharmacokinetics.
+            route=route_info("oral").name,
             times=[float(t) for t in m.dose_times_h()],
             infusion_hours=None,
         )

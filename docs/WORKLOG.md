@@ -1126,6 +1126,18 @@ enzyme that also sits there is under-predicted (A-0053, F-217). The warning says
 error runs and appears in the warnings list, not in small print. It is raised for inhibition
 only, because induction pushes an oral dose the other way.
 
+## The interactions screen could not reach the oral route (2026-12-31)
+
+The screen sent `iv_bolus` whatever the drug offered, so the oral work above was unreachable
+from the UI (F-219). Its tests could not catch it: the file held a fourth private copy of the
+drug list that had drifted to one route, so a one-route screen looked right. It now reads the
+drug's own routes, uses the shared fixture, and offers the infusion duration an infusion needs.
+
+While there, one route had two names depending on the screen: "IV bolus" on the timeline,
+"Intravenous bolus" on the doctor screen, from three separate tables (F-220). The registry is
+now the only place a route is named, on the server and in the web app, held by a test that
+every route a timeline shows is a name the registry gives.
+
 ## Blocked / waiting for you
 - Make the GitHub repo private (Q9; only you can change visibility).
 - Second-person check of the 18 mepolizumab records against Tables 1 to 3 of Pouliquen et al. 2015 (Q3). Until that happens the published effect screen is capped at grade C.
