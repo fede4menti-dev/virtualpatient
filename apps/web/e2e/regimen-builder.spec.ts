@@ -4,38 +4,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
-import { DRUGS } from "./fixtures/doctor";
-
-const ROUTES = [
-  {
-    id: "iv_bolus",
-    name: "Intravenous bolus",
-    status: "modelled",
-    detail: "x",
-    assumptions: [],
-  },
-  {
-    id: "iv_infusion",
-    name: "Intravenous infusion",
-    status: "modelled",
-    detail: "x",
-    assumptions: [],
-  },
-  {
-    id: "oral",
-    name: "Oral",
-    status: "modelled",
-    detail: "x",
-    assumptions: [],
-  },
-  {
-    id: "inhaled",
-    name: "Inhaled",
-    status: "not_modelled",
-    detail: "No lung deposition model yet.",
-    assumptions: [],
-  },
-];
+import { DRUGS, ROUTES } from "./fixtures/doctor";
 
 async function open(page: Page) {
   await page.route("**/api/v1/demo/clinician/drugs", (r) =>
@@ -89,8 +58,12 @@ test("routes the drug model cannot take are grouped apart and flagged", async ({
   const route = page.getByLabel("Route, Midazolam");
   await expect(
     route.locator('optgroup[label="Can be simulated"] option'),
-  ).toHaveText(["Intravenous bolus", "Intravenous infusion"]);
-  await route.selectOption("oral");
+  ).toHaveText([
+    "Intravenous bolus",
+    "Intravenous infusion (constant rate)",
+    "Oral",
+  ]);
+  await route.selectOption("intramuscular");
   await expect(page.getByTestId("precheck")).toContainText(
     "Midazolam: this route is blocked",
   );

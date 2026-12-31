@@ -1,8 +1,18 @@
-import { Ban, CircleDashed, Droplet, FlaskConical } from "lucide-react";
+import {
+  Ban,
+  CircleDashed,
+  Droplet,
+  FlaskConical,
+  TriangleAlert,
+} from "lucide-react";
 import { Link } from "react-router";
 
 import { useModels, type ModelLoad, type ModelRow } from "../sim/models";
-import { useValidation, type ValidationResult } from "../sim/validationApi";
+import {
+  useValidation,
+  type ValidationGroup,
+  type ValidationResult,
+} from "../sim/validationApi";
 import { EmptyState } from "../ui/EmptyState";
 import { TableScroller } from "../ui/TableScroller";
 import { FoldErrorAxes, type FoldPoint } from "../components/FoldErrorAxes";
@@ -363,58 +373,113 @@ function Coverage({ drugs }: { drugs: ModelRow[] }) {
 }
 
 /** The real comparison: one row and one point per study arm, with what it is not. */
-function Compared({ result }: { result: ValidationResult }) {
-  const points: FoldPoint[] = result.arms.map((a) => ({
+const GROUP_NAMES: Readonly<Record<string, string>> = {
+  intravenous: "Intravenous",
+  oral: "Oral",
+};
+
+/** How the server names a route group, in the words the rest of the app uses. */
+function groupName(group: string): string {
+  return GROUP_NAMES[group] ?? group;
+}
+
+/** One route group: its verdict, its figures, its plot and its arms. */
+function RouteGroup({ group }: { group: ValidationGroup }) {
+  const points: FoldPoint[] = group.arms.map((a) => ({
     label: a.study,
     observed: a.observed,
     predicted: a.predicted,
     outside: !a.within_two_fold,
   }));
-  const unit = result.arms[0]?.unit ?? "";
+  const unit = group.arms[0]?.unit ?? "";
+  const title = `pvo-group-${group.route_group}`;
   return (
-    <div className="space-y-4" data-testid="pvo-compared">
+    <section
+      aria-labelledby={title}
+      className="space-y-4"
+      data-testid={`pvo-group-${group.route_group}`}
+      data-accepted={group.accepted}
+    >
+      <h3
+        id={title}
+        className="flex items-baseline gap-3 text-lg font-semibold"
+      >
+        {groupName(group.route_group)}
+        <span
+          className={
+            group.accepted
+              ? "vp-hit rounded-sm bg-accent-soft px-2 text-xs font-semibold text-ink"
+              : "vp-hit vp-tone-danger rounded-sm px-2 text-xs font-semibold"
+          }
+          data-testid={`pvo-badge-${group.route_group}`}
+        >
+          {group.accepted ? "Meets the rule" : "Does not meet the rule"}
+        </span>
+      </h3>
+
+      {!group.accepted && (
+        <p
+          className="vp-notice vp-tone-danger max-w-prose text-sm"
+          data-testid={`pvo-verdict-${group.route_group}`}
+        >
+          <TriangleAlert
+            aria-hidden="true"
+            className="mr-2 inline size-4 shrink-0"
+          />
+          {group.verdict}
+        </p>
+      )}
+      {group.accepted && (
+        <p
+          className="max-w-prose text-sm text-ink-2"
+          data-testid={`pvo-verdict-${group.route_group}`}
+        >
+          {group.verdict}
+        </p>
+      )}
+
       <dl
-        className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
-        data-testid="pvo-metrics"
+        className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
+        data-testid={`pvo-metrics-${group.route_group}`}
       >
         <Metric
           term="Within 2-fold"
-          value={`${result.arms.filter((a) => a.within_two_fold).length} of ${formatCount(result.arms.length)}`}
-          note={`${pct(result.fraction_within_two_fold)}, against the ${pct(ACCEPTANCE.fractionWithinTwoFold)} required`}
+          value={`${group.arms.filter((a) => a.within_two_fold).length} of ${formatCount(group.arms.length)}`}
+          note={`${pct(group.fraction_within_two_fold)}, against the ${pct(ACCEPTANCE.fractionWithinTwoFold)} required`}
         />
         <Metric
           term="GMFE"
-          value={formatNumber(result.gmfe)}
-          note={`stored baseline ${formatNumber(result.baseline_gmfe)}; the build fails if it gets ${pct(ACCEPTANCE.gmfeRegressionTolerance)} worse`}
+          value={formatNumber(group.gmfe)}
+          note={`stored baseline ${formatNumber(group.baseline_gmfe)}; the build fails if it gets ${pct(ACCEPTANCE.gmfeRegressionTolerance)} worse`}
         />
         <Metric
           term="Direction of the error"
           value={
-            result.bias === "low"
+            group.bias === "low"
               ? "All low"
-              : result.bias === "high"
+              : group.bias === "high"
                 ? "All high"
                 : "Mixed"
           }
           note={
-            result.bias === "low"
+            group.bias === "low"
               ? "every prediction under its measurement, which GMFE on its own hides"
-              : result.bias === "high"
+              : group.bias === "high"
                 ? "every prediction over its measurement"
                 : "scattered either side"
           }
-        />
-        <Metric
-          term="Spread between studies"
-          value={`${formatNumber(result.between_study_spread)}-fold`}
-          note="how much the measurements disagree with each other before the model is involved"
         />
       </dl>
 
       <div className="grid items-start gap-6 lg:grid-cols-[20rem_minmax(0,1fr)]">
         <FoldErrorAxes points={points} unit={unit} />
-        <TableScroller label="each study arm, measured against predicted">
-          <table className="vp-table w-full text-sm" data-testid="pvo-table">
+        <TableScroller
+          label={`each ${groupName(group.route_group).toLowerCase()} study arm, measured against predicted`}
+        >
+          <table
+            className="vp-table w-full text-sm"
+            data-testid={`pvo-table-${group.route_group}`}
+          >
             <thead>
               <tr className="border-b border-line-strong text-left">
                 <th scope="col" className="py-2 pr-4 pl-2">
@@ -441,7 +506,7 @@ function Compared({ result }: { result: ValidationResult }) {
               </tr>
             </thead>
             <tbody>
-              {result.arms.map((a) => (
+              {group.arms.map((a) => (
                 <tr
                   key={a.arm_id}
                   className="border-b border-line"
@@ -488,15 +553,63 @@ function Compared({ result }: { result: ValidationResult }) {
           </table>
         </TableScroller>
       </div>
+    </section>
+  );
+}
+
+function Compared({ result }: { result: ValidationResult }) {
+  const unit = result.arms[0]?.unit ?? "";
+  const failing = result.groups.filter((g) => !g.accepted);
+  return (
+    <div className="space-y-8" data-testid="pvo-compared">
+      <p className="max-w-prose text-sm text-ink-2" data-testid="pvo-per-route">
+        <strong>Each route is judged on its own.</strong> Accuracy is per drug,
+        per population and per route, so a route that does well cannot speak for
+        one that does not. Of the {formatCount(result.groups.length)} routes
+        compared here,{" "}
+        {failing.length === 0
+          ? "all meet the acceptance rule."
+          : `${formatCount(failing.length)} does not: ${failing
+              .map((g) => groupName(g.route_group).toLowerCase())
+              .join(", ")}.`}
+      </p>
+
+      {result.groups.map((g) => (
+        <RouteGroup key={g.route_group} group={g} />
+      ))}
+
+      <dl className="grid gap-4 sm:grid-cols-2" data-testid="pvo-metrics">
+        <Metric
+          term="Across every route"
+          value={`${result.arms.filter((a) => a.within_two_fold).length} of ${formatCount(result.arms.length)}`}
+          note={`${pct(result.fraction_within_two_fold)} within 2-fold, GMFE ${formatNumber(result.gmfe)}. A blended figure, kept only so the total is visible; acceptance is decided per route above`}
+        />
+        <Metric
+          term="Spread between studies"
+          value={`${formatNumber(result.between_study_spread)}-fold`}
+          note="how much the intravenous measurements disagree with each other before the model is involved"
+        />
+      </dl>
 
       <p className="max-w-prose text-sm text-ink-2">
         Exposure is {result.measure}, in {unit}. For a linear model this is
-        exactly dose divided by clearance, so these test the model's clearance
-        directly:
-        <Formula label="AUC equals dose divided by clearance">
-          <Var>AUC</Var> = <Frac over={<Var>dose</Var>} under={<Var>CL</Var>} />
+        exactly the bioavailable dose divided by clearance, so these test the
+        model directly rather than through a numerical integration:
+        <Formula label="AUC equals F times dose divided by clearance">
+          <Var>AUC</Var> ={" "}
+          <Frac
+            over={
+              <>
+                <Var>F</Var> · <Var>dose</Var>
+              </>
+            }
+            under={<Var>CL</Var>}
+          />
         </Formula>
-        {result.reference_body}
+        <Var>F</Var> is 1 for a dose into a vein. For one swallowed it is the
+        fraction absorbed times the share surviving the gut wall times the share
+        surviving the liver, each taken from a measurement rather than fitted to
+        the arms below. {result.reference_body}
       </p>
 
       {result.arms.some((a) => a.converted) && (

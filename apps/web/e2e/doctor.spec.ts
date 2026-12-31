@@ -35,12 +35,36 @@ test("nothing is pre-filled and no drug value is asked for", async ({
   ).toHaveCount(0);
 });
 
-test("oral route shows why it is blocked", async ({ page }) => {
+test("the routes offered are the ones the server says the drug has", async ({
+  page,
+}) => {
+  // The radios used to be two hard-coded intravenous ones, so opening the oral route on the
+  // server left it invisible on the screen. They are built from the drug's own route list
+  // now, and named from the server's route registry.
   await open(page);
   await page.getByLabel("Drug", { exact: true }).selectOption("midazolam");
-  await expect(page.getByTestId("blocked-oral")).toContainText(
-    "oral route is blocked",
+  await expect(page.getByTestId("route-oral")).toBeVisible();
+  await expect(page.getByTestId("route-oral")).toContainText("Oral");
+  await expect(page.getByTestId("route-iv_bolus")).toContainText(
+    "Intravenous bolus",
   );
+  await expect(page.getByTestId("route-rectal")).toHaveCount(0);
+});
+
+test("the result headline names the route it is actually for", async ({
+  page,
+}) => {
+  // A real fault: an oral result was headed "Midazolam, intravenous". Someone skimming the
+  // heading and the exposure figure would have read an oral number as an intravenous one,
+  // and for this drug those differ about threefold.
+  await open(page);
+  await page.getByLabel("Drug", { exact: true }).selectOption("midazolam");
+  await fill(page, { skipRoute: true });
+  await page.getByTestId("route-oral").locator("input").check();
+  await page.getByRole("button", { name: "Simulate" }).click();
+  const heading = page.getByTestId("run-header").getByRole("heading").first();
+  await expect(heading).toContainText("oral");
+  await expect(heading).not.toContainText("intravenous");
 });
 
 test("checklist must be answered before a run", async ({ page }) => {

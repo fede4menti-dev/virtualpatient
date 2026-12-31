@@ -6,9 +6,13 @@ export const DRUGS = [
   {
     id: "midazolam",
     name: "Midazolam",
-    routes: ["iv_bolus", "iv_infusion"],
+    routes: ["iv_bolus", "iv_infusion", "oral"],
+    // A route the engine models but this drug has no absorption values for. Kept in the
+    // fixture so the "blocked for this drug" path stays covered now that oral, which used
+    // to be the example, is open.
     blocked_routes: {
-      oral: "Not available yet: ... so the oral route is blocked.",
+      intramuscular:
+        "Not available yet: no absorption values on record for this drug.",
     },
   },
 ];
@@ -20,6 +24,27 @@ export const ROUTES = [
     status: "modelled",
     detail: "x",
     assumptions: ["A-0028"],
+  },
+  {
+    id: "iv_infusion",
+    name: "Intravenous infusion (constant rate)",
+    status: "modelled",
+    detail: "x",
+    assumptions: ["A-0035"],
+  },
+  {
+    id: "oral",
+    name: "Oral",
+    status: "modelled",
+    detail: "x",
+    assumptions: ["A-0050"],
+  },
+  {
+    id: "intramuscular",
+    name: "Intramuscular (deltoid, gluteal, vastus lateralis)",
+    status: "modelled",
+    detail: "x",
+    assumptions: [],
   },
   {
     id: "inhaled",
@@ -263,6 +288,10 @@ export async function open(
         : {
             json: {
               ...result,
+              // The real server answers for the route it was asked about, so the fixture
+              // must too: a mock that always says "iv_bolus" would let a screen that
+              // mislabels the route pass, which is a fault this suite once missed.
+              route: (body as { route?: string }).route ?? "iv_bolus",
               snapshot: {
                 ...(result as { snapshot: object }).snapshot,
                 snapshot_id: id,
@@ -274,12 +303,20 @@ export async function open(
   await page.goto("/simulate");
 }
 
-export async function fill(page: Page) {
+/**
+ * Fill the doctor screen with a valid run.
+ *
+ * `skipRoute` leaves the route alone for a test that has chosen one itself; without it the
+ * intravenous bolus is picked, which is what most tests want.
+ */
+export async function fill(page: Page, opts: { skipRoute?: boolean } = {}) {
   await page.getByRole("radio", { name: "Female", exact: true }).check();
   await page.getByLabel("Age (years)").fill("30");
   await page.getByLabel("Serum creatinine (µmol/L)").fill("70");
   await page.getByLabel("Drug", { exact: true }).selectOption("midazolam");
-  await page.getByRole("radio", { name: "Intravenous bolus" }).check();
+  if (!opts.skipRoute) {
+    await page.getByRole("radio", { name: "Intravenous bolus" }).check();
+  }
   await page.getByLabel("Dose (mg)").fill("1");
   await page.getByRole("checkbox", { name: "None of these apply" }).check();
 }

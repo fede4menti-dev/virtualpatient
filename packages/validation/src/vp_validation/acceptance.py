@@ -46,8 +46,13 @@ the build is held to them: two readers of one number should not be able to read 
 """
 
 
-def baseline_gmfe(drug: str) -> float:  # units-ok: dimensionless ratio
-    """The stored GMFE for a drug, or a clear error naming what is missing.
+def baseline_gmfe(drug: str, route_group: str) -> float:  # units-ok: dimensionless ratio
+    """The stored GMFE for one drug and one route group, or an error naming what is missing.
+
+    Per route group, because SPEC paragraph 7.3 and paragraph 10 both say validation is per
+    drug, per population and per route. One figure blended over routes would let a strong
+    intravenous result carry a weak oral one, which is the opposite of what a prescriber
+    needs to know.
 
     Raising beats returning a default. A validation page that quietly treats a missing
     baseline as "nothing to beat" is worse than one that does not load.
@@ -58,4 +63,38 @@ def baseline_gmfe(drug: str) -> float:  # units-ok: dimensionless ratio
             f"no stored GMFE baseline for {drug!r}; expected {path}. Record one from a run that "
             "was checked by hand, with a note in docs/VALIDATION.md saying what it came from."
         )
-    return float(json.loads(path.read_text(encoding="utf-8"))["gmfe"])
+    gmfe = _group_record(path, route_group)["gmfe"]
+    return float(str(gmfe))
+
+
+def _group_record(path: pathlib.Path, route_group: str) -> dict[str, object]:
+    groups = json.loads(path.read_text(encoding="utf-8"))["groups"]
+    if route_group not in groups:
+        raise FileNotFoundError(
+            f"{path} has no baseline for the {route_group!r} route group; it holds "
+            f"{sorted(groups)}. A new route group gets its own baseline and its own line in "
+            "docs/VALIDATION.md, not a share of another route's."
+        )
+    record: dict[str, object] = groups[route_group]
+    return record
+
+
+def route_group_status(drug: str, route_group: str) -> tuple[bool, int, str]:
+    """Whether a drug's route group met acceptance, how many arms, and the recorded note.
+
+    The screens read this so that what a prescriber is told and what CI enforces come from one
+    file. A route whose group is not in the record raises rather than defaulting to accepted:
+    silence must never read as a pass.
+    """
+    path = BASELINES / f"{drug}.json"
+    if not path.is_file():
+        raise FileNotFoundError(
+            f"no stored validation record for {drug!r}; expected {path}. A drug the screens "
+            "will simulate needs one, even if it only records that nothing is validated yet."
+        )
+    record = _group_record(path, route_group)
+    return (
+        bool(record["accepted"]),
+        int(str(record["n_arms"])),
+        str(record["note"]),
+    )

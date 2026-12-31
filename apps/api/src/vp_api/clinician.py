@@ -44,6 +44,7 @@ from vp_api.interaction import (
 from vp_api.pbpk_demo import (
     NOT_SCALED_REASON,
     Drug,
+    Oral,
     PbpkRequest,
     PbpkResponse,
     PbpkRun,
@@ -69,11 +70,12 @@ from vp_pk.clearance import (
     unbound_fraction_in_blood,
 )
 from vp_pk.nca import AucMethod, auc
-from vp_pk.pbpk import VENOUS
+from vp_pk.pbpk import VENOUS, Physiology, physiology_from_reference
 from vp_reporting import display, render_report
 from vp_routes import ROUTES, availability
 from vp_units import Dimension, check_quantity, quantity, quantity_array
 from vp_units.pydantic_types import Mass, MolarConcentration, Time
+from vp_validation.acceptance import route_group_status
 
 SAMPLES = 1000  # literal-ok: SPEC §9 default of at least 1,000 Monte Carlo runs
 SEED = 1  # literal-ok: fixed seed so the same inputs always give the same answer
@@ -94,12 +96,31 @@ TISSUE_NOTE = (
 TISSUE_TDM_NOTE = (
     " Organ levels come from the population model, before the update from the measured levels."
 )
+ORAL_PEAK_NOTE = (
+    "No peak level is shown, and the time of the peak is not claimed either: the absorption "
+    "rate behind them was fitted in a different absorption model from the one here, so it "
+    "sets the SHAPE of the early curve more loosely than the total exposure. Total exposure "
+    "does not depend on it at all, which is why that is what the model is checked on "
+    "(A-0050, docs/VALIDATION.md section 2.7)."
+)
 INFUSION_PEAK_NOTE = (
     "No peak level is shown: the level is highest at the end of each infusion, but the model "
     "has only one study of healthy volunteers behind it and its distribution phase is not "
     "validated, so the screen reports levels from 1 h after the end of the last infusion "
     "(A-0035)."
 )
+PEAK_NOTES = {
+    "iv_bolus": NO_PEAK_NOTE,
+    "iv_infusion": INFUSION_PEAK_NOTE,
+    "oral": ORAL_PEAK_NOTE,
+}
+"""Why no peak is reported, said in terms of the route the reader actually chose."""
+ROUTE_ASSUMPTIONS = {
+    "iv_bolus": ("A-0028",),
+    "iv_infusion": ("A-0035",),
+    "oral": ("A-0050", "A-0051"),
+}
+"""Which modelling assumptions a route brings in; see docs/MODEL_ASSUMPTIONS.md."""
 P_LOW, P_MID, P_HIGH = 5, 50, 95  # literal-ok: percentile levels shown (SPEC §9)
 DISPLAY_UNIT = "ug/L"
 
@@ -481,6 +502,36 @@ def _check_inputs(req: ClinicianRequest, drug: DrugModel) -> None:
         raise HTTPException(422, "the time between doses must be positive")
 
 
+_REFERENCE_GFR = quantity(6.0, "L/h", Dimension.VOLUMETRIC_FLOW)
+"""Mid-range adult GFR for the engine's reference physiology.
+
+Only the renal limb uses it, and for a drug cleared by the liver that limb is a rounding
+error: Smith 1981 recovered 0.011% to 0.028% of a midazolam dose unchanged in urine. A caller
+wanting a patient's own GFR passes their creatinine to ``run`` instead.
+"""
+
+
+def _oral_values(drug: DrugModel) -> Oral:
+    """The engine's oral input, from the drug's own sourced records.
+
+    Raises rather than substituting anything: a drug whose oral route is open must have the
+    records, and the route is blocked at the registry when it does not (SPEC rule 6).
+    """
+    if drug.oral is None:
+        raise HTTPException(
+            500,
+            f"{drug.name}: the oral route is open but the drug model carries no oral records",
+        )
+    return Oral(
+        absorption_rate={  # type: ignore[arg-type]
+            "median": drug.oral.absorption_rate,
+            "cv": drug.oral.absorption_cv,
+        },
+        fa=drug.oral.fraction_absorbed,
+        fg=drug.oral.gut_availability,
+    )
+
+
 def _kidney(req: ClinicianRequest, body: ReferenceBody, eq_src: DraftBundleSource) -> Kidney:
     try:
         egfr = egfr_ckd_epi_2021_cr(req.creatinine, req.age, req.sex, eq_src, acute_care=False)
@@ -543,6 +594,7 @@ def _pbpk_request(
             fraction_reabsorbed=no_reabsorption,
         ),
         route=req.route,
+        oral=_oral_values(drug) if req.route == "oral" else None,
         infusion_duration=req.infusion_duration,
         dose=req.dose,
         interval=tau,
@@ -828,6 +880,13 @@ class ClinicianEngine:
     run: Callable[[ClinicianRequest], ClinicianResponse]
     interaction: Callable[[InteractionRequest], InteractionResponse]
     drugs: dict[str, DrugModel]
+    physiology: Callable[[str, pint.Quantity], Physiology]
+    """Reference physiology for a sex and age, built the way a run builds it.
+
+    Exposed so that a caller needing a system value the screens also use, such as liver blood
+    flow for an oral bioavailability, reads the same bundle through the same path instead of
+    loading it a second time and drifting from it.
+    """
 
 
 def build_engine(
@@ -883,12 +942,7 @@ def build_engine(
             ),
             body_reason(body),
             NOT_SCALED_REASON,
-            GradeReason(
-                code="MODEL_NOT_VALIDATED",
-                message="checked against one study of healthy volunteers so far; not "
-                "validated. The Validation screen lists what has been compared and against "
-                "what",
-            ),
+            *_route_validation_reasons(drug.spec_id, req.route),
         ]
         detail = pbpk_response(
             pbpk_req, body, run, sources=phys_sources, grade=Grade.D, grade_reasons=reasons
@@ -940,12 +994,8 @@ def build_engine(
             ],
             variability=variability,
             renal_note=drug.renal_note,
-            peak_note=INFUSION_PEAK_NOTE if req.route == "iv_infusion" else NO_PEAK_NOTE,
-            assumptions=[
-                *drug.mapping_assumptions,
-                "A-0027",
-                "A-0035" if req.route == "iv_infusion" else "A-0028",
-            ],
+            peak_note=PEAK_NOTES[req.route],
+            assumptions=[*drug.mapping_assumptions, "A-0027", *ROUTE_ASSUMPTIONS[req.route]],
             body_note=(
                 f"Body: the reference {body.sex} aged {body.age.to('year').magnitude:g} y "
                 f"({body.body_weight.to('kg').magnitude:.1f} kg, "
@@ -987,7 +1037,15 @@ def build_engine(
         reasons = _interaction_reasons(req, drug, body)
         return _interaction_response(req, drug, run, reasons)
 
-    return ClinicianEngine(run=run_clinician, interaction=interaction, drugs=drugs)
+    def physiology(sex: str, age: pint.Quantity) -> Physiology:
+        if sex not in ("female", "male"):
+            raise ValueError(f"sex must be female or male, got {sex!r}")
+        body = reference_body(ctx.phys_src, ctx.phys_keys, sex, age)  # type: ignore[arg-type]
+        return physiology_from_reference(body, _REFERENCE_GFR)
+
+    return ClinicianEngine(
+        run=run_clinician, interaction=interaction, drugs=drugs, physiology=physiology
+    )
 
 
 def router(engine: ClinicianEngine, ranges: "RangesResponse | None" = None) -> APIRouter:
@@ -1188,6 +1246,57 @@ def _interaction_response(
         samples=run.without.n,
         seed=run.without.seed,
     )
+
+
+ROUTE_GROUP_OF = {"iv_bolus": "intravenous", "iv_infusion": "intravenous", "oral": "oral"}
+"""Which validated route group each route belongs to; see vp_validation.acceptance."""
+
+
+def _route_validation_reasons(drug_id: str, route: str) -> list[GradeReason]:
+    """What is known about THIS route's accuracy, read from the stored validation record.
+
+    Per route, because SPEC paragraph 7.3 and paragraph 10 make validation per route, and a
+    prescriber reading a result for one route must not be reassured by another's. The text
+    comes from the same file CI enforces, so the screen and the build cannot tell two stories.
+
+    A route the record does not cover is reported as not compared. It is never reported as
+    accepted by default.
+    """
+    group = ROUTE_GROUP_OF.get(route)
+    if group is None:
+        return [
+            GradeReason(
+                code="ROUTE_NOT_COMPARED",
+                message=f"nothing has been compared for the {route} route: treat this as "
+                "indicative only",
+            )
+        ]
+    try:
+        accepted, arms, note = route_group_status(drug_id, group)
+    except (FileNotFoundError, KeyError, ValueError):
+        return [
+            GradeReason(
+                code="ROUTE_NOT_COMPARED",
+                message=f"no stored validation record for {drug_id} by the {group} route, so "
+                "nothing can be said about how accurate this is",
+            )
+        ]
+    if accepted:
+        return [
+            GradeReason(
+                code="MODEL_NOT_VALIDATED",
+                message=f"the {group} route meets the acceptance rule against {arms} published "
+                "arms, which is not the same as a validated model: one drug, one reference "
+                "body. The Validation screen lists what was compared and against what",
+            )
+        ]
+    return [
+        GradeReason(
+            code="ROUTE_NOT_ACCEPTED",
+            message=f"the {group} route does NOT meet the acceptance rule against {arms} "
+            f"published arms. {note} Treat this exposure as indicative only",
+        )
+    ]
 
 
 def _interaction_reasons(

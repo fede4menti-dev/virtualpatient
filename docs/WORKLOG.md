@@ -1071,6 +1071,40 @@ So the position now: five of the twelve read from the original paper, seven conf
 independent digitisations of originals nobody here has read. None of them is a single
 unchecked number.
 
+## The oral route, opened (2026-12-31)
+
+The oral route was blocked from the start, for a good reason: predicting an oral dose needs a
+bioavailability, and inventing one would have been the worst kind of plausible number. It is
+open now, on three records read from primary texts rather than fitted:
+
+| Value | Figure | Source | What makes it awkward |
+|---|---|---|---|
+| `f_abs` | 1.0 | Gorski 1998, urinary 1'-hydroxymidazolam | None: absorption into the gut wall is complete |
+| `F_gut` | 0.57 | Paine 1996, anhepatic intraduodenal extraction 0.43 | 5 subjects, during transplant surgery; the ONLY published gut term that is not a residual |
+| `ka` | 3.18/h | van Rongen 2015 Table 2 | Fitted in a one-transit-compartment model, not a plain depot |
+
+Bioavailability is then `F = f_abs x F_gut x F_hep`, and the liver term is NOT multiplied in:
+it emerges from the engine's own gut-to-liver flow, so the oral route inherits the clearance
+the intravenous route was validated on instead of carrying a second adjustable one (A-0050).
+Checked, not assumed: the simulation's own AUC ratio is 0.337 against the analytic 0.338.
+
+**What it costs to be honest about it.** Three oral arms joined the validation set and the
+oral group does NOT meet acceptance: 2 of 3 within 2-fold against the 90% required, with
+Heizmann's 20 mg arm out by 2.05-fold. That could have been hidden three ways, and all three
+were available: exclude the arm, raise the gut term until it fits, or quote one blended GMFE
+across both routes (1.539, which reads much better than 1.659). Instead acceptance was split
+per route group, which SPEC 7.3 and 10 already required, the failure is reported in the
+result a prescriber reads, and the cause is named: the model is linear while Heizmann measured
+bioavailability rising 31 to 72 percent across 10, 20 and 40 mg. Written up in
+docs/VALIDATION.md 2.7.
+
+**The trap worth keeping in mind.** `ka` comes from a different absorption structure, so it
+cannot be trusted on its own terms. It does not need to be: exposure is insensitive to it. A
+test divides the absorption rate by eight and finds AUC unchanged within 2% while Tmax moves,
+which is both why the AUC validation stands and why Cmax and Tmax after an oral dose are not
+claimed as validated. That test has a guard test of its own, because an assertion that
+something did not move is vacuous if the fixture never moved it (F-212).
+
 ## Blocked / waiting for you
 - Make the GitHub repo private (Q9; only you can change visibility).
 - Second-person check of the 18 mepolizumab records against Tables 1 to 3 of Pouliquen et al. 2015 (Q3). Until that happens the published effect screen is capped at grade C.

@@ -291,6 +291,85 @@ const COMPARISON = {
   measure: "AUC extrapolated to infinity",
   reference_body:
     "Female, 30 years, creatinine 70 umol/L. Predicted plasma clearance 30.0 L/h.",
+  groups: [
+    {
+      route_group: "intravenous",
+      routes: ["iv_bolus", "iv_infusion"],
+      arms: [
+        {
+          arm_id: "one_1990_iv",
+          study: "One 1990",
+          route: "iv_bolus",
+          dose_mg: 5,
+          n_subjects: 8,
+          matrix: "plasma",
+          observed: 200,
+          predicted: 170,
+          unit: "ug*h/L",
+          ratio: 0.85,
+          fold: 1.18,
+          within_two_fold: true,
+          converted: false,
+          note: "A made-up arm.",
+        },
+        {
+          arm_id: "two_1995_iv",
+          study: "Two 1995",
+          route: "iv_bolus",
+          dose_mg: 10,
+          n_subjects: 12,
+          matrix: "whole_blood",
+          observed: 400,
+          predicted: 150,
+          unit: "ug*h/L",
+          ratio: 0.375,
+          fold: 2.67,
+          within_two_fold: false,
+          converted: true,
+          note: "A made-up arm that misses.",
+        },
+      ],
+      gmfe: 1.7,
+      baseline_gmfe: 1.7,
+      fraction_within_two_fold: 0.5,
+      accepted: false,
+      bias: "low",
+      bands: { "1.25": 0.5, "1.5": 0.5, "2": 0.5 },
+      verdict:
+        "The intravenous route does NOT meet the acceptance rule: only 50% of predictions " +
+        "are within 2-fold against the 90% required.",
+    },
+    {
+      route_group: "oral",
+      routes: ["oral"],
+      arms: [
+        {
+          arm_id: "three_2001_oral",
+          study: "Three 2001",
+          route: "oral",
+          dose_mg: 10,
+          n_subjects: 9,
+          matrix: "plasma",
+          observed: 180,
+          predicted: 120,
+          unit: "ug*h/L",
+          ratio: 0.667,
+          fold: 1.5,
+          within_two_fold: true,
+          converted: false,
+          note: "A made-up oral arm.",
+        },
+      ],
+      gmfe: 1.5,
+      baseline_gmfe: 1.5,
+      fraction_within_two_fold: 1,
+      accepted: true,
+      bias: "low",
+      bands: { "1.25": 0, "1.5": 1, "2": 1 },
+      verdict:
+        "The oral route meets the acceptance rule: 100% of predictions are within 2-fold.",
+    },
+  ],
   arms: [
     {
       arm_id: "one_1990_iv",
@@ -323,6 +402,22 @@ const COMPARISON = {
       within_two_fold: false,
       converted: true,
       note: "A made-up arm that misses.",
+    },
+    {
+      arm_id: "three_2001_oral",
+      study: "Three 2001",
+      route: "oral",
+      dose_mg: 10,
+      n_subjects: 9,
+      matrix: "plasma",
+      observed: 180,
+      predicted: 120,
+      unit: "ug*h/L",
+      ratio: 0.667,
+      fold: 1.5,
+      within_two_fold: true,
+      converted: false,
+      note: "A made-up oral arm.",
     },
   ],
   gmfe: 1.7,
@@ -361,11 +456,37 @@ test("the comparison shows one row and one point per study arm", async ({
   // Covers: REQ-060
   await withComparison(page);
   await page.goto("/validate");
-  const rows = page.getByTestId("pvo-table").locator("tbody tr");
+  const rows = page.getByTestId("pvo-table-intravenous").locator("tbody tr");
   await expect(rows).toHaveCount(2);
   await expect(rows.first()).toContainText("One 1990");
-  await expect(page.getByTestId("pvo-axes").locator("[data-arm]")).toHaveCount(
-    2,
+  await expect(
+    page.getByTestId("pvo-table-oral").locator("tbody tr"),
+  ).toHaveCount(1);
+  await expect(
+    page.getByTestId("pvo-axes").first().locator("[data-arm]"),
+  ).toHaveCount(2);
+});
+
+test("each route is judged on its own, and a failing one is marked", async ({
+  page,
+}) => {
+  // Covers: REQ-060, REQ-002
+  // SPEC 7.3 and 10 make accuracy per route. The fixture deliberately has the INTRAVENOUS
+  // group failing and the oral one passing, which is the opposite of the real midazolam
+  // result, so this cannot pass by the page assuming which route is the weak one.
+  await withComparison(page);
+  await page.goto("/validate");
+  await expect(page.getByTestId("pvo-badge-intravenous")).toContainText(
+    "Does not meet the rule",
+  );
+  await expect(page.getByTestId("pvo-badge-oral")).toContainText(
+    "Meets the rule",
+  );
+  await expect(page.getByTestId("pvo-verdict-intravenous")).toContainText(
+    "does NOT meet the acceptance rule",
+  );
+  await expect(page.getByTestId("pvo-per-route")).toContainText(
+    "Each route is judged on its own",
   );
 });
 
@@ -392,7 +513,7 @@ test("the direction of the error is reported, not only its size", async ({
   // scattered one. For exposure those are not the same finding.
   await withComparison(page);
   await page.goto("/validate");
-  const metrics = page.getByTestId("pvo-metrics");
+  const metrics = page.getByTestId("pvo-metrics-intravenous");
   await expect(metrics).toContainText("Direction of the error");
   await expect(metrics).toContainText("All low");
 });
@@ -403,7 +524,7 @@ test("the GMFE is shown beside the baseline the build is held to", async ({
   // Covers: REQ-061
   await withComparison(page);
   await page.goto("/validate");
-  const metrics = page.getByTestId("pvo-metrics");
+  const metrics = page.getByTestId("pvo-metrics-intravenous");
   await expect(metrics).toContainText("1.7");
   await expect(metrics).toContainText("stored baseline");
 });

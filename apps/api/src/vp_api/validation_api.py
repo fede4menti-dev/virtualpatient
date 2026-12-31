@@ -10,6 +10,7 @@ doctor screen uses. That is deliberately not patient-specific: these are publish
 other people, and scaling the body to each study's subjects is A-0023, still open.
 """
 
+import math
 import pathlib
 from typing import TYPE_CHECKING
 
@@ -40,6 +41,17 @@ if TYPE_CHECKING:
 P_MID = 50  # literal-ok: the median percentile
 # The body the comparison is made on. Stated here rather than taken from a patient, because
 # these are published studies of other people and the screen says so in as many words.
+PROBE_DRUG = "midazolam"
+"""The one drug with an observed dataset; the endpoint is per drug and says so."""
+INTRAVENOUS_ROUTES = ("iv_bolus", "iv_infusion")
+ROUTE_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("intravenous", INTRAVENOUS_ROUTES),
+    ("oral", ("oral",)),
+)
+"""Route groups judged apart, because SPEC 7.3 and 10 make validation per route."""
+GEOMETRIC_MEAN_ARMS = frozenset({"chung_2006_oral_auc", "chung_2006_oral_cmax"})
+"""Chung reported geometric means where every other study reported arithmetic ones. Mixing the
+two in one fold error compares different statistics, so these arms stay out (F-211)."""
 REFERENCE_AGE_YEARS = 30  # literal-ok: Hanke 2018 reference individual, stated on screen
 REFERENCE_CREATININE_UMOL_L = 70  # literal-ok: mid reference interval, stated on screen
 PROBE_DOSE_MG = 1  # literal-ok: any dose gives the same clearance in a linear model
@@ -68,15 +80,40 @@ class ArmResult(BaseModel):
     note: str
 
 
-class ValidationResponse(BaseModel):
-    drug: str
-    measure: str
-    reference_body: str
+class RouteGroupResult(BaseModel):
+    """One route group, judged on its own.
+
+    SPEC paragraph 7.3 and paragraph 10 both say validation is per drug, per population and
+    per route. A single figure blended across routes hides which route a prescriber can lean
+    on, so each group carries its own acceptance and the screen shows them apart.
+    """
+
+    route_group: str
+    routes: list[str]
     arms: list[ArmResult]
     gmfe: float  # units-ok: a geometric mean fold error is a pure ratio
     baseline_gmfe: float  # units-ok: a stored fold error is a pure ratio
     fraction_within_two_fold: float  # units-ok: a share of predictions
     accepted: bool
+    bias: str = Field(description="low, high or mixed: the direction GMFE throws away.")
+    bands: dict[str, float] = Field(  # units-ok: shares keyed by fold, both pure
+        description="Share of predictions inside each reported fold."
+    )
+    verdict: str = Field(description="What this group's result means, in plain words.")
+
+
+class ValidationResponse(BaseModel):
+    drug: str
+    measure: str
+    reference_body: str
+    groups: list[RouteGroupResult]
+    arms: list[ArmResult] = Field(
+        description="Every compared arm across all groups, for a single table."
+    )
+    gmfe: float  # units-ok: a geometric mean fold error is a pure ratio
+    baseline_gmfe: float  # units-ok: a stored fold error is a pure ratio
+    fraction_within_two_fold: float  # units-ok: a share of predictions
+    accepted: bool = Field(description="True only when EVERY route group is accepted.")
     bias: str = Field(description="low, high or mixed: the direction GMFE throws away.")
     bands: dict[str, float] = Field(  # units-ok: shares keyed by fold, both pure
         description="Share of predictions inside each reported fold."
@@ -89,31 +126,76 @@ class ValidationResponse(BaseModel):
     excluded: list[str] = Field(description="Arms left out, each with the reason.")
 
 
+def _reference_bioavailability(engine: "ClinicianEngine", plasma_cl_l_per_h: float) -> float:
+    """Oral bioavailability for the reference body: F = f_abs . F_gut . F_hep.
+
+    The first two factors are sourced records on the drug (Gorski 1998, Paine 1996). The third
+    is the well-stirred model the intravenous route already uses, so the oral route inherits
+    the clearance rather than getting a second one, and nothing here is fitted to an oral
+    measurement.
+
+    The identity AUC_oral / AUC_iv = F is exact for a linear model, and the engine's own ODE
+    agrees with this shortcut to three significant figures; a test holds that agreement, so
+    this analytic form cannot drift away from what the simulation does.
+    """
+    drug = engine.drugs[PROBE_DRUG]
+    if drug.oral is None:
+        raise ValueError(f"{PROBE_DRUG} has no oral records, so it has no bioavailability")
+    phys = engine.physiology("female", quantity(REFERENCE_AGE_YEARS, "year", Dimension.TIME))
+    q_h = phys.hepatic_blood_flow().to("L/h")
+    bp = float(drug.blood_plasma_ratio.to("dimensionless").magnitude)
+    blood_cl = plasma_cl_l_per_h / bp
+    if blood_cl >= q_h.magnitude:
+        raise ValueError(
+            f"blood clearance {blood_cl:.1f} L/h is at or above liver blood flow "
+            f"{q_h.magnitude:.1f} L/h; the well-stirred model cannot represent that"
+        )
+    f_hep = 1.0 - blood_cl / float(q_h.magnitude)
+    before_liver = float(drug.oral.availability_before_the_liver().to("dimensionless").magnitude)
+    return before_liver * f_hep
+
+
 def _comparison(  # units-ok: a concentration ratio in, L/h and L/h out, both named here
     engine: "ClinicianEngine", observed_bundle: pathlib.Path, blood_plasma_ratio: float
-) -> tuple[Comparison, dict[str, float], float]:
+) -> tuple[dict[str, Comparison], dict[str, float], float]:
     arms = [
         a
         for a in claimable(MIDAZOLAM_ARMS)
-        if a.route.startswith("iv") and a.measure is Measure.AUC_INF
+        if a.measure is Measure.AUC_INF and a.arm_id not in GEOMETRIC_MEAN_ARMS
     ]
     observed = load_values(arms, observed_bundle)
     doses = load_doses(arms, observed_bundle)
     # Read the clearance off the doctor screen's own engine, through the same call the screen
     # makes, so the figure here cannot be a second implementation that drifts from it.
     cl = quantity(_reference_clearance(engine), "L/h", Dimension.VOLUMETRIC_FLOW)
-    predicted = {a.arm_id: (doses[a.arm_id] / cl).to("microgram*hour/liter") for a in arms}
-    comparison = compare(
-        predicted,
-        observed,
-        arms,
-        quantity(blood_plasma_ratio, "dimensionless", Dimension.DIMENSIONLESS),
-    )
+    f_oral = _reference_bioavailability(engine, cl.to("L/h").magnitude)
+    predicted = {}
+    for a in arms:
+        exposure = doses[a.arm_id] / cl
+        if a.route == "oral":
+            exposure = exposure * f_oral
+        predicted[a.arm_id] = exposure.to("microgram*hour/liter")
+    bp = quantity(blood_plasma_ratio, "dimensionless", Dimension.DIMENSIONLESS)
+    groups = {}
+    for name, routes in ROUTE_GROUPS:
+        members = [a for a in arms if a.route in routes]
+        if not members:
+            continue
+        groups[name] = compare(
+            {a.arm_id: predicted[a.arm_id] for a in members},
+            {a.arm_id: observed[a.arm_id] for a in members},
+            members,
+            bp,
+        )
     implied = {}
     for a in arms:
+        if a.route not in INTRAVENOUS_ROUTES:
+            # An oral arm's observed exposure carries F as well as clearance, so dividing dose
+            # by it does not give a clearance and must not be shown beside ones that are.
+            continue
         value = (doses[a.arm_id] / observed[a.arm_id]).to("L/h").magnitude
         implied[a.arm_id] = value * blood_plasma_ratio if a.matrix is Matrix.WHOLE_BLOOD else value
-    return comparison, implied, float(cl.to("L/h").magnitude)
+    return groups, implied, float(cl.to("L/h").magnitude)
 
 
 def router(  # units-ok: blood_plasma_ratio is a concentration ratio, dimensionless
@@ -125,46 +207,75 @@ def router(  # units-ok: blood_plasma_ratio is a concentration ratio, dimensionl
 
     @r.get("/validation", response_model=ValidationResponse)
     def validation() -> ValidationResponse:
-        comparison, implied, cl = _comparison(engine, observed_bundle, blood_plasma_ratio)
-        compared = [p.arm for p in comparison.pairs]
+        groups, implied, cl = _comparison(engine, observed_bundle, blood_plasma_ratio)
+        every_pair = [p for c in groups.values() for p in c.pairs]
+        compared = [p.arm for p in every_pair]
         counts = load_subject_counts(compared, observed_bundle)
         doses = load_doses(compared, observed_bundle)
-        arms = [
-            ArmResult(
-                arm_id=p.arm.arm_id,
-                study=_cite(p.arm.record_key),
-                route=p.arm.route,
-                dose_mg=float(doses[p.arm.arm_id].to("mg").magnitude),
-                n_subjects=counts[p.arm.arm_id],
-                matrix=p.arm.matrix.value,
-                observed=float(p.observed.to("microgram*hour/liter").magnitude),
-                predicted=float(p.predicted.to("microgram*hour/liter").magnitude),
+
+        def row(pair: object) -> ArmResult:
+            p = pair  # typed loosely so this helper can sit inside the closure
+            return ArmResult(
+                arm_id=p.arm.arm_id,  # type: ignore[attr-defined]
+                study=_cite(p.arm.record_key),  # type: ignore[attr-defined]
+                route=p.arm.route,  # type: ignore[attr-defined]
+                dose_mg=float(doses[p.arm.arm_id].to("mg").magnitude),  # type: ignore[attr-defined]
+                n_subjects=counts[p.arm.arm_id],  # type: ignore[attr-defined]
+                matrix=p.arm.matrix.value,  # type: ignore[attr-defined]
+                observed=float(p.observed.to("microgram*hour/liter").magnitude),  # type: ignore[attr-defined]
+                predicted=float(p.predicted.to("microgram*hour/liter").magnitude),  # type: ignore[attr-defined]
                 unit="ug*h/L",
-                ratio=p.ratio,
-                fold=p.fold,
-                within_two_fold=p.fold <= TWO_FOLD,
-                converted=p.arm.matrix is Matrix.WHOLE_BLOOD,
-                note=p.arm.note,
+                ratio=p.ratio,  # type: ignore[attr-defined]
+                fold=p.fold,  # type: ignore[attr-defined]
+                within_two_fold=p.fold <= TWO_FOLD,  # type: ignore[attr-defined]
+                converted=p.arm.matrix is Matrix.WHOLE_BLOOD,  # type: ignore[attr-defined]
+                note=p.arm.note,  # type: ignore[attr-defined]
             )
-            for p in comparison.pairs
-        ]
+
+        results = []
+        for name, routes in ROUTE_GROUPS:
+            c = groups.get(name)
+            if c is None:
+                continue
+            within = float(c.fraction_within_two_fold.to("dimensionless").magnitude)
+            results.append(
+                RouteGroupResult(
+                    route_group=name,
+                    routes=list(routes),
+                    arms=[row(p) for p in c.pairs],
+                    gmfe=float(c.gmfe.to("dimensionless").magnitude),
+                    baseline_gmfe=baseline_gmfe(PROBE_DRUG, name),
+                    fraction_within_two_fold=within,
+                    accepted=c.accepted,
+                    bias=c.bias,
+                    bands={f"{band:g}": share for band, share in c.bands},
+                    verdict=_verdict(name, c.accepted, within, c.worst.fold, c.bias),
+                )
+            )
+        all_arms = [row(p) for p in every_pair]
+        folds = [p.fold for p in every_pair]
+        overall_within = sum(1 for f in folds if f <= TWO_FOLD) / len(folds)
         spread = max(implied.values()) / min(implied.values())
         return ValidationResponse(
-            drug="midazolam",
+            drug=PROBE_DRUG,
             measure="AUC extrapolated to infinity",
             reference_body=(
                 f"Female, 30 years, creatinine 70 umol/L. Predicted plasma clearance "
                 f"{cl:.1f} L/h (median of the Monte Carlo runs)."
             ),
-            arms=arms,
-            gmfe=float(comparison.gmfe.to("dimensionless").magnitude),
-            baseline_gmfe=baseline_gmfe("midazolam"),
-            fraction_within_two_fold=float(
-                comparison.fraction_within_two_fold.to("dimensionless").magnitude
+            groups=results,
+            arms=all_arms,
+            gmfe=_geometric_mean(folds),
+            baseline_gmfe=_geometric_mean(
+                [g.baseline_gmfe for g in results for _ in range(len(g.arms))]
             ),
-            accepted=comparison.accepted,
-            bias=comparison.bias,
-            bands={f"{band:g}": share for band, share in comparison.bands},
+            fraction_within_two_fold=overall_within,
+            accepted=all(g.accepted for g in results),
+            bias=_overall_bias([p.ratio for p in every_pair]),
+            bands={
+                f"{band:g}": sum(1 for f in folds if f <= band) / len(folds)
+                for band in (1.25, 1.5, TWO_FOLD)
+            },
             between_study_spread=spread,
             acceptance={
                 "two_fold": TWO_FOLD,
@@ -176,6 +287,45 @@ def router(  # units-ok: blood_plasma_ratio is a concentration ratio, dimensionl
         )
 
     return r
+
+
+def _geometric_mean(values: list[float]) -> float:  # units-ok: fold errors, pure ratios
+    """Geometric mean, which is the right average for a ratio.
+
+    An arithmetic mean of fold errors is wrong in a way that always flatters: being out by
+    2-fold high and 2-fold low averages to 1.5 arithmetically and to 1 geometrically, and 1
+    is the honest answer for errors that cancel.
+    """
+    if not values:
+        raise ValueError("a geometric mean of nothing is not a number")
+    return float(math.exp(sum(math.log(v) for v in values) / len(values)))
+
+
+def _overall_bias(ratios: list[float]) -> str:
+    """low, high or mixed, across every group, since GMFE throws the direction away."""
+    if all(r < 1 for r in ratios):
+        return "low"
+    if all(r > 1 for r in ratios):
+        return "high"
+    return "mixed"
+
+
+def _verdict(group: str, accepted: bool, within: float, worst: float, bias: str) -> str:
+    """What one group's result means, in the words the screen shows."""
+    where = "every prediction" if bias in ("low", "high") else "the predictions"
+    direction = f"{where} came out {bias}" if bias != "mixed" else "the errors fall both ways"
+    if accepted:
+        return (
+            f"The {group} route meets the acceptance rule: {within:.0%} of predictions are "
+            f"within 2-fold, worst {worst:.2f}-fold, and {direction}. It is still one drug on "
+            "a reference body, which is not the same as a validated model."
+        )
+    return (
+        f"The {group} route does NOT meet the acceptance rule: only {within:.0%} of "
+        f"predictions are within 2-fold against the {FRACTION_WITHIN_2_FOLD:.0%} required, "
+        f"worst {worst:.2f}-fold, and {direction}. Treat {group} exposure from this model as "
+        "indicative only, and read the caveats below before leaning on it."
+    )
 
 
 def _reference_clearance(engine: "ClinicianEngine") -> float:

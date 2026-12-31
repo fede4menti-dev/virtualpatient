@@ -101,11 +101,25 @@ def test_observed_clearance_cv() -> None:
     assert MODEL.observed_clearance_cv().to("").magnitude == pytest.approx(9.9 / 31)
 
 
-def test_only_iv_is_offered_and_oral_says_why() -> None:
-    # Infusion added in Phase 4 (A-0035): same sourced disposition, IV input only.
-    assert MODEL.routes == ("iv_bolus", "iv_infusion")
-    assert "oral" in MODEL.blocked_routes
-    assert "blocked" in MODEL.blocked_routes["oral"]
+def test_the_routes_offered_are_the_ones_with_sourced_values() -> None:
+    """Oral opened once f_abs, F_gut and ka were on record; nothing else is offered.
+
+    Infusion came in Phase 4 (A-0035) on the same sourced disposition. Oral came on three
+    further records, each read from a primary text, so a route is offered when its values
+    exist rather than when its mathematics does.
+    """
+    assert MODEL.routes == ("iv_bolus", "iv_infusion", "oral")
+    assert MODEL.blocked_routes == {}
+    assert MODEL.oral is not None, "the oral route is offered, so its values must be loaded"
+
+
+def test_the_oral_values_are_fractions_and_a_rate() -> None:
+    """A bioavailability above one, or a negative rate, is not a thing that exists."""
+    oral = MODEL.oral
+    assert oral is not None
+    before_liver = oral.availability_before_the_liver().to("").magnitude
+    assert 0.0 < before_liver <= 1.0, f"f_abs x F_gut came out {before_liver}"
+    assert oral.absorption_rate.to("1/h").magnitude > 0
 
 
 def test_every_value_carries_its_source_and_is_unverified() -> None:

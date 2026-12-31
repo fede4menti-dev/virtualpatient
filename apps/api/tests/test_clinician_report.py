@@ -112,6 +112,21 @@ def test_report_has_no_scripts_or_remote_resources(html: str) -> None:
 
 
 def test_report_refuses_what_the_screen_refuses() -> None:
-    r = CLIENT.post(f"{BASE}/report", json=request(route="oral"))
+    """A route the drug has no values for is refused by the report as well as the screen.
+
+    The two must agree: a report that renders something the screen would not run is a way
+    for an unchecked result to reach paper, where nobody can see which screen produced it.
+    """
+    r = CLIENT.post(f"{BASE}/report", json=request(route="rectal"))
     assert r.status_code == 422
-    assert "BLOCKED" in r.text
+
+
+def test_the_report_carries_the_oral_routes_caveat() -> None:
+    """An oral report says on its face that the route misses the acceptance rule.
+
+    Paper outlives the screen that made it, so the caveat has to be in the document rather
+    than only beside the chart it came from.
+    """
+    r = CLIENT.post(f"{BASE}/report", json=request(route="oral"))
+    assert r.status_code == 200, r.text[:200]
+    assert "does NOT meet the acceptance rule" in r.text

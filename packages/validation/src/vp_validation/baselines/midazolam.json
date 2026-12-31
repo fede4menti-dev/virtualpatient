@@ -1,12 +1,33 @@
 {
   "drug": "midazolam",
   "measure": "auc_inf",
-  "route_group": "intravenous",
-  "gmfe": 1.428,
-  "n_arms": 3,
-  "recorded": "2026-12-29",
   "reference_body": "female, 30 years, creatinine 70 umol/L",
-  "how": "AUC(0-inf) = dose / plasma clearance, exact for a linear system; the whole-blood arm is converted with the blood:plasma ratio in the KB",
-  "arms": ["gorski_1998_iv", "smith_1981_iv_auc", "heizmann_1983_iv"],
-  "note": "Raise this only with a reason written into docs/VALIDATION.md. It is the figure CI compares against, so moving it to make a build pass would quietly lower the bar the app is held to."
+  "how": "AUC(0-inf) = F . dose / plasma clearance, exact for a linear system; F is 1 for the intravenous routes and f_abs . F_gut . F_hep for the oral route; the whole-blood arm is converted with the blood:plasma ratio in the KB",
+  "groups": {
+    "intravenous": {
+      "gmfe": 1.428,
+      "n_arms": 3,
+      "recorded": "2026-12-29",
+      "arms": [
+        "gorski_1998_iv",
+        "smith_1981_iv_auc",
+        "heizmann_1983_iv"
+      ],
+      "accepted": true,
+      "note": "3 of 3 within 2-fold. Every prediction low: the model's clearance sits at the top of the published range."
+    },
+    "oral": {
+      "gmfe": 1.659,
+      "n_arms": 3,
+      "recorded": "2026-12-31",
+      "arms": [
+        "smith_1981_oral_auc",
+        "heizmann_1983_oral_10mg_auc",
+        "heizmann_1983_oral_20mg_auc"
+      ],
+      "accepted": false,
+      "note": "2 of 3 within 2-fold, below the 90% Q10 requires, so the oral route is NOT accepted and the screens say so. Heizmann's 20 mg arm is out by 2.05-fold. Nothing was fitted to close it: f_abs comes from Gorski 1998 and F_gut from Paine 1996, both measured, and the model is linear so it predicts one bioavailability at every dose while Heizmann observed bioavailability rising from 31% to 72% across 10, 20 and 40 mg. See docs/VALIDATION.md section 2.7."
+    }
+  },
+  "note": "Raise any of these only with a reason written into docs/VALIDATION.md. They are the figures CI compares against, so moving one to make a build pass would quietly lower the bar the app is held to."
 }

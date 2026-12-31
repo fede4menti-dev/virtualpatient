@@ -1936,3 +1936,23 @@ them look like ideas rather than faults.
   (5,471 ms before, 5,707 ms after), so it was reverted rather than shipped: the cost is
   vertex-bound, not fill-bound. Thinning the contours would have fixed the clock by spoiling
   the still picture people actually read, so it was rejected.
+
+* **F-211. Chung's geometric means would have been averaged with everyone else's arithmetic
+  means.** When oral arms joined the validation set, four Chung 2006 arms were eligible on
+  every structural test: right drug, right route, right measure, extractable from the primary
+  text. They are reported as GEOMETRIC means, and the other seven arms as arithmetic means.
+  For a log-normally distributed exposure the geometric mean is systematically the smaller of
+  the two, so mixing them would have biased the observed side downward and flattered a model
+  that already under-predicts. Nothing in the arm schema records which statistic a number is,
+  so no check would have caught it. Fixed by naming the two Chung arms in an explicit
+  exclusion set on both the endpoint and the independent test, each with the reason written
+  beside it, and by listing them in the Validation screen's "what was left out, and why". The
+  arms stay in the knowledge base: the fault is in comparing them, not in having them.
+
+* **F-212. A test file can pass while asserting the opposite of what it claims.** The new
+  oral absorption tests slow the absorption rate eightfold and assert that exposure does not
+  move. A fixture that silently failed to change the rate would make every assertion in the
+  file vacuously true, and the file would report success. Caught before it could happen, and
+  fixed by adding a guard test that fails unless Tmax actually moves. The general shape is
+  worth remembering: any test built on "change X, see Y stay still" needs a companion test
+  that X really changed.

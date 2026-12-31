@@ -443,6 +443,67 @@ Paine's measured value and the oral prediction comes out where it comes out. As 
 section, where it comes out is close, and that closeness means something precisely because
 nothing was moved to achieve it.
 
+### 2.7 The oral route, validated and NOT accepted (2026-12-31)
+
+The oral route is open. Three oral arms now join the three intravenous ones, and the result is
+split by route, because SPEC paragraph 7.3 and paragraph 10 both say validation is per drug,
+per population and per route. A single blended figure would have let the intravenous result
+carry the oral one, which is the opposite of what a prescriber needs.
+
+| Route group | Arms | Within 2-fold | GMFE | Worst | Accepted |
+|---|---|---|---|---|---|
+| intravenous | 3 | 3 of 3, 100% | 1.428 | 1.72 | **yes** |
+| oral | 3 | 2 of 3, 67% | 1.659 | 2.05 | **no** |
+
+Per arm, with nothing fitted to any oral measurement:
+
+| Arm | Dose | Observed | Predicted | Fold |
+|---|---|---|---|---|
+| Smith 1981, oral solution | 10 mg | 135.6 | 106.8 | 1.27 |
+| Heizmann 1983, oral tablet | 10 mg | 188.0 | 106.8 | 1.76 |
+| Heizmann 1983, oral tablet | 20 mg | 437.0 | 213.7 | **2.05** |
+
+**The oral route does not meet the acceptance rule**, and the screens say so in those words.
+Q10 requires at least 90% of predictions within 2-fold; two of three is 67%.
+
+**Why it fails, and why that is not fixed by tuning.** The model is linear, so it predicts one
+bioavailability at every dose. Heizmann measured bioavailability RISING with dose: their
+abstract gives a range of 31% to 72% across 10, 20 and 40 mg tablets, and the two arms here
+show the same trend, the prediction falling from 0.57 of observed at 10 mg to 0.49 at 20 mg.
+A dose-dependent first pass is a real mechanism, gut-wall CYP3A4 being saturable, and
+Hohmann 2015 bounds where it starts: their microdose, 0.003 mg, and their 3 mg dose gave the
+same bioavailability within confidence intervals, so the nonlinearity is not at low doses.
+This model cannot represent it, and raising the gut term until the 20 mg arm fits would make
+every low-dose prediction worse while burying the clearance bias of section 2.5.
+
+So the failure is reported. That is what an acceptance criterion is for.
+
+**What the oral route is good for meanwhile.** Its central estimate is sound: section 2.6 shows
+F = 0.338 predicted against a literature median of 0.320 over eight studies. The screens
+present oral exposure as indicative, carry the verdict text, and do not claim validation.
+
+**Absorption rate, and what is deliberately not claimed.** `ka` is 3.18/h, from van Rongen
+2015 Table 2 (0.053/min, 95% CI 0.048 to 0.061), read from the primary text. It was fitted in
+a one-transit-compartment model with Ka equal to Ktr, whereas this engine uses a plain
+first-order depot, so the same number does not mean the same thing. The record says so.
+
+That mismatch cannot reach the validation, and this is checked rather than argued:
+`AUC(0-inf) = F . dose / CL` holds for any first-order input, so exposure is insensitive to
+`ka`. A test runs the engine with the absorption rate divided by eight and finds AUC
+unchanged within 2%, while Tmax moves and the peak drops. **Cmax and Tmax after an oral dose
+are therefore not validated and are not reported as such**, and they are the reason the four
+oral Cmax arms stay out of the set.
+
+One unforced piece of corroboration: with the sourced `ka`, the engine puts Tmax at 0.30 h,
+against Smith 1981's measured 0.37 +/- 0.45 h for a 10 mg oral solution. Nothing was tuned to
+achieve that and it is a single comparison, so it is encouraging rather than evidence.
+
+Also not independent, and worth stating because averaging them would look reasonable: Brill
+2014 reports Ka = Ktr = 0.13/min for healthy volunteers from THE SAME 12 men and the same 2 mg
+solution data as van Rongen, under a three-transit-compartment structure. The 2.5-fold gap
+between the two is a measure of how much the assumed absorption structure moves this
+parameter, not of between-study variability.
+
 **A wrong turn, written down so it is not taken.** The obvious way to unblock the oral arms
 is to lift midazolam's absorption parameters out of Hanke's model, which this project already
 cites. Its Table S4b gives a specific intestinal permeability of 2.00E-06 dm/min with "n.a."

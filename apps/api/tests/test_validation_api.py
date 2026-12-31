@@ -32,8 +32,9 @@ def body() -> dict:
 
 def test_it_reports_on_real_studies_not_an_empty_shell(body: dict) -> None:
     assert len(body["arms"]) >= 3
-    studies = {a["study"] for a in body["arms"]}
-    assert len(studies) == len(body["arms"]), "one row per study, not one study repeated"
+    assert len({a["study"] for a in body["arms"]}) >= 3, "at least three independent studies"
+    ids = [a["arm_id"] for a in body["arms"]]
+    assert len(set(ids)) == len(ids), "each arm appears once; a repeat would double-count it"
     for arm in body["arms"]:
         assert arm["observed"] > 0
         assert arm["predicted"] > 0
@@ -42,8 +43,31 @@ def test_it_reports_on_real_studies_not_an_empty_shell(body: dict) -> None:
 
 
 def test_the_screen_and_the_build_read_the_same_baseline(body: dict) -> None:
-    assert body["baseline_gmfe"] == pytest.approx(baseline_gmfe("midazolam"))
-    assert body["gmfe"] == pytest.approx(body["baseline_gmfe"], rel=0.05)
+    """Per group, so a strong route cannot cover for a weak one in the figure CI watches."""
+    assert body["groups"], "the screen reports nothing per route group"
+    for group in body["groups"]:
+        stored = baseline_gmfe("midazolam", group["route_group"])
+        assert group["baseline_gmfe"] == pytest.approx(stored)
+        assert group["gmfe"] == pytest.approx(stored, rel=0.05), (
+            f"the {group['route_group']} group moved more than 5% from its stored baseline"
+        )
+
+
+def test_each_route_group_is_judged_on_its_own(body: dict) -> None:
+    """The intravenous route passes and the oral route does not; both must be visible.
+
+    A single blended figure would have hidden this, which is exactly what SPEC 7.3 and 10
+    rule out by making validation per route.
+    """
+    by_name = {g["route_group"]: g for g in body["groups"]}
+    assert set(by_name) == {"intravenous", "oral"}
+    assert by_name["intravenous"]["accepted"] is True
+    assert by_name["oral"]["accepted"] is False
+    assert body["accepted"] is False, "overall acceptance needs every group, not a majority"
+    for group in body["groups"]:
+        assert group["verdict"], "every group says in words what its result means"
+        assert group["arms"], "a group with no arms should not be reported at all"
+    assert "NOT meet" in by_name["oral"]["verdict"], "the oral failure is stated, not softened"
 
 
 def test_the_acceptance_rules_it_reports_are_the_ones_in_force(body: dict) -> None:

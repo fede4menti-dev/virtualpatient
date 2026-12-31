@@ -93,6 +93,18 @@ const fmt = (x: number) => formatNumber(x);
 /** Plasma clearance is reported in litres per hour throughout the engine. */
 const CLEARANCE_UNIT = "L/h";
 
+/**
+ * What to call a route on screen.
+ *
+ * The server's own route registry is the source: it mirrors the 24 routes of SPEC 7.3, so a
+ * name here cannot drift from the one the Validation screen's coverage matrix shows. The
+ * fallback is the raw id, which is ugly on purpose: a route the registry does not know
+ * should look wrong rather than get a plausible name invented for it.
+ */
+function routeName(id: string, all: RouteListing[]): string {
+  return all.find((r) => r.id === id)?.name ?? id;
+}
+
 function DoctorForm() {
   const issues = useFieldIssues();
   const ranges = useRanges();
@@ -109,7 +121,7 @@ function DoctorForm() {
   const [excl, setExcl] = useKept<Exclusion[]>("doctor.excl", []);
   const [none, setNone] = useKept("doctor.none", false);
   const [drug, setDrug] = useKept("doctor.drug", prefill?.drug ?? "");
-  const [route, setRoute] = useState<"iv_bolus" | "iv_infusion" | null>(
+  const [route, setRoute] = useState<ClinicianRequest["route"] | null>(
     prefill?.route ?? null,
   );
   const [duration, setDuration] = useState(prefill?.durationMinutes ?? "");
@@ -566,28 +578,23 @@ function DoctorForm() {
             )}
             {chosen && (
               <div className="space-y-1" role="radiogroup" aria-label="Route">
-                <label className="flex min-h-7 items-center gap-2">
-                  <input
-                    type="radio"
-                    name="doc-route"
-                    className="h-4 w-4"
-                    checked={route === "iv_bolus"}
-                    disabled={!chosen.routes.includes("iv_bolus")}
-                    onChange={() => setRoute("iv_bolus")}
-                  />
-                  Intravenous bolus
-                </label>
-                <label className="flex min-h-7 items-center gap-2">
-                  <input
-                    type="radio"
-                    name="doc-route"
-                    className="h-4 w-4"
-                    checked={route === "iv_infusion"}
-                    disabled={!chosen.routes.includes("iv_infusion")}
-                    onChange={() => setRoute("iv_infusion")}
-                  />
-                  Intravenous infusion (constant rate)
-                </label>
+                {chosen.routes.map((r) => (
+                  <label
+                    key={r}
+                    className="flex min-h-7 items-center gap-2"
+                    data-testid={`route-${r}`}
+                  >
+                    <input
+                      type="radio"
+                      name="doc-route"
+                      className="h-4 w-4"
+                      value={r}
+                      checked={route === r}
+                      onChange={() => setRoute(r as ClinicianRequest["route"])}
+                    />
+                    {routeName(r, allRoutes)}
+                  </label>
+                ))}
                 {Object.entries(chosen.blocked_routes).map(([r, why]) => (
                   <p
                     key={r}
@@ -1148,6 +1155,12 @@ function doseMarks(req: ClinicianRequest | undefined, timeUnit: string) {
 
 type ResultTab = "levels" | "check" | "working";
 
+const ROUTE_IN_A_SENTENCE: Readonly<Record<string, string>> = {
+  iv_bolus: "intravenous",
+  iv_infusion: "intravenous infusion",
+  oral: "oral",
+};
+
 function DoctorResults({
   data,
   req,
@@ -1174,8 +1187,10 @@ function DoctorResults({
   }, [still]);
   const tid = (id: string) => (still ? undefined : id);
   const warnings = [...k.flags, ...(data.tdm?.warnings ?? [])];
-  const route =
-    data.route === "iv_infusion" ? "intravenous infusion" : "intravenous";
+  // The headline names the route the result is FOR. Calling an oral result "intravenous"
+  // was a real fault on this screen: a reader who skims the heading and the numbers would
+  // have taken an oral exposure for an intravenous one, which differ threefold here.
+  const route = ROUTE_IN_A_SENTENCE[data.route] ?? data.route;
   const tabs = [
     ...(data.tdm
       ? [{ id: "levels", label: "Measured levels", testId: tid("tab-levels") }]

@@ -123,7 +123,10 @@ def test_drug_list_offers_the_infusion() -> None:
     drugs = CLIENT.get("/api/v1/demo/clinician/drugs").json()
     mid = next(d for d in drugs if d["id"] == "midazolam")
     assert "iv_infusion" in mid["routes"]
-    assert "oral" in mid["blocked_routes"]
+    # Nothing is blocked for midazolam now that the oral route has its absorption values.
+    # A route the drug has no values for simply does not appear in routes.
+    assert mid["blocked_routes"] == {}
+    assert "rectal" not in mid["routes"]
 
 
 def test_repeated_infusions_add_up() -> None:
@@ -185,7 +188,9 @@ def test_interaction_shifts_infusions_with_the_victim_start() -> None:
         ({"infusion_duration": q(0, "h")}, "greater than zero"),
         ({"number_of_doses": 2, "interval": q(1, "h")}, "end before the next"),
         ({"infusion_duration": q(2, "mg")}, ""),
-        ({"route": "oral", "infusion_duration": None}, "BLOCKED"),
+        # Oral runs, but never with an infusion duration: that pair is incoherent.
+        ({"route": "oral"}, "infusion duration"),
+        ({"route": "rectal", "infusion_duration": None}, ""),
     ],
 )
 def test_wrong_infusion_inputs_are_refused(over: dict[str, Any], fragment: str) -> None:

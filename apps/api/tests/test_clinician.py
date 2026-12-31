@@ -70,11 +70,16 @@ def test_off_without_the_drug_bundle() -> None:
     assert client(drug=False).post(URL, json=request()).status_code == 404
 
 
-def test_lists_midazolam_with_oral_blocked() -> None:
+def test_lists_midazolam_with_the_routes_it_has_values_for() -> None:
+    """Oral joined in once f_abs, F_gut and ka were sourced; nothing else has.
+
+    The other 21 routes of SPEC 7.3 stay absent rather than appearing greyed out, because a
+    route the drug has no absorption values for is not a choice to be made.
+    """
     drugs = CLIENT.get("/api/v1/demo/clinician/drugs").json()
     assert [d["id"] for d in drugs] == ["midazolam"]
-    assert drugs[0]["routes"] == ["iv_bolus", "iv_infusion"]  # IV only (A-0035)
-    assert "blocked" in drugs[0]["blocked_routes"]["oral"]
+    assert drugs[0]["routes"] == ["iv_bolus", "iv_infusion", "oral"]
+    assert "rectal" not in drugs[0]["routes"]
 
 
 def test_grade_d_with_every_reason(single: dict[str, Any]) -> None:
@@ -168,10 +173,28 @@ def test_checklist_must_be_answered() -> None:
     assert "confirm" in r.json()["detail"]
 
 
-def test_oral_is_blocked_with_the_reason() -> None:
+def test_oral_runs_and_says_it_is_not_accepted_yet() -> None:
+    """The oral route works, and the result carries the fact that it fails acceptance.
+
+    Opening a route and reporting its accuracy honestly are one change, not two: a result a
+    prescriber could read without knowing the oral route misses the 2-fold rule would be
+    worse than the blocked route it replaced. See docs/VALIDATION.md section 2.7.
+    """
     r = CLIENT.post(URL, json=request(route="oral"))
+    assert r.status_code == 200
+    body = r.json()
+    assert body["route"] == "oral"
+    codes = {g["code"] for g in body["grade_reasons"]}
+    assert "ROUTE_NOT_ACCEPTED" in codes, f"the oral caveat is missing; got {sorted(codes)}"
+    reason = next(g for g in body["grade_reasons"] if g["code"] == "ROUTE_NOT_ACCEPTED")
+    assert "does NOT meet the acceptance rule" in reason["message"]
+    assert max(body["plasma"]["p50"]) > 0, "an oral dose should reach the plasma"
+
+
+def test_a_route_with_no_absorption_values_is_still_refused() -> None:
+    """Opening oral must not open everything: a route without sourced values stays out."""
+    r = CLIENT.post(URL, json=request(route="rectal"))
     assert r.status_code == 422
-    assert "oral route is blocked" in r.json()["detail"]
 
 
 def test_age_outside_the_reference_body_is_blocked() -> None:
@@ -187,3 +210,30 @@ def test_interval_rules() -> None:
 
 def test_unknown_drug() -> None:
     assert CLIENT.post(URL, json=request(drug="unknownium")).status_code == 422
+
+
+def test_the_peak_note_and_assumptions_follow_the_route() -> None:
+    """Each route explains itself in its own terms, and cites its own assumptions.
+
+    This exists because of a real fault: after the oral route opened, an oral result still
+    carried the intravenous bolus note about injection speed and cited A-0028, the
+    instant-mixing assumption, neither of which is about swallowing a tablet. Text that
+    describes the wrong route is worse than no text, because it reads as specific.
+    """
+    expected = {
+        "iv_bolus": ("IV bolus", "A-0028"),
+        "iv_infusion": ("infusion", "A-0035"),
+        "oral": ("absorption rate", "A-0050"),
+    }
+    for route, (phrase, assumption) in expected.items():
+        extra: dict[str, Any] = (
+            {"infusion_duration": q(30, "minute")} if route == "iv_infusion" else {}
+        )
+        r = CLIENT.post(URL, json=request(route=route, **extra))
+        assert r.status_code == 200, f"{route}: {r.text[:200]}"
+        body = r.json()
+        assert phrase in body["peak_note"], f"{route} note reads: {body['peak_note'][:90]}"
+        assert assumption in body["assumptions"], f"{route} cites {body['assumptions']}"
+    oral = CLIENT.post(URL, json=request(route="oral")).json()
+    assert "A-0028" not in oral["assumptions"], "an oral dose is not mixed instantly into blood"
+    assert "IV bolus" not in oral["peak_note"]

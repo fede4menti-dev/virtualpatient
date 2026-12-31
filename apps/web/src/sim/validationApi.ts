@@ -23,10 +23,32 @@ export interface ValidationArm {
   readonly note: string;
 }
 
+/**
+ * One route group, judged on its own.
+ *
+ * SPEC 7.3 and 10 both make validation per drug, per population and per route, so a single
+ * figure across routes would let a strong route carry a weak one. As of 2026-12-31 the
+ * intravenous group is accepted and the oral group is not.
+ */
+export interface ValidationGroup {
+  readonly route_group: string;
+  readonly routes: readonly string[];
+  readonly arms: readonly ValidationArm[];
+  readonly gmfe: number;
+  readonly baseline_gmfe: number;
+  readonly fraction_within_two_fold: number;
+  readonly accepted: boolean;
+  readonly bias: string;
+  readonly bands: Readonly<Record<string, number>>;
+  /** What this group's result means, in words, written by the server. */
+  readonly verdict: string;
+}
+
 export interface ValidationResult {
   readonly drug: string;
   readonly measure: string;
   readonly reference_body: string;
+  readonly groups: readonly ValidationGroup[];
   readonly arms: readonly ValidationArm[];
   readonly gmfe: number;
   readonly baseline_gmfe: number;

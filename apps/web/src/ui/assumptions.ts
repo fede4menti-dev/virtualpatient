@@ -101,6 +101,10 @@ export const ASSUMPTIONS: Record<string, string> = {
     "In the mepolizumab model (Pouliquen et al. 2015) the drug term inhibits the PRODUCTION of blood eosinophils (Kin), making it model I of Dayneka, Garg and Jusko, rather than their loss (Kout). The paper's governing equation is published only as an image in its supplemental material, which could not be read as text, so the placement is read off the paper's own definitions rather than quoted from its equation",
   "A-0049":
     "The terminal slope window is the one with the highest *adjusted* r-squared among all windows of 3 or more samples ending at the last measurable point",
+  "A-0050":
+    "Oral bioavailability is `F = f_abs . F_gut . F_hep`, with the hepatic factor emerging from the PBPK structure (the gut depot drains into the liver) rather than being multiplied in",
+  "A-0051":
+    "Gut-wall metabolism is applied to the absorbed dose on its way in, and not to drug arriving from the systemic circulation",
 };
 
 /** The assumption in words, or the bare code if it is not on record. */
