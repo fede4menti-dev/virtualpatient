@@ -18,6 +18,16 @@ WORKFLOWS = pathlib.Path(__file__).resolve().parents[2] / ".github" / "workflows
 CHECK_JOBS = {"python", "api-tests", "web"}
 """Every job that must pass before anything is published."""
 
+REUSABLE_JOB_KEYS = frozenset(
+    {"name", "needs", "if", "permissions", "uses", "with", "secrets", "strategy", "concurrency"}
+)
+"""All GitHub accepts on a job that calls a reusable workflow.
+
+Anything else makes the WHOLE file invalid, and GitHub reports that as a failed run with no
+logs and no job list, which is nearly undebuggable from the outside. `continue-on-error` on
+such a job cost one red build that way; this catches the next one before it is pushed.
+"""
+
 
 def _load(name: str) -> dict[str, Any]:
     loaded: dict[str, Any] = yaml.safe_load((WORKFLOWS / name).read_text())
@@ -55,6 +65,27 @@ def test_publishing_is_only_for_a_push_to_the_working_branch(ci: dict[str, Any])
         condition = str(job.get("if", ""))
         assert "github.event_name == 'push'" in condition, f"{name} would publish a pull request"
         assert "refs/heads/" in condition, f"{name} would publish from any branch"
+
+
+@pytest.mark.parametrize("workflow", ["ci.yml", "deploy-cloudrun.yml", "deploy-space.yml"])
+def test_every_workflow_file_parses(workflow: str) -> None:
+    assert _load(workflow)["jobs"], f"{workflow} has no jobs"
+
+
+def test_jobs_that_call_a_workflow_carry_only_what_github_accepts(ci: dict[str, Any]) -> None:
+    for name, job in ci["jobs"].items():
+        if "uses" not in job:
+            continue
+        extra = set(job) - REUSABLE_JOB_KEYS
+        assert not extra, f"{name} calls a workflow and cannot also carry {sorted(extra)}"
+
+
+def test_the_deploy_is_granted_the_token_it_needs(ci: dict[str, Any]) -> None:
+    """A called workflow cannot hold more permission than the job calling it."""
+    caller = ci["jobs"]["publish-demo"].get("permissions") or {}
+    assert caller.get("id-token") == "write", (
+        "publish-demo must grant id-token: write, or the OIDC exchange cannot happen"
+    )
 
 
 def _deploy_run() -> str:

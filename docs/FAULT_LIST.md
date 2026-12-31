@@ -1975,3 +1975,14 @@ them look like ideas rather than faults.
   TDM or by quietly fitting absorption as well on one data point (A-0052). The same arithmetic
   shows why the usual clinical habit of sampling at a trough is also the right one here: at 6 h
   the unabsorbed fraction is about 5 parts in a thousand million.
+
+* **F-215. A single invalid key made the whole CI file unparseable, and GitHub reported it as a
+  failed run with no logs.** `continue-on-error: true` is not among the keys GitHub accepts on a
+  job that calls a reusable workflow (`name`, `needs`, `if`, `permissions`, `uses`, `with`,
+  `secrets`, `strategy`, `concurrency`). The file parsed as YAML, so nothing local caught it,
+  and the run failed before any job existed: no job list, no logs, only "this run likely failed
+  because of a workflow file issue". The second fault in the same push was the mirror of it: a
+  called workflow cannot hold more permission than the job calling it, so the OIDC exchange
+  would have been refused at run time even once the file parsed. Both are now held by
+  `tools/tests/test_deploy.py`, which checks the key list and the granted token rather than
+  trusting that the file looks right.

@@ -18,6 +18,10 @@ concurrency:
 jobs:
   publish:
     runs-on: ubuntu-latest
+    # Retired in favour of Cloud Run (docs/HOSTING.md, M-63), but kept running so the link
+    # already in use does not go stale. Every step tolerates failure: the paid account that a
+    # private Docker-SDK Space needs is gone, so a refusal here is expected, not a broken build.
+    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
       - name: Check settings

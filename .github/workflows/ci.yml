@@ -137,6 +137,9 @@ jobs:
   publish-demo:
     needs: [python, api-tests, web]
     if: github.event_name == 'push' && github.ref == 'refs/heads/claude/phase0-foundations'
+    permissions:
+      contents: read
+      id-token: write      # to mint the OIDC token Google exchanges; the caller must grant it
     uses: ./.github/workflows/deploy-cloudrun.yml
     secrets: inherit
 
@@ -147,6 +150,5 @@ jobs:
   publish-space-legacy:
     needs: [python, api-tests, web]
     if: github.event_name == 'push' && github.ref == 'refs/heads/claude/phase0-foundations'
-    continue-on-error: true
     uses: ./.github/workflows/deploy-space.yml
     secrets: inherit
