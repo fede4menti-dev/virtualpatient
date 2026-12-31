@@ -1185,6 +1185,27 @@ the two must agree to solver tolerance. That is worth doing, and it has to be do
 test that compares it against direct integration on a course short enough to integrate, not
 on the strength of the argument above.
 
+## Two figures that contradict each other, both right (2026-12-31)
+
+Still driving the interactions screen by hand. Set the victim's dose 5,000 hours after the
+other medicine's course and it answers: AUC ratio 1.00, 1.00, 1.00, and immediately below it a
+screening cross-check of 7.28. A clinician reading that has no way to pick.
+
+Neither figure is wrong. With kdeg = 0.03 /h the enzyme's recovery time constant is
+
+    1 / kdeg = 33 h
+
+and the last perpetrator dose is at 108 h, so by 5,000 h the activity is 1.000 to machine
+precision and a ratio built on it is exactly 1. The cross-check is a different question: the
+worst case at the other medicine's highest unbound level, which happened 4,892 hours earlier.
+Two true answers about two moments, printed as though they were about one.
+
+The screen now says which moment each describes, and the gap, when every enzyme is within 2%
+of baseline at the victim's dose and the screening figure is itself plainly an interaction.
+What makes this one worth recording is that the screen already had a timing warning, for an
+enzyme still changing in the hour before the victim's dose, and it was silent here: at 5,000
+hours nothing is changing. Settled and suppressed look identical to a derivative.
+
 ## Blocked / waiting for you
 - Make the GitHub repo private (Q9; only you can change visibility).
 - Second-person check of the 18 mepolizumab records against Tables 1 to 3 of Pouliquen et al. 2015 (Q3). Until that happens the published effect screen is capped at grade C.

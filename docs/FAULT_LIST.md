@@ -2055,3 +2055,14 @@ them look like ideas rather than faults.
   600-hour settling check costing under a second; the cost is the window times the patients. The limit is also served to the form, so the box that makes a course long
   states it before the run rather than after it. The real fix is cheaper arithmetic, not a
   tighter bound: see the worklog.
+
+* **F-223. Two figures contradicting each other, side by side, both right.** Put the victim's
+  first dose 5,000 hours after a ten-dose course and the simulated AUC ratio is 1.00 exactly,
+  while the screening cross-check beside it reads 7.28. Both are correct: the cross-check is
+  the worst case at the other medicine's highest unbound level, and by the victim's dose the
+  enzyme has been back to baseline for thousands of hours. Nothing on screen said they were
+  describing moments 5,000 hours apart, so a reader had no way to tell which to believe. The
+  screen now says it, with the gap in hours, when every enzyme is within 2% of baseline at the
+  victim's dose and the screening figure is itself plainly an interaction. The existing
+  "still changing" warning could not catch this: at 5,000 hours nothing is changing, which is
+  the whole point. Settled and suppressed are not the same state.

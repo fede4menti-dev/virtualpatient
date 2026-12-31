@@ -580,3 +580,37 @@ def test_no_route_is_named_by_hand_anywhere_in_the_answer() -> None:
     assert r.status_code == 200, r.text
     for line in r.json()["schedule"]:
         assert line["route"] in {x.name for x in ROUTES}
+
+
+# --- A victim dosed long after the enzymes have recovered ------------------------------------
+#
+# Five thousand hours after a ten-dose course the enzyme is back to baseline, so the simulated
+# AUC ratio is 1.00 exactly. The screening cross-check beside it still read 7.28, because it is
+# the worst case at the perpetrator's peak, and that peak was 5,000 hours earlier. Two figures
+# that contradict each other, side by side, with nothing saying they describe different
+# moments (docs/FAULT_LIST.md F-223).
+
+
+def test_a_victim_dosed_after_the_enzymes_recover_is_told_why_the_two_figures_differ() -> None:
+    d = post(request(perpetrator(ki=REVERSIBLE), victim_start=q(5000, "h")))
+    assert d["auc_ratio"]["p50"] == pytest.approx(1.0, abs=1e-6)
+    assert d["static_check"]["ratio_at_peak"] > 2
+    said = " ".join(d["warnings"])
+    assert "back to normal" in said, said
+    # The gap is named, so the reader can see which timing produced which figure.
+    assert "4,892" in said or "4892" in said, said
+
+
+def test_a_victim_dosed_while_the_enzymes_are_still_down_is_not_told_that() -> None:
+    d = post(request(perpetrator(ki=REVERSIBLE)))
+    assert d["auc_ratio"]["p50"] > 1.5
+    assert not any("back to normal" in w for w in d["warnings"]), d["warnings"]
+
+
+def test_recovery_is_judged_against_baseline_not_against_the_hour_before() -> None:
+    # The screen already warned when an enzyme was *still changing* in the hour before the
+    # victim's dose. At 5,000 hours it is not changing, which is exactly why that warning is
+    # silent and a second one is needed: settled and suppressed are not the same state.
+    said = post(request(perpetrator(ki=REVERSIBLE), victim_start=q(5000, "h")))["warnings"]
+    assert not any("still changing" in w for w in said), said
+    assert any("back to normal" in w for w in said), said

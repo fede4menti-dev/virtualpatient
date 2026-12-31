@@ -87,6 +87,12 @@ Vec = np.ndarray  # units-ok: engine-internal numeric array alias
 
 TURNOVER_SOLVER = SolverSettings(method=SolverMethod.LSODA, rtol=1e-8, atol=1e-10, solver_units="h")
 STEADY_SHARE = 0.02  # literal-ok: warning threshold (2% change in the last hour before the victim)
+# How close to baseline counts as recovered. The same 2%: an enzyme within 2% of its
+# uninhibited activity is doing its job again, and a ratio built on it is about 1.
+RECOVERED_SHARE = STEADY_SHARE
+# A screening figure only contradicts a ratio of 1 if it is plainly an interaction itself.
+# Below this the two agree and there is nothing to explain.
+NOTABLE_RATIO = 1.25  # literal-ok: when a screening figure is worth explaining, not clinical
 MIN_OBSERVE_H = (
     24  # literal-ok: shortest window after the victim's last dose (as the doctor screen)
 )
@@ -477,6 +483,46 @@ GUT_WALL_UNDERPREDICTION = (
 )
 
 
+def _recovered(
+    grid_h: np.ndarray,
+    activities: Sequence[EnzymeActivity],
+    start: float,
+    last_other_h: float,
+    static_ratio: float,
+) -> str | None:
+    """Why the simulated ratio and the screening figure beside it disagree, when they do.
+
+    They can both be right about different moments. The screening figure is the worst case at
+    the perpetrator's highest unbound level; the simulated ratio is what happens at the dose
+    the reader actually asked about. Put the victim's dose long enough after the perpetrator's
+    last one and the enzyme is back to baseline, so the ratio is 1.00 while the figure beside
+    it still reads sevenfold, with nothing to say they are describing moments 5,000 hours
+    apart (docs/FAULT_LIST.md F-223).
+
+    Silent unless every enzyme is within ``RECOVERED_SHARE`` of baseline at the victim's dose
+    AND the screening figure is itself plainly an interaction: otherwise there is no
+    contradiction on screen to explain.
+    """
+    if start <= last_other_h or static_ratio < NOTABLE_RATIO:
+        return None
+    i0 = int(np.flatnonzero(grid_h <= start)[-1])
+    at_dose = [
+        float(np.asarray(a.activity.to("").magnitude, dtype=np.float64)[i0]) for a in activities
+    ]
+    if any(abs(1.0 - x) > RECOVERED_SHARE for x in at_dose):
+        return None
+    gap = start - last_other_h
+    which = "The enzyme is" if len(activities) == 1 else "The enzymes are"
+    return (
+        f"{which} back to normal by the time the victim drug is given: its first dose is "
+        f"{gap:,.0f} h after the last dose of the other medicine, which is long enough for "
+        f"the activity to return to baseline, so the simulated ratio is about 1. The "
+        f"screening cross-check below reads {static_ratio:,.2f} because it is the worst case "
+        f"at the other medicine's highest level, and that moment has passed. Move the "
+        f"victim's first dose closer to see the interaction itself."
+    )
+
+
 def _warnings(
     grid_h: np.ndarray,
     activities: Sequence[EnzymeActivity],
@@ -617,6 +663,8 @@ def run_interaction(setup: InteractionSetup) -> InteractionRun:
         if len(subsets) == 1
         else [_static_check(setup, plan, peaks, inc).ratio_at_peak for inc in subsets[1:]]
     )
+    # First in the list when it applies, because it explains the headline figure itself.
+    recovered = _recovered(grid_h, acts[0], start, float(others_h.max()), static.ratio_at_peak)
     return InteractionRun(
         grid=quantity_array(grid_h, "h", Dimension.TIME),
         victim_start=quantity(start, "h", Dimension.TIME),
@@ -630,7 +678,8 @@ def run_interaction(setup: InteractionSetup) -> InteractionRun:
         static=static,
         static_alone=static_alone,
         peaks=peaks,
-        warnings=_warnings(
+        warnings=([recovered] if recovered is not None else [])
+        + _warnings(
             grid_h,
             acts[0],
             factors[0],
