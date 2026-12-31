@@ -139,6 +139,7 @@ validity range and the result is extrapolated.
 | M-3 | First mypy CI command (`mypy packages/*/src`) failed on module paths | Configured `packages` in pyproject and run plain `mypy` | Run the exact CI command locally before pushing |
 
 | M-4 | ARCHITECTURE §4.1 and PHASE0_PLAN said dosing-critical needs **2 verifiers besides the extractor**, but I told you in chat it's the extractor + **1** independent verifier | Code and docs now follow what I told you (extractor + 1 independent verifier = SPEC's "two-person"). Flagging it so you can choose the stricter version if you prefer | Re-read earlier docs before implementing a rule |
+| M-62 | Claimed the model contradicted an observed bioavailability, by crossing the model's p95 clearance with the literature's highest F | Rewrote VALIDATION.md 2.6 and its tests; the real result is agreement to 6% on the median | A constraint made from two distributions' tails is worth far less than it looks; check a value's spread before building on it |
 | M-5 | Put the test PostgreSQL data dir in the scratchpad; its permissions were reset mid-run and the server crashed | Moved to /var/lib/postgresql/vptest | Keep long-running services out of directories the harness manages |
 | M-6 | Committed c0a98fb while ruff still reported an (auto-fixable) import-order error, so CI fails on that commit | Fixed in the next commit | Gate every commit on the full check script (now `tools/check_all.sh`), not on reading output by eye |
 | M-7 | The placeholder gate scanned line by line, so a `PendingDecision(` or `UNSOURCED_PLACEHOLDER(` call split over two lines was invisible to CI, which would defeat SPEC rule 1 | Gate now scans whole files; regression test added for multi-line calls | When writing a guard, test it against the formatter's real output, not only one-liners |
@@ -1154,3 +1155,44 @@ Two fixes, not one:
 conclusion before saying anything about CI. One green job is not a green run, and a failure I
 can explain is not automatically the failure in front of me.
 
+
+## Mistake M-62 (2026-12-31): I crossed two distributions' tails and called it a contradiction
+
+I wrote up a finding that the model contradicted a real measurement. It did not. Worse, the
+true picture was considerably better than the one I reported, so the error cost a result as
+well as being wrong.
+
+**What I wrote.** Oral bioavailability factorises as `F = f_abs x F_gut x F_hep`, and `F_hep`
+is already fixed by the intravenous clearance. I took Heizmann 1983's F = 0.46, divided it by
+the hepatic availability at the model's **95th percentile** clearance (0.390), got 1.179, and
+wrote that an availability above 1 is "not a large error, it is a contradiction", with five
+tests to hold it.
+
+**Why it is wrong, twice over.**
+
+1. The pairing was constructed, not observed. The model's p95 clearance and the literature's
+   highest bioavailability are two independent quantities, and I combined one's tail with the
+   other's tail. No study reports a person with both. A joint case assembled from two marginal
+   extremes is far less likely than either extreme, and proves nothing about the model.
+2. I treated 0.46 as "the" observed bioavailability because it was the value already in the
+   knowledge base. Eight studies in healthy adults span 0.209 to 0.460, median 0.320, and 0.46
+   sits at the very top. One number from one paper is a point, not a distribution, and the
+   knowledge base already holding it says nothing about whether it is central.
+
+**What was actually true.** With f_abs = 1 (Gorski 1998, a urinary mass-balance observation)
+and F_gut = 0.57 (Paine 1996, measured with the liver physically absent), the model predicts
+F = 0.338 at its median clearance and 0.222 to 0.438 across its range, against an observed
+median of 0.320 and range 0.209 to 0.460. Nothing fitted to any oral datum. That is the best
+agreement this model has shown, and my error had it written down as a contradiction.
+
+**Fix.** VALIDATION.md section 2.6 rewritten, with the error kept in it rather than deleted.
+Tests rewritten to assert the real claim, including one that fails if anyone closes the
+remaining gap with Kvitne 2023 by moving the gut term.
+
+**Lessons, both general.**
+
+- A constraint built by combining the tail of one distribution with the tail of another is
+  worth far less than it looks. Where such a combination is written down, it says so.
+- Before building an argument on an observed value, find out how many studies measured it and
+  how far apart they are. I had the tools to check the spread and did not use them until after
+  I had committed the finding.

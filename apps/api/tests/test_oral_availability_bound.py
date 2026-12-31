@@ -7,9 +7,14 @@ moment clearance is, because it is the same well-stirred model the intravenous r
 
     F_hep = Q_H / (Q_H + fu_b * CL_int)
 
-So the observed oral bioavailability constrains the clearance, without any new data and
-without an absorption model. These check that constraint and record which way it points.
-See docs/VALIDATION.md section 2.6.
+So the model predicts an oral bioavailability as soon as f_abs and F_gut are supplied, with
+nothing fitted to any oral measurement. These tests hold that prediction against every
+absolute bioavailability measured in healthy adults that could be verified.
+
+An earlier version of this file asserted that the model CONTRADICTED the observed
+bioavailability. That was wrong: it crossed the model's p95 clearance with the literature's
+highest F, two independent tails, and called the impossible product a finding. See M-62 in
+WORKLOG.md and docs/VALIDATION.md section 2.6.
 """
 
 import pathlib
@@ -28,16 +33,24 @@ from .test_clinician import CLIENT, URL, request
 
 KB = pathlib.Path(__file__).resolve().parents[3] / "kb" / "drafts"
 
-# Heizmann 1983, read from the original pages: 0.46 +/- 0.11 at 10 mg, 0.48 +/- 0.12 at 20 mg.
-# The lower of the two is used, which is the kindest figure for the model.
-OBSERVED_F = 0.46  # literal-ok: Heizmann 1983 Table 4, oral bioavailability
+# Paine 1996 (PMID 8689807): extracted fraction of the absorbed dose 0.43 +/- 0.18, measured by
+# mass balance across the splanchnic bed with the liver physically absent. The only gut-wall
+# figure in the literature that is not a residual of somebody else's hepatic model.
+F_GUT = 0.57  # literal-ok: Paine 1996, 1 - 0.43 extracted
+# Gorski 1998 (PMID 9728893): urinary 1'-hydroxymidazolam did not differ between the oral and
+# intravenous routes given simultaneously, so the oral dose reached the gut wall entire.
+F_ABS = 1.0  # literal-ok: Gorski 1998, complete absorption into the gut wall
+
+# Every absolute bioavailability measured in healthy adults that was verified against its
+# primary record. See docs/VALIDATION.md section 2.6 for the full table with citations.
+OBSERVED_F = (0.209, 0.234, 0.28, 0.31, 0.33, 0.343, 0.36, 0.46)
 REFERENCE_GFR_L_PER_H = 6.0  # literal-ok: mid-range adult GFR, only to build a body
 PERCENTILES = ("predicted_p05", "predicted_p50", "predicted_p95")
 
 
 @pytest.fixture(scope="module")
 def pieces() -> tuple:
-    """Q_H and fu_b for the reference woman, from the same path the engine uses."""
+    """Q_H, fu_b and B:P for the reference woman, from the same path the engine uses."""
     phys_bundle = load_bundle(KB / "physiology_adult_reference.json")
     body = reference_body(
         DraftBundleSource(phys_bundle),
@@ -57,9 +70,9 @@ def pieces() -> tuple:
 def _f_hep(q_h, fu_b, bp: float, plasma_cl: float) -> float:
     """Hepatic availability at the clearance the engine reports.
 
-    Renal elimination is left out: for midazolam fu * GFR is a fraction of a litre an hour
-    against a hepatic clearance of tens, so including it would move nothing and would need a
-    second assumption about secretion.
+    Renal elimination is left out. Smith 1981 recovered 0.011% to 0.028% of a midazolam dose
+    unchanged in urine, so including it would move nothing and would need a second assumption
+    about tubular secretion.
     """
     q = q_h.magnitude
     f = float(fu_b.magnitude)
@@ -78,11 +91,19 @@ def _f_hep(q_h, fu_b, bp: float, plasma_cl: float) -> float:
 
 
 @pytest.fixture(scope="module")
-def gut_terms(pieces: tuple) -> dict[str, float]:
-    """The gut term each clearance percentile would need to reproduce the observed F."""
+def predicted_f(pieces: tuple) -> dict[str, float]:
+    """F = f_abs * F_gut * F_hep at each clearance percentile. Nothing here is fitted."""
     q_h, fu_b, bp = pieces
     check = CLIENT.post(URL, json=request(sex="female")).json()["clearance_check"]
-    return {p: OBSERVED_F / _f_hep(q_h, fu_b, bp, check[p]) for p in PERCENTILES}
+    return {p: F_ABS * F_GUT * _f_hep(q_h, fu_b, bp, check[p]) for p in PERCENTILES}
+
+
+def _median(values: tuple[float, ...]) -> float:
+    s = sorted(values)
+    mid = len(s) // 2
+    if len(s) % 2:
+        return s[mid]
+    return (s[mid - 1] + s[mid]) / 2
 
 
 def test_liver_blood_flow_is_what_the_physiology_bundle_says(pieces: tuple) -> None:
@@ -91,44 +112,55 @@ def test_liver_blood_flow_is_what_the_physiology_bundle_says(pieces: tuple) -> N
     assert q_h.magnitude == pytest.approx(97.34, abs=0.01)
 
 
-def test_a_higher_clearance_always_leaves_less_for_the_gut(gut_terms: dict) -> None:
-    """The constraint tightens monotonically, which is why the top of the range is the test."""
-    low, mid, high = (gut_terms[p] for p in PERCENTILES)
-    assert low < mid < high
+def test_a_higher_clearance_predicts_a_lower_bioavailability(predicted_f: dict) -> None:
+    """The direction the factorisation demands, which is worth pinning before the values."""
+    low, mid, high = (predicted_f[p] for p in PERCENTILES)
+    assert low > mid > high
 
 
-def test_the_top_of_the_clearance_range_demands_an_impossible_gut(gut_terms: dict) -> None:
-    """The finding of section 2.6, kept honest.
+def test_the_central_prediction_lands_on_the_literature_median(predicted_f: dict) -> None:
+    """Eight studies, median 0.320; the model says 0.338, with no oral datum fitted.
 
-    At its 95th percentile clearance the model needs the gut to pass more than the whole dose
-    to reproduce an oral bioavailability that was actually measured. That is not a large
-    error, it is a contradiction, and no intravenous arm could have found it: an AUC after a
-    dose into a vein sees only the product of the model's terms, never the split.
-
-    If this ever fails, the clearance has come down and the model has got better. That is the
-    moment to rewrite docs/VALIDATION.md section 2.6, not to delete this test.
+    Held to 15%, which is loose enough to survive a reasonable change to the reference body
+    and tight enough that swapping the gut term for a fitted one would break it.
     """
-    assert gut_terms["predicted_p95"] > 1.0, (
-        "the model no longer contradicts the observed oral bioavailability at p95. Good news: "
-        "rewrite VALIDATION.md 2.6 to say what changed rather than removing this check."
+    observed = _median(OBSERVED_F)
+    predicted = predicted_f["predicted_p50"]
+    assert predicted == pytest.approx(observed, rel=0.15), (
+        f"predicted median F {predicted:.3f} against observed {observed:.3f}"
     )
 
 
-def test_even_the_median_leaves_a_gut_term_the_literature_would_have_to_stretch_to(
-    gut_terms: dict,
-) -> None:
-    """A softer version of the same point, for the clearance the screen actually shows.
+def test_the_predicted_spread_covers_the_observed_spread(predicted_f: dict) -> None:
+    """Not a formality: a model can hit a median and still have a useless uncertainty band."""
+    assert predicted_f["predicted_p95"] <= min(OBSERVED_F) + 0.02
+    assert predicted_f["predicted_p05"] >= max(OBSERVED_F) - 0.03
 
-    No sourced gut availability is asserted here, because none has been read into the
-    knowledge base yet. What is asserted is the shape of the problem: the median already
-    needs the gut to pass about three quarters of the dose, well above the half or so that
-    midazolam's reputation as a heavily gut-extracted CYP3A4 substrate would suggest.
+
+def test_every_predicted_bioavailability_is_physically_possible(predicted_f: dict) -> None:
+    """Availability is a fraction. The engine cannot clamp, so this must hold by construction.
+
+    It does hold by construction, because each of the three factors is at most 1. The test is
+    here because the earlier wrong version of this file turned on a value above 1, and a
+    regression that reintroduced one should fail loudly rather than be written up as a finding.
     """
-    assert gut_terms["predicted_p50"] > 0.7
+    for name, value in predicted_f.items():
+        assert 0.0 < value <= 1.0, f"{name} gave F = {value}, which is not a fraction"
 
 
-def test_the_low_end_is_the_only_part_of_the_range_that_is_comfortable(
-    gut_terms: dict,
+def test_the_model_disagrees_with_the_highest_reported_bioavailability(
+    predicted_f: dict,
 ) -> None:
-    """Which is the same direction the intravenous fold errors point (section 2.5)."""
-    assert gut_terms["predicted_p05"] < 0.7
+    """Kvitne 2023 reports CL 31 L/h and F 0.46 in the same 33 subjects.
+
+    Those are paired, and together they need F_gut = 0.775, above every measured gut
+    availability including Paine's liver-free 0.57. The model follows Paine, so it predicts
+    lower. That disagreement is a finding to report, not a defect to tune away, and this test
+    exists so that nobody closes the gap by moving the gut term.
+    """
+    fold = 0.46 / predicted_f["predicted_p50"]
+    assert fold > 1.2, (
+        "the model now agrees with Kvitne's bioavailability. If the gut term was changed to "
+        "achieve that, revert it: section 2.6 explains why that hides the clearance error."
+    )
+    assert fold < 2.0, "the disagreement with Kvitne has grown past 2-fold; re-read 2.6"

@@ -332,13 +332,16 @@ show a figure the build is not held to. It plots the three arms on log axes with
 lines drawn, names the matrix each study sampled, states the direction of the error, and
 carries the caveats above and the list of what was left out.
 
-### 2.6 The oral route finds the same clearance bias from a different direction (2026-12-31)
+### 2.6 What the model already commits to about an oral dose (2026-12-31, corrected)
+
+> **This section replaces a wrong version of itself.** The first version claimed the model
+> contradicted the observed oral bioavailability. It did not. The error is recorded as M-62 in
+> WORKLOG.md and explained at the end of this section, because the way it was made is worth
+> more than the finding it produced.
 
 Before adding any absorption parameter, it is worth asking what the model already commits to
-about an oral dose. More than it looks, and the answer is a check on section 2.5 that uses no
-new data at all.
-
-Oral bioavailability factorises, and the last term is already in the engine:
+about an oral dose. More than it looks. Oral bioavailability factorises, and the last term is
+already in the engine:
 
 ```
 F = f_abs  x  F_gut  x  F_hep
@@ -346,33 +349,99 @@ F_hep = Q_H / (Q_H + fu_b . CL_int)
 ```
 
 `F_hep` is the well-stirred model the intravenous route already uses
-(`vp_pk.clearance.hepatic_availability`), so it is fixed the moment clearance is. For the
-reference woman, with Q_H = 97.34 L/h from the physiology bundle:
+(`vp_pk.clearance.hepatic_availability`), so it is fixed the moment clearance is. Nothing new
+is fitted; the oral route inherits it. For the reference woman, Q_H = 97.34 L/h.
 
-| Clearance | plasma CL | F_hep | gut term needed to give the observed F = 0.46 |
+**The two terms that are not yet in the knowledge base, and where they come from.**
+
+`f_abs = 1`. Gorski et al. 1998 (PMID 9728893, doi 10.1016/S0009-9236(98)90146-1) gave 16
+healthy adults intravenous midazolam and oral 15N3-midazolam *simultaneously*, and found no
+significant difference in urinary 1'-hydroxymidazolam between the two routes, "indicating that
+the oral dose was completely absorbed into the gut wall". That is a mass-balance observation,
+not an assertion, and it is the reason this value is usable. Note precisely what it supports:
+complete absorption **into the enterocyte**, which is a different claim from complete delivery
+into portal blood. The gut-wall term below is what stands between the two.
+
+`F_gut = 0.57`. Paine et al. 1996 (PMID 8689807, doi 10.1016/S0009-9236(96)90162-9) measured
+this with the liver physically absent. Ten liver-transplant recipients, during the anhepatic
+phase, five dosed intraduodenally with simultaneous arterial and hepatic portal venous
+sampling; mass balance across the splanchnic bed gave a mean extracted fraction of the
+absorbed dose of 0.43 +/- 0.18, so F_gut = 0.57. **This is the only gut-wall figure in the
+literature that is not a residual.** Every other estimate (Thummel 0.57, Gorski 0.42, Lee
+0.466, Hohmann 0.39) is obtained by taking a measured total F, dividing out a hepatic term
+computed from that study's own clearance and its own assumed liver blood flow, and calling the
+remainder the gut. Importing such a residual would carry another model's hepatic assumptions
+into this one, which is the mistake already recorded against Hanke's fitted permeability.
+Paine's number carries no hepatic model at all, because there was no liver.
+
+Its weakness is the population, and it is a real one: five people, undergoing transplant
+surgery, dosed into the duodenum. That is outside the applicability domain of a healthy adult
+and is flagged as such rather than quietly accepted.
+
+**What the model then predicts, with nothing fitted.**
+
+| | F_hep | predicted F = 1 x 0.57 x F_hep |
+|---|---|---|
+| model p05, CL 18.0 L/h | 0.769 | 0.438 |
+| model p50, CL 31.7 L/h | 0.593 | **0.338** |
+| model p95, CL 47.5 L/h | 0.390 | 0.222 |
+
+**Against every absolute bioavailability measured in healthy adults that could be verified:**
+
+| Study | n | oral dose | F |
 |---|---|---|---|
-| model p05 | 18.0 L/h | 0.769 | 0.598 |
-| model p50 | 31.7 L/h | 0.593 | 0.775 |
-| model p95 | 47.5 L/h | 0.390 | **1.179, which is impossible** |
+| Hohmann 2015, 3 mg | 16 | 3 mg | 0.209 [0.171, 0.255] |
+| Hohmann 2015, microdose | 16 | 0.003 mg | 0.234 [0.200, 0.273] |
+| van Rongen 2015 | 12 | 2 mg solution | 0.28 |
+| Gorski 1998 | 16 | 4 mg | 0.31 +/- 0.1 |
+| Yang 2018, pooled | 152 | various | 0.33 |
+| Lee 2002 | 12 | 5 mg | 0.343 +/- 0.100 |
+| Smith 1981 | 6 | 10 mg | 0.36 +/- 0.09 |
+| Kvitne 2023 | 33 | 1.5 mg syrup | 0.46 +/- 0.18 |
 
-Heizmann 1983 measured F = 0.46 +/- 0.11 at 10 mg and 0.48 +/- 0.12 at 20 mg. For the model
-to reproduce that at its own median clearance, the gut would have to let through 0.775 of the
-dose; at the top of its own range it would have to let through more than all of it.
+Observed median 0.320, range 0.209 to 0.460. Predicted median **0.338**, range 0.222 to 0.438.
+The model's central estimate is 6% from the literature's central estimate, and its spread
+covers the observed spread almost exactly, with no parameter fitted to any oral datum. That is
+the strongest result this model has produced so far, and it was nearly thrown away by the
+error below.
 
-**An availability above 1 is not a large error, it is a contradiction.** Part of the model's
-clearance range is ruled out by an oral measurement, and nothing about the intravenous arms
-could have shown that: they only ever see the product, never the split. The direction is the
-same one section 2.5 found, which is the point. Two independent lines, one conclusion: the
-clearance is high.
+**The tension that is real, and is not the model's.** Kvitne et al. 2023 (PMID 37162619,
+doi 10.1007/s40262-023-01257-z) report, in the same 33 subjects, clearance 31 +/- 10 L/h and
+F = 46 +/- 18%. Those are paired: one population, one study. A clearance of 31 L/h gives
+F_hep = 0.593, so their own numbers require F_gut = 0.46 / 0.593 = 0.775, above every directly
+measured gut availability including Paine's liver-free 0.57. Either their F is high, or their
+clearance is low for that F, or gut availability in healthy volunteers is genuinely higher
+than in transplant surgery. This model cannot settle that, and does not pretend to: it follows
+Paine and lands near the literature median, which means it disagrees with Kvitne's F by 1.36
+fold. That disagreement is reported, not tuned away.
 
-**The trap this sets.** The easy move is to pick whatever gut term makes oral predictions land
-on the observed values. That would work, and it would be worthless: the clearance error would
-be buried inside the gut term, both routes would look right, and the model would be wrong in
-a way no fold error could ever find again. Compensating errors are how a validated-looking
-model goes bad quietly.
+**The error, M-62, and why it is worth recording.** The first version of this section paired
+the model's **p95** clearance with the literature's **highest** bioavailability, 0.46, and
+found that the gut would have to pass 1.179 of the dose. An availability above 1 is
+impossible, so this was written up as the model contradicting a measurement.
 
-So the gut term is taken from a source and left alone, and the oral prediction comes out
-wherever it comes out. If it comes out low, that is the finding, not a defect to be tuned away.
+It is not a contradiction. It is two independent distributions crossed at their extremes. No
+study reports a subject with both a 47.5 L/h clearance and a bioavailability of 0.46; the
+pairing was constructed, not observed. Worse, 0.46 was treated as "the" observed
+bioavailability on the strength of one study already in the knowledge base, when eight studies
+span 0.209 to 0.460 and 0.46 sits at the very top. Had the spread been checked first, there
+would have been no finding to write.
+
+Two habits come out of it, and they are general:
+
+- A constraint built by combining the tail of one distribution with the tail of another is
+  worth far less than it looks, and must say so where it is written down.
+- Before building an argument on an observed value, find out how many studies measured it and
+  how far apart they are. One number from one paper is a point, not a distribution, and the
+  knowledge base already holding it is not evidence that it is central.
+
+**The trap that still stands.** The easy move remains available: pick whatever gut term makes
+oral predictions land on the observed values. That would work, and it would be worthless,
+because the clearance error found in section 2.5 would be buried inside the gut term, both
+routes would look right, and no fold error could find it again. So the gut term stays at
+Paine's measured value and the oral prediction comes out where it comes out. As of this
+section, where it comes out is close, and that closeness means something precisely because
+nothing was moved to achieve it.
 
 **A wrong turn, written down so it is not taken.** The obvious way to unblock the oral arms
 is to lift midazolam's absorption parameters out of Hanke's model, which this project already
