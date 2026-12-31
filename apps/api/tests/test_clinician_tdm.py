@@ -210,3 +210,73 @@ def test_repeated_doses_keep_an_honest_posterior_width() -> None:
     t = r.json()["tdm"]
     assert t["effective_sample_size"] > 0.5 * t["proposals"]
     assert not any("few effective samples" in w for w in t["warnings"])
+
+
+def _oral_tdm(hours: float, level: float = 20.0) -> dict[str, Any]:
+    body = request(sex="female")
+    body["route"] = "oral"
+    body["dose"] = {"value": 10.0, "unit": "mg"}
+    body["tdm"] = {
+        "levels": [
+            {
+                "time_after_first_dose": {"value": hours, "unit": "h"},
+                "level": {"value": level, "unit": "ug/L"},
+            }
+        ],
+        "assay_error": {
+            "cv": {"value": 0.1, "unit": "dimensionless"},
+            "sd": {"value": 1.0, "unit": "ug/L"},
+        },
+    }
+    r = CLIENT.post(URL, json=body)
+    assert r.status_code == 200, r.text[:300]
+    result: dict[str, Any] = r.json()
+    return result
+
+
+def test_a_measured_level_can_be_fitted_after_an_oral_dose() -> None:
+    """It used to raise, because the fit's parameters held no absorption rate.
+
+    The Monte Carlo run samples ka and passes it in; the Bayesian fit varies clearance alone
+    and passes a map without it, so the builder crashed with a KeyError the moment anyone
+    typed a measured level under the oral route. It now falls back to the population median.
+    """
+    tdm = _oral_tdm(6.0)["tdm"]
+    assert tdm["clearance_after"]["p50"] > 0
+    assert tdm["clearance_after"]["p05"] < tdm["clearance_after"]["p95"]
+
+
+def test_a_level_drawn_before_absorption_finished_says_so() -> None:
+    """The warning is quantitative, and it appears only where it is true.
+
+    With ka = 3.18/h, a fifth of a dose is still in the gut half an hour later and
+    essentially none of it six hours later. A clearance fitted to the early level is partly
+    an absorption measurement, which is the thing a prescriber has to be told.
+    """
+    early = [w for w in _oral_tdm(0.5)["tdm"]["warnings"] if "absorbed" in w]
+    assert early, "a level at 0.5 h after an oral dose carries no absorption caveat"
+    assert "20%" in early[0], early[0]
+    assert "trough" in early[0]
+    late = [w for w in _oral_tdm(6.0)["tdm"]["warnings"] if "absorbed" in w]
+    assert not late, f"a 6 h level should need no absorption caveat: {late}"
+
+
+def test_the_absorption_caveat_is_only_for_the_oral_route() -> None:
+    """An intravenous dose has no absorption to be incomplete."""
+    body = request(sex="female")
+    body["dose"] = {"value": 10.0, "unit": "mg"}
+    body["tdm"] = {
+        "levels": [
+            {
+                "time_after_first_dose": {"value": 0.5, "unit": "h"},
+                "level": {"value": 20.0, "unit": "ug/L"},
+            }
+        ],
+        "assay_error": {
+            "cv": {"value": 0.1, "unit": "dimensionless"},
+            "sd": {"value": 1.0, "unit": "ug/L"},
+        },
+    }
+    r = CLIENT.post(URL, json=body)
+    assert r.status_code == 200
+    assert not [w for w in r.json()["tdm"]["warnings"] if "absorbed" in w]

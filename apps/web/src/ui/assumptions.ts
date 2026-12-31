@@ -105,6 +105,8 @@ export const ASSUMPTIONS: Record<string, string> = {
     "Oral bioavailability is `F = f_abs . F_gut . F_hep`, with the hepatic factor emerging from the PBPK structure (the gut depot drains into the liver) rather than being multiplied in",
   "A-0051":
     "Gut-wall metabolism is applied to the absorbed dose on its way in, and not to drug arriving from the systemic circulation",
+  "A-0052":
+    "A Bayesian TDM fit on an oral dose varies clearance only; absorption is held at its population median",
 };
 
 /** The assumption in words, or the bare code if it is not on record. */

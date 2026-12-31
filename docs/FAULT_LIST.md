@@ -1956,3 +1956,22 @@ them look like ideas rather than faults.
   fixed by adding a guard test that fails unless Tmax actually moves. The general shape is
   worth remembering: any test built on "change X, see Y stay still" needs a companion test
   that X really changed.
+
+* **F-213. Typing a measured level under the oral route crashed the server.** The Monte Carlo
+  run samples the absorption rate and passes it into the model builder; the Bayesian TDM fit
+  varies clearance alone and passes a parameter map without it. The builder read it
+  unconditionally, so the first oral TDM request raised `KeyError: 'ka'` and the screen got a
+  500. Nothing caught it, because every TDM test used an intravenous dose and every oral test
+  skipped TDM: the fault lived exactly in the gap between two passing suites. Fixed by having
+  the builder fall back to the population median, and by three tests that cross the gap.
+
+* **F-214. Fitting clearance to an early oral level silently turned absorption into
+  clearance.** Once the crash was fixed, a level drawn 0.5 h after a 10 mg oral dose moved the
+  clearance estimate from 31.7 to 53.6 L/h. That is not a clearance measurement: with ka =
+  3.18/h, `exp(-ka . t)` says a fifth of the dose was still in the gut. Only clearance is
+  fitted, so a patient who absorbs more slowly than average has that difference pushed into
+  their clearance, and the screen would have shown a confident wrong number. Fixed by
+  reporting the fraction still unabsorbed and saying what it means, rather than by blocking
+  TDM or by quietly fitting absorption as well on one data point (A-0052). The same arithmetic
+  shows why the usual clinical habit of sampling at a trough is also the right one here: at 6 h
+  the unabsorbed fraction is about 5 parts in a thousand million.

@@ -6,6 +6,7 @@ the same log-normal the forward simulation samples; the assay error is the labor
 entered by the user. The engine is vp_uncertainty.bayes (MAP, Laplace, SIR).
 """
 
+import math
 from collections.abc import Sequence
 from dataclasses import dataclass
 
@@ -150,6 +151,51 @@ def _checks(
     return warnings
 
 
+ABSORPTION_INCOMPLETE = 0.01  # literal-ok: 1%, the point at which the caveat starts to matter
+
+
+def _absorption_warnings(
+    levels: Sequence["MeasuredLevel"], dose_times: Sequence[float], req: PbpkRequest
+) -> list[str]:
+    """Say so when a level was drawn before the dose had finished being absorbed.
+
+    Only clearance is fitted; absorption is held at the population median, whose own spread is
+    19.1% between people (van Rongen 2015). So any difference in THIS patient's absorption has
+    nowhere to go but into the clearance estimate. While the gut still holds drug, the measured
+    level is partly an absorption measurement, and a clearance read off it is not trustworthy.
+
+    The fraction still in the gut is exact for this model, so it is reported rather than
+    compared against an invented cut-off:
+
+        unabsorbed(t) = (1 / n) . sum over doses already given of exp(-ka . (t - t_i))
+
+    A trough drawn several half-lives later has essentially none of this, which is why the
+    usual clinical practice of sampling at a trough is also the right one here.
+    """
+    if req.route != "oral" or req.oral is None or not dose_times:
+        return []
+    ka = float(req.oral.absorption_rate.median.to("1/h").magnitude)
+    worst = 0.0
+    worst_t = 0.0
+    for lv in levels:
+        t = lv.time_after_first_dose.to("h").magnitude
+        given = [d for d in dose_times if d <= t]
+        if not given:
+            continue
+        left = sum(math.exp(-ka * (t - d)) for d in given) / len(dose_times)
+        if left > worst:
+            worst, worst_t = left, float(t)
+    if worst <= ABSORPTION_INCOMPLETE:
+        return []
+    return [
+        f"At {worst_t:g} h, {worst:.0%} of the dose given by then had not yet been absorbed. "
+        "Only clearance is fitted here, so absorption is held at its typical value and any "
+        "difference in this patient's absorption is pushed into the clearance estimate "
+        "instead. Treat this fit as indicative, and prefer a level drawn at a trough "
+        "(A-0052)."
+    ]
+
+
 def bayes_update(  # noqa: PLR0913
     tdm: TdmInput,
     pbpk_req: PbpkRequest,
@@ -166,6 +212,7 @@ def bayes_update(  # noqa: PLR0913
     end_h = float(run.grid.to("h").magnitude[-1])
     dur = pbpk_req.infusion_duration
     warnings = _checks(tdm.levels, dose_times, end_h, 0.0 if dur is None else dur.to("h").magnitude)
+    warnings.extend(_absorption_warnings(tdm.levels, dose_times, pbpk_req))
     ordered = sorted(tdm.levels, key=lambda lv: lv.time_after_first_dose.to("h").magnitude)
     data = Measurements(
         times=quantity_array(

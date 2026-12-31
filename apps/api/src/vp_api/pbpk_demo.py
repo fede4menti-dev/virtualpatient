@@ -230,9 +230,18 @@ def _drug(req: PbpkRequest, cl_int: pint.Quantity) -> DrugDisposition:
     )
 
 
-def _oral(req: PbpkRequest, ka: pint.Quantity) -> OralAbsorption:
+def _oral(req: PbpkRequest, p: Mapping[str, pint.Quantity]) -> OralAbsorption:
+    """Absorption for one run, taking the sampled rate when there is one.
+
+    A Monte Carlo run samples ``ka`` and passes it in. A Bayesian TDM fit does not: it varies
+    clearance alone, so the parameter map holds no ``ka`` and absorption is held at the
+    population median. That is a real limitation and the TDM result says so when a level was
+    drawn before absorption was complete, rather than letting an absorption difference be
+    fitted as if it were a clearance difference (docs/MODEL_ASSUMPTIONS.md A-0052).
+    """
     if req.oral is None:
         raise ValueError("oral route needs the oral absorption values")
+    ka = p.get("ka", req.oral.absorption_rate.median)
     return OralAbsorption(ka=ka, fa=req.oral.fa, fg=req.oral.fg)
 
 
@@ -247,7 +256,7 @@ class _PbpkBuilder:
         req = PbpkRequest.model_validate_json(self.request_json)
         phys = _physiology(self.body_json, req.gfr)
         drug = _drug(req, p["cl_int"])
-        oral = _oral(req, p["ka"]) if req.route == "oral" else None
+        oral = _oral(req, p) if req.route == "oral" else None
         doses: list[Bolus | Infusion | DepotDose] = []
         for i in range(req.number_of_doses):
             t = quantity(interval_h(req) * i, "h")
