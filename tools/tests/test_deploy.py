@@ -120,3 +120,86 @@ def test_no_credential_is_stored_for_the_deploy() -> None:
     assert "workload_identity_provider" in text
     assert "credentials_json" not in text, "a stored service-account key is not acceptable here"
     assert "id-token: write" in text, "without this permission the OIDC exchange cannot work"
+
+
+# --- The build's own identity ----------------------------------------------------------------
+#
+# Cloud Build's default identity is the Compute Engine default service account, and in a Google
+# Cloud organization created after 3 May 2024 that account is granted nothing automatically, so
+# the build fails on reading its source, writing its log, or pushing the image, depending on an
+# organization policy the setup script neither sets nor can see. Naming the account and granting
+# it the documented three rights takes that policy out of the question. None of this could be
+# tried from here: there is no Google Cloud account in this container, so these tests hold the
+# shape of the setup against a future edit rather than proving the setup works.
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+SETUP = ROOT / "deploy" / "cloudrun" / "setup.sh"
+BUILD_ROLES = (
+    "roles/logging.logWriter",  # write the build log; CLOUD_LOGGING_ONLY needs it
+    "roles/storage.objectViewer",  # read the uploaded source tarball
+    "roles/artifactregistry.writer",  # push the image, which happens as THIS account
+)
+REQUIRED_APIS = (
+    "iam.googleapis.com",  # without it, creating a service account fails
+    "cloudresourcemanager.googleapis.com",  # without it, the IAM bindings fail
+    "compute.googleapis.com",  # Cloud Run falls back to the Compute Engine default account
+    "run.googleapis.com",
+    "cloudbuild.googleapis.com",
+    "artifactregistry.googleapis.com",
+    "iamcredentials.googleapis.com",
+    "sts.googleapis.com",
+)
+
+
+def test_the_build_does_not_run_as_whatever_account_google_defaults_to() -> None:
+    deploy = (WORKFLOWS / "deploy-cloudrun.yml").read_text()
+    assert "--service-account" in deploy, "the build submit names no service account"
+    assert "GCP_BUILD_ACCOUNT" in deploy, "the build account is not read from a variable"
+
+
+def test_the_deploy_waits_until_the_build_account_is_set_too() -> None:
+    # A half-configured repository must skip rather than fail: the variables arrive one command
+    # at a time, and a push in between should not turn CI red.
+    deploy = (WORKFLOWS / "deploy-cloudrun.yml").read_text()
+    guard = deploy[deploy.index("id: configured") : deploy.index("ready=yes")]
+    assert "BUILD_ACCOUNT" in guard, "the readiness check ignores the build account"
+
+
+def test_setup_makes_the_build_account_and_grants_it_what_a_build_needs() -> None:
+    setup = SETUP.read_text()
+    assert "virtualpatient-build" in setup, "no build account is created"
+    for role in BUILD_ROLES:
+        assert role in setup, f"the build account is not granted {role}"
+
+
+def test_setup_turns_on_every_service_it_depends_on() -> None:
+    setup = SETUP.read_text()
+    for api in REQUIRED_APIS:
+        assert api in setup, f"{api} is never enabled, so a fresh project fails"
+
+
+def test_stored_images_are_bounded() -> None:
+    # Storage is the one charge that does not scale to zero, and every push tags a new image.
+    setup = SETUP.read_text()
+    assert "set-cleanup-policies" in setup, "nothing ever deletes an old image"
+
+
+def test_the_build_does_not_upload_the_whole_working_tree() -> None:
+    ignore = (ROOT / ".gcloudignore").read_text()
+    for path in (".git/", "node_modules/", ".venv/"):
+        assert path in ignore, f"{path} is uploaded to the build's staging bucket on every push"
+
+
+def test_the_docs_do_not_call_removing_the_instance_cap_a_hard_stop() -> None:
+    """``--max-instances 0`` removes the limit and reverts to 100; it does not stop anything.
+
+    This document said it was the way to take the service offline, which is backwards: someone
+    following it to stop a bill would have uncapped the service instead. The test is here
+    because the mistake reads as sensible and could be reintroduced by anyone.
+    """
+    hosting = (ROOT / "docs" / "HOSTING.md").read_text()
+    for line in hosting.splitlines():
+        if "--max-instances 0" not in line:
+            continue
+        lowered = line.lower()
+        assert "do **not**" in lowered or "not a hard stop" in lowered, line

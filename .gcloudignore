@@ -1,0 +1,25 @@
+# What `gcloud builds submit .` must NOT upload. Without this the whole working tree goes to a
+# staging bucket on every push, which is slower than it needs to be and leaves objects that
+# nothing deletes. The Dockerfile copies what it needs; everything here is either rebuilt
+# inside the image or irrelevant to it.
+.git/
+.github/
+node_modules/
+**/node_modules/
+.venv/
+**/.venv/
+__pycache__/
+**/__pycache__/
+*.pyc
+.pytest_cache/
+**/.pytest_cache/
+.ruff_cache/
+**/.ruff_cache/
+.mypy_cache/
+**/.mypy_cache/
+apps/web/dist/
+apps/web/test-results/
+apps/web/playwright-report/
+apps/web/storybook-static/
+docs/ui-audit/
+deploy/space/

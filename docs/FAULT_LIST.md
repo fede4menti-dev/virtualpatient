@@ -2066,3 +2066,29 @@ them look like ideas rather than faults.
   victim's dose and the screening figure is itself plainly an interaction. The existing
   "still changing" warning could not catch this: at 5,000 hours nothing is changing, which is
   the whole point. Settled and suppressed are not the same state.
+
+* **F-224. The hosting notes named the wrong emergency brake.** "To hard-stop, set
+  `--max-instances 0`" was exactly backwards: Cloud Run documents 0 as *removing* the
+  service-level limit and reverting to the default of 100 instances. Someone following that
+  sentence to stop a runaway bill would have uncapped the service instead. Replaced with the
+  spend cap budget, which Google now applies to Cloud Run and which actually pauses usage, plus
+  `gcloud run services delete` as the absolute stop. The notes also called `--cpu-boost` free
+  when it is billed at the boosted rate for the whole startup (8 vCPU for this four-core
+  service), and quoted a free allowance of "roughly 9,000 simulations a month" without
+  accounting for London being a Tier 2 region where the allowance, computed at Tier 1 prices,
+  buys materially less. All three were mine, all three were about money, and none of them was
+  caught by any check, because the project has no test that reads a claim about a third party
+  and goes to look. A test now pins the `--max-instances 0` sentence, since that one reads as
+  sensible and could be written again by anyone.
+
+* **F-225. The committed Cloud Run setup would have failed on a fresh project.** Three defects,
+  none of which could be caught from here: `setup.sh` never enabled `iam.googleapis.com` or
+  `cloudresourcemanager.googleapis.com`, so creating the service accounts and binding their
+  roles fails on a project that has never used them; it never enabled `compute.googleapis.com`,
+  which Cloud Run needs because it falls back to the Compute Engine default service account
+  when given no runtime identity; and the build was left to run as whatever account Cloud Build
+  defaults to, which since mid-2024 is that same Compute Engine account and which, in an
+  organization created after 3 May 2024, is granted nothing automatically. The five roles the
+  script granted were all on the deploying account, while the image push and the source read
+  happen as the *build* account, so they landed on the wrong identity. The build now has its
+  own account with the three rights Google documents for one, and the workflow names it.

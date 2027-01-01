@@ -9,12 +9,14 @@
 #   --min-instances 0    nothing runs, and nothing is billed, while the demo is idle
 #   --max-instances 2    a burst of traffic cannot run up a bill
 #   --cpu 4              the simulation forks four workers; four are four times faster than one
-#   --cpu-boost          extra CPU while the container starts, at no charge: the image carries
-#                        SciPy and NumPy, and with min-instances 0 the first visitor after an
-#                        idle spell pays that start-up themselves
+#   --cpu-boost          double CPU while the container starts, so the first visitor after an
+#                        idle spell waits less for an image carrying SciPy and NumPy. It is
+#                        BILLED, at the boosted rate, for the whole startup: 8 vCPU here, not 4.
+#                        Kept because a cold start is the worst thing a reader meets, but it is
+#                        not free and docs/HOSTING.md counts it
 #   --execution-environment gen2   gen1 does not support fork
 #
-# Set up once with deploy/cloudrun/setup.sh; it prints the five variables this reads.
+# Set up once with deploy/cloudrun/setup.sh; it prints the six variables this reads.
 name: Deploy to Cloud Run
 
 on:
@@ -34,8 +36,9 @@ jobs:
         env:
           PROVIDER: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
           PROJECT: ${{ vars.GCP_PROJECT }}
+          BUILD_ACCOUNT: ${{ vars.GCP_BUILD_ACCOUNT }}
         run: |
-          if [ -z "$PROVIDER" ] || [ -z "$PROJECT" ]; then
+          if [ -z "$PROVIDER" ] || [ -z "$PROJECT" ] || [ -z "$BUILD_ACCOUNT" ]; then
             echo "Cloud Run is not set up yet: run deploy/cloudrun/setup.sh. Skipping."
             echo "ready=no" >> "$GITHUB_OUTPUT"
           else
@@ -59,11 +62,16 @@ jobs:
         env:
           REGION: ${{ vars.GCP_REGION }}
           PROJECT: ${{ vars.GCP_PROJECT }}
+          BUILD_ACCOUNT: ${{ vars.GCP_BUILD_ACCOUNT }}
         run: |
           IMAGE="${REGION}-docker.pkg.dev/${PROJECT}/virtualpatient/demo:${GITHUB_SHA}"
           echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
+          # The build runs as its own account rather than Cloud Build's default, which in an
+          # organization created after 3 May 2024 is granted nothing and fails. setup.sh makes
+          # it and grants it the three rights a build needs.
           gcloud builds submit --quiet \
             --region "$REGION" \
+            --service-account "projects/${PROJECT}/serviceAccounts/${BUILD_ACCOUNT}" \
             --config deploy/cloudrun/cloudbuild.yaml \
             --substitutions "_COMMIT=${GITHUB_SHA},_IMAGE=${IMAGE}" \
             .
