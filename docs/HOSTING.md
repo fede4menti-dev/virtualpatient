@@ -123,10 +123,14 @@ git pull && ./demo.sh
 That builds nothing in the cloud and sends nothing anywhere. It is the only way to run the app
 against real data.
 
-## The old Hugging Face Space (retired)
+## The old Hugging Face Space (gone)
 
-The demo ran on a private Hugging Face Space built from `deploy/space/`. It needed the Docker
-SDK, and a private Docker-SDK Space needs a paid account; the subscription has been cancelled
-(M-63). The `publish-space-legacy` job in CI still pushes there and is allowed to fail, so the
-existing link does not go stale while Cloud Run is being set up. Delete that job, and
-`deploy/space/`, once the Cloud Run URL is confirmed.
+The demo used to run on a private Hugging Face Space built from `deploy/space/`. A private
+Docker-SDK Space needs a paid account, that subscription was cancelled, and the link stopped
+working. The job that published it, the workflow it called, the `deploy/space/` build context
+and the `open-on-phone.html` QR page that pointed at the old URL have all been deleted.
+
+One thing is left for whoever owns the repository: the `HF_TOKEN` secret in **Settings →
+Secrets and variables → Actions**. Nothing reads it any more. It is worth deleting, since a
+token nobody uses is a token nobody notices has leaked, but it is not deleted here in case the
+subscription comes back.

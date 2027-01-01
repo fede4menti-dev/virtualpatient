@@ -8,7 +8,7 @@
  * coloured rule, in full-contrast ink, and the words have not changed.
  */
 
-/** Set at build time for the hosted review demo (deploy/space): warns against real data. */
+/** Set at build time for the hosted review demo (deploy/cloudrun): warns against real data. */
 const HOSTED_DEMO =
   (import.meta.env.VITE_HOSTED_DEMO as string | undefined) === "1";
 

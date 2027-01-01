@@ -67,7 +67,7 @@ def test_publishing_is_only_for_a_push_to_the_working_branch(ci: dict[str, Any])
         assert "refs/heads/" in condition, f"{name} would publish from any branch"
 
 
-@pytest.mark.parametrize("workflow", ["ci.yml", "deploy-cloudrun.yml", "deploy-space.yml"])
+@pytest.mark.parametrize("workflow", ["ci.yml", "deploy-cloudrun.yml"])
 def test_every_workflow_file_parses(workflow: str) -> None:
     assert _load(workflow)["jobs"], f"{workflow} has no jobs"
 
@@ -100,7 +100,10 @@ def _deploy_run() -> str:
         ("--max-instances 2", "without a cap, a burst or a loop becomes a bill"),
         ("--cpu 4", "the simulation forks four workers; fewer cores make it four times slower"),
         ("--execution-environment gen2", "gen1 cannot fork, so the workers would fail"),
-        ("--cpu-boost", "it is free, and the first visitor after an idle spell pays the start-up"),
+        (
+            "--cpu-boost",
+            "a cold start is the worst thing a first reader meets; it is billed, not free",
+        ),
     ],
 )
 def test_the_deploy_carries_its_guards(flag: str, why: str) -> None:

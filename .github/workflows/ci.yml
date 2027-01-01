@@ -142,13 +142,3 @@ jobs:
       id-token: write      # to mint the OIDC token Google exchanges; the caller must grant it
     uses: ./.github/workflows/deploy-cloudrun.yml
     secrets: inherit
-
-  # The old Hugging Face Space. Kept running until the Cloud Run URL is confirmed, so the link
-  # already in use does not go stale in the gap, but allowed to fail: the subscription that
-  # paid for a private Docker-SDK Space has been cancelled, and when HF refuses the push that
-  # is expected news, not a broken build. Delete this job once Cloud Run is confirmed.
-  publish-space-legacy:
-    needs: [python, api-tests, web]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/claude/phase0-foundations'
-    uses: ./.github/workflows/deploy-space.yml
-    secrets: inherit

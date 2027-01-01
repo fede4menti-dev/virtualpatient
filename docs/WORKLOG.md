@@ -1206,6 +1206,34 @@ What makes this one worth recording is that the screen already had a timing warn
 enzyme still changing in the hour before the victim's dose, and it was silent here: at 5,000
 hours nothing is changing. Settled and suppressed look identical to a derivative.
 
+## The Hugging Face Space is gone (2027-01-01)
+
+You asked for the legacy publish job to go, so it has. Removed: the `publish-space-legacy` job
+in `ci.yml`, the `deploy-space.yml` workflow it called, the whole `deploy/space/` build context,
+and `open-on-phone.html`, the QR-code page whose code pointed at the dead Space URL.
+
+Three things had to survive the deletion, because Cloud Run reuses them:
+
+* `apps/api/src/vp_api/hosted_demo.py` is the one-container entrypoint both hosts used. Its
+  docstring named Hugging Face; it now names Cloud Run. The module itself is unchanged.
+* `VITE_HOSTED_DEMO=1`, which draws the "Online demo with made-up data" strip, is set by the
+  Cloud Run Dockerfile as well, so the banner still appears. Only the comment in
+  `Watermark.tsx` pointing at `deploy/space` needed moving.
+* REQ-094's evidence column said the control was a private Space. It now says what is actually
+  true: an unlisted URL with no login, where the banner is the control, because the demo holds
+  no real data.
+
+One thing is deliberately left: the `HF_TOKEN` secret in the repository settings. Nothing reads
+it. It is worth deleting, and a token nobody uses is a token nobody notices has leaked, but it
+is yours and the subscription could come back, so that is your call and not mine. The docs say
+where it is.
+
+While editing `tools/tests/test_deploy.py` to drop the deleted workflow from its parametrized
+list, I found one of its own reason strings still asserting that `--cpu-boost` "is free". That
+is the claim F-224 corrected a commit earlier: the flag is billed at the boosted rate for the
+whole startup. The test still requires the flag, which is right, but the justification beside
+it was false and would have taught the next reader the wrong thing. Fixed.
+
 ## Blocked / waiting for you
 - Make the GitHub repo private (Q9; only you can change visibility).
 - Second-person check of the 18 mepolizumab records against Tables 1 to 3 of Pouliquen et al. 2015 (Q3). Until that happens the published effect screen is capped at grade C.

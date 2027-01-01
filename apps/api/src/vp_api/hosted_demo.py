@@ -1,4 +1,4 @@
-"""Hosted demo (one container: API plus the built web app), for a private Hugging Face Space.
+"""Hosted demo: one container holding the API and the built web app, for Cloud Run.
 
 Runs the same demo-mode app as ``vp-api-demo`` (made-up and draft data, no login, grade D),
 but listens on all interfaces and also serves the built web app from one origin. It refuses
