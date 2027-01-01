@@ -24,7 +24,7 @@ The work splits across two accounts, and one person usually does not hold both.
 | 6 | Google Cloud billing | Whoever owns the billing account. Often the same person. |
 | 7 | GitHub | **The repository owner** (`fede4menti-dev/virtualpatient`). Needs admin on it. |
 
-Step 5 prints six values. **None of them is secret** — no key, no token, no password — so the
+Step 5 prints six values. **None of them is secret**: no key, no token, no password. So the
 delegate can simply send them to the repository owner by any normal means, and the owner does
 step 7. This is the whole point of the setup: GitHub signs in with a short-lived token it mints
 per run, so there is nothing to leak.
@@ -165,7 +165,7 @@ Until the six variables are set, the deploy step skips itself and says so. It do
 
 Open the URL. Expect:
 
-- the first load after an idle spell to take **20 to 40 seconds** — the container is starting
+- the first load after an idle spell to take **20 to 40 seconds**. The container is starting
   and it carries SciPy and NumPy. Later loads are immediate.
 - a banner on every screen reading "Research use only. Not validated for clinical use."
 - the Simulate page to answer in about five seconds.
@@ -188,7 +188,7 @@ wrong.
 
 `europe-west2` is London, chosen so the service sits in the UK. It is one of Google's **Tier 2**
 regions, which are billed at a higher rate, and the free allowance is calculated at Tier 1
-prices — so London buys noticeably less free usage than a Tier 1 region does.
+prices, so London buys noticeably less free usage than a Tier 1 region does.
 
 If cost headroom matters more than UK hosting, change `REGION` in `deploy/cloudrun/setup.sh` to
 `europe-west1` (Belgium) or `europe-west4` (Netherlands) before step 5, and set `GCP_REGION` to
