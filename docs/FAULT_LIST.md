@@ -2399,3 +2399,29 @@ them look like ideas rather than faults.
   130 years". The box contradicted itself, and a reader who followed the printed range was
   refused. The server states magnitude and not any one box's rule, so the field now marks a
   plausible band whose low is 0 and prints "more than 0 to 130 years".
+
+* **F-245. Each box on the doctor screen bounded its own value and nothing bounded the
+  combination.** 10 doses a day apart is inside every band on the form and 240 hours of
+  simulation, which the server refuses; 200 doses a day apart is 4,800 hours. The refusal came
+  after the click, from the server, when the form had everything it needed to say so while it
+  was being filled in.
+
+  The span is the server's own arithmetic:
+
+      tau  = the interval, or the observation window for a single dose
+      tail = the observation window if tau is shorter than it, else tau
+      span = tau x (doses - 1) + tail + infusion duration
+
+  The observation window is now served alongside the other limits rather than written down on
+  the screen a second time, and the form warns and turns the button off, like every other
+  problem on it. Checked against the real server at the boundary: 223 hours is accepted and
+  draws no warning, 240 hours is refused and the server names the same 240 hours back. The
+  screen refuses nothing the server would take.
+
+* **F-246. The login landing page had no test at all.** Noted, not fixed: with no login server
+  configured it navigates Home, which is right, and nothing on it is wrong. It is the one route
+  in the app with no coverage, so a change to the login code could break it silently.
+
+* **F-247. A second comment stating which validation group is currently accepted.** Same trap as
+  F-243, in the file the screen reads its types from. Reworded to state the rule; the outcome
+  is read off the response.

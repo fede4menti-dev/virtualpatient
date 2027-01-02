@@ -22,6 +22,7 @@ import {
   showUnit,
   type ClinicianRequest,
   type ClinicianResponse,
+  courseSpanHours,
   type DrugInfo,
   registryRouteName,
   type RouteListing,
@@ -49,6 +50,7 @@ import { SeverityAlert } from "../ui/SeverityAlert";
 import { Tabs } from "../ui/Tabs";
 import {
   formatCount,
+  formatHours,
   formatNumber,
   formatQuantity,
   formatSpan,
@@ -94,6 +96,9 @@ type Run =
 const fmt = (x: number) => formatNumber(x);
 /** Plasma clearance is reported in litres per hour throughout the engine. */
 const CLEARANCE_UNIT = "L/h";
+
+/** This screen's infusion box is in minutes; the span is worked out in hours. */
+const MINUTES_PER_HOUR = 60;
 
 function DoctorForm() {
   const issues = useFieldIssues();
@@ -267,6 +272,23 @@ function DoctorForm() {
     ? drugs.find((d) => d.id === drug)
     : undefined;
   const many = Number(doses) > 1;
+  // The span the server will work out, and the longest it will simulate, both read from the
+  // server rather than written down here. Each box bounds its own value, so 200 doses 24 h
+  // apart passes every band and is 4,800 hours of simulation, refused only after the click
+  // (docs/FAULT_LIST.md F-245).
+  const window = ranges.observation_window?.[0]?.high;
+  const longest = ranges.simulated_window?.[0]?.high;
+  const span =
+    window === undefined
+      ? null
+      : courseSpanHours(
+          Number(doses),
+          interval === "" ? null : Number(interval),
+          duration === "" ? null : Number(duration) / MINUTES_PER_HOUR,
+          window,
+        );
+  const tooLong =
+    span !== null && longest !== undefined && span > longest ? span : null;
 
   const toggle = (e: Exclusion) => {
     setNone(false);
@@ -295,6 +317,10 @@ function DoctorForm() {
       (dose === "" || doses === "") &&
         "Enter the dose and the number of doses.",
       many && interval === "" && "Enter the time between doses.",
+      tooLong !== null &&
+        `This course covers ${formatHours(tooLong)} of simulation, and the longest this app ` +
+          `simulates is ${formatHours(longest ?? 0)}. Shorten the course, or space the doses ` +
+          "more closely.",
       levels.some((l) => l.t === "" || l.c === "") &&
         "Fill in or remove every measured level row.",
       levels.length > 0 &&
@@ -823,10 +849,24 @@ function DoctorForm() {
           )}
         </fieldset>
 
+        {tooLong !== null && (
+          <p
+            className="vp-notice vp-tone-caution"
+            data-urgency="Check"
+            data-testid="course-too-long"
+          >
+            This course covers {formatHours(tooLong)} of simulation, and the
+            longest this app simulates is {formatHours(longest ?? 0)}. Shorten
+            the course, or space the doses more closely.
+          </p>
+        )}
+
         <div className="vp-actionbar">
           <button
             type="submit"
-            disabled={run.kind === "running" || issues.length > 0}
+            disabled={
+              run.kind === "running" || issues.length > 0 || tooLong !== null
+            }
             className="vp-btn vp-btn-primary w-full md:w-auto"
           >
             {run.kind === "running" ? "Simulating…" : "Simulate"}

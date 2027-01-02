@@ -139,6 +139,14 @@ validity range and the result is extrapolated.
   fix landed in the middle of the run. It passes on the finished tree. A gate run is only
   evidence about the tree as it stood when each check read it, so from now on the gate runs
   after the editing stops, not alongside it.
+- **M-69. I did exactly what M-66 tells me not to, in the other direction.** M-66 was reading
+  19 failures as real when the demo API was up. This time I stopped the servers, started the
+  full suite, and then started the API again halfway through to probe its arithmetic. The same
+  19 tests failed again, for the same reason, and one of my own new tests passed earlier in
+  that run only because the API happened to be up when it ran. Two wasted six-minute runs. The
+  rule is not "stop the servers before the run": it is that nothing may touch port 8000 while
+  a web suite is running. And a test of mine that needs a served range mocks it, rather than
+  relying on a server being there.
 
 | # | Mistake | Fix | Lesson |
 |---|---|---|---|

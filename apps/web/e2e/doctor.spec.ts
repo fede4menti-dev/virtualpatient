@@ -738,6 +738,30 @@ test("the age box prints the same bound it enforces", async ({ page }) => {
   // right underneath, so it contradicted itself and a reader following the printed range was
   // refused (docs/FAULT_LIST.md F-244).
   await open(page);
+  await page.route("**/api/v1/demo/ranges", (r) =>
+    r.fulfill({
+      json: {
+        note: "test",
+        fields: [
+          {
+            field: "age",
+            ranges: [
+              {
+                kind: "plausible",
+                label: "Accepted here",
+                low: 0,
+                high: 130,
+                unit: "years",
+                source: "VirtualPatient input check, not a clinical range",
+                source_locator: "set by this app, not by a source",
+              },
+            ],
+          },
+        ],
+      },
+    }),
+  );
+  await page.reload();
   const box = page
     .locator(".vp-field")
     .filter({ has: page.getByLabel("Age (years)") })

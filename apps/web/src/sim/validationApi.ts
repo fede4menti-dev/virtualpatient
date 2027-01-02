@@ -27,8 +27,9 @@ export interface ValidationArm {
  * One route group, judged on its own.
  *
  * SPEC 7.3 and 10 both make validation per drug, per population and per route, so a single
- * figure across routes would let a strong route carry a weak one. As of 2026-12-31 the
- * intravenous group is accepted and the oral group is not.
+ * figure across routes would let a strong route carry a weak one. Which groups are accepted
+ * is not written down here: it is read off the response, because a comment naming a date and
+ * an outcome is what went stale in F-243 and F-230.
  */
 export interface ValidationGroup {
   readonly route_group: string;

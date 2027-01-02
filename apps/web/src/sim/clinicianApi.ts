@@ -319,3 +319,45 @@ export async function runClinician(
     return { ok: false, message: wrongShapeMessage(bad, "simulation result") };
   return { ok: true, data: body as ClinicianResponse };
 }
+
+/**
+ * How many hours of simulation a course asks for, by the server's own arithmetic.
+ *
+ * Mirrors _pbpk_request in apps/api/src/vp_api/clinician.py: the course runs to the last dose,
+ * then the app watches for the observation window, and an infusion pushes that window out by
+ * its own length because the watch starts when the last infusion ends.
+ *
+ *   tau  = the interval, or the observation window for a single dose
+ *   tail = the observation window if tau is shorter than it, else tau
+ *   span = tau x (doses - 1) + tail + infusion duration
+ *
+ * Each box on the form bounds its own value, so 200 doses 24 h apart is inside every band and
+ * 4,800 hours of simulation, which the server refuses after the click. Worked out here so the
+ * form can say so while it is being filled in (docs/FAULT_LIST.md F-245).
+ *
+ * Returns null when a value needed for the sum is missing or not a number: no span is claimed
+ * from a half-filled form.
+ */
+export function courseSpanHours(
+  doses: number,
+  intervalH: number | null,
+  infusionH: number | null,
+  observationWindowH: number,
+): number | null {
+  if (!Number.isFinite(doses) || doses < 1) return null;
+  if (!Number.isFinite(observationWindowH) || observationWindowH <= 0)
+    return null;
+  const tau =
+    doses > 1
+      ? intervalH !== null && Number.isFinite(intervalH) && intervalH > 0
+        ? intervalH
+        : null
+      : observationWindowH;
+  if (tau === null) return null;
+  const tail = tau < observationWindowH ? observationWindowH : tau;
+  const infusion =
+    infusionH !== null && Number.isFinite(infusionH) && infusionH > 0
+      ? infusionH
+      : 0;
+  return tau * (doses - 1) + tail + infusion;
+}

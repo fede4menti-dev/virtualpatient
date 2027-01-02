@@ -409,8 +409,11 @@ test("an impossible measurement is refused at the box, with nothing sent", async
     }),
   );
   await page.goto("/patients");
-  // The accepted range is on the screen before anything is typed.
-  await expect(page.getByText("Accepted here: 0 to 130 years")).toBeVisible();
+  // The accepted range is on the screen before anything is typed, and it excludes the 0 this
+  // box refuses: it read "0 to 130 years" while refusing 0 right underneath (F-244).
+  await expect(
+    page.getByText("Accepted here: more than 0 to 130 years"),
+  ).toBeVisible();
 
   await page.getByLabel("Age (years)").fill("1000000000");
   await expect(

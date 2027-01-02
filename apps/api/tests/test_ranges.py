@@ -8,9 +8,10 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 
 from vp_api.app import create_app
+from vp_api.clinician import OBSERVATION_HOURS, SAMPLES
 from vp_api.demo import MAX_DOSES, MAX_SAMPLES
 from vp_api.demo_server import demo_settings
-from vp_api.pbpk_demo import MAX_HORIZON_H, MIN_SAMPLES
+from vp_api.pbpk_demo import MAX_HORIZON_H, MIN_SAMPLES, max_simulated_hours
 
 ROOT = Path(__file__).resolve().parents[3]
 CLIENT = TestClient(create_app(demo_settings(ROOT / "kb" / "drafts")))
@@ -80,3 +81,27 @@ def test_the_request_size_limits_reach_the_screens() -> None:
     assert by_field["samples"][0]["low"] == float(MIN_SAMPLES)
     assert by_field["samples"][0]["high"] == float(MAX_SAMPLES)
     assert by_field["horizon"][0]["high"] == float(MAX_HORIZON_H)
+
+
+def test_the_window_the_screen_works_the_span_out_from_is_the_one_the_server_uses() -> None:
+    """The served observation window is the server's own, not a second copy of it.
+
+    The doctor screen works out how many hours a course will ask for, so it can say a course
+    is too long before the click instead of after it (docs/FAULT_LIST.md F-245). That sum needs
+    the window the server watches for after the last dose. Written down on the screen it would
+    be a second copy of a number only the server knows, so it is served; this fails if the two
+    ever part company.
+    """
+    (served,) = _fields()["observation_window"]
+    assert served["low"] == served["high"] == float(OBSERVATION_HOURS)
+    assert served["unit"] == "h"
+
+
+def test_the_longest_window_served_is_the_one_the_engine_enforces() -> None:
+    """And the cap the screen compares that span against is the engine's own.
+
+    Covers the other half of the same sum: a screen that refused what the server accepts would
+    be worse than the fault it fixes.
+    """
+    (served,) = _fields()["simulated_window"]
+    assert served["high"] == float(max_simulated_hours(SAMPLES))
