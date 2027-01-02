@@ -203,6 +203,20 @@ validity range and the result is extrapolated.
 | P0-21 report | Done: `docs/reports/phase0.md` |
 | Phase 1 groundwork (ahead of review, W-22) | Linear PK engine, closed forms, NCA, GMFE, Monte Carlo, Sobol, demo pages |
 
+- **M-66. I ran the whole web suite with the demo API still running, and read 19 passes as 19
+  failures.** Every one was in the spec file about what the screens say when the API cannot be
+  reached: with the demo API up on port 8000 it could be reached, so the notices those tests
+  look for never appeared. My own note on how to run that suite says to stop the demo servers
+  first. I then spent a six-minute run proving the failures were not caused by my changes, and
+  another wondering why CI was green, before checking the one thing the note tells me to check.
+  Stop the demo servers before a full run, and when a whole spec file fails at once, suspect
+  the harness before the code.
+- **M-67. I renamed two labels that were not part of the fault, and a passing test paid for
+  it.** The Evidence screen was missing seven source kinds; I added them and also reworded the
+  two that were already there, for consistency. That broke a test asserting the old wording,
+  and the fix for that would have been to edit the assertion. The wording went back to what it
+  was. A fix is scoped to the fault: an improvement that happens to be nearby is a separate
+  decision, and one that makes me edit a passing test is usually the wrong call.
 - **M-51**: numbered a new fault F-125 when the list already had an unfixed F-125 of its own, so
   two different faults shared a number for one commit. Renumbered the new one F-189, the next
   free number. Rule: read the last `### F-` heading in docs/FAULT_LIST.md and count the headings

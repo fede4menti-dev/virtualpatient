@@ -21,7 +21,7 @@ the tests. Do not edit by hand; CI checks that it is current.
 | REQ-022 Engine parameters resolve to verified records, otherwise the run is downgraded or blocked | Done | 0 | `packages/evidence/tests/test_resolver.py` |
 | REQ-023 Automatic checks: unit consistency, plausibility, cross-source agreement, source quality | Done | 0 | `apps/api/tests/test_validation_api.py`<br>`packages/evidence/tests/test_checks.py`<br>`packages/evidence/tests/test_draft_vocabularies.py`<br>`packages/evidence/tests/test_quality.py` |
 | REQ-024 AI-assisted extraction is a draft for people to verify, never auto-published | Done | 0 | `apps/api/tests/test_kb_cli.py`<br>`packages/evidence/tests/test_drafts.py`<br>`packages/evidence/tests/test_importer.py` |
-| REQ-025 "Show evidence": every parameter links to its source and the exact table or figure | Done | 0 | `apps/api/tests/test_derive.py`<br>`apps/web/e2e/evidence.spec.ts`<br>`apps/web/e2e/published-effect.spec.ts`<br>`packages/evidence/tests/test_catalog.py` |
+| REQ-025 "Show evidence": every parameter links to its source and the exact table or figure | Done | 0 | `apps/api/tests/test_derive.py`<br>`apps/web/e2e/evidence.spec.ts`<br>`apps/web/e2e/published-effect.spec.ts`<br>`packages/evidence/tests/test_catalog.py`<br>`tools/tests/test_web_source_kinds_sync.py` |
 | REQ-026 Each source's licence is recorded and checked before use | Partial | 0 | `packages/evidence/tests/test_importer.py` |
 | REQ-027 Immutable, tamper-evident audit log | Done | 0 | `packages/audit/tests/test_snapshot.py`<br>`packages/db/tests/test_db_integrity.py` |
 | REQ-030 Patient inputs as in SPEC §4.1, missing values imputed only visibly | Planned | 1 | none |

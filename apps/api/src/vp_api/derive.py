@@ -204,10 +204,14 @@ def router(bundle_path: Path) -> APIRouter:
 
 
 def _bmi_item(req: DeriveRequest) -> DerivedItem:
-    missing = [n for n, v in {"height": req.height, "weight": req.weight}.items() if v is None]
-    if missing:
+    # Narrowed to locals rather than left on req: the checker cannot see through a dict
+    # comprehension, so this used to carry a type: ignore that also hid req.height being
+    # printable as the word "None" further down (F-231).
+    height, weight = req.height, req.weight
+    missing = [n for n, v in (("height", height), ("weight", weight)) if v is None]
+    if missing or height is None or weight is None:
         return DerivedItem(key="bmi", label="Body-mass index", status="missing", missing=missing)
-    b = bmi(req.height, req.weight)  # type: ignore[arg-type]
+    b = bmi(height, weight)
     # The widest BMI the accepted input ranges can produce: the heaviest body this app will
     # take over the shortest it will take. Above it the number cannot have come from values
     # this app checked, and it was being printed as "Exact (definition)" with no flag at all
@@ -238,5 +242,10 @@ def _bmi_item(req: DeriveRequest) -> DerivedItem:
         ),
         formula="BMI = weight / height²",
         citation="Definition (no coefficients)",
-        inputs={"height": f"{req.height:~P}", "weight": f"{req.weight:~P}"},
+        # pint_quantity, not f"{q:~P}": see its docstring. A weight of 70 kg printed as
+        # "70.0 kg" here and "70 kg" on the screen beside it (F-231).
+        inputs={
+            "height": display.pint_quantity(height),
+            "weight": display.pint_quantity(weight),
+        },
     )

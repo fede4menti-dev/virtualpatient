@@ -289,8 +289,11 @@ def _grade(model: PublishedPdModel) -> tuple[Grade, list[GradeReason]]:
         GradeReason(
             code="NO_MEASURED_COMPARISON",
             message=(
-                "no prediction from this model has been compared with a measured count in "
-                "this app, so its accuracy here is unknown"
+                "one prediction from this model has been checked against a published figure, "
+                "the proportion of baseline eosinophils left at week 12 on 75 mg into a vein, "
+                "and came out within 1.5-fold of it. That figure is the source paper's own "
+                "dose-response fit rather than a raw measured count, so it shows two models "
+                "of the same data agreeing. One point is not a validation set"
             ),
         ),
     ]

@@ -18,6 +18,7 @@ from vp_ingest import (
     FhirError,
     FieldName,
     ReviewError,
+    Severity,
     build_patient,
     import_csv,
     import_fhir,
@@ -26,17 +27,33 @@ from vp_ingest import (
 REF = date(2026, 12, 11)
 
 
-def obs(rid: str, loinc: str, value: object, unit: str, when: str = "2026-12-01") -> dict[str, Any]:
-    return {
-        "resource": {
-            "resourceType": "Observation",
-            "id": rid,
-            "status": "final",
-            "code": {"coding": [{"system": "http://loinc.org", "code": loinc}]},
-            "valueQuantity": {"value": value, "unit": unit, "code": unit},
-            "effectiveDateTime": when,
-        }
+def obs(
+    rid: str,
+    loinc: str,
+    value: object,
+    unit: str,
+    when: str = "2026-12-01",
+    *,
+    subject: str | None = "Patient/p1",
+) -> dict[str, Any]:
+    """An Observation, by default about the patient ``bundle`` puts in the bundle.
+
+    ``subject`` was missing from every fixture here, which is legal FHIR but not what a real
+    extract looks like, and it hid that nothing read the field at all (F-234). Pass None to
+    build one that says nothing about whose it is, or another reference to build one about
+    somebody else.
+    """
+    r: dict[str, Any] = {
+        "resourceType": "Observation",
+        "id": rid,
+        "status": "final",
+        "code": {"coding": [{"system": "http://loinc.org", "code": loinc}]},
+        "valueQuantity": {"value": value, "unit": unit, "code": unit},
+        "effectiveDateTime": when,
     }
+    if subject is not None:
+        r["subject"] = {"reference": subject}
+    return {"resource": r}
 
 
 def bundle(*entries: dict[str, Any]) -> bytes:
@@ -226,3 +243,80 @@ def test_csv_labs() -> None:
     assert any(i.code == "UNDATED" for i in by_name(res, FieldName.WEIGHT)[0].issues)
     with pytest.raises(CsvError, match="missing column"):
         import_csv(b"code,value\n1,2\n", "x.csv", REF, 90)
+
+
+def test_a_result_about_someone_else_is_not_offered() -> None:
+    """Covers: REQ-031
+
+    Nothing read Observation.subject in either direction, so a bundle holding two people's
+    results was read as one record and another patient's creatinine was offered for
+    acceptance with no hint that it was not theirs (docs/FAULT_LIST.md F-234).
+    """
+    res = import_fhir(
+        bundle(
+            obs("mine", "14682-9", 70, "umol/L"),
+            obs("theirs", "14682-9", 310, "umol/L", subject="Patient/p2"),
+        ),
+        "file.json",
+        REF,
+        90,
+    )
+    creatinines = by_name(res, FieldName.CREATININE)
+    assert [c.value for c in creatinines] == ["70"], "another patient's value was offered"
+    assert any("Patient/p2" in u for u in res.unread), "and nothing said why it was left out"
+    assert any("different patient" in u for u in res.unread)
+
+
+def test_a_bundle_holding_two_patients_is_refused_whole() -> None:
+    """Covers: REQ-031
+
+    Not "take the first one": nothing in the file says which of them the reader meant, and
+    guessing is the fault this prevents.
+    """
+    second = {"resource": {"resourceType": "Patient", "id": "p2", "gender": "male"}}
+    with pytest.raises(FhirError, match="2 patients"):
+        import_fhir(
+            bundle(second, obs("cr", "14682-9", 70, "umol/L")),
+            "file.json",
+            REF,
+            90,
+        )
+
+
+def test_a_result_that_names_nobody_is_offered_with_a_warning() -> None:
+    """Covers: REQ-031
+
+    R4 allows the subject to be left out, so the file is not malformed and refusing it would
+    reject legal FHIR. What must not happen is accepting it silently.
+    """
+    res = import_fhir(
+        bundle(obs("cr", "14682-9", 70, "umol/L", subject=None)), "file.json", REF, 90
+    )
+    cand = by_name(res, FieldName.CREATININE)[0]
+    codes = [i.code for i in cand.issues]
+    assert "NO_SUBJECT" in codes, "a value with no stated owner was accepted silently"
+    assert all(i.severity is not Severity.BLOCKING for i in cand.issues if i.code == "NO_SUBJECT")
+
+
+def test_a_result_about_the_bundles_own_patient_carries_no_such_warning() -> None:
+    """Covers: REQ-031
+
+    The warning must be about the fault and not about every import.
+    """
+    res = import_fhir(bundle(obs("cr", "14682-9", 70, "umol/L")), "file.json", REF, 90)
+    cand = by_name(res, FieldName.CREATININE)[0]
+    assert "NO_SUBJECT" not in [i.code for i in cand.issues]
+
+
+def test_a_bare_id_reference_counts_as_the_same_patient() -> None:
+    """Covers: REQ-031
+
+    "p1" and "Patient/p1" are the same patient, and reading only the second would have pushed
+    every bundle written the first way into the warning path.
+    """
+    res = import_fhir(
+        bundle(obs("cr", "14682-9", 70, "umol/L", subject="p1")), "file.json", REF, 90
+    )
+    cand = by_name(res, FieldName.CREATININE)[0]
+    assert "NO_SUBJECT" not in [i.code for i in cand.issues]
+    assert not [u for u in res.unread if "different patient" in u]

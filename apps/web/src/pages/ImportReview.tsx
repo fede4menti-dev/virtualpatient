@@ -604,11 +604,17 @@ export function ImportReview({
                   className="vp-notice vp-tone-caution text-sm"
                   data-testid="import-unread-note"
                 >
+                  {/* Notes, not lines. These are one entry per thing skipped, and the PDF
+                      reader writes one entry per PAGE covering every line it did not read, so
+                      a note reading "page 1: 50 other line(s) not read" was announced here as
+                      "1 line in this file was not used" (F-234). Each entry carries its own
+                      count where it has one, which is the only place a real number exists. */}
                   {result.data.unread.length === 1
-                    ? "1 line in this file was not used."
-                    : `${formatCount(result.data.unread.length)} lines in this file were not used.`}{" "}
+                    ? "One thing in this file was not used."
+                    : `${formatCount(result.data.unread.length)} things in this file were not used.`}{" "}
                   Every one is listed under "Not used from this file", below the
-                  table. Nothing was changed in the file.
+                  table, with how many lines it covers where it covers more than
+                  one. Nothing was changed in the file.
                 </p>
               )}
               <TableScroller label="the Accept, Edit and Reject column">

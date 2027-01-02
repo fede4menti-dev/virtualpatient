@@ -462,9 +462,14 @@ test("the comparison shows one row and one point per study arm", async ({
   await expect(
     page.getByTestId("pvo-table-oral").locator("tbody tr"),
   ).toHaveCount(1);
+  // Each chart named, not .first(): both charts used to carry the same test id, so this read
+  // as "the first one on the page" and said nothing about which route it meant (F-230).
   await expect(
-    page.getByTestId("pvo-axes").first().locator("[data-arm]"),
+    page.getByTestId("pvo-axes-intravenous").locator("[data-arm]"),
   ).toHaveCount(2);
+  await expect(
+    page.getByTestId("pvo-axes-oral").locator("[data-arm]"),
+  ).toHaveCount(1);
 });
 
 test("each route is judged on its own, and a failing one is marked", async ({

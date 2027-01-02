@@ -81,9 +81,14 @@ function Models() {
             ))}
           </ul>
           <p className="text-ink-2">
+            {/* Not "no prediction has been compared with a measured blood level": six study
+                arms have been, and the validation screen says so on the same app (F-230). The
+                grade is capped for the reason that still holds, which is the unchecked
+                records, not for a comparison that has since happened. */}
             Every model here is grade D: the records behind it were extracted
-            with AI assistance and nobody has checked them against the papers,
-            and no prediction has been compared with a measured blood level.{" "}
+            with AI assistance and nobody has checked them against the papers.
+            Predictions have been compared with published exposures for one
+            drug, which is a start and not a validation set.{" "}
             <Link
               to="/validate"
               className="vp-hit font-semibold underline decoration-line-strong underline-offset-4"

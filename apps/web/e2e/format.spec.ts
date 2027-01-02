@@ -50,6 +50,15 @@ test("units: mcg not µg, units not U or IU, a middle dot for products", () => {
   expect(formatUnit("U")).toBe("units");
   expect(formatUnit("IU/mL")).toBe("units/mL");
   expect(formatUnit("umol/L")).toBe("µmol/L");
+  // Every power, not only squares and cubes: the Mosteller divisor is in m**4 and rendered
+  // as "m··4" through two fixes that claimed to have settled it (F-051, F-092, F-229).
+  expect(formatUnit("cm*kg/m**4")).toBe("cm·kg/m\u2074");
+  expect(formatUnit("m**2")).toBe("m²");
+  expect(formatUnit("m**3")).toBe("m³");
+  expect(formatUnit("m**10")).toBe("m\u00b9\u2070");
+  // A negative power too. The Evidence screen handled this in its own copy of the rule and
+  // no other screen did, which is why the copy is gone and the case is here (F-232).
+  expect(formatUnit("L*h**-1")).toBe("L·h\u207b\u00b9");
   expect(formatUnit("ug*h/L")).toBe("mcg·h/L");
   expect(formatUnit("mg")).toBe("mg");
   expect(formatUnit("percent")).toBe("%");
@@ -105,7 +114,12 @@ test("a unit inside a sentence the server wrote gets the app's spelling", () => 
   expect(unitsInText("two values: 72 umol/L and 80 umol/L")).toBe(
     "two values: 72 µmol/L and 80 µmol/L",
   );
-  expect(unitsInText("the number 80 ug/L")).toBe("the number 80 µg/L");
+  // Micrograms become mcg, NOT µg. This line used to assert "µg/L" and so enshrined the
+  // fault: the app's own ISMP rule is mcg and never µg, and formatUnit exists to enforce it,
+  // so prose writing µg/L contradicted the box beside it (F-229). The assertion was what was
+  // wrong here, not the behaviour it described.
+  expect(unitsInText("the number 80 ug/L")).toBe("the number 80 mcg/L");
+  expect(unitsInText("80 µg/L in a sentence")).toBe("80 mcg/L in a sentence");
   // Units that are already right, and words that merely start with u, are left alone.
   expect(unitsInText("fine at 5 mg/L")).toBe("fine at 5 mg/L");
   expect(unitsInText("80 µmol/L")).toBe("80 µmol/L");

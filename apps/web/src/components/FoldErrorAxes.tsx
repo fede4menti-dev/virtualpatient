@@ -18,8 +18,20 @@ const H = 320;
 // Left and bottom room for the tick labels. A four-digit label needs more than the 34 this
 // had: "1,000" came out as ",000" with its first glyph outside the viewBox.
 const M = 46;
+// Room to the LEFT of the box for the rotated y-axis title, so it is not drawn over the tick
+// labels. The plot itself is untouched: the margins stay equal, so the box stays square and
+// the 2-fold band stays a band of constant width. Widening the left margin instead would have
+// made the plot oblong and the half-and-double lines wrong, which is a worse fault than the
+// one being fixed. Before this the title sat at x=10 and "1,000", right-anchored at x=38,
+// reached back over it, so the tick could not be read (F-230).
+const TITLE_GUTTER = 20;
+const TITLE_X = -TITLE_GUTTER / 2;
 
 export interface FoldPoint {
+  /** Unique per point. The label is not: two arms of one study plot as two points, and
+   *  keying on the label made React drop one of them and log a duplicate-key error on every
+   *  load of /validate (F-230). */
+  readonly id: string;
   readonly label: string;
   readonly observed: number;
   readonly predicted: number;
@@ -39,9 +51,14 @@ function decades(points: readonly FoldPoint[]): { lo: number; count: number } {
 export function FoldErrorAxes({
   points = [],
   unit,
+  testId = "pvo-axes",
 }: {
   readonly points?: readonly FoldPoint[];
   readonly unit?: string;
+  /** Per-chart, so two charts on one page are separable. The page shows one per route
+   *  group and both carried "pvo-axes", which a spec had already papered over with
+   *  .first() rather than saying which chart it meant (F-230). */
+  readonly testId?: string;
 }) {
   const { lo, count } = decades(points);
   const span = W - 2 * M;
@@ -71,10 +88,10 @@ export function FoldErrorAxes({
       ". The dotted line is perfect agreement and the dashed lines are half and double."
     : "Empty plot: predicted against observed on log axes, with the line of perfect agreement and the two-fold lines drawn. No study has been added yet, so there are no points.";
   return (
-    <figure className="viz-root" data-testid="pvo-axes">
+    <figure className="viz-root" data-testid={testId}>
       {/* Scales down with its column: a fixed 320 px box pushed the page sideways on a phone. */}
       <svg
-        viewBox={`0 0 ${W} ${H}`}
+        viewBox={`${-TITLE_GUTTER} 0 ${W + TITLE_GUTTER} ${H}`}
         role="img"
         aria-label={label}
         className="block h-auto w-full max-w-80"
@@ -143,7 +160,7 @@ export function FoldErrorAxes({
         {points.map((p) => (
           // A point outside the band gets a ring as well as a different fill, so it is not
           // colour alone that marks it (SPEC §11.2).
-          <g key={p.label}>
+          <g key={p.id}>
             {p.outside && (
               <circle
                 cx={x(p.observed)}
@@ -165,10 +182,10 @@ export function FoldErrorAxes({
           Observed{unit ? ` (${unit})` : ""}
         </text>
         <text
-          x={10}
+          x={TITLE_X}
           y={H / 2}
           textAnchor="middle"
-          transform={`rotate(-90 10 ${H / 2})`}
+          transform={`rotate(-90 ${TITLE_X} ${H / 2})`}
           className="viz-tick"
         >
           Predicted{unit ? ` (${unit})` : ""}

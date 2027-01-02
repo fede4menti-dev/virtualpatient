@@ -21,6 +21,8 @@ The rules (ISMP list of error-prone abbreviations, symbols and dose designations
 import re
 from math import isfinite
 
+import pint
+
 DEFAULT_SIG = 3
 """Significant figures: the precision the engine's summaries carry."""
 
@@ -134,6 +136,21 @@ def quantity(  # units-ok: display value, its unit is the next argument
     if not u:
         return shown
     return f"{shown}%" if u == "%" else f"{shown} {u}"
+
+
+def pint_quantity(value: pint.Quantity) -> str:  # units-ok: reads the unit off its argument
+    """A pint quantity in the app's own spelling and rounding.
+
+    Not ``f"{q:~P}"``. pint's short pretty form writes micrograms as "µg" and years as "yr",
+    which this module's own rules replace with "mcg" and "years", and it prints the trailing
+    zero that ``number`` removes and no thousands separator. A saved report therefore spelled
+    the same dose differently from the screen that produced it, under a footer claiming
+    micrograms are never written as µg (F-006, F-231).
+
+    The unit is taken in pint's pretty short form, which writes "µmol/L" rather than the
+    spaced "µmol / L" of the plain short form, and then normalised here.
+    """
+    return quantity(float(value.magnitude), f"{value.units:~P}")
 
 
 def span(  # units-ok: display values, their unit is the next argument

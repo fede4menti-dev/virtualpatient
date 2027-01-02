@@ -17,7 +17,12 @@ import { EmptyState } from "../ui/EmptyState";
 import { TableScroller } from "../ui/TableScroller";
 import { FoldErrorAxes, type FoldPoint } from "../components/FoldErrorAxes";
 import { Formula, Frac, Var } from "../ui/Formula";
-import { formatCount, formatNumber } from "../ui/format";
+import {
+  formatCount,
+  formatNumber,
+  formatUnit,
+  unitsInText,
+} from "../ui/format";
 import { routeName } from "../ui/routeNames";
 import { Loading, Skeleton } from "../ui/Skeleton";
 
@@ -210,7 +215,9 @@ function DrugTable({
                   {validation && validation.drug === d.id ? (
                     <>
                       <td className="py-2 pr-4 tabular-nums">
-                        {formatCount(validation.arms.length)} into a vein
+                        {/* Not "into a vein": half these arms are oral, and this cell said
+                            otherwise for as long as the oral arms have existed (F-230). */}
+                        {armsByRoute(validation)}
                       </td>
                       <td className="py-2 pr-4 tabular-nums">
                         {formatNumber(validation.gmfe)}
@@ -383,15 +390,53 @@ function groupName(group: string): string {
   return GROUP_NAMES[group] ?? group;
 }
 
+/** "3 into a vein, 3 by mouth", from the groups the server reports. */
+function armsByRoute(result: ValidationResult): string {
+  return result.groups
+    .map(
+      (g) =>
+        `${formatCount(g.arms.length)} ${groupName(g.route_group).toLowerCase()}`,
+    )
+    .join(", ");
+}
+
+/**
+ * What has actually been compared, in a sentence, derived rather than written down.
+ *
+ * Every clause of the sentence this replaced had gone stale as arms were added: it named one
+ * route when there are two, three arms when there are six, and said "every arm came out within
+ * 2-fold" when one oral arm is 2.05-fold and the set as a whole fails the acceptance rule
+ * (F-230). A caution notice that overstates how well the model did is the worst place in the
+ * app for a number to be wrong, so nothing here is hard-coded.
+ */
+function comparisonSoFar(result: ValidationResult | null): string {
+  if (result === null)
+    return "Nothing has been compared with a measured level yet.";
+  const within = result.arms.filter((a) => a.within_two_fold).length;
+  const total = result.arms.length;
+  const how =
+    within === total
+      ? `all ${formatCount(total)} came out within 2-fold`
+      : `${formatCount(within)} of ${formatCount(total)} came out within 2-fold`;
+  const rule = result.accepted
+    ? "which meets the acceptance rule"
+    : "which does not meet the acceptance rule";
+  return (
+    `Observed exposure has been compared with the model for ${result.drug} ` +
+    `(${armsByRoute(result)}), and ${how}, ${rule}.`
+  );
+}
+
 /** One route group: its verdict, its figures, its plot and its arms. */
 function RouteGroup({ group }: { group: ValidationGroup }) {
   const points: FoldPoint[] = group.arms.map((a) => ({
+    id: a.arm_id,
     label: a.study,
     observed: a.observed,
     predicted: a.predicted,
     outside: !a.within_two_fold,
   }));
-  const unit = group.arms[0]?.unit ?? "";
+  const unit = formatUnit(group.arms[0]?.unit ?? "");
   const title = `pvo-group-${group.route_group}`;
   return (
     <section
@@ -472,7 +517,11 @@ function RouteGroup({ group }: { group: ValidationGroup }) {
       </dl>
 
       <div className="grid items-start gap-6 lg:grid-cols-[20rem_minmax(0,1fr)]">
-        <FoldErrorAxes points={points} unit={unit} />
+        <FoldErrorAxes
+          points={points}
+          unit={unit}
+          testId={`pvo-axes-${group.route_group}`}
+        />
         <TableScroller
           label={`each ${groupName(group.route_group).toLowerCase()} study arm, measured against predicted`}
         >
@@ -558,7 +607,7 @@ function RouteGroup({ group }: { group: ValidationGroup }) {
 }
 
 function Compared({ result }: { result: ValidationResult }) {
-  const unit = result.arms[0]?.unit ?? "";
+  const unit = formatUnit(result.arms[0]?.unit ?? "");
   const failing = result.groups.filter((g) => !g.accepted);
   return (
     <div className="space-y-8" data-testid="pvo-compared">
@@ -609,7 +658,11 @@ function Compared({ result }: { result: ValidationResult }) {
         <Var>F</Var> is 1 for a dose into a vein. For one swallowed it is the
         fraction absorbed times the share surviving the gut wall times the share
         surviving the liver, each taken from a measurement rather than fitted to
-        the arms below. {result.reference_body}
+        the arms below.{" "}
+        {/* Prose the server wrote, with the app's spelling for the units inside it: it says
+            "creatinine 70 umol/L", which is the wire's ASCII, not what a reader should see
+            beside a form labelled µmol/L (F-156, F-230). */}
+        {unitsInText(result.reference_body)}
       </p>
 
       {result.arms.some((a) => a.converted) && (
@@ -692,11 +745,12 @@ export function ValidationPage() {
         data-urgency="Caution"
         data-testid="validation-none"
       >
-        <strong>No drug model is validated yet.</strong> Observed exposure has
-        now been compared with the model for midazolam given into a vein, and
-        every arm came out within 2-fold. Three arms of one drug on one route is
-        not a validated model, so every result in the app is still capped at
-        grade D.
+        <strong>No drug model is validated yet.</strong>{" "}
+        {comparisonSoFar(
+          validation.kind === "ready" ? validation.result : null,
+        )}{" "}
+        One drug is not a validated model, so every result in the app is still
+        capped at grade D.
       </p>
 
       <section

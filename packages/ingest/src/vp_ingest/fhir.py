@@ -69,11 +69,61 @@ def _code(cc: object) -> str | None:
     return None
 
 
+NO_SUBJECT_NOTE = (
+    "This resource does not say which patient it belongs to. FHIR R4 allows the subject to be "
+    "left out, so the file is not malformed, but nothing in it ties this value to the person "
+    "you are about to accept it for. Check it against the report before accepting."
+)
+
+FOREIGN_SUBJECT = (
+    "names a different patient from the one in this bundle, so it was not offered. A file "
+    "holding more than one person's results is not imported as one record."
+)
+
+
+def _subject_id(r: dict[str, Any]) -> str | None:
+    """Which patient a resource says it is about, by the id in its reference.
+
+    Observation, Condition, MedicationStatement and MedicationRequest use ``subject``;
+    AllergyIntolerance uses ``patient``. A reference is "Patient/123" or a bare id, and either
+    form is reduced to the id here so the two can be compared.
+    """
+    for key in ("subject", "patient"):
+        node = r.get(key)
+        if isinstance(node, dict):
+            reference = node.get("reference")
+            if isinstance(reference, str) and reference.strip():
+                return reference.strip().rsplit("/", 1)[-1]
+    return None
+
+
+def _belongs_to(b: "_Builder", r: dict[str, Any], ref: str, the_patient: str | None) -> bool:
+    """Whether this resource may be offered, and what the reviewer is told about whose it is.
+
+    Sets the issues carried by every candidate the resource produces: none when it names the
+    bundle's patient, a warning when it names nobody. Returns False when it names someone else,
+    in which case it is listed as not read instead of being offered (F-234).
+    """
+    b.extra_issues = ()
+    if r.get("resourceType") == "Patient":
+        return True
+    said = _subject_id(r)
+    if said is None:
+        b.extra_issues = (Issue("NO_SUBJECT", Severity.WARNING, NO_SUBJECT_NOTE),)
+        return True
+    if the_patient is not None and said != the_patient:
+        b.unread.append(f"{ref} {FOREIGN_SUBJECT} (it names Patient/{said})")
+        return False
+    return True
+
+
 class _Builder:
     def __init__(self, document: str) -> None:
         self.document = document
         self.out: list[Candidate] = []
         self.unread: list[str] = []
+        self.extra_issues: tuple[Issue, ...] = ()
+        """Attached to every candidate the current resource produces."""
 
     def add(  # noqa: PLR0913
         self,
@@ -99,7 +149,7 @@ class _Builder:
                 extraction="structured",
                 confidence=1,
                 code=code,
-                issues=issues,
+                issues=issues + self.extra_issues,
             )
         )
 
@@ -181,14 +231,36 @@ def read_bundle(raw: bytes, document: str) -> tuple[list[Candidate], list[str]]:
         raise FhirError(f"not JSON: {e}") from e
     if not isinstance(bundle, dict) or bundle.get("resourceType") != "Bundle":
         raise FhirError("not a FHIR Bundle (resourceType must be 'Bundle')")
+    resources = [
+        entry.get("resource") if isinstance(entry, dict) else None
+        for entry in (bundle.get("entry") or [])
+    ]
+    # Whose record this is, before reading a single value out of it. Nothing here used to look
+    # at Observation.subject in either direction, so a bundle holding two people's results, or
+    # a result belonging to someone not in the bundle at all, was read as one patient's record
+    # and offered for acceptance unchecked (docs/FAULT_LIST.md F-234).
+    patient_ids = {
+        str(r["id"])
+        for r in resources
+        if isinstance(r, dict) and r.get("resourceType") == "Patient" and r.get("id") is not None
+    }
+    if len(patient_ids) > 1:
+        raise FhirError(
+            f"this bundle holds {len(patient_ids)} patients ({', '.join(sorted(patient_ids))}). "
+            "A record is imported for one person at a time, and nothing in the file says which "
+            "of them you meant. Split it and import each patient separately."
+        )
+    the_patient = next(iter(patient_ids), None)
+
     b = _Builder(document)
-    for i, entry in enumerate(bundle.get("entry") or []):
-        r = entry.get("resource") if isinstance(entry, dict) else None
+    for i, r in enumerate(resources):
         if not isinstance(r, dict):
             b.unread.append(f"entry {i}: no resource")
             continue
         rt = r.get("resourceType")
         ref = f"{rt}/{r.get('id', f'entry{i}')}"
+        if not _belongs_to(b, r, ref, the_patient):
+            continue
         if rt == "Patient":
             _patient(b, r, ref)
         elif rt == "Observation":

@@ -15,7 +15,12 @@ import { ASSUMPTIONS } from "../ui/assumptions";
 import { Num, type RangeHint } from "../ui/Field";
 import { TableScroller } from "../ui/TableScroller";
 import { FieldIssues, issuesSentence, useFieldIssues } from "../ui/fieldIssues";
-import { formatCount, formatNumber, unitsInText } from "../ui/format";
+import {
+  formatCount,
+  formatNumber,
+  formatUnit,
+  unitsInText,
+} from "../ui/format";
 import { routeName } from "../ui/routeNames";
 import { inputStamp, StaleBanner } from "../ui/StaleResult";
 
@@ -446,7 +451,10 @@ function PublishedEffectForm() {
                     <tr key={p.key}>
                       <td className="pr-3 font-mono text-xs">{p.key}</td>
                       <td className="vp-metric-value pr-3">
-                        {formatNumber(p.value)} {unitsInText(p.unit)}
+                        {/* formatUnit, not unitsInText: this is a bare unit, not prose, so
+                            pint's "yr" reached the screen where the app's rule says "years"
+                            (F-229). unitsInText stays on the locator below, which is prose. */}
+                        {formatNumber(p.value)} {formatUnit(p.unit)}
                       </td>
                       <td className="text-sm">
                         {unitsInText(p.source_locator)}
@@ -531,9 +539,36 @@ function inDays(hints: readonly RangeHint[] | undefined): RangeHint[] {
     .map((h) => ({
       ...h,
       unit: "days",
-      low: h.low === undefined ? undefined : h.low / HOURS_IN_DAY,
-      high: h.high === undefined ? undefined : h.high / HOURS_IN_DAY,
+      low:
+        h.low === undefined ? undefined : inwards(h.low / HOURS_IN_DAY, "up"),
+      high:
+        h.high === undefined
+          ? undefined
+          : inwards(h.high / HOURS_IN_DAY, "down"),
     }));
+}
+
+const BOUND_FIGURES = 4; // literal-ok: how many significant figures a converted bound keeps
+
+/**
+ * A converted bound, rounded INWARDS so the stated range never promises more than the server
+ * allows.
+ *
+ * The server's floor of 1 hour is 1/24 of a day, which in binary is 0.041666666666666664, and
+ * the field prints a sourced bound exactly, on purpose, so that a published band is never
+ * quietly rounded. A converted bound is not a published one: it is this screen's own
+ * arithmetic, and printing seventeen digits of it claimed a precision the conversion does not
+ * have (F-229). Rounding the floor up and the ceiling down keeps the printed range inside the
+ * accepted one, so a value the box says it will take is a value the server takes.
+ */
+function inwards(value: number, towards: "up" | "down"): number {
+  if (value === 0) return 0;
+  const scale = Math.pow(
+    10,
+    BOUND_FIGURES - 1 - Math.floor(Math.log10(Math.abs(value))),
+  );
+  const shifted = value * scale;
+  return (towards === "up" ? Math.ceil(shifted) : Math.floor(shifted)) / scale;
 }
 
 /**

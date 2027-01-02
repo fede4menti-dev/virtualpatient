@@ -2150,3 +2150,132 @@ them look like ideas rather than faults.
   on mutation. The level-time fault needed its own test, since the units agreed and only the
   bound was wrong; it checks the binding rather than the text, after the first version of it
   was tripped by the explanatory comment beside the box.
+
+* **F-229. The one unit formatter had two holes, and a test held one of them open.** The rule
+  that rewrites a unit for display handled ``**2`` and ``**3`` and no other power, so the
+  Mosteller divisor, which is in ``m**4``, came out as ``m··4``: the power fell through to the
+  multiplication rule and became two middle dots. This was recorded as F-051 and again as F-092
+  and ticked Fixed in both. It is now every power, sign included.
+
+  The second hole was the rewriter for units inside a sentence the server wrote. It folded
+  micrograms into the micromole rule and so wrote "µg/L" into prose, the exact spelling the
+  other formatter exists to remove, in the same sentence as a box labelled mcg/L. Its own test
+  asserted that behaviour, which is why no check caught it: the assertion was what was wrong,
+  not the code it described. The app's stated rule is mcg and never µg, so the test now says
+  that. A second defect came out of fixing it: ``\b`` never matches before "µ", which is not a
+  word character, so an already-Greek "µg/L" slipped through the new rule untouched.
+
+* **F-230. The validation screen said six things about itself, and three were untrue.** The
+  caution notice named one route when there are two, three arms when there are six, and said
+  "every arm came out within 2-fold" when one oral arm is 2.05-fold and the set as a whole
+  fails the acceptance rule. The drug table said "N into a vein" for arms that are half oral.
+  The home page said "no prediction has been compared with a measured blood level", which the
+  same app's validation screen contradicts. The published-effect model's grade reason ended
+  "so its accuracy here is unknown", when one prediction from it has been checked and came out
+  within 1.5-fold.
+
+  A caution notice that overstates how well a model did is the worst place in the app for a
+  number to be wrong, so none of it is written down any more: every clause is derived from the
+  data the screen is showing. The grade reason now says what was compared, against what, and
+  why one point is not a validation set.
+
+  Three smaller faults on the same screen: the chart keyed its points on the study name, so two
+  arms of one study logged a duplicate-key error on every load and React dropped one of them; the
+  y-axis title sat where the widest tick label is drawn and covered it, which the viewBox now
+  leaves room for (widening the margin instead would have made the plot oblong and the
+  half-and-double lines wrong, a worse fault than the one being fixed); and both charts carried
+  the same test id, which a spec had already worked around with ``.first()`` rather than saying
+  which chart it meant. Correcting that nearly reversed the test: ``.first()`` was the
+  intravenous chart, not the oral one.
+
+* **F-231. A saved report spelled the same dose differently from the screen that produced it.**
+  The report formatted the request's quantities with pint's own ``f"{q:~P}"``, which writes
+  micrograms as "µg", years as "yr", a trailing zero the rounding rule removes and no thousands
+  separator. The footer on that same page says micrograms are never written as µg. F-006
+  recorded this and ticked it Fixed, having fixed the response side and not the request side.
+  The derived-values endpoint had it too, printing "70.0 kg" beside a screen reading "70 kg".
+
+  There is now one helper for a pint quantity, in the display module both halves of the product
+  already share, and the display tests hold each case with pint's own output beside it, so the
+  difference is the point of the test rather than a coincidence. The population-model refusal
+  turned out to be fine: the API rewords it in the screen's own units before it is shown.
+
+  Fixing the derived one exposed another: the helper's argument is optional, which the checker
+  could not see through a dict comprehension, so the old f-string would have printed the word
+  "None". The ``type: ignore`` that hid it is gone.
+
+* **F-232. The Evidence screen could not name two thirds of what the server sends it.** Its
+  table of source kinds held four entries against the server's nine, so a value quoted from a
+  regulator's product information, a published dataset or a book showed the raw wire id:
+  "fda_label", "uk_smpc", "dataset". One of its four, "label", is not a server kind at all: it
+  is a leftover of F-200, which corrected the same word in the draft model and the database and
+  left the third copy on the screen. The three regulators are now named separately, because
+  which regulator approved a product information is the point of recording it.
+
+  Two records also carried pint's long form, "hour * microgram / liter", which parses to exactly
+  the same quantity as "ug*h/L", so no value was wrong; what was wrong is that no screen
+  shortens a spelled-out name, so one column read "hour * microgram / liter" where its other
+  rows read "mcg·h/L". The knowledge base now refuses a unit with whitespace or a spelled-out
+  name at load, where there is one loader and many screens. The first version of that rule also
+  refused "L/day" and "1/day", which are already the short spelling, and took eight correct
+  records with it.
+
+  The screen had its own copy of the exponent rule, which is how the negative power came to be
+  handled there and nowhere else. The copy is gone and the rule is in the shared formatter.
+
+* **F-233. Five fields were not kept across a tab switch, and one of them made a correct
+  result look wrong.** The panels are mounted one at a time, so a screen's answers live in
+  ``useKept`` rather than in the panel. The doctor screen's route and infusion length, and the
+  interactions screen's drug, route and infusion length, were plain ``useState``, so leaving
+  the tab and coming back emptied exactly those while every other box survived.
+
+  On the interactions screen that leaves a form that looks filled in and cannot be run: with
+  no drug, no route is offered at all. On the doctor screen it is worse than losing the value.
+  The screen compares the form against the inputs it last ran, to say when a result no longer
+  describes the patient on screen. With the route cleared the two no longer matched, so a
+  reader who switched tab to read the whole-body panel came back to a correct result marked
+  "from the previous inputs. Run it again to bring them up to date." The advice was wrong and
+  the result was fine.
+
+  The interactions screen's Clear also left the route and the infusion length behind, so
+  emptying the form could leave an infusion length box with no route chosen for it to belong
+  to.
+
+  Worth recording about the tests rather than the code: the first version of the Clear test
+  passed against the unfixed code, because the example it filled the form from sets no route,
+  so there was nothing to leave behind. The second version caught the route and still missed
+  the length, because the length's box is only rendered once a route is chosen, so checking
+  that it was absent said nothing. Both halves are now exercised by choosing a route, clearing,
+  and choosing a route again; dropping either line of the fix now fails with the stale value
+  printed.
+
+* **F-234. The FHIR reader never asked whose results it was reading.** Nothing looked at
+  ``Observation.subject`` in either direction, so a bundle holding two people's results was read
+  as one patient's record and the second person's creatinine was offered for acceptance with
+  nothing saying it was not theirs. A result belonging to somebody not in the bundle at all was
+  offered the same way. For a tool whose whole job is to take values into a patient's record,
+  that is the worst class of fault on this list: a correct number about the wrong person.
+
+  Three rules now, and the difference between them matters:
+
+  * **More than one patient in the bundle**: the whole file is refused. Not "take the first
+    one": nothing in the file says which of them the reader meant, and guessing is the fault.
+  * **A resource naming a different patient**: not offered, and listed under what was not read,
+    naming the patient it does belong to.
+  * **A resource naming nobody**: offered, with a warning on the value itself. R4 allows the
+    subject to be left out, so refusing it would reject legal FHIR; accepting it silently is
+    what must not happen.
+
+  Both reference forms count as the same patient, "p1" and "Patient/p1", and
+  ``AllergyIntolerance`` is read too, which names its patient in ``patient`` rather than
+  ``subject``.
+
+  Every fixture in the tests omitted the subject, which is legal but not what a real extract
+  looks like, and is how a field nothing read came to look covered. They now carry one, and a
+  test builds the other two cases on purpose. All four parts of the fix were checked by breaking
+  them one at a time.
+
+  Separately, the import review said "1 line in this file was not used" when the PDF reader had
+  skipped fifty: the list it counts holds one entry per thing skipped, and that reader writes
+  one entry per page covering every line on it. The sentence now describes what it counts, and
+  each entry still carries its own count where it has one.

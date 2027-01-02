@@ -79,33 +79,16 @@ type State =
 const typeLabel = (t: string) => t.replace(/_/g, " ");
 /** The longest search the records endpoint accepts (vp_api.evidence._query). */
 const SEARCH_MAX = 200;
-const SUPERSCRIPT: Record<string, string> = {
-  "0": "\u2070",
-  "1": "\u00b9",
-  "2": "\u00b2",
-  "3": "\u00b3",
-  "4": "\u2074",
-  "5": "\u2075",
-  "6": "\u2076",
-  "7": "\u2077",
-  "8": "\u2078",
-  "9": "\u2079",
-};
 const unitLabel = (u: string) =>
   u === "dimensionless"
     ? "(no unit)"
     : // One spelling of the micro prefix across the product: this column printed the wire's
       // "umol/L" beside screens that write "µmol/L" for the same quantity (F-092).
-      formatUnit(u)
-        // Any exponent, not only 2 and 3: a fourth power used to leave its ** behind, which the
-        // next rule then turned into two middle dots (docs/FAULT_LIST.md F-051).
-        .replace(
-          /\*\*(-?)(\d+)/g,
-          (_m: string, sign: string, digits: string) =>
-            (sign ? "\u207b" : "") +
-            [...digits].map((d) => SUPERSCRIPT[d] ?? d).join(""),
-        )
-        .replace(/\s*\*\s*/g, "\u00b7");
+      //
+      // The exponent and multiplication rules this used to chain on afterwards now live in
+      // formatUnit, where every screen gets them. Keeping a second copy here was how the
+      // negative exponent came to be handled on one screen and nowhere else (F-232).
+      formatUnit(u);
 
 const CHECK_LABEL: Record<string, string> = {
   primary_text: "read in the primary source",
@@ -258,11 +241,32 @@ function useRecordTypes(): TypeCount[] {
   return types;
 }
 
+/**
+ * Every source kind the server can serve, in the reader's words.
+ *
+ * It had four entries, one of which ("label") is not a kind the server has, so a record from
+ * a regulator's product information, a published dataset or a book showed the raw wire id:
+ * "fda_label", "uk_smpc", "dataset". The list is the one in
+ * packages/evidence/src/vp_evidence/drafts.py, word for word, and
+ * tools/tests/test_web_source_kinds_sync.py fails if the two drift apart (F-232).
+ *
+ * The two entries that were already here keep their exact wording: the fault was the seven
+ * that were missing, and renaming the other two only moved a passing test.
+ *
+ * The three regulators are named separately rather than lumped into "regulatory label",
+ * because which regulator approved a product information is the point of recording it: a UK
+ * reader is being told whether the value comes from their own regulator or another's (Q2).
+ */
 const SOURCE_KIND: Record<string, string> = {
   doi: "DOI (journal article)",
   pmid: "PubMed record",
-  label: "Regulatory label",
+  uk_smpc: "UK summary of product characteristics",
+  ema_epar: "European public assessment report",
+  fda_label: "FDA product label",
   guideline: "Guideline",
+  dataset: "Published dataset",
+  book: "Book",
+  test_fixture: "Test fixture, not a real source",
 };
 const kindLabel = (k: string) => SOURCE_KIND[k] ?? k;
 

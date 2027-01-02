@@ -7,9 +7,11 @@ number the screen did not.
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
+import pint
+
 from vp_api.ranges import RangesResponse, outside_notes
 from vp_reporting import Band, Citation, Range, Report
-from vp_reporting.display import number, quantity, span
+from vp_reporting.display import number, pint_quantity, quantity, span
 
 if TYPE_CHECKING:
     from vp_api.clinician import ClinicianRequest, ClinicianResponse
@@ -31,6 +33,10 @@ NO_SAFETY_CHECKS = (
 
 def _q(v: float, unit: str) -> str:  # units-ok: display formatting, unit given alongside
     return quantity(v, unit)
+
+
+def _pq(value: "pint.Quantity") -> str:  # units-ok: reads the unit off its argument
+    return pint_quantity(value)
 
 
 def _out_of_range(req: "ClinicianRequest", ranges: RangesResponse | None) -> list[str]:
@@ -71,18 +77,18 @@ def to_report(
     regimen = [
         ("Drug", res.drug),
         ("Route", ROUTE_NAMES.get(req.route, req.route)),
-        ("Dose", f"{req.dose:~P}"),
+        ("Dose", _pq(req.dose)),
         ("Number of doses", str(req.number_of_doses)),
     ]
     if req.interval is not None:
-        regimen.append(("Time between doses", f"{req.interval:~P}"))
+        regimen.append(("Time between doses", _pq(req.interval)))
     if req.infusion_duration is not None:
-        regimen.append(("Infusion duration (each dose)", f"{req.infusion_duration:~P}"))
+        regimen.append(("Infusion duration (each dose)", _pq(req.infusion_duration)))
     k = res.kidney
     patient = [
         ("Sex", req.sex),
-        ("Age", f"{req.age:~P}"),
-        ("Serum creatinine", f"{req.creatinine:~P}"),
+        ("Age", _pq(req.age)),
+        ("Serum creatinine", _pq(req.creatinine)),
         ("eGFR", f"{_q(k.egfr_ml_min_173, 'mL/min/1.73m^2')} ({k.formula})"),
         ("Checklist", "none of the exclusions apply (confirmed by the user)"),
         ("Body used", res.body_note),

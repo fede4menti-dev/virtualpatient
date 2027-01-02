@@ -69,7 +69,17 @@ export function formatCount(value: number): string {
   );
 }
 
-const UNIT_WORDS: [RegExp, string][] = [
+const SUPERSCRIPT_DIGITS =
+  "\u2070\u00b9\u00b2\u00b3\u2074\u2075\u2076\u2077\u2078\u2079";
+
+/** "12" to "¹²", and "-1" to "⁻¹", for any power pint writes with "**". */
+function superscript(digits: string): string {
+  return [...digits]
+    .map((d) => (d === "-" ? "\u207b" : (SUPERSCRIPT_DIGITS[Number(d)] ?? d)))
+    .join("");
+}
+
+const UNIT_WORDS: [RegExp, string | ((m: string, d: string) => string)][] = [
   // mcg, never µg / μg / ug (ISMP).
   [/(^|[^a-zA-Z])(?:µ|μ|u)g(?![a-zA-Z])/g, "$1mcg"],
   // units, never U or IU.
@@ -77,9 +87,9 @@ const UNIT_WORDS: [RegExp, string][] = [
   // micromol: the wire's ASCII "umol" becomes µmol (not on the ISMP list; the UK unit for creatinine).
   [/(^|[^a-zA-Z])umol(?![a-zA-Z])/g, "$1µmol"],
   // Powers first: pint writes a square metre as "m**2", and the multiplication rule below
-  // would otherwise leave "m··2" (F-093).
-  [/\*\*2/g, "²"],
-  [/\*\*3/g, "³"],
+  // would otherwise leave "m··2" (F-093). Every power, not just 2 and 3: the Mosteller
+  // divisor is in m**4 and came out as "m··4" for two fixes running (F-051, F-092, F-229).
+  [/\*\*(-?\d+)/g, (_m: string, digits: string) => superscript(digits)],
   [/\*/g, "·"],
   // Powers as superscripts, and a space between a body-surface number and its unit: 1.73 m².
   [/\^2/g, "²"],
@@ -95,7 +105,9 @@ const UNIT_WORDS: [RegExp, string][] = [
 /** Display form of a unit string from the API (which uses plain ASCII). */
 export function formatUnit(unit: string): string {
   let u = unit.trim();
-  for (const [re, to] of UNIT_WORDS) u = u.replace(re, to);
+  for (const [re, to] of UNIT_WORDS) {
+    u = typeof to === "string" ? u.replace(re, to) : u.replace(re, to);
+  }
   return u;
 }
 
@@ -118,9 +130,22 @@ export function plusMinusInText(text: string): string {
 }
 
 export function unitsInText(text: string): string {
-  return text.replace(
-    /\b(?:u|µ|μ)(mol|g)\/(L|dL|mL|kg|h)\b/g,
-    (_m, what: string, per: string) => `µ${what}/${per}`,
+  return (
+    text
+      // (^|[^a-zA-Z]) rather than \b: µ is not a word character, so \b never matches before
+      // it and an already-Greek "µg/L" slipped through untouched.
+      // Micromoles keep the mu: not on the ISMP list, and the UK unit for creatinine.
+      .replace(
+        /(^|[^a-zA-Z])(?:u|µ|μ)mol\/(L|dL|mL|kg|h)(?![a-zA-Z])/g,
+        (_m, before: string, per: string) => `${before}µmol/${per}`,
+      )
+      // Micrograms do NOT. This used to fold "g" into the rule above and write "µg/L" into
+      // prose, the exact spelling formatUnit exists to remove and that ISMP forbids, in the
+      // same sentence as a box labelled mcg/L (F-229).
+      .replace(
+        /(^|[^a-zA-Z])(?:u|µ|μ)g\/(L|dL|mL|kg|h)(?![a-zA-Z])/g,
+        (_m, before: string, per: string) => `${before}mcg/${per}`,
+      )
   );
 }
 

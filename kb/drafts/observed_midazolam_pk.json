@@ -68,7 +68,7 @@
       "key": "midazolam_observed.gorski_1998_iv_infusion_auc",
       "entity_type": "other",
       "value": "127.0",
-      "unit": "hour * microgram / liter",
+      "unit": "ug*h/L",
       "dimension": "[mass] * [time] / [length] ** 3",
       "population": {
         "age_group": "adult",
@@ -95,7 +95,7 @@
       "key": "midazolam_observed.smith_1981_iv_bolus_auc",
       "entity_type": "other",
       "value": "190.3",
-      "unit": "hour * microgram / liter",
+      "unit": "ug*h/L",
       "dimension": "[mass] * [time] / [length] ** 3",
       "population": {
         "age_group": "adult",
@@ -121,7 +121,7 @@
       "key": "midazolam_observed.smith_1981_iv_bolus_cmax",
       "entity_type": "other",
       "value": "112.6",
-      "unit": "microgram / liter",
+      "unit": "ug/L",
       "dimension": "[mass] / [length] ** 3",
       "population": {
         "age_group": "adult",
@@ -147,7 +147,7 @@
       "key": "midazolam_observed.heizmann_1983_iv_bolus_auc",
       "entity_type": "other",
       "value": "550.0",
-      "unit": "hour * microgram / liter",
+      "unit": "ug*h/L",
       "dimension": "[mass] * [time] / [length] ** 3",
       "population": {
         "age_group": "adult",
@@ -172,7 +172,7 @@
       "key": "midazolam_observed.chung_2006_oral_auc",
       "entity_type": "other",
       "value": "49.0",
-      "unit": "hour * microgram / liter",
+      "unit": "ug*h/L",
       "dimension": "[mass] * [time] / [length] ** 3",
       "population": {
         "age_group": "adult",
@@ -199,7 +199,7 @@
       "key": "midazolam_observed.chung_2006_oral_cmax",
       "entity_type": "other",
       "value": "23.0",
-      "unit": "microgram / liter",
+      "unit": "ug/L",
       "dimension": "[mass] / [length] ** 3",
       "population": {
         "age_group": "adult",
@@ -226,7 +226,7 @@
       "key": "midazolam_observed.smith_1981_oral_auc",
       "entity_type": "other",
       "value": "135.6",
-      "unit": "hour * microgram / liter",
+      "unit": "ug*h/L",
       "dimension": "[mass] * [time] / [length] ** 3",
       "population": {
         "age_group": "adult",
@@ -253,7 +253,7 @@
       "key": "midazolam_observed.smith_1981_oral_cmax",
       "entity_type": "other",
       "value": "60.0",
-      "unit": "microgram / liter",
+      "unit": "ug/L",
       "dimension": "[mass] / [length] ** 3",
       "population": {
         "age_group": "adult",
@@ -280,7 +280,7 @@
       "key": "midazolam_observed.heizmann_1983_oral_10mg_auc",
       "entity_type": "other",
       "value": "188.0",
-      "unit": "hour * microgram / liter",
+      "unit": "ug*h/L",
       "dimension": "[mass] * [time] / [length] ** 3",
       "population": {
         "age_group": "adult",
@@ -306,7 +306,7 @@
       "key": "midazolam_observed.heizmann_1983_oral_10mg_cmax",
       "entity_type": "other",
       "value": "137.8",
-      "unit": "microgram / liter",
+      "unit": "ug/L",
       "dimension": "[mass] / [length] ** 3",
       "population": {
         "age_group": "adult",
@@ -332,7 +332,7 @@
       "key": "midazolam_observed.heizmann_1983_oral_20mg_auc",
       "entity_type": "other",
       "value": "437.0",
-      "unit": "hour * microgram / liter",
+      "unit": "ug*h/L",
       "dimension": "[mass] * [time] / [length] ** 3",
       "population": {
         "age_group": "adult",
@@ -358,7 +358,7 @@
       "key": "midazolam_observed.heizmann_1983_oral_20mg_cmax",
       "entity_type": "other",
       "value": "263.8",
-      "unit": "microgram / liter",
+      "unit": "ug/L",
       "dimension": "[mass] / [length] ** 3",
       "population": {
         "age_group": "adult",

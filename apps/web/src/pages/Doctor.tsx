@@ -110,10 +110,18 @@ function DoctorForm() {
   const [excl, setExcl] = useKept<Exclusion[]>("doctor.excl", []);
   const [none, setNone] = useKept("doctor.none", false);
   const [drug, setDrug] = useKept("doctor.drug", prefill?.drug ?? "");
-  const [route, setRoute] = useState<ClinicianRequest["route"] | null>(
+  // useKept, like every other field on this screen. These two were plain useState, so
+  // switching to another tab and back cleared the route and the infusion length while the
+  // rest of the form survived: the screen then compared a filled form against the result it
+  // had and branded a correct result "out of date" (F-233).
+  const [route, setRoute] = useKept<ClinicianRequest["route"] | null>(
+    "doctor.route",
     prefill?.route ?? null,
   );
-  const [duration, setDuration] = useState(prefill?.durationMinutes ?? "");
+  const [duration, setDuration] = useKept(
+    "doctor.duration",
+    prefill?.durationMinutes ?? "",
+  );
   const [dose, setDose] = useKept("doctor.dose", prefill?.dose ?? "");
   const [doses, setDoses] = useKept("doctor.doses", prefill?.doses ?? "1");
   const [interval, setInterval] = useKept(

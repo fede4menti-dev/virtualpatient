@@ -200,12 +200,19 @@ function InteractionForm() {
   const [drugs, setDrugs] = useState<DrugInfo[] | string | null>(null);
   const [allRoutes, setAllRoutes] = useState<RouteListing[]>([]);
   const ranges = useRanges();
-  const [drug, setDrug] = useState("");
+  // Kept across tab switches, like the rest of this form. These three were plain useState,
+  // so leaving the tab and coming back emptied the drug, the route and the infusion length
+  // while every other box survived, leaving a form that looked filled in and could not be
+  // run (F-233).
+  const [drug, setDrug] = useKept("interaction.drug", "");
   // The victim is simulated on a route like any other result. This screen used to send
   // iv_bolus whatever the drug offered, so an oral interaction could not be asked for at all
   // even once the server answered them (F-219).
-  const [route, setRoute] = useState<ClinicianRequest["route"] | null>(null);
-  const [duration, setDuration] = useState("");
+  const [route, setRoute] = useKept<ClinicianRequest["route"] | null>(
+    "interaction.route",
+    null,
+  );
+  const [duration, setDuration] = useKept("interaction.duration", "");
   // Kept across tab switches: see src/shell/keptState.ts.
   const [sex, setSex] = useKept<"female" | "male" | null>(
     "interaction.sex",
@@ -799,6 +806,10 @@ function InteractionForm() {
               abort.current?.abort();
               setSex(null);
               setDrug("");
+              // Clear left these two behind, so emptying the form could leave an infusion
+              // length box with no route chosen for it to belong to (F-233).
+              setRoute(null);
+              setDuration("");
               setVictim(VICTIM);
               setEnzymes([emptyEnzyme()]);
               setMedicines([emptyMedicine()]);

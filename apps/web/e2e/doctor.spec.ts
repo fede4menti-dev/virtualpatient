@@ -573,3 +573,49 @@ test("the window a whole course must fit inside is stated before the run", async
   await expect(field).toContainText("232");
   await expect(field).toContainText("8,760");
 });
+
+test("the route and the infusion length survive a trip to another tab", async ({
+  page,
+}) => {
+  // Covers: REQ-086
+  //
+  // Every other box on this screen was kept across a tab switch and these two were not, so
+  // coming back showed a form that looked complete with no route chosen. Worse, the screen
+  // compares the form against the inputs it last ran: with the route cleared it decided the
+  // form had changed and marked a correct result "out of date" (F-233).
+  await open(page);
+  await fill(page, { skipRoute: true });
+  await page.getByRole("radio", { name: "Intravenous infusion" }).check();
+  await page.getByLabel("Infusion duration (each dose)").fill("30");
+
+  await page.getByRole("tab", { name: "Whole body (expert)" }).click();
+  await page.getByRole("tab", { name: "Doctor screen" }).click();
+
+  await expect(
+    page.getByRole("radio", { name: "Intravenous infusion" }),
+  ).toBeChecked();
+  await expect(page.getByLabel("Infusion duration (each dose)")).toHaveValue(
+    "30",
+  );
+  // And the rest of the form, so this is a check that nothing regressed, not that one box
+  // was special-cased.
+  await expect(page.getByLabel("Age (years)")).toHaveValue("30");
+  await expect(page.getByLabel("Dose (mg)")).toHaveValue("1");
+});
+
+test("a result is not called out of date just because the reader changed tab", async ({
+  page,
+}) => {
+  // Covers: REQ-086
+  await open(page);
+  await fill(page);
+  await page.getByRole("button", { name: "Simulate" }).click();
+  await expect(page.getByTestId("doctor-results")).toBeVisible();
+  await expect(page.getByTestId("stale-result")).toHaveCount(0);
+
+  await page.getByRole("tab", { name: "Whole body (expert)" }).click();
+  await page.getByRole("tab", { name: "Doctor screen" }).click();
+
+  await expect(page.getByTestId("doctor-results")).toBeVisible();
+  await expect(page.getByTestId("stale-result")).toHaveCount(0);
+});

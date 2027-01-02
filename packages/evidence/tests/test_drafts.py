@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from vp_evidence.drafts import CheckBasis, DraftBundle, load_bundle
+from vp_evidence.drafts import CheckBasis, DraftBundle, DraftRecord, load_bundle
 
 BUNDLE = Path(__file__).resolve().parents[3] / "kb" / "drafts" / "patient_equations.json"
 
@@ -75,3 +75,42 @@ def test_non_numeric_value_is_rejected() -> None:
     d["records"][0]["value"] = "about 140"
     with pytest.raises(ValidationError, match="decimal"):
         DraftBundle.model_validate(d)
+
+
+def test_a_unit_spelled_out_in_words_is_rejected() -> None:
+    """Covers: REQ-003
+
+    Two records carried pint's long form, "hour * microgram / liter". pint parses it to
+    exactly the same quantity as "ug*h/L", so no value was wrong; what was wrong is that no
+    screen's unit formatter shortens a spelled-out name, so the Evidence screen printed
+    "hour * microgram / liter" in a column whose other rows read "mcg·h/L"
+    (docs/FAULT_LIST.md F-232).
+    """
+    d = raw()
+    d["records"][0]["unit"] = "hour * microgram / liter"
+    with pytest.raises(ValidationError, match="whitespace"):
+        DraftBundle.model_validate(d)
+
+
+def test_a_spelled_out_unit_without_spaces_is_rejected_too() -> None:
+    """Covers: REQ-003
+
+    The whitespace rule alone would let a single long word through.
+    """
+    d = raw()
+    d["records"][0]["unit"] = "liter"
+    with pytest.raises(ValidationError, match="spells out liter"):
+        DraftBundle.model_validate(d)
+
+
+@pytest.mark.parametrize("unit_text", ["1/day", "L/day", "mL/min", "mg*h/L", "years"])
+def test_units_that_are_already_short_are_left_alone(unit_text: str) -> None:
+    """Covers: REQ-003
+
+    "day", "week" and "year" ARE the short spelling: there is no shorter one in use, so a
+    rule that refuses them refuses correct records. A first version of this check did exactly
+    that, to eight records that had nothing wrong with them.
+    """
+    # The validator is asked directly, so a refusal for some other reason (the dimension
+    # check, say) cannot be mistaken for this rule firing.
+    assert DraftRecord._unit_is_written_the_way_the_app_writes_it(unit_text) == unit_text

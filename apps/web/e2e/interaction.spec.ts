@@ -441,6 +441,12 @@ test("Clear empties the whole tab, after asking", async ({ page }) => {
   await page.getByTestId("interaction-example").click();
   await expect(page.getByLabel("Age (years)")).not.toHaveValue("");
 
+  // A route and an infusion length, chosen here rather than by the example, which sets
+  // neither: without them Clear has nothing to leave behind and the check below passes
+  // whether or not Clear forgets the route.
+  await page.getByTestId("int-route-iv_infusion").getByRole("radio").check();
+  await page.getByLabel("Infusion duration (each dose)").fill("45");
+
   page.once("dialog", (d) => void d.dismiss());
   await page.getByTestId("interaction-clear").click();
   await expect(page.getByLabel("Age (years)")).not.toHaveValue("");
@@ -449,6 +455,52 @@ test("Clear empties the whole tab, after asking", async ({ page }) => {
   await page.getByTestId("interaction-clear").click();
   await expect(page.getByLabel("Age (years)")).toHaveValue("");
   await expect(page.getByTestId("int-drug")).toHaveValue("");
+  // No drug means no routes offered, so they are gone rather than merely unchecked.
+  for (const r of ["iv_bolus", "iv_infusion", "oral"]) {
+    await expect(page.getByTestId(`int-route-${r}`)).toHaveCount(0);
+  }
+  // And nothing is kept behind them: choosing a drug again must not bring the old route
+  // back with it. Clear used to leave the route set, so an infusion length box could
+  // reappear with no route chosen for it to belong to (F-233).
+  await page.getByTestId("int-drug").selectOption("midazolam");
+  for (const r of ["iv_bolus", "iv_infusion", "oral"]) {
+    await expect(
+      page.getByTestId(`int-route-${r}`).getByRole("radio"),
+    ).not.toBeChecked();
+  }
+  await expect(page.getByLabel("Infusion duration (each dose)")).toHaveCount(0);
+  // Nor the infusion length. It only reappears once a route is chosen again, so checking
+  // for its absence alone said nothing: the box has to be asked for before it can be seen
+  // to be stale.
+  await page.getByTestId("int-route-iv_infusion").getByRole("radio").check();
+  await expect(page.getByLabel("Infusion duration (each dose)")).toHaveValue(
+    "",
+  );
+});
+
+test("the drug, route and infusion length survive a trip to another tab", async ({
+  page,
+}) => {
+  // Covers: REQ-086
+  //
+  // These three were plain useState while the rest of the form was kept, so coming back to
+  // the tab left a form that looked filled in and could not be run: the drug was empty, so
+  // no route was offered at all (F-233).
+  await open(page, fakeResult());
+  await page.getByTestId("int-drug").selectOption("midazolam");
+  await page.getByTestId("int-route-iv_infusion").getByRole("radio").check();
+  await page.getByLabel("Infusion duration (each dose)").fill("45");
+
+  await page.getByRole("tab", { name: "Doctor screen" }).click();
+  await page.getByRole("tab", { name: "Interactions (expert)" }).click();
+
+  await expect(page.getByTestId("int-drug")).toHaveValue("midazolam");
+  await expect(
+    page.getByTestId("int-route-iv_infusion").getByRole("radio"),
+  ).toBeChecked();
+  await expect(page.getByLabel("Infusion duration (each dose)")).toHaveValue(
+    "45",
+  );
 });
 
 test("number of doses takes whole numbers only, and shows what is accepted", async ({

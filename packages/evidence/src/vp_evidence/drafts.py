@@ -16,6 +16,7 @@ Values are kept as decimal text so no float rounding happens before the database
 """
 
 import json
+import re
 import uuid
 from decimal import Decimal, InvalidOperation
 from enum import StrEnum
@@ -30,6 +31,32 @@ from vp_units import Dimension, UnitsError, quantity
 
 BUNDLE_NAMESPACE = uuid.UUID("6f1c3a52-7d0e-4b8e-9a51-2f0c9d4e8b17")
 """Namespace for deterministic record ids: uuid5(namespace, record key)."""
+
+
+#: Unit names spelled out in full, which pint writes and no screen's formatter shortens.
+#:
+#: Only words that HAVE a shorter spelling in use here. "day", "week" and "year" are not on the
+#: list and must not be: they are already the short form, so "L/day" and "1/day" are correct as
+#: written, and a first version of this rule refused eight records that had nothing wrong with
+#: them.
+_LONG_UNIT_WORDS = (
+    "gram",
+    "hour",
+    "kilogram",
+    "liter",
+    "litre",
+    "meter",
+    "metre",
+    "microgram",
+    "micromole",
+    "milligram",
+    "milliliter",
+    "millilitre",
+    "minute",
+    "mole",
+    "nanogram",
+    "second",
+)
 
 
 class CheckBasis(StrEnum):
@@ -58,7 +85,7 @@ class DraftSource(BaseModel):
     in migration 0001 takes this list and nothing else, and the importer passes the kind
     through untouched. When the two lists differed, a draft could load, validate and pass
     every test that did not touch a database, then fail at import with a row dump instead
-    of a filename (docs/FAULT_LIST.md F-200). packages/evidence/tests/test_draft_source_kinds.py
+    of a filename (docs/FAULT_LIST.md F-200). packages/evidence/tests/test_draft_vocabularies.py
     fails if they drift apart again.
 
     A regulator's approved product information is `fda_label`, `ema_epar` or `uk_smpc` by
@@ -111,6 +138,38 @@ class DraftRecord(BaseModel):
     secondary: tuple[str, ...] = ()
     dosing_critical: bool
     note: str | None = None
+
+    @field_validator("unit")
+    @classmethod
+    def _unit_is_written_the_way_the_app_writes_it(cls, v: str) -> str:
+        """Refuse pint's long form, which no screen knows how to shorten.
+
+        Two records carried "hour * microgram / liter" and "microgram / liter", which pint
+        parses to exactly the same quantity as "ug*h/L" and "ug/L", so no value was wrong.
+        What was wrong is what the Evidence screen then printed: every screen's unit
+        formatter rewrites the short ASCII the rest of the knowledge base uses, and leaves a
+        long name alone, so one column read "hour * microgram / liter" beside another reading
+        "mcg·h/L" for the same thing (docs/FAULT_LIST.md F-232).
+
+        The rule is the short ASCII spelling: no spaces, and no spelled-out unit name. It is
+        enforced here rather than on the screen because there is one loader and many screens,
+        and because a unit that cannot be displayed should not enter the knowledge base.
+        """
+        if v != v.strip() or re.search(r"\s", v):
+            raise ValueError(
+                f"unit {v!r} has whitespace in it. Write it the way the rest of the knowledge "
+                "base does, in short ASCII with no spaces, e.g. 'ug*h/L' rather than "
+                "'hour * microgram / liter'. The value is unchanged either way; the spelling "
+                "is what the screens can read."
+            )
+        spelled = sorted(w for w in _LONG_UNIT_WORDS if re.search(rf"(?<![a-z]){w}(?![a-z])", v))
+        if spelled:
+            raise ValueError(
+                f"unit {v!r} spells out {', '.join(spelled)}. Write it in short ASCII, the way "
+                "the rest of the knowledge base does, e.g. 'ug/L' rather than "
+                "'microgram / liter'."
+            )
+        return v
 
     @field_validator("value", "ci_low", "ci_high", "ci_level")
     @classmethod
