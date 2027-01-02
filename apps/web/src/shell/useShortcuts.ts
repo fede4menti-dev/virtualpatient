@@ -21,6 +21,11 @@ const CHORD_MS = 1200;
  * with the dialog still over it (docs/FAULT_LIST.md F-123). Radix marks the rest of the page
  * inert while a modal is open, which is what this reads.
  */
+/** Whether the open modal is the command palette, which Ctrl or Cmd+K may close. */
+function paletteOpen(): boolean {
+  return document.querySelector(".vp-palette") !== null;
+}
+
 function modalOpen(): boolean {
   return (
     document.querySelector('[role="dialog"][data-state="open"]') !== null ||
@@ -48,7 +53,11 @@ export function useShortcuts(h: {
     const on = (e: KeyboardEvent) => {
       const k = ref.current;
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
-        if (modalOpen()) return;
+        // Every modal but the palette itself. The palette IS a modal, so the plain guard
+        // swallowed the key that closes it, and the shell's own comment claimed the toggle
+        // worked (docs/FAULT_LIST.md F-238). Other modals still swallow it, which is the
+        // point of the guard: one overlay at a time.
+        if (modalOpen() && !paletteOpen()) return;
         e.preventDefault();
         k.palette();
         return;

@@ -62,15 +62,28 @@ export const NAV: readonly NavItem[] = [
   {
     path: "/admin",
     label: "Admin",
-    phase: "Phase 0",
+    phase: "no phase yet",
     status: "later",
     purpose: "Users, roles, audit log, knowledge base snapshots.",
   },
 ];
 
 /** The screen's name for a URL, for breadcrumbs, the tab title and error messages. */
+/**
+ * A route's own spelling, for a path the router may have matched loosely.
+ *
+ * React Router matches case-insensitively and ignores a trailing slash, so "/Simulate" and
+ * "/simulate/" both render the Simulate screen. An exact lookup returned null for them, and
+ * the tab title then read "Page not found" over the real screen (docs/FAULT_LIST.md F-238).
+ */
+export function canonicalPath(path: string): string {
+  const lower = path.toLowerCase();
+  return lower.length > 1 && lower.endsWith("/") ? lower.slice(0, -1) : lower;
+}
+
 export function pageName(pathname: string): string {
-  if (pathname === "/") return "Home";
-  const item = NAV.find((n) => n.path === pathname);
+  const p = canonicalPath(pathname);
+  if (p === "/" || p === "") return "Home";
+  const item = NAV.find((n) => n.path === p);
   return item ? item.label : "Page not found";
 }

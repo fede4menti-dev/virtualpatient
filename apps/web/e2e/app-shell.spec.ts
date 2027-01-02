@@ -395,3 +395,71 @@ test("a server that cannot be asked about models says so without an alert", asyn
     page.getByText(/could not be asked which models it has/),
   ).toBeVisible();
 });
+
+test("Ctrl+K closes the palette it opened", async ({ page }) => {
+  // Covers: REQ-100
+  //
+  // The shortcut handler returned early whenever a modal was open, and the palette IS a
+  // modal, so the key that opens it could not close it. The shell's own comment beside the
+  // toggle said it could (docs/FAULT_LIST.md F-238). Other modals still swallow the key:
+  // one overlay at a time is the point of that guard.
+  await page.goto("/");
+  await expect(page.getByTestId("open-palette")).toBeVisible();
+  const dialog = page.getByRole("dialog", { name: "Command palette" });
+  await page.keyboard.press("Control+k");
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Control+k");
+  await expect(dialog).toBeHidden();
+});
+
+test("the shortcuts dialog still swallows Ctrl+K", async ({ page }) => {
+  // Covers: REQ-100
+  await page.goto("/");
+  await expect(page.getByTestId("open-palette")).toBeVisible();
+  await page.keyboard.press("?");
+  const help = page.getByRole("dialog", { name: /shortcut/i });
+  await expect(help).toBeVisible();
+  await page.keyboard.press("Control+k");
+  await expect(
+    page.getByRole("dialog", { name: "Command palette" }),
+  ).toBeHidden();
+  await expect(help).toBeVisible();
+});
+
+test("a loosely matched path is titled by its screen, not called not found", async ({
+  page,
+}) => {
+  // Covers: REQ-100
+  //
+  // React Router matches case-insensitively and ignores a trailing slash, so these render the
+  // real screen. The title lookup was exact, so the tab read "Page not found" over it, which
+  // is what a reader sees in their tab strip, their history and a bookmark (F-238).
+  for (const path of ["/Evidence", "/evidence/"]) {
+    await page.goto(path);
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Evidence" }),
+    ).toBeVisible();
+    await expect(page).toHaveTitle(/^Evidence — /);
+  }
+});
+
+test("a panel width left out of range in storage is brought back into it", async ({
+  page,
+}) => {
+  // Covers: REQ-100
+  //
+  // The resizer clamps what it writes, so only a stale or hand-edited value is out of range.
+  // That value was used as written: a width of 5,000 gave a panel wider than the window with
+  // the resizer's own handle off screen, so there was no way back (F-238).
+  await page.addInitScript(() =>
+    window.localStorage.setItem("vp-panel-width", "5000"),
+  );
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/regimens");
+  const panel = page.getByTestId("context-panel");
+  await page.getByTestId("context-panel-open").click();
+  await expect(panel).toBeVisible();
+  const box = await panel.boundingBox();
+  expect(box!.width).toBeLessThanOrEqual(560);
+  expect(box!.width).toBeGreaterThanOrEqual(280);
+});

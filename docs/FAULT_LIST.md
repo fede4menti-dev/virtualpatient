@@ -2279,3 +2279,55 @@ them look like ideas rather than faults.
   skipped fifty: the list it counts holds one entry per thing skipped, and that reader writes
   one entry per page covering every line on it. The sentence now describes what it counts, and
   each entry still carries its own count where it has one.
+
+* **F-235. A refusal in the import review spoke pint's notation.** A lab value in the wrong
+  kind of unit was refused with "unit 'cm' is not a [substance] / [length] ** 3", in the column
+  a pharmacist is meant to act on. ``Dimension.value`` is the right string for checking a
+  quantity and the wrong one for a person. It now says what the field is and what the app takes
+  it in: "unit 'cm' cannot be a serum creatinine, which this app takes in µmol/L". The unit is
+  spelled for a reader in a second table, because vp_ingest and vp_reporting are the same layer
+  and cannot share a formatter, and a test keeps the two spellings of each unit in step.
+
+* **F-236. Compare ignored the measured levels.** The screen read ``data.headline``, the
+  population prediction, and never ``data.tdm.headline_after``. So two runs differing only in
+  the levels taken from the patient compared as "Same median", while the exposure the app would
+  actually report for them differed several-fold: the entire point of having taken a level. The
+  charts had the same gap, drawing the population band for a run whose own result screen draws
+  the updated one.
+
+  Both now read what each scenario actually reports. Where only one of the two was updated, the
+  screen says so, because a population prediction and a Bayesian update are different kinds of
+  answer and comparing them silently would trade one fault for another.
+
+* **F-237. Three faults in the one numeric field every form uses.**
+
+  * ``acceptedBounds`` took the FIRST plausible band while ``rangeProblem`` refuses a value
+    failing ANY of them, so with two bands the box accepted values the screen then refused and
+    the browser's own check, which exists as the backstop, let them through. It now takes the
+    narrowest, which is what the app enforces.
+  * A refusal quoted the typed value through ``formatNumber``, which rounds to three
+    significant figures, in the same sentence as bounds printed exactly. Typing 50,001 into a
+    box capped at 50,000 read "50,000 mg is outside what is physically possible (0.0001 to
+    50,000 mg)", which reads as a contradiction.
+  * Two bands of one kind sharing a label and a qualifier collided on their React key, so one
+    of the two hints was dropped and a duplicate-key error logged.
+
+  Also on the interactions screen: it was the one form of the three without ``noValidate``, so
+  the browser's own bubble ("Value must be less than or equal to 100") covered the app's
+  refusal, which says what is wrong in the reader's own units.
+
+* **F-238. Four in the shell.**
+
+  * Ctrl or Cmd+K could not close the palette it opens. The handler returns early while a
+    modal is open, and the palette is a modal; the shell's own comment beside the toggle said
+    it worked. Every other modal still swallows the key, which is the point of that guard.
+  * ``labelFor`` matched the path exactly, while React Router matches case-insensitively and
+    ignores a trailing slash. So "/Simulate" and "/simulate/" rendered the real screen under a
+    tab reading "Page not found", which is what a reader sees in the tab strip, in history and
+    in a bookmark.
+  * The Admin screen promised "Planned for Phase 0", which shipped weeks ago. Nothing schedules
+    it, so it now says no phase has been scheduled rather than naming a finished one.
+  * The kept panel width was range-checked on the way in and not on the way out. The resizer
+    clamps what it writes, so only a stale or hand-edited value is out of range, which is
+    exactly the case: a width of 5,000 gave a panel wider than the window with its own resize
+    handle off screen, and no way back.

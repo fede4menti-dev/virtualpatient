@@ -20,7 +20,12 @@ export function NotBuilt({ item }: { item: NavItem }) {
           </Link>
         </p>
       ) : (
-        <p className="vp-panel p-4">Not built yet. Planned for {item.phase}.</p>
+        <p className="vp-panel p-4">
+          Not built yet.{" "}
+          {item.phase === "no phase yet"
+            ? "No phase has been scheduled for it."
+            : `Planned for ${item.phase}.`}
+        </p>
       )}
     </section>
   );

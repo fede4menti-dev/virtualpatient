@@ -69,9 +69,18 @@ export function acceptedBounds(hints: readonly RangeHint[]): {
   min?: number;
   max?: number;
 } {
-  const limit = hints.find((h) => h.kind === "plausible");
-  if (!limit) return {};
-  return { min: limit.low ?? undefined, max: limit.high ?? undefined };
+  // The narrowest of them, not the first. rangeProblem refuses a value that fails ANY
+  // plausible band, so taking hints.find() gave the browser the first band's bounds while the
+  // app enforced all of them: with two bands the box would accept a value the screen then
+  // refused, or refuse one nothing objected to (docs/FAULT_LIST.md F-237).
+  const limits = hints.filter((h) => h.kind === "plausible");
+  if (limits.length === 0) return {};
+  const lows = limits.map((h) => h.low).filter((x) => x !== undefined);
+  const highs = limits.map((h) => h.high).filter((x) => x !== undefined);
+  return {
+    min: lows.length ? Math.max(...lows) : undefined,
+    max: highs.length ? Math.min(...highs) : undefined,
+  };
 }
 
 /** Whether ``value`` sits inside ``hint``. An empty or unreadable value is not judged. */
@@ -211,7 +220,7 @@ export function Num({
           : overMax
             ? `${label} cannot be more than ${formatNumber(Number(max))} here.`
             : problem
-              ? `${formatNumber(n)}${unit ? ` ${formatUnit(unit)}` : ""} is ${WORDING[problem.kind]} (${rangeText(problem)}).`
+              ? `${formatExact(n)}${unit ? ` ${formatUnit(unit)}` : ""} is ${WORDING[problem.kind]} (${rangeText(problem)}).`
               : null);
   const blocking =
     Boolean(error) ||
@@ -296,9 +305,9 @@ export function Num({
       />
       {hints.length > 0 && (
         <ul className="vp-field-hints" id={hintId}>
-          {hints.map((h) => (
+          {hints.map((h, i) => (
             <li
-              key={`${h.kind}-${h.label}-${h.qualifier ?? ""}`}
+              key={`${i}-${h.kind}-${h.label}-${h.qualifier ?? ""}`}
               data-kind={h.kind}
             >
               <span className="vp-field-hint-label">{h.label}:</span>{" "}

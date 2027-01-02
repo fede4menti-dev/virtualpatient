@@ -114,6 +114,28 @@ export function medianChange(
 
 const ARROW = { up: ArrowUp, down: ArrowDown, same: Equal } as const;
 
+/**
+ * What a scenario actually concluded: the numbers its own result screen leads with.
+ *
+ * A run with measured levels reports the Bayesian update, not the population prediction, and
+ * this screen read only the population one. So two scenarios differing only in their measured
+ * levels compared as "Same median" while the exposure the app would report for them differed
+ * several-fold, which is the entire point of taking a level (docs/FAULT_LIST.md F-236).
+ *
+ * Whether the numbers were updated is returned too, and shown, because a population prediction
+ * and an updated one are different kinds of answer and comparing them without saying so would
+ * trade one silent fault for another.
+ */
+function reported(s: Scenario) {
+  const t = s.data.tdm;
+  return {
+    headline: t ? t.headline_after : s.data.headline,
+    plasma: t ? t.plasma_after : s.data.plasma,
+    updated: t !== null,
+    levels: t ? t.n_levels : 0,
+  };
+}
+
 function ScenarioCard({ tag, s }: { tag: "A" | "B"; s: Scenario }) {
   return (
     <div
@@ -157,9 +179,11 @@ export function CompareView({
   onClear: () => void;
 }) {
   const diff = changes(a.req, b.req);
-  const top = Math.max(...a.data.plasma.p95, ...b.data.plasma.p95);
+  const ra = reported(a);
+  const rb = reported(b);
+  const top = Math.max(...ra.plasma.p95, ...rb.plasma.p95);
   const tEnd = Math.max(a.data.times.at(-1) ?? 0, b.data.times.at(-1) ?? 0);
-  const names = a.data.headline.map((m) => m.name);
+  const names = ra.headline.map((m) => m.name);
   // One log switch for both charts, so they never end up on different scales. Log first: after
   // an IV bolus the first minutes would otherwise flatten the rest of the curve.
   const [log, setLog] = useState(true);
@@ -231,6 +255,21 @@ export function CompareView({
         </>
       )}
       <div className="overflow-x-auto">
+        {/* Which kind of answer each column holds. A run with measured levels reports the
+            Bayesian update, not the population prediction, and a reader comparing the two
+            without being told would be comparing different kinds of thing (F-236). */}
+        {(ra.updated || rb.updated) && (
+          <p
+            role="status"
+            className="vp-notice vp-tone-caution"
+            data-urgency="Caution"
+            data-testid="compare-updated"
+          >
+            {ra.updated && rb.updated
+              ? `Both columns are updated with the patient's measured levels (${formatCount(ra.levels)} in A, ${formatCount(rb.levels)} in B), not the population prediction.`
+              : `Column ${ra.updated ? "A" : "B"} is updated with ${formatCount(ra.updated ? ra.levels : rb.levels)} measured level${(ra.updated ? ra.levels : rb.levels) === 1 ? "" : "s"}; column ${ra.updated ? "B" : "A"} is the population prediction, with no level to update it. They are different kinds of answer, so read the difference between them as what the levels say, not as what the inputs changed.`}
+          </p>
+        )}
         <table className="w-full text-sm" data-testid="compare-metrics">
           <caption className="text-left font-semibold">
             Results (median, 5th to 95th percentile)
@@ -253,8 +292,8 @@ export function CompareView({
           </thead>
           <tbody className="tabular-nums">
             {names.map((n, i) => {
-              const ma = a.data.headline[i]!;
-              const mb = b.data.headline.find((m) => m.name === n);
+              const ma = ra.headline[i]!;
+              const mb = rb.headline.find((m) => m.name === n);
               const o = mb && mb.unit === ma.unit ? overlap(ma, mb) : null;
               const change =
                 mb && mb.unit === ma.unit ? medianChange(ma, mb) : null;
@@ -326,18 +365,22 @@ export function CompareView({
         <div className="grid gap-4 lg:grid-cols-2">
           {(
             [
-              ["A", a],
-              ["B", b],
+              ["A", a, ra],
+              ["B", b, rb],
             ] as const
-          ).map(([tag, s]) => (
+          ).map(([tag, s, r]) => (
             <BandChart
               key={tag}
-              title={`Scenario ${tag}: ${s.data.drug} plasma concentration (median and 5th to 95th percentile)`}
+              title={`Scenario ${tag}: ${s.data.drug} plasma concentration (median and 5th to 95th percentile)${
+                r.updated
+                  ? `, updated with ${formatCount(r.levels)} measured level${r.levels === 1 ? "" : "s"}`
+                  : ""
+              }`}
               times={s.data.times}
               timeUnit="h"
-              p05={s.data.plasma.p05}
-              p50={s.data.plasma.p50}
-              p95={s.data.plasma.p95}
+              p05={r.plasma.p05}
+              p50={r.plasma.p50}
+              p95={r.plasma.p95}
               unit="mcg/L"
               yTopAtLeast={top}
               xMaxAtLeast={tEnd}

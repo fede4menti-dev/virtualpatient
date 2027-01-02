@@ -457,6 +457,10 @@ function InteractionForm() {
       </div>
 
       <form
+        // The app's own refusals say what is wrong and why, in the reader's units. The
+        // browser's bubble says "Value must be less than or equal to 100" and hides the rest,
+        // and this was the one form of the three without it turned off (F-237).
+        noValidate
         onSubmit={onSubmit}
         onKeyDown={(e) => {
           // A stray Enter in any of forty boxes used to start an 80-second run

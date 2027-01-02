@@ -31,6 +31,22 @@ UNITS: dict[FieldName, tuple[Dimension, str]] = {
 }
 """Measured fields, the dimension they must have and the unit the screen shows."""
 
+WHAT_IT_IS: dict[FieldName, tuple[str, str]] = {
+    FieldName.CREATININE: ("a serum creatinine", "µmol/L"),
+    FieldName.WEIGHT: ("a weight", "kg"),
+    FieldName.HEIGHT: ("a height", "cm"),
+}
+"""What each measured field is and the unit it is taken in, for a refusal a reviewer reads.
+
+``Dimension.value`` is pint's own notation, which is right for checking and wrong for a
+person: the refusal read "unit 'cm' is not a [substance] / [length] ** 3" in a column a
+pharmacist is meant to act on (docs/FAULT_LIST.md F-235).
+
+The unit is spelled here rather than taken from ``UNITS``, whose values are the engine's
+ASCII, because vp_ingest and vp_reporting are the same layer and cannot import each other. The
+two spellings of one unit are kept in step by a test.
+"""
+
 MASS_CREATININE = (
     "Creatinine is given as a mass concentration (for example mg/dL). Converting it to "
     "µmol/L needs creatinine's molar mass, which is not in the knowledge base yet, so the "
@@ -69,7 +85,8 @@ def normalise(  # noqa: PLR0911
     try:
         q = quantity(x, unit, dim)
     except UnitsError:
-        msg = f"unit {unit!r} is not a {dim.value}"
+        what, shown = WHAT_IT_IS.get(name, (name.value, target))
+        msg = f"unit {unit!r} cannot be {what}, which this app takes in {shown}"
         return raw, unit, [Issue("WRONG_DIMENSION", Severity.BLOCKING, msg)]
     v = q.to(target).magnitude
     issues = []

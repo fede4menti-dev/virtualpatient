@@ -79,7 +79,12 @@ function Shell() {
   useRouteTitle(shell.crumb);
   const [railed, setRailed] = useStored<boolean>("vp-nav-rail", false);
   const [panelOpen, setPanelOpen] = useStored<boolean>("vp-panel-open", true);
-  const [panelW, setPanelW] = useStored<number>("vp-panel-width", 340);
+  const [storedW, setPanelW] = useStored<number>("vp-panel-width", 340);
+  // Clamped on the way out as well as on the way in. The resizer clamps what it writes, so
+  // only a stale or hand-edited value is out of range, and that is exactly the case this
+  // guards: a width of 5000 in localStorage gave a panel wider than the window with no way
+  // back to a sane one, since the resizer's own handle was off screen (F-238).
+  const panelW = Math.max(PANEL_MIN, Math.min(PANEL_MAX, Math.round(storedW)));
   const panelDocks = usePanelDocks();
   const [palette, setPalette] = useState(false);
   useReturnFocus(palette);

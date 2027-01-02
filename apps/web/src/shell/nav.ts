@@ -11,7 +11,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
-import { NAV, type NavItem } from "../routes";
+import { canonicalPath, NAV, type NavItem } from "../routes";
 
 /** Icon and go-to key for each screen (brief §3.5, §5). Keys follow "g" (Linear style). */
 export const ICONS: Record<string, LucideIcon> = {
@@ -64,8 +64,9 @@ export const GROUPS: { label: string; items: NavItem[] }[] = [
 ];
 
 export function labelFor(path: string): string | null {
-  if (path === "/") return HOME.label;
-  return NAV.find((n) => n.path === path)?.label ?? null;
+  const p = canonicalPath(path);
+  if (p === "/") return HOME.label;
+  return NAV.find((n) => n.path === p)?.label ?? null;
 }
 
 export function keyFor(path: string): string | undefined {

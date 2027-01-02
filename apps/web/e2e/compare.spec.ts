@@ -2,7 +2,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
-import { fakeResult, fill, open } from "./fixtures/doctor";
+import { fakeResult, fakeTdmResult, fill, open } from "./fixtures/doctor";
 
 /** Scenario B: three times the exposure, and a longer run (48 h instead of 24 h). Made-up numbers. */
 function tripled() {
@@ -223,4 +223,51 @@ test("a linear axis that flattens the course says so instead of looking blank", 
   await expect(spike.first()).toContainText("log scale");
   await cmp.getByTestId("compare-log").check();
   await expect(spike).toHaveCount(0);
+});
+
+/**
+ * Scenario B: the same inputs, but with measured levels that put the exposure well above the
+ * population prediction. The population headline is left exactly as scenario A's, which is
+ * what makes this the case the screen used to get wrong.
+ */
+function withLevels() {
+  const r = fakeTdmResult();
+  r.snapshot = { ...r.snapshot, snapshot_id: "b".repeat(64) };
+  r.tdm = {
+    ...r.tdm!,
+    headline_after: r.headline.map((m) => ({
+      ...m,
+      p05: m.p05 * 4,
+      p50: m.p50 * 4,
+      p95: m.p95 * 4,
+    })),
+  };
+  return r;
+}
+
+test("a run updated by measured levels is compared on the numbers it reports", async ({
+  page,
+}) => {
+  // Covers: REQ-082
+  //
+  // The screen read data.headline, the population prediction, and never data.tdm
+  // headline_after. Scenario B's population headline is identical to A's here, so the
+  // comparison read "Same median" while the exposure the app would actually report for B was
+  // four times A's: the entire point of having taken a level (F-236).
+  await twoRuns(page, withLevels());
+  const table = page.getByTestId("compare-metrics");
+  await expect(table).toBeVisible();
+  await expect(table).not.toContainText("Same median");
+  // And the reader is told the two columns are different kinds of answer.
+  await expect(page.getByTestId("compare-updated")).toContainText(
+    "population prediction",
+  );
+});
+
+test("with no measured levels in either scenario, nothing claims an update", async ({
+  page,
+}) => {
+  // Covers: REQ-082
+  await twoRuns(page, tripled());
+  await expect(page.getByTestId("compare-updated")).toHaveCount(0);
 });
