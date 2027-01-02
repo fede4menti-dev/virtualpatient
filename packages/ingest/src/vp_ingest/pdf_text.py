@@ -530,8 +530,9 @@ def _page(lines: list[_Line], found: _Found) -> None:
     found.cands.extend(_date_values(page_cands, _sample_dates(lines, found)))
     if quiet and lines:
         found.unread.append(
-            f"page {lines[0].page}: {quiet} other line(s) not read (this reader only looks for "
-            "serum creatinine, weight, height, sex and date of birth)"
+            f"page {lines[0].page}: {quiet} other line{'' if quiet == 1 else 's'} not "
+            "read (this reader only looks for serum creatinine, weight, height, sex and date "
+            "of birth)"
         )
 
 

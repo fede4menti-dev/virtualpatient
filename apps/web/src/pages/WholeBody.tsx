@@ -282,6 +282,7 @@ function WholeBodyForm() {
               value={v.fu}
               onChange={set("fu")}
               hints={ranges.fu_percent}
+              positive
             />
             <Num
               label="Blood:plasma ratio"
@@ -289,6 +290,7 @@ function WholeBodyForm() {
               value={v.bp}
               onChange={set("bp")}
               hints={ranges.blood_plasma_ratio}
+              positive
             />
             <Num
               label="Hepatic intrinsic clearance, median"
@@ -296,6 +298,7 @@ function WholeBodyForm() {
               value={v.clint}
               onChange={set("clint")}
               hints={ranges.clearance_l_h}
+              positive
             />
             <Num
               label="Hepatic intrinsic clearance, variability (CV)"
@@ -432,6 +435,7 @@ function WholeBodyForm() {
               onChange={(e) => setAllKp(e.target.value)}
               required={false}
               hints={ranges.kp_ratio}
+              positive
             />
             {/* An empty box used to write "" into all eleven tissues, wiping them with no undo
                 (docs/FAULT_LIST.md F-061). The button is now off until there is a number, and
@@ -477,6 +481,7 @@ function WholeBodyForm() {
                 value={v.kp[t]}
                 onChange={setKp(t)}
                 hints={ranges.kp_ratio}
+                positive
               />
             ))}
           </div>

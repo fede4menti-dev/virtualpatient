@@ -2425,3 +2425,40 @@ them look like ideas rather than faults.
 * **F-247. A second comment stating which validation group is currently accepted.** Same trap as
   F-243, in the file the screen reads its types from. Reworded to state the rule; the outcome
   is read off the response.
+
+* **F-248. Engine refusals reached the reader as engine-speak.** Three separate faults in one
+  sentence, all on the whole-body route:
+
+  * A liver clearance of zero came back as **"simulation failed: medianmedian must be a
+    positive Quantity"**. Each pattern that strips pydantic's apparatus also ate the whitespace
+    around it, and pydantic puts the field path and the message on separate lines, so removing
+    the noise between them ran the two together. They are now separated, the dotted path is
+    spelled as the screen labels it, and the validator no longer repeats its own field name or
+    names a Python type.
+  * **"blood: plasma ratio must be > 0, got 0.0 dimensionless"**: a rule that put a space after
+    every colon split the engine's own name, and the arithmetic notation and pint's unit word
+    are not what a reader writes or sees. The colon rule is gone, which was only there because
+    the noise patterns ate the space after "simulation failed:", and "must be > 0, got X" is
+    restated as "must be above zero; you entered X".
+  * **"simulation failed"** for a value the model will not take. Nothing failed; nothing ran.
+    It sent the reader looking for a broken app instead of at the box they had just typed in.
+    A ValueError is now "this cannot be simulated as entered", an ArithmeticError still says the
+    simulation failed.
+
+  And a general class names only its own field, so both of the request's log-normal
+  distributions refused with a bare "median". Each is named where it is built.
+
+* **F-249. Whole-body boxes printed a zero the engine refuses.** Seven boxes on that screen feed
+  values the engine divides by and none declared itself positive, so each printed "Accepted
+  here: 0 to X" under a box whose zero would be refused. Same shape as F-244, on the screen
+  F-244 did not reach.
+
+  Which of the seven was settled by putting every one to the real engine, not by reading the
+  code. It refuses a fraction unbound, a blood:plasma ratio, a liver clearance median and any
+  Kp of zero. It **accepts** a GFR, a renal secretion clearance and a reabsorbed fraction of
+  zero, which are anuria, no active secretion and no reabsorption: marking those three would
+  have refused real input, which is worse than the fault. Five boxes marked, two left alone, and
+  the test fails in both directions.
+
+* **F-250. "1 other line(s) not read".** The only place in the app writing a plural that way.
+  The count itself was checked against the sample report and is right.

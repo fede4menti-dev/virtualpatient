@@ -248,3 +248,31 @@ def test_render_pages_gives_one_png_per_page_with_page_size() -> None:
     assert pages[0].png.startswith(b"\x89PNG")
     assert pages[0].width == pytest.approx(A4[0], abs=1)
     assert pages[0].height == pytest.approx(A4[1], abs=1)
+
+
+def test_the_skipped_line_note_counts_and_says_it() -> None:
+    """ "1 other line(s)" was the only place in the app writing a plural that way.
+
+    Everywhere else counts and says it ("1 measured level", "2 measured levels")
+    (docs/FAULT_LIST.md F-250). The count itself is right: of the eight lines in this report
+    five are read, two are named as the wrong analyte, and the header is the one left.
+    """
+    res = import_pdf(make_pdf(REPORT), "labs.pdf", REF, 90)
+    counted = [u for u in res.unread if "other line" in u]
+    assert counted == [
+        "page 1: 1 other line not read (this reader only looks for serum creatinine, weight, "
+        "height, sex and date of birth)"
+    ]
+
+
+def test_two_skipped_lines_are_counted_as_lines() -> None:
+    """Covers: REQ-066"""
+    res = import_pdf(
+        make_pdf([*REPORT, "Authorised by: Dr Made Up", "Printed 02/12/2026 09:14"]),
+        "labs.pdf",
+        REF,
+        90,
+    )
+    counted = [u for u in res.unread if "other line" in u]
+    assert len(counted) == 1
+    assert counted[0].startswith("page 1: 3 other lines not read")

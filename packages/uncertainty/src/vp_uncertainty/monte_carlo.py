@@ -54,7 +54,7 @@ class LogNormal(BaseModel):
     @classmethod
     def _positive(cls, v: pint.Quantity) -> pint.Quantity:
         if not isinstance(v, pint.Quantity) or not v.magnitude > 0:
-            raise ValueError("median must be a positive Quantity")
+            raise ValueError("must be a value above zero")
         return v
 
     @field_validator("cv")
@@ -62,7 +62,10 @@ class LogNormal(BaseModel):
     def _cv(cls, v: pint.Quantity) -> pint.Quantity:
         q = check_quantity(v, Dimension.DIMENSIONLESS)
         if not q.magnitude > 0:
-            raise ValueError("cv must be > 0 (use a fixed value, not a distribution, for cv = 0)")
+            raise ValueError(
+                "must be above zero; for no spread at all, give a fixed value rather than a "
+                "distribution"
+            )
         return q
 
     def from_uniform(self, u: "np.ndarray") -> pint.Quantity:  # units-ok: unit-free u in (0,1)

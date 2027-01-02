@@ -272,3 +272,53 @@ def test_the_variability_box_does_not_advertise_a_value_the_engine_refuses() -> 
     """The advertised band promised 0 per cent while the engine rejected it (F-226)."""
     low, _high, _unit = ACCEPTED["cv_percent"]
     assert low > 0, "the accepted band still offers a CV of zero, which the engine refuses"
+
+
+def test_a_value_the_model_will_not_take_is_not_reported_as_a_failure() -> None:
+    """Nothing ran, so nothing failed: the reader is told which box, in their own words.
+
+    A liver clearance of zero came back as "simulation failed: medianmedian must be a positive
+    Quantity", which sent the reader looking for a broken app instead of at the box they had
+    just typed in, and named neither the box nor anything they could act on
+    (docs/FAULT_LIST.md F-248).
+    """
+    c = client()
+    body = request()
+    body["drug"]["hepatic_intrinsic_clearance"]["median"] = q(0, "L/h")
+    r = c.post("/api/v1/demo/pbpk", json=body)
+    assert r.status_code == 422
+    said = r.json()["detail"]
+    assert said.startswith("this cannot be simulated as entered:")
+    assert "liver intrinsic clearance" in said
+    assert "above zero" in said
+    for leak in ("medianmedian", "Quantity", "validation error", "pydantic"):
+        assert leak not in said
+
+
+def test_the_other_distribution_names_itself_too() -> None:
+    """Two distributions reach the same general class, so each says which it is (F-248)."""
+    c = client()
+    body = request(route="oral")
+    body["oral"] = {
+        "fa": q(1.0, "dimensionless"),
+        "fg": q(1.0, "dimensionless"),
+        "absorption_rate": {"median": q(0, "1/h"), "cv": q(0.3, "dimensionless")},
+    }
+    r = c.post("/api/v1/demo/pbpk", json=body)
+    assert r.status_code == 422
+    said = r.json()["detail"]
+    assert "absorption rate" in said
+    assert "liver intrinsic clearance" not in said
+
+
+def test_a_name_with_a_colon_in_it_survives_the_refusal() -> None:
+    """ "blood:plasma ratio" is one name; a space after every colon made it two (F-248)."""
+    c = client()
+    body = request()
+    body["drug"]["blood_plasma_ratio"] = q(0, "dimensionless")
+    r = c.post("/api/v1/demo/pbpk", json=body)
+    assert r.status_code == 422
+    said = r.json()["detail"]
+    assert "blood:plasma ratio" in said
+    assert "blood: plasma" not in said
+    assert "dimensionless" not in said

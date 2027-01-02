@@ -425,3 +425,72 @@ test("an absurd horizon is refused, naming the limit", async ({ page }) => {
   await expect(run).toBeEnabled();
   await expect(page.getByTestId("wholebody-blocked")).toHaveCount(0);
 });
+
+test("a box says it takes zero only where the engine takes zero", async ({
+  page,
+}) => {
+  // Covers: REQ-086
+  //
+  // Seven boxes here feed values the engine divides by, and each printed "Accepted here: 0 to
+  // X" (docs/FAULT_LIST.md F-249). Which of them the engine actually refuses at zero was not
+  // a matter of taste: every case below was put to the real engine. It refuses a fraction
+  // unbound, a blood:plasma ratio, a liver clearance median and any Kp of zero, and it accepts
+  // a GFR, a renal secretion clearance and a reabsorbed fraction of zero, which are anuria, no
+  // active secretion and no reabsorption. Marking those three would have refused real input.
+  const band = (field: string, low: number, high: number, unit: string) => ({
+    field,
+    ranges: [
+      {
+        kind: "plausible",
+        label: "Accepted here",
+        low,
+        high,
+        unit,
+        qualifier: null,
+        source: "VirtualPatient input check, not a clinical range",
+        source_locator: "set by this app, not by a source",
+      },
+    ],
+  });
+  await page.route("**/api/v1/demo/ranges", (r) =>
+    r.fulfill({
+      json: {
+        note: "test",
+        fields: [
+          band("fu_percent", 0, 100, "%"),
+          band("blood_plasma_ratio", 0, 100, ""),
+          band("clearance_l_h", 0, 300, "L/h"),
+          band("kp_ratio", 0, 10000, ""),
+          band("gfr_ml_min", 0, 300, "mL/min"),
+        ],
+      },
+    }),
+  );
+  await openTab(page);
+  const says = async (label: string) =>
+    (
+      await page
+        .locator(".vp-field")
+        .filter({ has: page.getByLabel(new RegExp(`^${label}`)) })
+        .first()
+        .locator(".vp-field-hints li")
+        .first()
+        .textContent()
+    )?.replace(/\s+/g, " ");
+
+  for (const label of [
+    "Fraction unbound in plasma",
+    "Blood:plasma ratio",
+    "Hepatic intrinsic clearance, median",
+  ])
+    expect(await says(label), label).toContain("more than 0");
+
+  for (const label of [
+    "Renal secretion clearance",
+    "Glomerular filtration rate",
+  ]) {
+    const said = await says(label);
+    expect(said, label).toContain("Accepted here: 0 to");
+    expect(said, label).not.toContain("more than 0");
+  }
+});

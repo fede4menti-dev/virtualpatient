@@ -36,6 +36,27 @@ _FRACTION_FIELDS = (
 
 _FU_RANGE = re.compile(r"fu must be within \(0, 1\], got ([0-9.eE+-]+)")
 
+#: "blood:plasma ratio must be > 0, got 0.0 dimensionless", as the engine raises it.
+_POSITIVE = re.compile(r"must be (>|>=) 0, got ([0-9.eE+-]+)(?: ([^,;.]*))?")
+
+
+def _positive_said(m: "re.Match[str]") -> str:
+    """The same refusal without the arithmetic notation or the engine's unit word."""
+    at_least = m.group(1) == ">="
+    try:
+        typed = display.number(float(m.group(2)))
+    except ValueError:  # pragma: no cover - the regex already matched a number
+        typed = m.group(2)
+    unit = (m.group(3) or "").strip()
+    shown = "" if unit in {"", "dimensionless"} else f" {display.unit(unit)}"
+    bound = "must be zero or more" if at_least else "must be above zero"
+    return f"{bound}; you entered {typed}{shown}"
+
+
+#: A model field path as pydantic spells it: two or more lowercase parts joined by dots or
+#: underscores, e.g. "hepatic_intrinsic_clearance.median". Not a sentence, and not a unit.
+_DOTTED_FIELD = re.compile(r"\b[a-z][a-z0-9]*(?:[._][a-z][a-z0-9]*)+\b")
+
 
 def plain(message: str) -> str:
     """A server-side error as a sentence a clinician can act on.
@@ -44,11 +65,20 @@ def plain(message: str) -> str:
     percent the screens label them with.
     """
     text = message
+    # A space, not nothing: each pattern eats the whitespace around it, and pydantic puts the
+    # field path and the message on separate lines. Removing the noise between them ran the two
+    # together, so a clearance of zero was refused with "medianmedian must be a positive
+    # Quantity" (docs/FAULT_LIST.md F-248).
     for pattern in _PYDANTIC_NOISE:
-        text = pattern.sub("", text)
-    text = re.sub(r"\s*\n\s*", " ", text).strip()
-    # Stripping the apparatus can leave "simulation failed:" hard against the next word.
-    text = re.sub(r":(?=\S)", ": ", text)
+        text = pattern.sub(" ", text)
+    text = re.sub(r"\s*\n\s*", " ", text)
+    text = re.sub(r"\s{2,}", " ", text).strip()
+    # "hepatic_intrinsic_clearance.median" is how the model spells it; "hepatic intrinsic
+    # clearance, median" is how the screen labels it.
+    text = _DOTTED_FIELD.sub(lambda m: m.group(0).replace("_", " ").replace(".", ", "), text)
+    # "must be > 0, got 0.0 dimensionless" is the engine's arithmetic in the engine's words:
+    # a reader does not write ">" and never sees "dimensionless" on a screen (F-248).
+    text = _POSITIVE.sub(_positive_said, text)
     match = _FU_RANGE.search(text)
     if match is not None:
         try:

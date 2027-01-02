@@ -83,3 +83,54 @@ def test_field_path_drops_the_body_and_counts_from_one() -> None:
     assert messages.field_path(["body", "number_of_doses"]) == "number of doses"
     assert messages.field_path(["body", "levels", 0, "value"]) == "levels, item 1, value"
     assert messages.field_path(["body"]) == ""
+
+
+def test_the_field_and_its_message_are_not_run_together() -> None:
+    """Pydantic puts the field path and the message on separate lines.
+
+    Each noise pattern ate the whitespace around it, so removing the apparatus between the two
+    joined them: a liver clearance of zero was refused with "medianmedian must be a positive
+    Quantity" (docs/FAULT_LIST.md F-248).
+    """
+    said = plain(
+        "1 validation error for LogNormal\nhepatic_intrinsic_clearance.median\n"
+        "  Value error, must be a value above zero [type=value_error]"
+    )
+    # Lower case: plain() restates, it does not capitalise. These messages are used after a
+    # prefix ("this cannot be simulated as entered: ..."), which carries the sentence's start.
+    assert said == "hepatic intrinsic clearance, median must be a value above zero"
+    assert "medianmedian" not in said
+
+
+def test_a_name_holding_a_colon_is_not_split_by_one() -> None:
+    """ "blood:plasma ratio" is one name, and a space after every colon made it two (F-248)."""
+    said = plain("this cannot be simulated as entered: blood:plasma ratio must be > 0, got 0.0")
+    assert "blood:plasma ratio" in said
+    assert "blood: plasma" not in said
+
+
+@pytest.mark.parametrize(
+    ("engine", "expected"),
+    [
+        (
+            "blood:plasma ratio must be > 0, got 0.0 dimensionless",
+            "blood:plasma ratio must be above zero; you entered 0",
+        ),
+        (
+            "hepatic blood flow must be > 0, got 0.0 liter / hour",
+            "hepatic blood flow must be above zero; you entered 0 liter / hour",
+        ),
+        (
+            "volume must be >= 0, got -2.5 liter",
+            "volume must be zero or more; you entered -2.5 liter",
+        ),
+    ],
+)
+def test_the_engines_arithmetic_notation_is_not_what_the_reader_is_shown(
+    engine: str, expected: str
+) -> None:
+    """A reader does not write ">" and never sees "dimensionless" on a screen (F-248)."""
+    said = plain(engine)
+    assert said == expected
+    assert ">" not in said
+    assert "dimensionless" not in said

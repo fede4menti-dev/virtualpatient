@@ -528,6 +528,19 @@ class PbpkRun:
     phys: Physiology
 
 
+def _distribution(what: str, spread: UncertainFlow | UncertainRate) -> LogNormal:
+    """One named log-normal, so a refusal says which of the request's distributions it is about.
+
+    LogNormal is a general class and pydantic names only its own field, so a median of zero
+    came back as "median must be a value above zero" whichever box it came from
+    (docs/FAULT_LIST.md F-248).
+    """
+    try:
+        return LogNormal(median=spread.median, cv=spread.cv)
+    except ValueError as e:
+        raise ValueError(f"{what}: {messages.plain(str(e))}") from e
+
+
 def run_pbpk(req: PbpkRequest, body: ReferenceBody) -> PbpkRun:
     """Simulate the request on the reference body. Raises HTTPException on bad input."""
     _check(req, {t.name for t in body.tissues})
@@ -542,10 +555,9 @@ def run_pbpk(req: PbpkRequest, body: ReferenceBody) -> PbpkRun:
     # trying again would fix.
     try:
         hic = req.drug.hepatic_intrinsic_clearance
-        dists = {"cl_int": LogNormal(median=hic.median, cv=hic.cv)}
+        dists = {"cl_int": _distribution("liver intrinsic clearance", hic)}
         if req.oral is not None:
-            ka = req.oral.absorption_rate
-            dists["ka"] = LogNormal(median=ka.median, cv=ka.cv)
+            dists["ka"] = _distribution("absorption rate", req.oral.absorption_rate)
         mc = run_monte_carlo(
             _PbpkBuilder(req.model_dump_json(), body_json),
             dists,
@@ -555,8 +567,10 @@ def run_pbpk(req: PbpkRequest, body: ReferenceBody) -> PbpkRun:
             seed=req.seed,
             workers=DEMO_WORKERS,
         )
-    except (ArithmeticError, ValueError) as e:
-        raise HTTPException(422, messages.plain(f"simulation failed: {e}")) from e
+    except ValueError as e:
+        raise HTTPException(422, messages.plain(f"this cannot be simulated as entered: {e}")) from e
+    except ArithmeticError as e:
+        raise HTTPException(422, messages.plain(f"the simulation failed: {e}")) from e
     bp = float(req.drug.blood_plasma_ratio.to("dimensionless").magnitude)
     plasma = quantity_array(
         mc.concentrations[VENOUS].to("mg/L").magnitude / bp,
