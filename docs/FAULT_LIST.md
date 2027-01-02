@@ -2462,3 +2462,18 @@ them look like ideas rather than faults.
 
 * **F-250. "1 other line(s) not read".** The only place in the app writing a plural that way.
   The count itself was checked against the sample report and is right.
+
+* **F-251. A safety warning whose only marker was a dingbat.** The measured-level warnings on
+  the doctor screen and the interaction warnings beside them were drawn as a plain amber list
+  led by a bare "⚠". `docs/DESIGN_SYSTEM.md` says a semantic colour always carries an icon and
+  a word, and these had neither: U+26A0 is a text glyph, not the app's icon set, and screen
+  readers disagree about it (VoiceOver reads "warning", NVDA often reads nothing), so for some
+  readers a clinical warning was colour alone, against SPEC §11.2. The warning that matters
+  most here is the one saying a measured level sits several assay SDs from the fitted curve,
+  which asks the reader to check its timing and its units.
+
+  Both lists are now the app's own notice, which carries the word, as the course-span warning
+  does. The other places using a semantic text colour were checked and left: each either has
+  `role="alert"` or `role="status"`, or says its state in the words ("Unsaved changes", "X years
+  cannot be an age", "dose not entered"), so none of them is colour alone. The evidence badge
+  keeps its glyph because it is followed by the word "Disputed".

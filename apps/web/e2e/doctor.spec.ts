@@ -337,6 +337,21 @@ test("an update shows before and after, the levels and any warning", async ({
   await expect(page.getByTestId("tdm-warnings")).toContainText(
     "30 min after a dose",
   );
+  // A semantic colour always carries an icon and a word (docs/DESIGN_SYSTEM.md). This list
+  // carried a bare U+26A0 instead, which VoiceOver reads as "warning" and NVDA often reads not
+  // at all, so for some readers a safety message was colour alone (F-251). The word is real
+  // announced content now, and the dingbat is gone.
+  await expect(
+    page.getByTestId("tdm-warnings").locator("li").first(),
+  ).toHaveClass(/vp-tone-caution/);
+  expect(
+    await page
+      .getByTestId("tdm-warnings")
+      .locator("li")
+      .first()
+      .evaluate((el) => getComputedStyle(el, "::before").content),
+  ).toContain("Check");
+  await expect(page.getByTestId("tdm-warnings")).not.toContainText("\u26A0");
   // Plasma before and after the update (the body map adds an organ chart of its own).
   await expect(
     page.getByRole("img", { name: /plasma concentration/ }),

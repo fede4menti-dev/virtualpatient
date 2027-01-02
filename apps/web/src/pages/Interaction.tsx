@@ -1212,12 +1212,15 @@ function InteractionResults({
       <InteractionMatrix data={data} />
 
       {data.warnings.length > 0 && (
-        <ul
-          className="space-y-1 text-warning"
-          data-testid="interaction-warnings"
-        >
+        <ul className="space-y-1" data-testid="interaction-warnings">
           {data.warnings.map((w) => (
-            <li key={w}>⚠ {w}</li>
+            <li
+              key={w}
+              className="vp-notice vp-tone-caution"
+              data-urgency="Check"
+            >
+              {w}
+            </li>
           ))}
         </ul>
       )}

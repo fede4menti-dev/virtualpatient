@@ -1139,9 +1139,15 @@ function TdmSection({
         {formatSpan(a.p05, a.p95, CLEARANCE_UNIT)}).
       </p>
       {tdm.warnings.length > 0 && (
-        <ul className="space-y-1 text-warning" data-testid="tdm-warnings">
+        <ul className="space-y-1" data-testid="tdm-warnings">
           {tdm.warnings.map((w) => (
-            <li key={w}>⚠ {w}</li>
+            <li
+              key={w}
+              className="vp-notice vp-tone-caution"
+              data-urgency="Check"
+            >
+              {w}
+            </li>
           ))}
         </ul>
       )}
