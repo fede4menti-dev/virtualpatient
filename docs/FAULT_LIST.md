@@ -2365,3 +2365,37 @@ them look like ideas rather than faults.
 
   The infusion box asks in hours and the only served limit was in minutes, so that range is now
   served in hours too rather than converted on the screen, which is what F-228 was about.
+
+* **F-241. A printed report of a run with measured levels led with the prediction it replaced.**
+  The first table sat under a bare "Results" heading, so a reader took it as the answer and
+  stopped, while the numbers the run actually reports are further down. The heading now names
+  which table it is, and says where the reported numbers are.
+
+  The measured concentrations themselves appeared nowhere on the sheet, only the count of them.
+  That is the input the whole update rests on, and a printed record without it cannot be checked
+  against the lab report it came from.
+
+* **F-242. The 44 px touch-target rule applied to nothing.** It sat in ``@layer components``,
+  where a Tailwind utility beats it, and every element it names carries one. On a phone the
+  menu's links were 32 px (``min-h-8``), the radio and checkbox labels 24 to 28 px (``min-h-7``,
+  ``min-h-target``) and a fold's summary 41 px. F-182 recorded the nav links and was ticked
+  Fixed; the rule it added never took effect on any of them.
+
+  The block is now in no layer, which is what a floor under a whole class of controls has to be,
+  and still behind ``@media (pointer: coarse)`` so a mouse keeps the denser sizes.
+
+  The existing phone tests set the viewport and not ``hasTouch``, so ``(pointer: coarse)`` never
+  matched and they passed for months against a rule that did nothing. The new spec sets both,
+  measures every control the floor names on five screens, and checks the mouse case too.
+
+* **F-243. The validation screen's own file header was a month out of date.** It said "three
+  midazolam intravenous arms", naming a date, after a second route and three more arms had been
+  added. The page's prose had been written from it, which is how F-230 happened. The header no
+  longer states how many arms there are or which routes: that is read off the response, where
+  it cannot go stale.
+
+* **F-244. Eight boxes printed a range they would refuse.** A box with ``positive`` refuses 0
+  with "must be more than 0", and printed the served band underneath it as "Accepted here: 0 to
+  130 years". The box contradicted itself, and a reader who followed the printed range was
+  refused. The server states magnitude and not any one box's rule, so the field now marks a
+  plausible band whose low is 0 and prints "more than 0 to 130 years".

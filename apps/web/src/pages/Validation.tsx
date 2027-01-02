@@ -31,14 +31,17 @@ import { Loading, Skeleton } from "../ui/Skeleton";
  * drug model with its validation status, which routes are simulated or blocked, and the
  * predicted-against-observed comparison.
  *
- * The comparison is real as of 2026-12-29: three midazolam intravenous arms from three
- * studies, served by /api/v1/demo/validation, which goes through the same
- * vp_validation.runner.compare as the test that gates CI. The page therefore cannot show a
- * figure the build is not held to.
+ * The comparison is real: midazolam arms from published studies, served by
+ * /api/v1/demo/validation, which goes through the same vp_validation.runner.compare as the
+ * test that gates CI. The page therefore cannot show a figure the build is not held to. How
+ * many arms, on which routes, and how they came out is NOT written here: it is read off the
+ * response, because this comment said "three intravenous arms" for weeks after a second route
+ * and three more arms were added, and the page's own prose was written from it
+ * (docs/FAULT_LIST.md F-230, F-243).
  *
- * It is still not a validated drug. Three arms of one drug on one route meet Q10's 90%
- * within 2-fold on a set too small for that number to mean what it means at scale, so the
- * grade cap stays at D and this page says so above everything else. What the page must never
+ * It is still not a validated drug. A handful of arms of one drug is a set too small for
+ * Q10's 90% within 2-fold to mean what it means at scale, so the grade cap stays at D and
+ * this page says so above everything else. What the page must never
  * do is show a drug as validated with nothing behind it, and it must equally never claim
  * nothing has been compared once something has.
  */

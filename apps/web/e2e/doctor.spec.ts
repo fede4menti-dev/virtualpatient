@@ -730,3 +730,21 @@ test("a route the sentence table does not name still reads as words", async ({
   await expect(heading).toContainText("under the tongue");
   await expect(heading).not.toContainText("sublingual");
 });
+
+test("the age box prints the same bound it enforces", async ({ page }) => {
+  // Covers: REQ-098
+  //
+  // The box refuses 0 with "must be more than 0" and printed "Accepted here: 0 to 130 years"
+  // right underneath, so it contradicted itself and a reader following the printed range was
+  // refused (docs/FAULT_LIST.md F-244).
+  await open(page);
+  const box = page
+    .locator(".vp-field")
+    .filter({ has: page.getByLabel("Age (years)") })
+    .first();
+  await expect(box.locator(".vp-field-hints li").first()).toContainText(
+    "more than 0 to 130 years",
+  );
+  await page.getByLabel("Age (years)").fill("0");
+  await expect(box).toContainText("must be more than 0");
+});

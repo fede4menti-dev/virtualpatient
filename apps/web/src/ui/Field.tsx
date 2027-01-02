@@ -37,6 +37,15 @@ export interface RangeHint {
   source: string;
   /** Qualifier shown with the range, e.g. "women" or "enzymatic assay". */
   qualifier?: string;
+  /**
+   * The low bound is a value the box will NOT take: print "more than 0", not "0".
+   *
+   * Set by the field itself, never served. Eight boxes declare `positive`, which refuses 0
+   * with "must be more than 0", and printed a served band reading "Accepted here: 0 to 130
+   * years" right underneath it: the box contradicted itself, and a reader following the
+   * printed range was refused (docs/FAULT_LIST.md F-244).
+   */
+  exclusiveLow?: boolean;
 }
 
 const WORDING: Record<RangeKind, string> = {
@@ -53,11 +62,12 @@ export function rangeText(hint: RangeHint): string {
   // A band's bounds are stated, not measured: printed as stated, never rounded.
   const low = hint.low === undefined ? null : formatExact(hint.low);
   const high = hint.high === undefined ? null : formatExact(hint.high);
+  const from = hint.exclusiveLow === true ? `more than ${low}` : low;
   const span =
     low !== null && high !== null
-      ? `${low} to ${high}${unit ? ` ${unit}` : ""}`
+      ? `${from} to ${high}${unit ? ` ${unit}` : ""}`
       : low !== null
-        ? `${low}${unit ? ` ${unit}` : ""} or more`
+        ? `${from}${unit ? ` ${unit}` : ""} or more`
         : high !== null
           ? `up to ${high}${unit ? ` ${unit}` : ""}`
           : "not stated";
@@ -174,7 +184,7 @@ export function Num({
   unit,
   value,
   onChange,
-  hints = [],
+  hints: rawHints = [],
   help,
   required = true,
   step,
@@ -210,6 +220,15 @@ export function Num({
     if (awaitingFraction !== null && value !== awaitingFraction)
       setAwaitingFraction(null);
   }, [value, awaitingFraction]);
+  // A box that refuses 0 must not print a band that offers it. The server states magnitude,
+  // not this box's own rule, so the marking is done here (docs/FAULT_LIST.md F-244).
+  const hints = positive
+    ? rawHints.map((h) =>
+        h.kind === "plausible" && h.low === 0
+          ? { ...h, exclusiveLow: true }
+          : h,
+      )
+    : rawHints;
   const hintId = `${id}-hint`;
   const helpId = `${id}-help`;
   const problem = rangeProblem(value, hints);

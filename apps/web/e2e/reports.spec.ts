@@ -2,7 +2,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
-import { fakeResult, fill, open } from "./fixtures/doctor";
+import { fakeResult, fakeTdmResult, fill, open } from "./fixtures/doctor";
 import { ismpProblems, visibleText } from "./fixtures/ismp";
 
 const nav = (page: Page, name: string) =>
@@ -212,4 +212,40 @@ test("a report that cannot be made is an alert, not a status line", async ({
   await expect(page.getByRole("alert")).toContainText(
     "Could not make the file",
   );
+});
+
+test("a report of a run with measured levels says which table is which", async ({
+  page,
+}) => {
+  // Covers: REQ-089
+  //
+  // The report led with the population prediction under a bare "Results" heading, so a reader
+  // took the first table as the answer and stopped; and the measured concentrations, the input
+  // the whole update rests on, appeared nowhere, so the sheet could not be checked against the
+  // lab report it came from (docs/FAULT_LIST.md F-241).
+  await open(page, [], fakeTdmResult());
+  await fill(page);
+  await page.getByRole("button", { name: "Simulate", exact: true }).click();
+  await expect(page.getByTestId("doctor-results")).toBeVisible();
+  await nav(page, "Reports");
+  await expect(page.getByTestId("report-sheet")).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Results before the measured levels" }),
+  ).toBeVisible();
+  await expect(page.getByTestId("report-results")).toBeVisible();
+  const measured = page.getByTestId("report-tdm").getByText(/^Measured:/);
+  await expect(measured).toBeVisible();
+  await expect(measured).toContainText("12 mcg/L at 2 h after the first dose");
+  await expect(measured).toContainText("4 mcg/L at 6 h after the first dose");
+});
+
+test("a report with no measured levels keeps the plain heading", async ({
+  page,
+}) => {
+  // Covers: REQ-089
+  await runThenReport(page);
+  await expect(
+    page.getByRole("heading", { name: "Results", exact: true }),
+  ).toBeVisible();
+  await expect(page.getByTestId("report-tdm")).toHaveCount(0);
 });

@@ -133,23 +133,6 @@
     padding: 0 calc(var(--spacing) * 2);
     font-size: var(--text-xs);
   }
-  @media (pointer: coarse) {
-    .vp-btn,
-    .vp-btn-sm {
-      min-height: 2.75rem; /* tokens-ok: WCAG 2.5.5 44 px touch target, not a spacing step */
-    }
-    label:has(> input[type="radio"]),
-    label:has(> input[type="checkbox"]) {
-      min-height: 2.75rem; /* tokens-ok: WCAG 2.5.5 44 px touch target */
-    }
-    /* The phone menu's own links were 32 px, under the target the project sets for every
-       button it draws (docs/FAULT_LIST.md F-182). */
-    .vp-nav a,
-    details.vp-fold > summary {
-      min-height: 2.75rem; /* tokens-ok: WCAG 2.5.5 44 px touch target */
-    }
-  }
-
   /* One labelled field: label, optional help, input, its ranges, then any problem. */
   /* A result whose inputs have changed since it was worked out: visibly set back, never
      hidden, because the reader may still want the numbers they are comparing against. */
@@ -1188,4 +1171,31 @@ button.vp-cell[aria-pressed="true"] {
 .vp-review-row[data-selected="true"] {
   background: var(--vp-accent-soft);
   box-shadow: inset 4px 0 0 var(--vp-accent);
+}
+
+/*
+ * Touch targets, deliberately in no layer.
+ *
+ * These were inside `@layer components`, where a Tailwind utility beats them: every element
+ * they name carries one. So on a phone the menu's links stayed 32 px (min-h-8), the radio and
+ * checkbox labels 24 to 28 px (min-h-7, min-h-target) and a fold's summary 41 px, and the rule
+ * written for F-182 took effect on nothing at all (docs/FAULT_LIST.md F-242). Unlayered rules
+ * win over every layer, which is what a floor under a whole class of controls needs to be.
+ *
+ * Coarse pointers only: the smaller sizes are right for a mouse, and --spacing-target is 24 px
+ * for that reason.
+ */
+@media (pointer: coarse) {
+  .vp-btn,
+  .vp-btn-sm {
+    min-height: 2.75rem; /* tokens-ok: WCAG 2.5.5 44 px touch target, not a spacing step */
+  }
+  label:has(> input[type="radio"]),
+  label:has(> input[type="checkbox"]) {
+    min-height: 2.75rem; /* tokens-ok: WCAG 2.5.5 44 px touch target */
+  }
+  .vp-nav a,
+  details.vp-fold > summary {
+    min-height: 2.75rem; /* tokens-ok: WCAG 2.5.5 44 px touch target */
+  }
 }

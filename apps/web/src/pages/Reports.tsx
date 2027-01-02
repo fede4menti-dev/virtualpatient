@@ -15,6 +15,7 @@ import { assumptionSentence } from "../ui/assumptions";
 import { routeName } from "../ui/routeNames";
 import {
   formatCount,
+  formatHours,
   formatNumber,
   formatQuantity,
   tallMan,
@@ -171,10 +172,13 @@ export function ReportSheet({
       <H>Regimen</H>
       <Rows rows={regimenRows(req, data.drug)} testId="report-regimen" />
 
-      <H>Results</H>
+      <H>{data.tdm ? "Results before the measured levels" : "Results"}</H>
       <p className="text-sm text-ink-2">
         Median, with the 5th to 95th percentile of {formatCount(data.samples)}{" "}
         simulated patients.
+        {data.tdm
+          ? " This is the population prediction for a patient like this one, before their own measured levels were used. The numbers this run reports are under \u201cUpdate with measured levels\u201d below."
+          : ""}
       </p>
       <table className="mt-2 w-full text-sm" data-testid="report-results">
         <thead>
@@ -259,6 +263,18 @@ export function ReportSheet({
             <li>
               {formatCount(data.tdm.n_levels)} measured level
               {data.tdm.n_levels === 1 ? "" : "s"}. {data.tdm.method}
+            </li>
+            <li>
+              Measured:{" "}
+              {data.tdm.measured_levels
+                .map(
+                  (c, i) =>
+                    `${formatNumber(c)} ${showUnit("ug/L")} at ${formatHours(
+                      data.tdm!.measured_times[i] ?? 0,
+                    )} after the first dose`,
+                )
+                .join("; ")}
+              .
             </li>
             <li>
               Clearance before:{" "}

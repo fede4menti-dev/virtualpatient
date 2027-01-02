@@ -2,7 +2,12 @@
 // Covers: REQ-098, REQ-086
 import { expect, test } from "@playwright/test";
 
-import { acceptedBounds, rangeProblem, type RangeHint } from "../src/ui/Field";
+import {
+  acceptedBounds,
+  rangeProblem,
+  rangeText,
+  type RangeHint,
+} from "../src/ui/Field";
 
 const band = (
   kind: RangeHint["kind"],
@@ -48,4 +53,26 @@ test("a reference range does not bound the box", () => {
 
 test("with no bands at all the box is unbounded", () => {
   expect(acceptedBounds([])).toEqual({});
+});
+
+test("a box that refuses 0 does not print a band offering it", () => {
+  // Eight boxes declare `positive`, which refuses 0 with "must be more than 0", and printed a
+  // served band reading "Accepted here: 0 to 130 years" right underneath: the box contradicted
+  // itself, and a reader following the printed range was refused (F-244).
+  expect(rangeText({ ...band("plausible", 0, 130), unit: "year" })).toBe(
+    "0 to 130 year",
+  );
+  expect(
+    rangeText({
+      ...band("plausible", 0, 130),
+      unit: "year",
+      exclusiveLow: true,
+    }),
+  ).toBe("more than 0 to 130 year");
+});
+
+test("an open-ended band marked exclusive says so too", () => {
+  expect(
+    rangeText({ ...band("plausible", 0, undefined), exclusiveLow: true }),
+  ).toBe("more than 0 mg or more");
 });
