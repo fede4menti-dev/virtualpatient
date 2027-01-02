@@ -2092,3 +2092,36 @@ them look like ideas rather than faults.
   script granted were all on the deploying account, while the image push and the source read
   happen as the *build* account, so they landed on the wrong identity. The build now has its
   own account with the three rights Google documents for one, and the workflow names it.
+
+* **F-226. Asking for no between-patient variability returned HTTP 500.** The accepted band for
+  a coefficient of variation advertised 0 to 500 per cent, so 0 was a value the screens invited.
+  The engine refuses it, correctly: a CV of zero is not a narrow distribution but no
+  distribution, and ``LogNormal``'s own validator says "use a fixed value, not a distribution".
+  But that validator ran in a constructor outside the try block that turns engine failures into
+  a worded 422, so the refusal reached the reader as a bare 500 and the screen turned it into
+  "something went wrong, try again later" — advice no amount of trying could satisfy, on three
+  of the Simulate tabs. The refusal is now made where the other input refusals are made, in the
+  app's own words, saying what the reader can do instead; the distribution building moved inside
+  the guard so nothing else can escape the same way; and the advertised band starts at 0.1 per
+  cent, so no screen promises a value the engine will reject. Caught by driving the app, not by
+  a test: three tests now cover it, including that neither pydantic's nor the engine's wording
+  reaches the reader.
+
+* **F-227. Half of all patients had no creatinine bound at all, and a test said otherwise.**
+  Three screens asked for ``ranges.serum_creatinine_female``. The server has never served a
+  field by that name: ``_FIELD_ALIAS`` maps that internal reference key onto
+  ``serum_creatinine``, where both sexes' bands sit together under a qualifier. So for a female
+  patient the lookup returned ``undefined`` and the box showed no reference range, no accepted
+  range, and — because the bound comes from those hints — **no upper limit**: 999,999 µmol/L was
+  accepted on the interactions screen and on the saved-patient form with nothing said. For a
+  male patient the same screens showed the woman's reference range beside him. The same dead
+  convention was used for ``weight_female`` and ``height_female``, which fell through to the
+  unsexed entry and printed both sexes' ranges at once.
+
+  The worse half is that ``tools/tests/test_web_ranges_sync.py`` exists precisely to catch a
+  screen asking for a range the server does not serve, and it passed, because its ``served()``
+  added the alias KEYS to the set of served names. The guard was vacuous for exactly the names
+  it was most needed for. All five call sites now use ``forSex``, through one module-level
+  helper so the form and the request builder cannot disagree; ``served()`` counts only what is
+  emitted; and the repaired guard was mutation-tested by reintroducing the dead name, which it
+  now refuses.

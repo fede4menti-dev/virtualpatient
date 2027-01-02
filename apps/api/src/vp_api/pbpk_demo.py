@@ -479,6 +479,23 @@ def _check(req: PbpkRequest, names: set[str]) -> None:
     lo, hi = req.target_lower, req.target_upper
     if lo is not None and hi is not None and lo.to("mg/L").magnitude >= hi.to("mg/L").magnitude:
         raise HTTPException(422, "target_lower must be below target_upper")
+    # A CV of zero is not a narrow spread, it is no spread, and the engine asks for a fixed
+    # value instead of a distribution. Said here, in the app's own words: letting LogNormal's
+    # own validator raise reached the screen as a bare HTTP 500 before F-226, and catching it
+    # below would put pydantic's wording in front of a clinician instead (F-078, F-175).
+    for what, spread in (
+        ("the liver clearance", req.drug.hepatic_intrinsic_clearance.cv),
+        ("absorption from the gut", req.oral.absorption_rate.cv if req.oral else None),
+    ):
+        if spread is not None and float(spread.to("dimensionless").magnitude) <= 0:
+            raise HTTPException(
+                422,
+                f"the between-patient variability of {what} is zero, so there is no spread to "
+                "simulate. This app answers with a range across simulated patients, so it needs "
+                "a variability above zero. Enter the measured variability for this drug, or, if "
+                "you want the one typical-patient curve, read the median of a run with the "
+                "measured variability instead.",
+            )
 
 
 NOT_SCALED_REASON = GradeReason(
@@ -518,12 +535,17 @@ def run_pbpk(req: PbpkRequest, body: ReferenceBody) -> PbpkRun:
     phys = _physiology(body_json, req.gfr)
     grid, last, tau = _grid(req)
     times = quantity_array(grid, "h", Dimension.TIME)
-    hic = req.drug.hepatic_intrinsic_clearance
-    dists = {"cl_int": LogNormal(median=hic.median, cv=hic.cv)}
-    if req.oral is not None:
-        ka = req.oral.absorption_rate
-        dists["ka"] = LogNormal(median=ka.median, cv=ka.cv)
+    # Building the distributions is inside the try, not before it. LogNormal refuses a CV of
+    # zero ("use a fixed value, not a distribution"), and a reader may legitimately ask for no
+    # between-patient spread: before F-226 that raised out of an unguarded constructor and
+    # reached the screen as a bare HTTP 500 telling them to try again later, which no amount of
+    # trying again would fix.
     try:
+        hic = req.drug.hepatic_intrinsic_clearance
+        dists = {"cl_int": LogNormal(median=hic.median, cv=hic.cv)}
+        if req.oral is not None:
+            ka = req.oral.absorption_rate
+            dists["ka"] = LogNormal(median=ka.median, cv=ka.cv)
         mc = run_monte_carlo(
             _PbpkBuilder(req.model_dump_json(), body_json),
             dists,

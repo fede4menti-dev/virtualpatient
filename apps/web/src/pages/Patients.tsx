@@ -4,7 +4,7 @@ import { Link } from "react-router";
 import { useBannerPatient } from "../shell/ShellContext";
 import { useRanges } from "../shell/useRanges";
 import { serverMessage } from "../sim/demoApi";
-import type { RangeMap } from "../sim/rangesApi";
+import { forSex, type RangeMap } from "../sim/rangesApi";
 import { ConfidenceBadge, type Grade } from "../ui/ConfidenceBadge";
 import { Num, rangeProblem, rangeText, type RangeHint } from "../ui/Field";
 import { Reason } from "../ui/Reason";
@@ -89,14 +89,29 @@ const RANGE_FIELD: Record<string, string> = {
  * outside what a measurement could be: age 1e9 used to come back as "body-surface area
  * 16666666.67 m2" with a grade C badge beside it (docs/FAULT_LIST.md F-074).
  */
+/**
+ * The range for one field, narrowed to this patient's sex.
+ *
+ * forSex keeps the server's band for that sex plus the unqualified "Accepted here" band. The
+ * field name `${base}_female` that this screen used to ask for has never been served by
+ * /api/v1/demo/ranges, so a woman's creatinine box showed no range and, worse, no upper bound
+ * at all, while a man's showed the woman's reference range beside his own (F-227).
+ */
+function sexedHints(
+  ranges: RangeMap,
+  base: string,
+  sex: "" | "female" | "male",
+): readonly RangeHint[] {
+  return forSex(ranges[base], sex === "" ? null : sex);
+}
+
 export function toDeriveRequest(
   f: Form,
   ranges: RangeMap = {},
 ): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   const num = (s: string) => (s.trim() === "" ? null : Number(s));
-  const sexed = (base: string) =>
-    ranges[f.sex === "female" ? `${base}_female` : base] ?? ranges[base] ?? [];
+  const sexed = (base: string) => sexedHints(ranges, base, f.sex);
   const hintsFor = (k: string): readonly RangeHint[] => {
     if (k === "height" || k === "weight") return sexed(k);
     if (k === "creatinine")
@@ -357,14 +372,14 @@ export function Patients() {
               unit="cm"
               value={f.height}
               onChange={set("height")}
-              hints={f.sex === "female" ? ranges.height_female : ranges.height}
+              hints={sexedHints(ranges, "height", f.sex)}
             />
             <Field
               label="Weight"
               unit="kg"
               value={f.weight}
               onChange={set("weight")}
-              hints={f.sex === "female" ? ranges.weight_female : ranges.weight}
+              hints={sexedHints(ranges, "weight", f.sex)}
             />
           </fieldset>
           <fieldset className="space-y-2" id="sec-kidney">
@@ -380,9 +395,7 @@ export function Patients() {
                     // The sourced range is in µmol/L; it says nothing about a mg/dL entry,
                     // so none is shown rather than a converted one (SPEC §14).
                     f.creatinineUnit === "umol/L"
-                      ? f.sex === "female"
-                        ? ranges.serum_creatinine_female
-                        : ranges.serum_creatinine
+                      ? sexedHints(ranges, "serum_creatinine", f.sex)
                       : []
                   }
                 />

@@ -203,7 +203,13 @@ ACCEPTED: dict[str, tuple[float, float, str]] = {
     # A coefficient of variation is a positive share of the median and has no arithmetic
     # ceiling, but above 500 per cent a lognormal spread covers four orders of magnitude
     # and the median has stopped describing anything.
-    "cv_percent": (0.0, 500.0, "%"),
+    #
+    # The lower bound is not 0. A CV of zero is not a narrow distribution, it is no
+    # distribution: the engine asks for a fixed value instead, and LogNormal refuses it in
+    # those words. Advertising 0 here promised something the engine then rejected, and before
+    # F-226 it rejected it as an HTTP 500 rather than in words. 0.1 per cent is a spread of one
+    # part in a thousand, narrower than any measured between-patient variability.
+    "cv_percent": (0.1, 500.0, "%"),
     # A fraction of the dose that reaches the blood is a fraction: nothing can arrive twice.
     "bioavailability_percent": (0.0, 100.0, "%"),
     # A plasma concentration in mass units, for a target window the reader types in. Total

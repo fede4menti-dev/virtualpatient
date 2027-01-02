@@ -14,6 +14,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from vp_api.app import create_app
+from vp_api.ranges import ACCEPTED
 from vp_api.settings import Settings
 from vp_audit import SolverMethod, SolverSettings
 from vp_evidence.drafts import load_bundle
@@ -231,3 +232,43 @@ def test_an_absurd_horizon_is_refused_in_words() -> None:
     assert "8760 hours" in said
     assert "one year" in said
     assert "1,000,000,000" in said
+
+
+def test_no_between_patient_spread_is_refused_in_words_not_with_a_500() -> None:
+    """A CV of zero is a question the app cannot answer, so it must say so (F-226).
+
+    A reader who types 0 into a variability box is asking for the typical-patient curve. The
+    engine has no answer: ``LogNormal`` refuses a CV of zero because that is not a narrow
+    distribution but no distribution. Before this, the refusal came out of an unguarded
+    constructor as an HTTP 500, which the screen turns into "try again later" — advice that
+    could never work. It must be a 422 whose words say what to do, and must not contain
+    pydantic's or the engine's own phrasing (F-078, F-175).
+    """
+    drug = dict(request()["drug"])
+    drug["hepatic_intrinsic_clearance"] = {"median": q(40, "L/h"), "cv": q(0, "dimensionless")}
+    r = post(request(drug=drug))
+    assert r.status_code == 422, f"expected a worded refusal, got {r.status_code}"
+    said = r.json()["detail"].lower()
+    assert "zero" in said, said
+    assert "variability" in said, said
+    for leak in ("lognormal", "validation error", "pydantic", "traceback", "cv must be"):
+        assert leak not in said, f"engine or library wording reached the reader: {said}"
+
+
+def test_the_absorption_spread_is_refused_the_same_way() -> None:
+    """The oral branch builds a second distribution, and it was outside the guard too."""
+    body = request(route="oral")
+    body["oral"] = {
+        "absorption_rate": {"median": q(1.0, "1/h"), "cv": q(0, "dimensionless")},
+        "fa": q(0.9, "dimensionless"),
+        "fg": q(0.9, "dimensionless"),
+    }
+    r = post(body)
+    assert r.status_code == 422, f"expected a worded refusal, got {r.status_code}"
+    assert "zero" in r.json()["detail"].lower()
+
+
+def test_the_variability_box_does_not_advertise_a_value_the_engine_refuses() -> None:
+    """The advertised band promised 0 per cent while the engine rejected it (F-226)."""
+    low, _high, _unit = ACCEPTED["cv_percent"]
+    assert low > 0, "the accepted band still offers a CV of zero, which the engine refuses"

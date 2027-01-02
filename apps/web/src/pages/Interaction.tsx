@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { INTERRUPTED, useInterruptedRun, useKept } from "../shell/keptState";
 import { useRanges } from "../shell/useRanges";
+import { forSex } from "../sim/rangesApi";
 import { FieldIssues, issuesSentence, useFieldIssues } from "../ui/fieldIssues";
 
 import { BandChart } from "../components/BandChart";
@@ -514,11 +515,10 @@ function InteractionForm() {
               unit="µmol/L"
               value={victim.creat}
               onChange={setV("creat")}
-              hints={
-                sex === "female"
-                  ? ranges.serum_creatinine_female
-                  : ranges.serum_creatinine
-              }
+              // forSex, not a `_female` field name: the server has never served one, so
+              // asking for it gave a woman no range and no upper bound at all, and gave a man
+              // the woman's reference range beside his own (F-227).
+              hints={forSex(ranges.serum_creatinine, sex)}
             />
             {typeof drugs === "string" && (
               <p role="alert" className="text-sm text-critical">

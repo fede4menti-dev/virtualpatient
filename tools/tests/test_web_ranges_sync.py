@@ -27,9 +27,18 @@ def asked_for() -> set[str]:
 
 
 def served() -> set[str]:
-    out = set(ACCEPTED) | set(_request_limits()) | set(_REFERENCE)
-    # A screen reads the aliased name too, e.g. the woman's creatinine range.
-    out |= set(_FIELD_ALIAS)
+    """Field names the server actually emits, which is not the same as the names it knows.
+
+    The alias KEYS are deliberately not in here. ``_FIELD_ALIAS`` maps an internal reference
+    key such as ``serum_creatinine_female`` onto the field the server really serves,
+    ``serum_creatinine``, where both sexes' bands sit together under a qualifier. Counting the
+    keys as served made this guard vacuous for exactly the names it was most needed for: three
+    screens asked for ``ranges.serum_creatinine_female``, got ``undefined``, and showed a woman
+    no creatinine range and no upper bound at all, while this test stayed green (F-227).
+    """
+    aliased = set(_FIELD_ALIAS)
+    out = set(ACCEPTED) | set(_request_limits()) | (set(_REFERENCE) - aliased)
+    out |= {_FIELD_ALIAS[k] for k in aliased}
     return out
 
 
