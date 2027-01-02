@@ -1048,11 +1048,13 @@ function MedicineFields({
             <div className="grid gap-2 sm:grid-cols-2">
               {f.mechs.includes("reversible") && (
                 <Num
+                  // mg/L on the label, mg/L on the wire, so the mg/L band. The umol/L band
+                  // that used to be here printed a molar range under a mass unit (F-228).
                   label="Ki (unbound)"
                   unit="mg/L"
                   value={f.ki}
                   onChange={setConst(e.id, "ki")}
-                  hints={ranges.concentration_umol_l}
+                  hints={ranges.concentration_mg_l}
                 />
               )}
               {f.mechs.includes("tdi") && (
@@ -1069,7 +1071,7 @@ function MedicineFields({
                     unit="mg/L"
                     value={f.kiInact}
                     onChange={setConst(e.id, "kiInact")}
-                    hints={ranges.concentration_umol_l}
+                    hints={ranges.concentration_mg_l}
                   />
                 </>
               )}
@@ -1087,7 +1089,7 @@ function MedicineFields({
                     unit="mg/L"
                     value={f.ec50}
                     onChange={setConst(e.id, "ec50")}
-                    hints={ranges.concentration_umol_l}
+                    hints={ranges.concentration_mg_l}
                   />
                 </>
               )}

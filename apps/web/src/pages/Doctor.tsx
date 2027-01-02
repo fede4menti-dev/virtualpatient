@@ -722,7 +722,10 @@ function DoctorForm() {
               <Num
                 label={`Level ${i + 1}: time after first dose`}
                 unit="hours"
-                hints={ranges.horizon}
+                // Not ranges.horizon: that band bounds the simulation window and starts at
+                // 1 hour, so it refused a level drawn half an hour after the dose as
+                // physically impossible, which it plainly is not (F-228).
+                hints={ranges.level_time_h}
                 value={l.t}
                 onChange={(e) =>
                   setLevels((o) =>
@@ -775,7 +778,10 @@ function DoctorForm() {
                 unit="mcg/L"
                 value={assaySd}
                 onChange={(e) => setAssaySd(e.target.value)}
-                hints={ranges.concentration_mg_l}
+                // The box asks for mcg/L and the value is sent as ug/L, which is the same
+                // unit. The band must be the mcg/L one: the mg/L band printed a limit a
+                // thousand times too small beneath a mcg/L label (F-228).
+                hints={ranges.concentration_mcg_l}
               />
               <p className="w-full text-sm text-ink-2">
                 No default is used: the assay error decides how much the

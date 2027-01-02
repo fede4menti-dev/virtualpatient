@@ -212,6 +212,14 @@ ACCEPTED: dict[str, tuple[float, float, str]] = {
     "cv_percent": (0.1, 500.0, "%"),
     # A fraction of the dose that reaches the blood is a fraction: nothing can arrive twice.
     "bioavailability_percent": (0.0, 100.0, "%"),
+    # When a measured blood level was drawn, counted from the first dose. Zero is allowed and
+    # is not a mistake: a pre-dose trough is conventionally recorded at the moment of the next
+    # dose, and a level drawn minutes after an intravenous bolus is ordinary practice. This box
+    # used to borrow the simulation-window band, whose lower bound is 1 hour, so a level drawn
+    # half an hour after the dose was refused as "outside what is physically possible" although
+    # the server accepts it and flags it as an early sample (F-228). The ceiling is a year, the
+    # same as every other duration here.
+    "level_time_h": (0.0, 8760.0, "h"),
     # A plasma concentration in mass units, for a target window the reader types in. Total
     # protein in plasma is about 70 g/L, so a drug at 100 g/L is not a concentration in
     # blood; a negative one is a typing mistake.

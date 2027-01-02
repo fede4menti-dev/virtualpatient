@@ -2125,3 +2125,28 @@ them look like ideas rather than faults.
   helper so the form and the request builder cannot disagree; ``served()`` counts only what is
   emitted; and the repaired guard was mutation-tested by reintroducing the dead name, which it
   now refuses.
+
+* **F-228. Four boxes printed a range that described a different quantity from the box.** Each
+  box states what it will take, and the statement is also the bound the box enforces, so a band
+  from the wrong field is not a cosmetic slip: it misstates the limit and then enforces the
+  wrong one.
+
+  * "Assay SD at low levels (mcg/L)" was handed the **mg/L** band, so it printed a ceiling a
+    thousand times too small beneath a mcg/L label.
+  * The interactions screen's **Ki, KI and EC50** boxes are labelled mg/L and are sent as mg/L,
+    but printed the **µmol/L** band: a molar range under a mass unit, which is not a conversion
+    error but a different physical quantity. (The regimen builder's own µmol/L boxes are
+    correct, and were left alone.)
+  * "Level N: time after first dose" borrowed the **simulation-window** band. Both are in
+    hours, so this one is not a unit mismatch at all: the fault is the floor. The window starts
+    at 1 hour because simulating less is pointless, so a blood level drawn half an hour after an
+    intravenous bolus was refused as "outside what is physically possible", and so was a
+    pre-dose trough recorded at the moment of the dose. The server accepts both and flags them
+    as early samples. A ``level_time_h`` band now exists, starting at 0.
+
+  Two guards were added, because one could not cover both shapes. A unit check compares each
+  box's declared unit against the unit of the band it is handed, with counted things (doses,
+  patients) named explicitly rather than waved through; it catches the mcg/L and µmol/L faults
+  on mutation. The level-time fault needed its own test, since the units agreed and only the
+  bound was wrong; it checks the binding rather than the text, after the first version of it
+  was tripped by the explanatory comment beside the box.
