@@ -4,6 +4,7 @@ import { useNavigate } from "react-router";
 
 import { DoseTimeline, type TimelineLine } from "../components/DoseTimeline";
 import { useKept } from "../shell/keptState";
+import { useRanges } from "../shell/useRanges";
 import { ContextPanelContent, useUnsavedWork } from "../shell/ShellContext";
 import {
   listDrugs,
@@ -14,6 +15,7 @@ import {
   type RouteListing,
 } from "../sim/clinicianApi";
 import { DrugSearch, type DrugEntry } from "../ui/DrugSearch";
+import { acceptedBounds, RangeHints, type RangeHint } from "../ui/Field";
 import { EmptyState } from "../ui/EmptyState";
 import { formatCount, formatNumber, tallMan } from "../ui/format";
 import { SeverityAlert, type Severity } from "../ui/SeverityAlert";
@@ -662,6 +664,38 @@ export function RegimenBuilder() {
   );
 }
 
+/**
+ * The served range for one box: the bounds the browser enforces and the lines printed under it.
+ *
+ * These five boxes were raw inputs with no stated range at all, on a screen whose every other
+ * number says what it will take (docs/FAULT_LIST.md F-240). They stay raw rather than becoming
+ * the shared Num field, because they sit in a five-column grid with their own labels and unit
+ * selects; what they were missing is the range, not the component.
+ */
+function boxRange(hints: readonly RangeHint[] | undefined, unit?: DoseUnit) {
+  const h = (hints ?? []).map((r) =>
+    // The dose box carries its own unit select, and the server states the band in mg. Printed
+    // as served it would have put "0.0001 to 50,000 mg" under a box holding micrograms, and
+    // bounded a microgram value by milligram numbers: 50,000 mcg is 50 mg, well inside the
+    // real limit, so the browser would have refused valid doses (docs/FAULT_LIST.md F-228,
+    // F-240). A box prints its range in its own unit.
+    unit === undefined || unit === r.unit
+      ? r
+      : {
+          ...r,
+          unit,
+          low: r.low === undefined ? undefined : convertDose(r.low, unit),
+          high: r.high === undefined ? undefined : convertDose(r.high, unit),
+        },
+  );
+  const { min, max } = acceptedBounds(h);
+  return {
+    hints: h,
+    min: min === undefined ? undefined : String(min),
+    max: max === undefined ? undefined : String(max),
+  };
+}
+
 function DoseRow({
   line: l,
   drug,
@@ -679,6 +713,12 @@ function DoseRow({
 }) {
   const id = (f: string) => `${f}-${l.key}`;
   const name = tallMan(l.name);
+  const ranges = useRanges();
+  const doseBox = boxRange(ranges.dose, l.unit);
+  const dosesBox = boxRange(ranges.number_of_doses);
+  const everyBox = boxRange(ranges.dose_interval);
+  const startBox = boxRange(ranges.start_h);
+  const infusionBox = boxRange(ranges.infusion_hours);
   const can = (r: string) => (drug ? drug.routes.includes(r) : false);
   const blocked = drug && l.route ? drug.blocked_routes[l.route] : undefined;
   return (
@@ -715,9 +755,12 @@ function DoseRow({
               className="vp-input w-0 min-w-0 flex-1"
               inputMode="decimal"
               aria-label={`Dose, ${name}`}
+              min={doseBox.min}
+              max={doseBox.max}
               value={l.dose}
               onChange={(e) => onChange({ dose: e.target.value })}
             />
+            <RangeHints hints={doseBox.hints} />
             <select
               className="vp-input shrink-0"
               aria-label={`Dose unit, ${name}`}
@@ -772,6 +815,8 @@ function DoseRow({
             className="vp-input w-full"
             inputMode="numeric"
             aria-label={`Number of doses, ${name}`}
+            min={dosesBox.min}
+            max={dosesBox.max}
             value={l.doses}
             onChange={(e) =>
               onChange(
@@ -784,6 +829,7 @@ function DoseRow({
               )
             }
           />
+          <RangeHints hints={dosesBox.hints} />
         </label>
         <label className="grid gap-1">
           <span>
@@ -793,10 +839,13 @@ function DoseRow({
             className="vp-input w-full"
             inputMode="decimal"
             aria-label={`Every (h), ${name}`}
+            min={everyBox.min}
+            max={everyBox.max}
             disabled={num(l.doses) === 1}
             value={l.interval}
             onChange={(e) => onChange({ interval: e.target.value })}
           />
+          <RangeHints hints={everyBox.hints} />
         </label>
         <label className="grid gap-1">
           <span>
@@ -806,9 +855,12 @@ function DoseRow({
             className="vp-input w-full"
             inputMode="decimal"
             aria-label={`First dose at (h), ${name}`}
+            min={startBox.min}
+            max={startBox.max}
             value={l.start}
             onChange={(e) => onChange({ start: e.target.value })}
           />
+          <RangeHints hints={startBox.hints} />
         </label>
         {l.route === "iv_infusion" && (
           <label className="grid gap-1">
@@ -819,9 +871,12 @@ function DoseRow({
               className="vp-input w-full"
               inputMode="decimal"
               aria-label={`Infusion runs (h), ${name}`}
+              min={infusionBox.min}
+              max={infusionBox.max}
               value={l.infusionHours}
               onChange={(e) => onChange({ infusionHours: e.target.value })}
             />
+            <RangeHints hints={infusionBox.hints} />
           </label>
         )}
       </div>

@@ -2,7 +2,14 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
-import { ROUTES, fakeTdmResult, open, fill } from "./fixtures/doctor";
+import {
+  DRUGS,
+  ROUTES,
+  fakeResult,
+  fakeTdmResult,
+  open,
+  fill,
+} from "./fixtures/doctor";
 
 test("doctor screen is the default tab and warns about grade D", async ({
   page,
@@ -618,4 +625,108 @@ test("a result is not called out of date just because the reader changed tab", a
 
   await expect(page.getByTestId("doctor-results")).toBeVisible();
   await expect(page.getByTestId("stale-result")).toHaveCount(0);
+});
+
+test("the measured-level list stops at what the server takes", async ({
+  page,
+}) => {
+  // Covers: REQ-086
+  //
+  // "Add a measured level" had no cap, so the 21st was typed in full and then refused by
+  // Pydantic with a message naming an internal model. The cap is the server's own, read from
+  // /ranges rather than written down a second time (docs/FAULT_LIST.md F-239).
+  // The cap comes from the server, so the test has to serve one.
+  await page.route("**/api/v1/demo/ranges", (r) =>
+    r.fulfill({
+      json: {
+        fields: [
+          {
+            field: "n_levels",
+            ranges: [
+              {
+                kind: "plausible",
+                label: "Accepted here",
+                low: 1,
+                high: 20,
+                unit: "levels",
+                qualifier: null,
+                source: "VirtualPatient input check, not a clinical range",
+                source_locator: "made up for this test",
+              },
+            ],
+          },
+        ],
+        note: "made up for this test",
+      },
+    }),
+  );
+  await open(page);
+  const add = page.getByRole("button", { name: "Add a measured level" });
+  for (let i = 0; i < 20; i++) await add.click();
+  await expect(page.getByTestId("levels-full")).toBeVisible();
+  await expect(add).toBeDisabled();
+  // Removing one offers the button back.
+  // exact: the default is a substring match, and "Remove level 1" is a prefix of ten
+  // others once the list is full.
+  await page
+    .getByRole("button", { name: "Remove level 1", exact: true })
+    .click();
+  await expect(add).toBeEnabled();
+  await expect(page.getByTestId("levels-full")).toHaveCount(0);
+});
+
+test("a finished run still counts as work that would be lost", async ({
+  page,
+}) => {
+  // Covers: REQ-086
+  //
+  // The footer compared the form against the inputs of the last run, so it read "Nothing
+  // unsaved" at exactly the moment there was a result worth losing. Nothing here is kept at
+  // rest (SPEC §12), so a reload throws away the form and the result (F-239).
+  await open(page);
+  await expect(page.getByTestId("save-status")).toHaveText("Nothing unsaved");
+  await fill(page);
+  await expect(page.getByTestId("save-status")).toHaveText("Unsaved changes");
+  await page.getByRole("button", { name: "Simulate", exact: true }).click();
+  await expect(page.getByTestId("doctor-results")).toBeVisible();
+  await expect(page.getByTestId("save-status")).toHaveText("Unsaved changes");
+});
+
+test("a route the sentence table does not name still reads as words", async ({
+  page,
+}) => {
+  // Covers: REQ-086
+  //
+  // The heading's route table names the three routes a model covers today and fell back to
+  // the raw id, so a fourth route would have put "sublingual" or "iv_bolus" into a clinical
+  // heading. It now falls back to the app's plain-words table (docs/FAULT_LIST.md F-239).
+  // The drug has to offer the route, because the fixture answers for the route it was asked
+  // about, as the real server does. Registered AFTER open(), whose own handler would
+  // otherwise win: Playwright gives the last matching route priority.
+  await open(page, [], fakeResult());
+  await page.route("**/api/v1/demo/clinician/drugs", (r) =>
+    r.fulfill({
+      json: [{ ...DRUGS[0]!, routes: ["sublingual"], blocked_routes: {} }],
+    }),
+  );
+  await page.route("**/api/v1/demo/clinician/routes", (r) =>
+    r.fulfill({
+      json: [
+        {
+          id: "sublingual",
+          name: "Sublingual",
+          status: "modelled",
+          detail: "made up for this test",
+          assumptions: [],
+        },
+      ],
+    }),
+  );
+  await page.reload();
+  await fill(page, { skipRoute: true });
+  await page.getByTestId("route-sublingual").locator("input").check();
+  await page.getByRole("button", { name: "Simulate", exact: true }).click();
+  const heading = page.getByTestId("run-header").getByRole("heading").first();
+  await expect(heading).toContainText("under the tongue");
+  await expect(heading).not.toContainText("sublingual");
 });

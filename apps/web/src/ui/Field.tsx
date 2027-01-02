@@ -108,6 +108,29 @@ export function rangeProblem(
   return null;
 }
 
+/** The ranges under a box: each one's label, its span and where it comes from. */
+export function RangeHints({
+  hints,
+  id,
+}: {
+  hints: readonly RangeHint[];
+  id?: string;
+}) {
+  return (
+    <ul className="vp-field-hints" id={id}>
+      {hints.map((h, i) => (
+        <li
+          key={`${i}-${h.kind}-${h.label}-${h.qualifier ?? ""}`}
+          data-kind={h.kind}
+        >
+          <span className="vp-field-hint-label">{h.label}:</span> {rangeText(h)}{" "}
+          <span className="vp-field-source">{h.source}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export interface NumProps {
   label: string;
   /** Unit shown beside the label and used for the ranges, e.g. "umol/L". */
@@ -303,19 +326,7 @@ export function Num({
         onWheel={(e) => e.currentTarget.blur()}
         className="vp-input w-full"
       />
-      {hints.length > 0 && (
-        <ul className="vp-field-hints" id={hintId}>
-          {hints.map((h, i) => (
-            <li
-              key={`${i}-${h.kind}-${h.label}-${h.qualifier ?? ""}`}
-              data-kind={h.kind}
-            >
-              <span className="vp-field-hint-label">{h.label}:</span>{" "}
-              {rangeText(h)} <span className="vp-field-source">{h.source}</span>
-            </li>
-          ))}
-        </ul>
-      )}
+      {hints.length > 0 && <RangeHints hints={hints} id={hintId} />}
       {readComma && !message ? (
         <p className="vp-field-message" data-testid="field-comma">
           A comma was read as a decimal point. Check the number before you run.

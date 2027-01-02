@@ -278,6 +278,7 @@ def _request_limits() -> dict[str, tuple[float, float, str]]:
         MIN_SAMPLES,
         max_simulated_hours,
     )
+    from vp_api.tdm import MAX_LEVELS  # noqa: PLC0415  (avoids an import cycle)
 
     return {
         "number_of_doses": (1, float(MAX_DOSES), "doses"),
@@ -305,6 +306,15 @@ def _request_limits() -> dict[str, tuple[float, float, str]]:
         # simulates. An infusion of a thousand million minutes (about 1,900 years) used to
         # run to completion and be drawn as an ordinary result (docs/FAULT_LIST.md F-043).
         "infusion_minutes": (0, float(MAX_HORIZON_H) * 60, "minutes"),
+        # The same limit for the box that asks in hours. Served separately rather than
+        # converted on the screen, because a box must print its range in its own unit
+        # (docs/FAULT_LIST.md F-228).
+        "infusion_hours": (0, float(MAX_HORIZON_H), "h"),
+        # How many measured levels one run may be updated with. Arithmetic again: each one is
+        # another term in the fit. Served because the screen's "Add a measured level" button
+        # had no cap at all, so the 21st was refused by Pydantic with a message naming an
+        # internal model, after the reader had typed it (docs/FAULT_LIST.md F-239).
+        "n_levels": (1, float(MAX_LEVELS), "levels"),
     }
 
 

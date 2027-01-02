@@ -44,6 +44,7 @@ import {
   useUnsavedWork,
 } from "../shell/ShellContext";
 import { ConfidenceBadge, type Grade } from "../ui/ConfidenceBadge";
+import { routeName } from "../ui/routeNames";
 import { SeverityAlert } from "../ui/SeverityAlert";
 import { Tabs } from "../ui/Tabs";
 import {
@@ -128,6 +129,11 @@ function DoctorForm() {
     "doctor.interval",
     prefill?.interval ?? "",
   );
+  // The cap the server enforces, read from it rather than written down twice. No cap at all
+  // until the server has said what it is: a fallback number would either invent a limit the
+  // server does not have or, if it guessed low, refuse a level the server would accept. The
+  // server's own refusal stays the backstop either way.
+  const maxLevels = ranges.n_levels?.[0]?.high ?? Infinity;
   const [levels, setLevels] = useKept<{ t: string; c: string }[]>(
     "doctor.levels",
     [],
@@ -175,7 +181,11 @@ function DoctorForm() {
     "",
     "",
   ]);
-  useUnsavedWork(stamp !== emptyStamp && stamp !== ranWith);
+  // Anything typed at all, not just anything typed since the last run. Nothing on this screen
+  // is kept at rest (SPEC §12), so a reload throws away the form AND the result it produced.
+  // Comparing against the last run made the footer read "Nothing unsaved" at exactly the
+  // moment there was a result worth losing (docs/FAULT_LIST.md F-239).
+  useUnsavedWork(stamp !== emptyStamp);
   const shown =
     run.kind === "done"
       ? run
@@ -765,13 +775,27 @@ function DoctorForm() {
               </button>
             </div>
           ))}
+          {/* Capped at what the server takes, from the server. The button had no cap, so the
+              21st level was typed in full and then refused by Pydantic with a message naming
+              an internal model (docs/FAULT_LIST.md F-239). */}
           <button
             type="button"
             className="vp-btn vp-btn-sm"
+            disabled={levels.length >= maxLevels}
             onClick={() => setLevels((o) => [...o, { t: "", c: "" }])}
           >
             Add a measured level
           </button>
+          {levels.length >= maxLevels && (
+            <p
+              role="status"
+              className="vp-field-help"
+              data-testid="levels-full"
+            >
+              {formatCount(maxLevels)} levels is as many as one run is updated
+              with. Remove one to add another.
+            </p>
+          )}
           {levels.length > 0 && (
             <div className="flex flex-wrap gap-3">
               <Num
@@ -1200,7 +1224,13 @@ function DoctorResults({
   // The headline names the route the result is FOR. Calling an oral result "intravenous"
   // was a real fault on this screen: a reader who skims the heading and the numbers would
   // have taken an oral exposure for an intravenous one, which differ threefold here.
-  const route = ROUTE_IN_A_SENTENCE[data.route] ?? data.route;
+  // This table names the three routes a model covers today, in the words a clinician uses in
+  // a sentence; the shared plain-words table covers the other twenty-one, in words a patient
+  // would use. Both are wanted: "oral" belongs in a clinical heading and "by mouth" in a
+  // column someone skims. What was wrong was the fallback: a route in neither put its raw id,
+  // "iv_bolus", into a heading (docs/FAULT_LIST.md F-239).
+  const route =
+    ROUTE_IN_A_SENTENCE[data.route] ?? routeName(data.route).toLowerCase();
   const tabs = [
     ...(data.tdm
       ? [{ id: "levels", label: "Measured levels", testId: tid("tab-levels") }]

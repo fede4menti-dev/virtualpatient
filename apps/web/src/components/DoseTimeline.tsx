@@ -87,9 +87,18 @@ export function DoseTimeline({
     0,
   );
   const full = Math.max(end ?? last * 1.05, last, 1);
-  // Nothing is scheduled yet: every dose sits at hour zero. An axis of 0 to 1 h with
-  // twelve-minute ticks stood for nothing, and the zoom buttons were live on it (F-091).
+  // Nothing to draw a clock against: every dose sits at hour zero, so there is no span. An
+  // axis of 0 to 1 h with twelve-minute ticks stood for nothing, and the zoom buttons were
+  // live on it (F-091).
   const noClock = last <= 0;
+  // But a single dose at hour zero IS a schedule, and needs no interval: telling its author
+  // to "enter how many doses and how far apart" asked them to finish something they had
+  // finished (docs/FAULT_LIST.md F-239). The axis is still right to stay away; only the
+  // sentence was wrong.
+  const oneInstant =
+    noClock &&
+    lines.length > 0 &&
+    lines.every((l) => l.times.length > 0 && (l.waiting?.length ?? 0) === 0);
   const [view, setView] = useState<{ from: number; to: number } | null>(null);
   const from = view?.from ?? 0;
   const to = view?.to ?? full;
@@ -377,8 +386,9 @@ export function DoseTimeline({
           <div ref={ref} className="min-w-0">
             {noClock && (
               <p className="text-sm text-ink-2" data-testid="timeline-no-clock">
-                No schedule yet, so there is no clock to draw. Enter how many
-                doses and how far apart, and the timeline appears here.
+                {oneInstant
+                  ? "Every dose here is at hour 0, so there is no span to draw a clock against. A single dose needs no interval: this is a complete schedule."
+                  : "No schedule yet, so there is no clock to draw. Enter how many doses and how far apart, and the timeline appears here."}
               </p>
             )}
             <svg

@@ -496,3 +496,93 @@ test("a tiny dose keeps its own spelling through a unit change and back", async 
     "Converted 1.005 mg to 1,005 mcg, the same amount.",
   );
 });
+
+test("a finished single dose is not told to enter a schedule", async ({
+  page,
+}) => {
+  // Covers: REQ-071
+  //
+  // One dose needs no interval, so its last dose time is hour 0 and the timeline has no span
+  // to draw. The axis is right to stay away; the sentence beside it was not, telling someone
+  // who had finished to "enter how many doses and how far apart"
+  // (docs/FAULT_LIST.md F-239).
+  await open(page);
+  await page.getByLabel("Other medicine (no model)").fill("Warfarin");
+  await page.getByRole("button", { name: /Add to timeline/ }).click();
+  await page
+    .getByLabel(/^Dose, /)
+    .first()
+    .fill("5");
+  await page
+    .getByLabel(/^Route, /)
+    .first()
+    .selectOption({ index: 1 });
+  await page
+    .getByLabel(/^Number of doses, /)
+    .first()
+    .fill("1");
+
+  const note = page
+    .getByTestId("builder-timeline")
+    .getByTestId("timeline-no-clock");
+  await expect(note).toContainText("complete schedule");
+  await expect(note).not.toContainText("No schedule yet");
+});
+
+test("every box on a dose row says what it will take, in its own unit", async ({
+  page,
+}) => {
+  // Covers: REQ-071, REQ-098
+  //
+  // These five were raw inputs with no stated range at all, on a screen whose every other
+  // number says what it will take. The dose box carries its own unit select, so printing the
+  // server's milligram band beside a microgram value would have repeated F-228 and, worse,
+  // bounded a microgram value by milligram numbers: 50,000 mcg is 50 mg, well inside the real
+  // limit, so the browser would have refused valid doses (docs/FAULT_LIST.md F-240).
+  await page.route("**/api/v1/demo/ranges", (r) =>
+    r.fulfill({
+      json: {
+        note: "made up for this test",
+        fields: [
+          ["dose", 0.0001, 50000, "mg"],
+          ["number_of_doses", 1, 200, "doses"],
+          ["dose_interval", 0, 8760, "h"],
+          ["start_h", 0, 8760, "h"],
+        ].map(([field, low, high, unit]) => ({
+          field,
+          ranges: [
+            {
+              kind: "plausible",
+              label: "Accepted here",
+              low,
+              high,
+              unit,
+              qualifier: null,
+              source: "VirtualPatient input check, not a clinical range",
+              source_locator: "made up for this test",
+            },
+          ],
+        })),
+      },
+    }),
+  );
+  await open(page);
+  await page.reload();
+  await page.getByLabel("Other medicine (no model)").fill("Warfarin");
+  await page.getByRole("button", { name: /Add to timeline/ }).click();
+
+  const row = page.getByTestId("dose-row").first();
+  const hints = row.locator(".vp-field-hints li");
+  await expect(hints).toHaveCount(4);
+  await expect(hints.nth(0)).toContainText("0.0001 to 50,000 mg");
+  await expect(hints.nth(1)).toContainText("1 to 200 doses");
+
+  const dose = row.getByLabel(/^Dose, /);
+  await expect(dose).toHaveAttribute("max", "50000");
+
+  // Switch the unit and the band follows it, in the box's own unit.
+  await row.getByLabel(/^Dose unit, /).selectOption("mcg");
+  await expect(hints.nth(0)).toContainText("0.1 to 50,000,000 mcg");
+  await expect(hints.nth(0)).not.toContainText("mg ");
+  await expect(dose).toHaveAttribute("max", "50000000");
+});

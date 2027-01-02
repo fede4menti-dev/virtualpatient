@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router";
 
+import { routeName } from "../ui/routeNames";
+
 import { BandChart } from "../components/BandChart";
 import { useRanges } from "../shell/useRanges";
 import { useKept } from "../shell/keptState";
@@ -440,7 +442,7 @@ function PublishedModelForm(p: FormProps) {
             <dl className="mt-2 space-y-2 pl-6">
               {Object.entries(drug.blocked_routes).map(([route, why]) => (
                 <div key={route}>
-                  <dt className="font-semibold">{route.replace(/_/g, " ")}</dt>
+                  <dt className="font-semibold">{routeName(route)}</dt>
                   <dd>{unitsInText(why)}</dd>
                 </div>
               ))}
@@ -563,7 +565,9 @@ function PublishedModelForm(p: FormProps) {
           <p className="text-sm text-ink-2">
             {drug === null
               ? null
-              : `This model covers ${drug.routes.map((r) => r.replace(/_/g, " ")).join(", ")} only.`}
+              : `This model covers ${drug.routes
+                  .map((r) => routeName(r).toLowerCase())
+                  .join(", ")} only.`}
           </p>
           <Num
             label="Dose"

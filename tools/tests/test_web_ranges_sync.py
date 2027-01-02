@@ -53,7 +53,12 @@ def test_the_screens_ask_for_something() -> None:
 
 
 def numeric_boxes() -> list[tuple[str, str, str]]:
-    """Every ``<Num>`` a screen renders, as (file, label, the whole tag)."""
+    """Every ``<Num>`` a screen renders, as (file, label, the whole tag).
+
+    A regex, so it reads a mention of the tag in a comment as a real box: writing the tag
+    name in angle brackets in a docstring once failed this check against a screen that had
+    no such box at all. Name the component in prose there, not in brackets.
+    """
     out: list[tuple[str, str, str]] = []
     for p in sorted(WEB.rglob("*.tsx")):
         text = p.read_text()

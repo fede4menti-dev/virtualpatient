@@ -246,8 +246,11 @@ test("the regimen says which route the model covers, and why the others are refu
   page,
 }) => {
   await openTab(page);
+  // "intravenous infusion", not "iv infusion": the screen swapped underscores for spaces
+  // instead of using the app's route-name table, so it was the one place naming the route
+  // that way. The old assertion described the fault (docs/FAULT_LIST.md F-239).
   await expect(
-    page.getByText("This model covers iv infusion only."),
+    page.getByText("This model covers intravenous infusion only."),
   ).toBeVisible();
   await page.getByText("Routes this model will not answer for").click();
   await expect(

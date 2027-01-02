@@ -132,6 +132,14 @@ confidence to fix; and the report already said the eGFR equation's source gives 
 validity range and the result is extrapolated.
 
 ## Mistakes I made (and fixed)
+
+- **M-68. I ran the gate over a working tree I was still editing, and then believed the
+  result.** `tools/tests/test_web_ranges_sync.py` failed in that run because the test read the
+  screen asking for a range while the server had not yet been given it: the two halves of one
+  fix landed in the middle of the run. It passes on the finished tree. A gate run is only
+  evidence about the tree as it stood when each check read it, so from now on the gate runs
+  after the editing stops, not alongside it.
+
 | # | Mistake | Fix | Lesson |
 |---|---|---|---|
 | M-1 | Dimension check used `q.check("[]")`, which pint cannot parse for dimensionless | Special-cased dimensionless; caught by test | Test every enum value, not a sample |

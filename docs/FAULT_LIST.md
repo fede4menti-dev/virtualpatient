@@ -2331,3 +2331,37 @@ them look like ideas rather than faults.
     clamps what it writes, so only a stale or hand-edited value is out of range, which is
     exactly the case: a width of 5,000 gave a panel wider than the window with its own resize
     handle off screen, and no way back.
+
+* **F-239. Four on the doctor and published-model screens.**
+
+  * "Add a measured level" had no cap. The server takes twenty, so the twenty-first was typed
+    in full and then refused by Pydantic with a message naming an internal model. The cap is
+    now served alongside every other limit and read from there, and the button stops at it. No
+    cap at all until the server has said what it is: a fallback number would either invent a
+    limit the server does not have or, guessing low, refuse a level it would accept.
+  * The footer compared the form against the inputs of the last run, so it read "Nothing
+    unsaved" at exactly the moment there was a result worth losing. Nothing on this screen is
+    kept at rest (SPEC §12), so a reload throws away the form and the result together.
+  * The result heading's route table named three routes and fell back to the raw id, so a
+    fourth route would have put "iv_bolus" into a clinical heading. It now falls back to the
+    app's plain-words table. The three-route table stays: "oral" belongs in a clinical heading
+    and "by mouth" in a column someone skims, and both are wanted.
+  * The published-model screen swapped underscores for spaces instead of using that table, so
+    it was the one place in the app saying "iv infusion". Its own test asserted that, which is
+    why nothing caught it.
+
+* **F-240. Five boxes on the regimen builder stated no range at all.** Dose, number of doses,
+  interval, first dose and infusion length were raw inputs on a screen where every other number
+  says what it will take, and all five limits were already served. They stay raw rather than
+  becoming the shared field, because they sit in a five-column grid with their own labels and
+  unit selects; what they were missing is the range, not the component. The hint list is now
+  one component shared with that field rather than a second copy of it.
+
+  The dose box carries its own unit select, and the server states that band in milligrams.
+  Printed as served it would have put "0.0001 to 50,000 mg" under a box holding micrograms and,
+  worse, bounded a microgram value by milligram numbers: 50,000 mcg is 50 mg, well inside the
+  real limit, so the browser would have refused valid doses. The band is converted into
+  whichever unit the box is showing.
+
+  The infusion box asks in hours and the only served limit was in minutes, so that range is now
+  served in hours too rather than converted on the screen, which is what F-228 was about.
